@@ -1856,3 +1856,48 @@
   单跑报 "Cannot call null"——FRequest.as:153 原版就不守卫地调
   CommonData.getKey 动态函数槽（生产启动链先赋值）；全套件里前序测试
   赋过值所以绿。 faithful 翻译就该这样，别加守卫。
+
+## 2026-11 · #88（牧场命令分派层：mc.control 8 类）
+
+- **`As3.arrayIndex` 只认 uint 字符串键，普通字符串键的对象访问用它恒返
+  null**：`requestTime["type"]`（requestTime 是 Object 不是数组）误译成
+  `As3.arrayIndex(requestTime, "type")`——arrayIndex 内部校验 uint 键形，
+  "type" 不合直接返 null，下游 Null Access（FarmCommand.requestNum 实踩，
+  eval 才现形）。AS3 的 `obj["任意键"]` 动态属性访问等价物是
+  `Reflect.field`，arrayIndex 专为「"0"/"1"… 数字串下标」的数组/向量
+  语义。防：翻译 `x["key"]` 时先问键是不是纯数字串——不是就 Reflect.field；
+  scan 时代码里 arrayIndex 第二参是非数字字面量的必错。
+- **eval 无 stage 也无素材应用域，浮窗素材链全线缺位**：`Assets.getMovieClip`
+  取 FloatingWindowBg（Master2 自导出符号）在 eval 返 null，`addChild(null)`
+  抛 Error #2007；PopUpManager 的 `_stage`（FarmStage 启动链注入）在 eval
+  恒缺，addPopUp/removePopUp 在 stage 链上抛 "field access on null"。生产
+  两者恒在、原版也不判空——**忠于原版的翻译在 eval 就是会炸**。处置：
+  素材消费点加 null 闸标 PORT-NOTE（生产路径逐字不变）；stage 探测归
+  `shim.PopupHost.available`（`Lib.current.stage != null`），调用方按
+  可用性走原逻辑或跳过纯视觉弹出——探测不进 PopUpManager 本体（共享
+  真身，原版无 null-stage 概念）。防：翻译「素材 + stage 假定链」类
+  视觉代码时先想 eval 跑不跑得到；测试要触达这类代码就得接受降级闸。
+- **MainData.animalData setter 按 serial 重键（字节码实证），fixture 按
+  位置摆就是错**：setter 把应答数组按每项 serial 重键进 40 槽 null 预填
+  数组，槽位=serial；生产 mync.php 保证 serial=($key+1) 即 serial==槽位，
+  FarmCommand 按下标读才咬合。write-tests 一批 fixture 写
+  `md.animalData=[null,{serial:11/42,…}]` 想占下标 1——重键后动物落
+  11/42 槽、下标 1 是 null，命令正确按原版下标读自然拿不到。防：给
+  animalData 写 fixture 时 serial 必须等于预期槽位；凡「setter 有重键/
+  重排逻辑」的模型，fixture 不能绕过 setter 的键控语义按字面位置摆。
+- **AS3 sortOn(NUMERIC) 文档明示不稳定，相等键序原版就不保证**：eval 的
+  Array.sort 对相等键**反转**——测试若对相等 sortIndex 的元素断言稳定
+  顺序，是过度规定原版不保证的行为（write-tests 的 appendActivityItems
+  两件同 tId 即此）。防：翻译/测试遇 sortOn 先查比较键是否可能相等；
+  测试断言要么用全异键，要么只断言集合内容不断言相等键的相对序。
+- **eval/js 的 Reflect 读访问器（get/set 属性）恒 null，只看得见物理字段**
+  ——lessons #8 已记，#88 在 CommonEvent.data 上又踩一遍：测试
+  `Reflect.field(e,"data")` 读 getter 返 null，而直接类型化 `e.data`
+  正常。McCommandEnv.hx 自身文档就写着这条限制。防：测试断言事件 data
+  一律类型化接收 `(e:CommonEvent).data` 或 cast，别走 Reflect.field；
+  write-tests 阶段选读法时先翻 lessons #8。
+- **cgi_feed_food.php 的应答形状按 type 分：type-0 有 direction、type-1
+  恒有 alert（:66/:105）**——客户端 `or(alert,direction)` 取浮窗文案依赖
+  生产两键必居其一；fixture 两键皆缺时 floatWindow(null) 崩溃是忠于原版
+  的行为，不是实现 bug。防：写 CGI 应答 fixture 先从对应 PHP 的 echo 行
+  抄全键集，别只抄自己要断言的那几个键。

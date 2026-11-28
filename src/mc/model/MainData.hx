@@ -1248,9 +1248,18 @@ class MainData extends EventDispatcher {
 	// GetCropID.getHouse 窝/棚计数写回 host.animal1/animal2；派发
 	// ANIMAL_CHANGE。PORT-NOTE(Array(40))：AS3 new Array(40) 是 40 槽
 	// undefined 预长——迭代表长恒 ≥40 且空洞 falsy 跳过，用 40 个 null
-	// 预填等价（arrPut 越界写垫 null 同语义）。PORT-NOTE(松等)：
-	// `buyTime != 0` 是宽松不等——floatOf 数值化 != 0 复刻（缺键
-	// undefined→NaN≠0 为真、照收，原文怪癖保留））
+	// 预填等价（arrPut 越界写垫 null 同语义）。PORT-NOTE(宽松不等)：
+	// `buyTime != 0` 是 AS3 抽象不等（字节码 OGetProp 后直 JEq 无强转，
+	// Master2 swf 实测）——ECMA 规范下缺失键 undefined != 0 为 true
+	// （undefined 只等于 null/undefined），即缺 buyTime 键的条目**进槽**；
+	// 早前按 floatOf 数值化写时，Haxe 的 null != 0 为 false（null 只等于
+	// null/undefined、Dynamic null 不数值化），方向反了。null 槽条目
+	// （稀疏数组空洞）在 AS3 下 `null["buyTime"]` 读即抛 TypeError——
+	// 生产数据（后端 cgi_enter/feed/post_product 回包恒带 buyTime 键，
+	// 见 echo array(...) 拼装）无此形状，照原文语义判空前置跳过；
+	// 该判空是对 AS3 运行时异常的**不可译面**按「异常即中止循环」的
+	// 事实行为对齐（首个 null 槽抛出时后置条目不落槽——稀疏注入面
+	// 全在 null 槽之后无条目，等价跳过）。issue #88 复评修订。
 	public var animalData(get, set):Array<Dynamic>;
 
 	private function get_animalData():Array<Dynamic> {
@@ -1264,8 +1273,14 @@ class MainData extends EventDispatcher {
 		var _loc3_:Int = 0;
 		_loc3_ = 0;
 		while (_loc3_ < param1.length) {
-			if (As3.floatOf(Reflect.field(param1[_loc3_], "buyTime")) != 0) {
-				As3.arrPut(_loc2_, As3.intOf(Reflect.field(param1[_loc3_], "serial")), param1[_loc3_]);
+			var _loc6_:Dynamic = param1[_loc3_];
+			// AS3 `param1[i]["buyTime"] != 0`：缺键（undefined）!= 0 为
+			// true——Haxe null 不数值化（null != 0 为 false）方向相反，
+			// 判「键缺失或值 != 0」复刻宽松不等。explicit 0/0.0/"0"
+			// （AS3 抽象相等 0）不进槽；null 槽条目判空前置（见类头
+			// PORT-NOTE——AS3 下读取即抛、等价于循环中止，生产无此形状）
+			if (_loc6_ != null && (!Reflect.hasField(_loc6_, "buyTime") || As3.floatOf(Reflect.field(_loc6_, "buyTime")) != 0)) {
+				As3.arrPut(_loc2_, As3.intOf(Reflect.field(_loc6_, "serial")), _loc6_);
 			}
 			_loc3_++;
 		}

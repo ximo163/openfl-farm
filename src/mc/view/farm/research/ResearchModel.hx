@@ -1,7 +1,9 @@
 package mc.view.farm.research;
 
+import common.LocalData;
 import openfl.events.EventDispatcher;
 import openfl.events.IEventDispatcher;
+import shim.As3;
 
 /**
  * mc.view.farm.Research.ResearchModel —— ResearchModel.as 的签名面 stub
@@ -44,18 +46,34 @@ class ResearchModel extends EventDispatcher {
 		return intence;
 	}
 
-	// ResearchModel.as:398-401
-	public var UpdataW2(get, never):Array<Dynamic>;
+	// ResearchModel.as:398-401/:396 附近 setter（UpdataW2 存取——setter
+	// 派发 UPDATA_DEN；原 #87 stub 体掷 not implemented，#88 命令层
+	// MainCommand.getCropStatusAllFn/runFn 写入科研槽需要真身语义——backing
+	// 直存 + 事件派发照原文）
+	public var UpdataW2(get, set):Array<Dynamic>;
 
 	private function get_UpdataW2():Array<Dynamic> {
-		throw new openfl.errors.Error("not implemented");
+		return this._updataW2;
 	}
 
-	// ResearchModel.as:465-468
-	public var UpdataP2(get, never):Array<Dynamic>;
+	private function set_UpdataW2(param1:Array<Dynamic>):Array<Dynamic> {
+		this._updataW2 = param1;
+		dispatchEvent(new ResearchEvent(ResearchEvent.UPDATA_DEN));
+		return param1;
+	}
+
+	// ResearchModel.as:465-468/:212-216（UpdataP2 存取——setter 派发
+	// UPDATA_SHED；同 UpdataW2 条）
+	public var UpdataP2(get, set):Array<Dynamic>;
 
 	private function get_UpdataP2():Array<Dynamic> {
-		throw new openfl.errors.Error("not implemented");
+		return this._updataP2;
+	}
+
+	private function set_UpdataP2(param1:Array<Dynamic>):Array<Dynamic> {
+		this._updataP2 = param1;
+		dispatchEvent(new ResearchEvent(ResearchEvent.UPDATA_SHED));
+		return param1;
 	}
 
 	// ResearchModel.as:486-496
@@ -66,5 +84,102 @@ class ResearchModel extends EventDispatcher {
 	// ResearchModel.as:558-568
 	public function canGetShedAnimal(param1:Int):Bool {
 		throw new openfl.errors.Error("not implemented");
+	}
+
+	// —— issue #88 命令层（FarmCommand/MainCommand）触碰面增补 ——
+
+	// ResearchModel.as:497（backing——_tempupdate）
+	private var _tempupdate:Dynamic;
+
+	// ResearchModel.as:507（backing——_denshed）
+	private var _denshed:Dynamic;
+
+	// ResearchModel.as:181/183/113（backing——UpdataW/UpdataP/isDen）
+	private var _updataW:Dynamic;
+	private var _updataP:Dynamic;
+	private var _isden:Bool = false;
+
+	// ResearchModel.as:117-123（public 直存字段——bgLv/needMoney 原文即
+	// 公开普通字段，MainCommand 窝棚扩建合成物件读取）
+	public var needLev:Float = 0;
+	public var bgLv:Dynamic;
+	public var needMoney:Float = 0;
+
+	// ResearchModel.as:450-453/:512-515（tempUpdate 存取——原文直存直读）
+	public var tempUpdate(get, set):Dynamic;
+
+	private function get_tempUpdate():Dynamic {
+		return this._tempupdate;
+	}
+
+	private function set_tempUpdate(param1:Dynamic):Dynamic {
+		this._tempupdate = param1;
+		return param1;
+	}
+
+	// ResearchModel.as:460-463/:523-526（DenShedLevel 存取——原文直存直读）
+	public var DenShedLevel(get, set):Dynamic;
+
+	private function get_DenShedLevel():Dynamic {
+		return this._denshed;
+	}
+
+	private function set_DenShedLevel(param1:Dynamic):Dynamic {
+		this._denshed = param1;
+		return param1;
+	}
+
+	// ResearchModel.as:234-238/:209-212（UpdataP 存取——setter 派发
+	// ResearchEvent UPDATA_SHED）
+	public var UpdataP(get, set):Dynamic;
+
+	private function get_UpdataP():Dynamic {
+		return this._updataP;
+	}
+
+	private function set_UpdataP(param1:Dynamic):Dynamic {
+		this._updataP = param1;
+		dispatchEvent(new ResearchEvent(ResearchEvent.UPDATA_SHED));
+		return param1;
+	}
+
+	// ResearchModel.as:340-344/:220-223（UpdataW 存取——setter 派发
+	// ResearchEvent UPDATA_DEN）
+	public var UpdataW(get, set):Dynamic;
+
+	private function get_UpdataW():Dynamic {
+		return this._updataW;
+	}
+
+	private function set_UpdataW(param1:Dynamic):Dynamic {
+		this._updataW = param1;
+		dispatchEvent(new ResearchEvent(ResearchEvent.UPDATA_DEN));
+		return param1;
+	}
+
+	// ResearchModel.as:455-459（isDen 存取——原文直存直读）
+	public var isDen(get, set):Bool;
+
+	private function get_isDen():Bool {
+		return this._isden;
+	}
+
+	private function set_isDen(param1:Bool):Bool {
+		this._isden = param1;
+		return param1;
+	}
+
+	// ResearchModel.as:403-419（openFirstBox——窝棚等级首开礼包策略请求；
+	// 真身依赖 FRequest，stub 体空：策略请求属科研所片充真身时恢复）
+	public function openFirstBox():Void {}
+
+	// ResearchModel.as:589-597（isOpenFirstUpdateTip——窝/棚 9 级首升提示
+	// 判定，纯逻辑原文照译）
+	public function isOpenFirstUpdateTip():Bool {
+		if (As3.intOf(Reflect.field(this.DenShedLevel, "den")) == 9 && LocalData.reclaimType == 3
+			|| As3.intOf(Reflect.field(this.DenShedLevel, "shed")) == 9 && LocalData.reclaimType == 4) {
+			return true;
+		}
+		return false;
 	}
 }

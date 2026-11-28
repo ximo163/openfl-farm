@@ -40,6 +40,49 @@ class LocalData {
 	// LocalData.as:95
 	public static var xymode:String = "";
 
+	// LocalData.as:31（shengShanAnimal:Sprite——生产动画的“上山动物”引用位，
+	// issue #88 FarmCommand.shengchanFn 经 `LocalData.shengShanAnimal as
+	// Animal` 转型后调 waitingShengChan/mov）
+	public static var shengShanAnimal:Sprite;
+
+	// LocalData.as:41（reclaimType:int——窝/棚升级类型位，issue #88
+	// ResearchModel.isOpenFirstUpdateTip 读）
+	public static var reclaimType:Int;
+
+	// LocalData.as:33（onJSsetUrl:Function——quickshoot 拍照的 JS 上传地址
+	// 回调位，issue #88 ToolCommand._getUploadUrlFromJS 赋值/回调）
+	public static var onJSsetUrl:Dynamic;
+
+	// LocalData.as:71（plands:Sprite——牧场场景根引用位，issue #88
+	// DonateAnimalCommand.onDonateSuccess 经 `LocalData.plands as
+	// Pasturelands` 转型取场景）
+	public static var plands:Sprite;
+
+	// LocalData.as:97（saveQuickShootUrl 初值 "cgi_upload_post"——拍照
+	// 上传地址，issue #88 ToolCommand._SaveQuick 读）
+	public static var saveQuickShootUrl:String = "cgi_upload_post";
+
+	// LocalData.as:43（loginTxt——登录态拦截文案位，issue #88
+	// MainCommand.runFn 读）
+	public static var loginTxt:String;
+
+	// LocalData.as:49/51（useExpressUser/expressUser——农场→牧场串门
+	// 直达位，issue #88 MainCommand.runFn 消费后置 false）
+	public static var useExpressUser:Bool;
+	public static var expressUser:Dynamic;
+
+	// LocalData.as:63（loginFlag——useflag 位串第 5 位解码的登录态，
+	// issue #88 MainCommand.runFn 第一闸）
+	public static var loginFlag:Bool;
+
+	// LocalData.as:83（app_key 初值 "happyfarm"——财付通 FB 通道体键，
+	// issue #88 MainCommand.buyTool 读）
+	public static var app_key:String = "happyfarm";
+
+	// LocalData.as:93（playingAnimation 初值 false——进场动画播放位，
+	// issue #88 MainCommand.getCropStatusAllFn 复位）
+	public static var playingAnimation:Bool = false;
+
 	// LocalData.as:121-127/141-143（parameters 读写——读方向在 mode==qzone
 	// 或 xymode=="" 时有加工（LocalData.as:129），stub 直通存取，加工逻辑
 	// 随 mcloader 片充真身）
@@ -153,5 +196,29 @@ class LocalData {
 			trace(e);
 		}
 		return returnValue;
+	}
+
+	// LocalData.as:231-246（hasObject——过期界判定同 getObject：
+	// 存储 time - 当前毫秒 > 0 才算在效。issue #88 编译面需要——
+	// mcloader 原文逐句充真身。`new Date().time` → Date.now().getTime()）
+	public function hasObject(param1:String):Bool {
+		var _loc3_:Bool = false;
+		var _loc5_:Int = 0;
+		var _loc2_:openfl.net.SharedObject = openfl.net.SharedObject.getLocal(this.localDataName);
+		var _loc4_:Float = Date.now().getTime();
+		if (shim.As3.hasProp(_loc2_.data, param1)) {
+			_loc5_ = shim.As3.intOf(shim.As3.floatOf(Reflect.field(Reflect.field(_loc2_.data, param1), "time")) - _loc4_);
+			if (_loc5_ > 0) {
+				_loc3_ = true;
+			}
+		}
+		return _loc3_;
+	}
+
+	// LocalData.as:248-252（clearObject——`delete so.data[param1]` →
+	// Reflect.deleteField。issue #88 MainCommand.setUserFarm 首进清缓存）
+	public function clearObject(param1:String):Void {
+		var _loc2_:openfl.net.SharedObject = openfl.net.SharedObject.getLocal(this.localDataName);
+		Reflect.deleteField(_loc2_.data, param1);
 	}
 }

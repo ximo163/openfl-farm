@@ -36,6 +36,14 @@ import utest.Assert;
  * 全状态机可钉（空实例不需要——ctor 的子件装配不影响遮罩逻辑，但
  * width 在 eval 缺测量面恒 0 也不影响状态迁移断言）。数据经 @:access
  * 直写 _data。AS3 Number 拼字符串——exp 整数无小数点。
+ * 显示对象/带环结构的同一性断言用 Assert.equals（引用相等）而非
+ * Assert.same：same 是深递归比较，遇 parent-children 环栈溢出
+ * （attempt-3 probe 实证）。
+ *
+ * changed for #89（attempt 3，review 驳回点衍生）：updateHaveBuyIcon 两
+ * 用例的 Assert.same(item, _haveBuyIcon.parent) 深递归 parent-children
+ * 环栈溢出（对 attempt-1 忠实实现实测 Stack overflow，review 同款对拍
+ * 法发现）——改 Assert.equals 引用相等，断言语义（同一实例）不变。
  */
 @:access(mc.view.main.window.shop.ShopDiyItem)
 @:access(com.minutes.ui.collections.LipiListChild)
@@ -100,13 +108,14 @@ class ShopDiyItemTest {
 	}
 
 	// updateHaveBuyIcon 建立+上树（:74-99）：true 首次——建遮罩（非 null）
-	// 并上树 y=60；遮罩内「已购买」文本在位
+	// 并上树 y=60；遮罩内「已购买」文本在位。parent 同一性用引用相等
+	// （Assert.same 深递归 parent-children 环栈溢出，类头注）
 	public function test_updateHaveBuyIcon_true_builds_and_attaches() {
 		var item = new ShopDiyItem();
 		var before = item.numChildren;
 		item.updateHaveBuyIcon(true);
 		Assert.notNull(item._haveBuyIcon);
-		Assert.same(item, item._haveBuyIcon.parent);
+		Assert.equals(item, item._haveBuyIcon.parent);
 		Assert.floatEquals(60, item._haveBuyIcon.y);
 		Assert.equals(before + 1, item.numChildren);
 		var txt:TextField = cast item._haveBuyIcon.getChildAt(0);
@@ -122,7 +131,7 @@ class ShopDiyItemTest {
 		var icon = item._haveBuyIcon;
 		var count = item.numChildren;
 		item.updateHaveBuyIcon(true);
-		Assert.same(icon, item._haveBuyIcon);
+		Assert.equals(icon, item._haveBuyIcon);
 		Assert.equals(count, item.numChildren);
 	}
 

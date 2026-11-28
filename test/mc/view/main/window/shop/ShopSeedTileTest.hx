@@ -9,6 +9,7 @@ import mc.view.main.window.shop.ShopSeedWindow;
 import mc.view.main.windowControl.WindowClassLib;
 import openfl.display.Sprite;
 import openfl.events.MouseEvent;
+import openfl.geom.Matrix;
 import openfl.text.TextField;
 import support.McCommandEnv;
 import utest.Assert;
@@ -43,8 +44,12 @@ import utest.Assert;
  * LipiTile2——colAmount/itemWidth/itemHeight 是裸字段写（LipiTile2.hx
  * :156-192）、height 是 LipiUIComponent.hx:74-79 裸写，probe 实证空实例
  * 安全；**y 是 openfl DisplayObject 变换写，空实例 __transform 未初始化
- * 必崩**（probe 实证），故 y=tileLoc 一行不进断言面——它是显示坐标不是
- * 逻辑值）。checkAnimal 直读 MData 单例 host，无需注入 mainData。
+ * 必崩**（probe 实证）——而且崩点在被测方法体内：vipAnimalHandler 两支
+ * 都在排版参数写入前先 tile.y=tileLoc（:317/:331），首写即 NPE，躲不
+ * 掉。按 lesson #42 登记防法注入后补 Reflect.setField(tile,
+ * "__transform", new Matrix())（DiyMouseTipTest 同款），y 可读写，
+ * tileLoc=48 的定位写随之进钉面）。checkAnimal 直读 MData 单例 host，
+ * 无需注入 mainData。
  * filterTypeClick 经真 Button dispatch 构建带 target 的 MouseEvent
  *（Event.target 只经 dispatch 置位；**同一事件实例不可复用**——再派发
  * 会改写 target，probe 实证，故每次现派现取）。getSeedInfo 有缓存闸
@@ -52,6 +57,12 @@ import utest.Assert;
  * mainData.seedInfo 保发帖路。vipAnimal 分支建 _vipMc/LoadManager 素材
  * 队列——write-tests 不钉（显示/素材装配面，implement 后同样不属纯逻辑
  * 单测）。
+ *
+ * changed for #89（attempt 3，review 驳回点）：vipAnimalHandler/
+ * filterTypeClick 三用例的空实例 LipiTile2 原缺 __transform——首行
+ * tile.y=tileLoc（:317/:331）即 "field access on null"（lesson #42
+ * 登记坑，attempt-1 忠实实现实测崩于 ShopSeedTile.hx:215），按登记
+ * 防法补 Matrix，并顺手 Assert.floatEquals(48, tile.y) 钉 tileLoc。
  */
 @:access(mc.view.main.window.shop.ShopSeedTile)
 class ShopSeedTileTest {
@@ -164,16 +175,19 @@ class ShopSeedTileTest {
 
 	// vipAnimalHandler limitSales 排版（:314-327）：colAmount=3、
 	// itemWidth=154、itemHeight=240、height=300、_needsAotoPosition=
-	// false，并发 getSeedInfo → cgi_get_animals（y=tileLoc 显示坐标
-	// 见类头驱动说明，不入钉面）
+	// false、tile.y=tileLoc=48（:317），并发 getSeedInfo → cgi_get_animals
 	public function test_vipAnimalHandler_limitSales_layout_and_post() {
 		var t = makeTile();
 		var tile:LipiTile2 = cast Type.createEmptyInstance(LipiTile2);
+		// lesson #42：空实例 __transform 未初始化，被测方法首行
+		// tile.y=tileLoc 即 NPE——补 Matrix（登记防法）
+		Reflect.setField(tile, "__transform", new Matrix());
 		t.tile = tile;
 		t.tileLoc = 48;
 		t._needsAotoPosition = true;
 		t.vipAnimalHandler("limitSales");
 		Assert.isFalse(t._needsAotoPosition);
+		Assert.floatEquals(48, tile.y);
 		Assert.floatEquals(300, tile.height);
 		Assert.equals(3, tile.colAmount);
 		Assert.floatEquals(154, tile.itemWidth);
@@ -182,16 +196,19 @@ class ShopSeedTileTest {
 	}
 
 	// vipAnimalHandler normal 排版（:328-341 else 支）：colAmount=5、
-	// itemWidth=90、itemHeight=98、_needsAotoPosition=true——normal 与
-	// restaurant 同走 else，取 normal 钉
+	// itemWidth=90、itemHeight=98、_needsAotoPosition=true、tile.y=
+	// tileLoc=48（:331）——normal 与 restaurant 同走 else，取 normal 钉
 	public function test_vipAnimalHandler_normal_layout_and_post() {
 		var t = makeTile();
 		var tile:LipiTile2 = cast Type.createEmptyInstance(LipiTile2);
+		// lesson #42：同上——else 支首行也是 tile.y=tileLoc
+		Reflect.setField(tile, "__transform", new Matrix());
 		t.tile = tile;
 		t.tileLoc = 48;
 		t._needsAotoPosition = false;
 		t.vipAnimalHandler("normal");
 		Assert.isTrue(t._needsAotoPosition);
+		Assert.floatEquals(48, tile.y);
 		Assert.floatEquals(300, tile.height);
 		Assert.equals(5, tile.colAmount);
 		Assert.floatEquals(90, tile.itemWidth);
@@ -205,6 +222,8 @@ class ShopSeedTileTest {
 		var t = makeTile();
 		t.mainData = MData.getInstance().mainData;
 		var tile:LipiTile2 = cast Type.createEmptyInstance(LipiTile2);
+		// lesson #42：路由进 limitSales 支后同样先写 tile.y=tileLoc
+		Reflect.setField(tile, "__transform", new Matrix());
 		t.tile = tile;
 		t.tileLoc = 48;
 		t.filterTypeClick(clickFromButton("limitSales"));

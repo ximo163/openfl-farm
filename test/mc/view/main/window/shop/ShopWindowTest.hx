@@ -58,6 +58,9 @@ class CapturingSeedTile extends ShopSeedTile {
  * changed for #89（attempt 2 新写）：seedInfo 经 mainData.seedInfo setter
  * 喂数组——seedInfo 是 MainData 的 public get/set（#87 充真身，
  * MainData.as seedInfo 存取派发 SEED_INFO 事件，写入不依赖素材）。
+ * changed for #89（attempt 3，review 驳回点）：driveSeedInfo 补注
+ * win.mainData——legacy 只在 init()（ShopWindow.as:82）赋 this.mainData，
+ * 测试不走 init 而 seedInfo 首行即读它，漏注则忠实实现 Null Access。
  */
 @:access(mc.view.main.window.shop.ShopWindow)
 @:access(mc.view.common.BaseWindow)
@@ -113,11 +116,16 @@ class ShopWindowTest {
 
 	// 驱动 seedInfo：把数组喂进 mainData.seedInfo、seedType 置位后直调私
 	// 有 seedInfo(null)，再从注入的 cropTile.dataList 读回过滤结果。
+	// win.mainData 手动补注：legacy 里 this.mainData 只在 init() 赋
+	// （ShopWindow.as:82，取 MData 单例），init 属素材装配面测试不走；
+	// seedInfo 首行即读 this.mainData.seedInfo（:366），不补注忠实实现
+	// Null Access（attempt-3 review 驳回点）。
 	// cropTile 注入 Type.createEmptyInstance 空壳——dataList 属性 stub 期
 	// 掷 not implemented，本用例在 write-tests 阶段恒失败（规则满足）；
 	// implement 充真身后，seedInfo 过滤表是本测试的钉面。
 	function driveSeedInfo(win:ShopWindow, seedType:String, seeds:Array<Dynamic>):Array<Dynamic> {
 		var md = MData.getInstance().mainData;
+		win.mainData = md;
 		md.seedType = seedType;
 		md.seedInfo = seeds;
 		var tile:CapturingSeedTile = cast Type.createEmptyInstance(CapturingSeedTile);

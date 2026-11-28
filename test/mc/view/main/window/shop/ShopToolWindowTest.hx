@@ -20,8 +20,9 @@ import utest.Assert;
  * 期望值出处：legacy/decompiled/Master2_v_142/scripts/mc/view/main/window/shop/ShopToolWindow.as
  * —— getRealPrice :362-371（host.yellowstatus 存在且>=1 → param1/2 int
  * 截断（AS3 int 除法——5/2=2），否则原值）；
- * numChange :166-184（price!=0 → loc2=price*get_num；否则 FBPrice*get_num
- * 且 diamondPriceText 写 YFB 节省行；priceText "金币价：<font color=
+ * numChange :166-184（price!=0 → loc2=price*get_num；否则 loc2=FBPrice*
+ * get_num 且 diamondPriceText 首项写 YFBPrice*get_num、节省项 (FBPrice-
+ * YFBPrice)*get_num（:170-174）；priceText "金币价：<font color=
  * '#FF6600'><b>"+loc2+"</b></font> 金币"（:176）；halfMoneyText "特惠价：
  * VIP "+"<b>"+loc2/2+"</b>"+" 金币 (节省 "+"<b>"+loc2/2+"</b>"+" 金币)"
  * （:177-181，**loc2/2 是 Number 除法不截断**——loc2 奇数出 .5）；
@@ -49,6 +50,10 @@ import utest.Assert;
  * 直写 BaseWindow data 存储位。errorText 依赖 ErrorTips 素材假面
  * （MaterialFakes + 本类静态锚）。cb 是 CheckBox（eval 可构造，probe
  * 实证）。MAX_FOOD=1000（MainData.as:136 常量区，src MainData.hx:84）。
+ *
+ * changed for #89（attempt 3，review 驳回点）：test_numChange_fb_price_
+ * diamond_text 首项期望 16→10——:172 首项字段是 YFBPrice（5*2），不是
+ * FBPrice（8*2，那是 loc2/priceText 用的）；节省项 (8-5)*2=6 原本就对。
  */
 @:access(mc.view.main.window.shop.ShopToolWindow)
 @:access(mc.view.common.BaseWindow)
@@ -151,14 +156,16 @@ class ShopToolWindowTest {
 	}
 
 	// numChange 元宝通道 diamondPriceText（:170-174）：price==0、num 2、
-	// FBPrice 8 YFBPrice 5 → "16</b></font> 元宝 (节省 …<b>6</b>… 元宝)"
+	// FBPrice 8 YFBPrice 5 → 首项是 YFBPrice*num=5*2=10（:172 首项字段
+	// 是 YFBPrice，不是 FBPrice——loc2 的 FBPrice*num=16 只进 priceText），
+	// 节省项 (8-5)*2=6 → "10</b></font> 元宝 (节省 …<b>6</b>… 元宝)"
 	// ——注意原文缺开头的 <font><b> 开放标签（:172 逐字，原版笔误照译）
 	public function test_numChange_fb_price_diamond_text() {
 		var win = makeWindow({tId: 2, price: 0, type: 2, tName: "x", FBPrice: 8, YFBPrice: 5});
 		win.numbericStepper.get_num = 2;
 		win.userFB = 100;
 		win.numChange();
-		Assert.equals("16</b></font> 元宝 (节省 <font size=\"11\" color=\"#FF6600\"><b>6</b></font> 元宝)",
+		Assert.equals("10</b></font> 元宝 (节省 <font size=\"11\" color=\"#FF6600\"><b>6</b></font> 元宝)",
 			win.diamondPriceText.htmlText);
 	}
 

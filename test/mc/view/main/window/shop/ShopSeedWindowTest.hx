@@ -30,8 +30,12 @@ import utest.Assert;
  * isLimitSales :771-778（cType 存在且==6）；buySomeThing :835-849
  * （limitSales → LimitSaleCommand.verifyPrice(270000+cId+"-"+get_num+"-"
  * +cName, "1")；否则 buySeed(cId, get_num, _isFull)）；canNotBuy :294-300
- * （cropPrice.text="0"、stepper disable(true,2)、get_num=0、
- * confirmButton.enable=false）；getDataPrice :733-740
+ * （cropPrice.text="0"、stepper disable(true,2)、get_num 写 0、
+ * confirmButton.enable=false——NumbericStepper 的 setter 把 <min_num
+ * 的写钳到 min_num=1 再落 numText.text（NumbericStepper.as:34
+ * `_min_num:int = 1`、:47-52），getter :159-162 读回 int(numText.text)，
+ * **原版自身读回就是 1**，get_num 断言一律按读回值 1 钉）；getDataPrice
+ * :733-740
  * （WeekendSaleHelper.avaliable false → param1[param2]）。
  *
  * 驱动说明：窗的 data setter 走 setData（素材装配面，write-tests stub 掷
@@ -57,6 +61,10 @@ import utest.Assert;
  * write-tests 阶段全部失败（attempt-1 因交的是实现而全绿，正是本轮
  * 驳回点）——现按「对 stub 失败」的规矩重钉：期望值不变，被测方法
  * 充真身后同一断言转绿。
+ * changed for #89（attempt 3，review 驳回点）：三处 get_num 断言 0→1
+ * ——canNotBuy 写 get_num=0（:298），但 NumbericStepper setter 钳位
+ * min_num=1（as:34/:47-52，getter :159-162），原版自身读回就是 1，
+ * attempt-1 忠实实现实测 "expected 0 but it is 1"。
  */
 @:access(mc.view.main.window.shop.ShopSeedWindow)
 @:access(mc.view.common.BaseWindow)
@@ -172,7 +180,8 @@ class ShopSeedWindowTest {
 
 	// initBuyNumber 等级不足（:563-570）：host.exp 200 → 等级 1（expToGrade
 	// sqrt((200+25)/100)-0.5=1.0，MainData.as:893-895）；cLevel 5 →
-	// errorText "对不起，您的等级不足。" + canNotBuy（enable false、get_num 0）
+	// errorText "对不起，您的等级不足。" + canNotBuy（enable false、
+	// get_num 写 0 读回钳 1——类头 canNotBuy 注）
 	public function test_initBuyNumber_level_insufficient() {
 		var win = makeWindow({cId: "1001", price: 700, cLevel: 5});
 		win.numbericStepper.get_num = 3;
@@ -180,7 +189,7 @@ class ShopSeedWindowTest {
 		win.initBuyNumber();
 		Assert.equals("对不起，您的等级不足。", win.errorText.text);
 		Assert.isFalse(win.confirmButton.enable);
-		Assert.equals(0, win.numbericStepper.get_num);
+		Assert.equals(1, win.numbericStepper.get_num);
 	}
 
 	// initBuyNumber 窝位瓶颈 loc5>=loc6（:634-669）：money 5000、price 700
@@ -269,25 +278,26 @@ class ShopSeedWindowTest {
 	}
 
 	// initBuyNumber price<=0（:575-578）：price 0 → canNotBuy——cropPrice
-	// "0"、enable false、get_num 0
+	// "0"、enable false、get_num 写 0 读回钳 1（类头 canNotBuy 注）
 	public function test_initBuyNumber_zero_price_cannot_buy() {
 		var win = makeWindow({cId: "1001", price: 0, cLevel: 1});
 		win.numbericStepper.get_num = 2;
 		win.confirmButton.enable = true;
 		win.initBuyNumber();
 		Assert.isFalse(win.confirmButton.enable);
-		Assert.equals(0, win.numbericStepper.get_num);
+		Assert.equals(1, win.numbericStepper.get_num);
 		Assert.equals("0", win.cropPrice.text);
 	}
 
-	// canNotBuy（:294-300）：cropPrice.text="0"、get_num=0、enable=false
+	// canNotBuy（:294-300）：cropPrice.text="0"、enable=false；get_num 写 0
+	// 被 setter 钳位 min_num=1 读回 1（NumbericStepper.as:34/:47-52/:159-162）
 	public function test_canNotBuy_disables() {
 		var win = makeWindow({cId: "1001", price: 700, cLevel: 1});
 		win.numbericStepper.get_num = 4;
 		win.confirmButton.enable = true;
 		win.canNotBuy();
 		Assert.equals("0", win.cropPrice.text);
-		Assert.equals(0, win.numbericStepper.get_num);
+		Assert.equals(1, win.numbericStepper.get_num);
 		Assert.isFalse(win.confirmButton.enable);
 	}
 

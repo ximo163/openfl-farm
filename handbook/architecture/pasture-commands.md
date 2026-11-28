@@ -79,6 +79,10 @@ floatWindow 经 PopUpManager.addPopUp 弹出。生产素材恒在（模块装载
   Reflect.field。
 - 应答里的数值/字符串双形态比较用 `As3.eqString`；`!= undefined` 判键
   存在用 `As3.hasProp`（hasField && != null 的完整语义见 lessons #8）。
+- 原文 `!x`/`Boolean(x)` 作用在 Dynamic 上（如 TaskCommand 的
+  `!param1.task`）→ `!As3.truthy(x)`：裸 `!` 在 js/eval 恰与 AS3 真值
+  同构（js 真值集与 AS3 相同）、cpp 不保证，统一走 truthy 通道
+  （As3.hx 头注释即此规则），不裸写。
 - 浮窗文案 `or(alert, direction)` 形态：`cgi_feed_food.php` 的 type-1
   应答**恒有 alert 键**（:105）、type-0 有 direction 键（:66）——生产
   不会两键皆缺；fixture 缺两键时 floatWindow(null) 崩溃是**忠于原版**

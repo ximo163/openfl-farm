@@ -5,8 +5,8 @@ import openfl.events.EventDispatcher;
 
 /**
  * mc.control.Command —— Command.as 逐句对应（issue #19 Master2 闭包顺手译）。
- * 命令单例注册表：各 *Command 惰性建（MainCommand 等为牧场片 stub，真身
- * 待译——#pasture）。
+ * 命令单例注册表：各 *Command 惰性建（真身随各片就位——#88 牧场命令层
+ * 8 类已充真身）。
  */
 @:keep
 class Command extends EventDispatcher {

@@ -34,7 +34,10 @@ class TaskCommand extends EventDispatcher {
 	// TaskCommand.as:27-58
 	private function taskAccept(param1:Dynamic):Void {
 		if (Reflect.field(param1, "ecode") == 0) {
-			if (!param1.task) {
+			// 原文 `!param1.task`——Dynamic 上的 AS3 真值语义，走 truthy
+			// 通道（As3.hx 头注释：Boolean(x) 规则；直接 `!` 在 eval/js
+			// 恰好同构、cpp 不保证，统一经 As3.truthy）
+			if (!As3.truthy(param1.task)) {
 				EventRecorder.recordErrorEvent("160942", 0, 14);
 			}
 			this.taskData.currentTask = {

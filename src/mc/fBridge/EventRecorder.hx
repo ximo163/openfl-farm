@@ -54,6 +54,20 @@ class EventRecorder {
 	public static final FAULT_SESSION:Int = 15;
 	public static final FAULT_FLAG_STEAL:Int = 19;
 
+	// EventRecorder.as:62/64/66/68/70/124/126/128/130（issue #89 商店窗
+	// 罐头/装饰购买埋点与限时特卖开窗埋点需要常量签名；static var 原样
+	// ——原文如此）
+	public static var QD_BUYGT:String = "160463";
+	public static var QD_BUYGZ:String = "160464";
+	public static var CFT_BUYGT:String = "160462";
+	public static var CFT_BUYGZ:String = "160465";
+	public static var CFT_BUYZS:String = "160467";
+	public static var QD_BUYZS:String = "160466";
+	public static var LIMIT_SALES_OPEN_1107:String = "160693";
+	public static var LIMIT_SALES_OPEN_1108:String = "160694";
+	public static var LIMIT_SALES_OPEN_1109:String = "160695";
+	public static var LIMIT_SALES_OPEN_1110:String = "160696";
+
 	public function new() {}
 
 	// EventRecorder.as:276-294（签名逐字；体空见类头注——param4 原文

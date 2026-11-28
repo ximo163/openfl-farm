@@ -190,13 +190,15 @@ source/core/module/ui/main/RedUp.swf
 source/core/module/mc/main/farmui2_v_44.swf
 source/core/module/mc/main/commonui_v_12.swf
 # 幼仔叫声（issue #89）：ShopSeedWindow.onSoundClick/2 按 cId 拼
-# main/sound/animal/<1|2>/s<cId>.swf 经 Loader 网络加载（播放链 R12 归
+# main/sound/animal/<1|2>/s<cId>.swf 经 Loader 加载（播放链 R12 归
 # #86 结论，本片不入独立播放实现——入库为防 html5 运行期 404 与后续
 # 牧场批次接线备料）。配置 mc_data.php sound="1" 共 34 个动物；部署包
 # 实际缺 1+2/s1010、2/s1027、1+2/s1497-1499 共十件（原版同样 404
 # 缺口，deviations 候选）——按磁盘实有入库，缺件不造。单文件是
 # IDE stub 级 ABC（192B 零交互关键词，census 实证）+ DefineSound 纯
-# 音效资产：
+# 音效资产。两声道文件名相同（1/sXXXX 与 2/sXXXX），libraries.xml 按
+# snd1_/snd2_ 声道前缀消歧登记（diy/board 先例），LocalSwfLoader 同款
+# 映射：
 source/core/module/mc/main/sound/animal/1/s1001.swf
 source/core/module/mc/main/sound/animal/2/s1001.swf
 source/core/module/mc/main/sound/animal/1/s1003.swf

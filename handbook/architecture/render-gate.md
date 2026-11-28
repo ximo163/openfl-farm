@@ -154,6 +154,7 @@ CI 红了先定性再动手，**豁免不是静默放行**（step 日志照打�
 | 登记条目 | 闸 | 定性 | 状态 |
 |---|---|---|---|
 | `source/core/module/mc/main/farmui1_v_42.swf` | T3 | GiftIcon、farmui1_fla.Timeline_39、farmui1_fla.a_151 三剪辑帧脚本是 gotoAndPlay 族（含 `gotoAndPlay(Math.floor(Math.random()*100))`），脚本驱动播放头、期望侧 swf 结构静态提取推不出——非移植跑偏的诚实红（#56 全清单首跑发现，[timeline-gate.md](timeline-gate.md)「全清单现状」节） | 偏差候选待人裁（deviations 候选）；#94 接线（2026-11-26）按裁决流登记豁免，CI 照打红行带理由 |
+| `source/core/module/mc/main/farmui2_v_44.swf` | T3 | SpecialFeedEnd/SpecialFeedCanEnd 两剪辑末帧帧脚本是 `stop()+gotoAndStop(1)+parent.removeChild(this)`（scriptFrames=[1,33,60]/[1,31,45]，swf 字节实证），脚本驱动播放头+脚本卸载自身、期望侧静态提取推不出——与 farmui1 同型的诚实红（#89 入库首次进清单即暴露，2026-11-28 同片登记） | 偏差候选待人裁（deviations 候选）；按裁决流登记豁免，CI 照打红行带理由 |
 
 ### 人管线（.github/、.orchestrator/，agent 不改）
 

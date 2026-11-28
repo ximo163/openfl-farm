@@ -118,8 +118,10 @@ NumbericStepper/JerryTabNavigation/LipiTile2/RadioButton/RadioGroup）
 ## 叫声素材链（本片入库、播放不在本片）
 
 - ShopSeedWindow.onSoundClick/2 按 cId 拼
-  `main/sound/animal/<1|2>/s<cId>.swf` 经 Loader 网络加载，COMPLETE 后
-  `MaterialLib.push(applicationDomain)` 并取 `Sound_1_<cId>`/
+  `main/sound/animal/<1|2>/s<cId>.swf` 经 shim.LocalSwfLoader 加载
+  （PORT-NOTE(load-swf)：`new Loader()` → LocalSwfLoader，CLAUDE.md
+  加载链映射；attempt 1 直译裸 Loader 走 404 网络路径，attempt 2 修），
+  COMPLETE 后 `MaterialLib.push(applicationDomain)` 并取 `Sound_1_<cId>`/
   `Sound_2_<cId>` 符号 `as Sound` 播放（playSound/playSound2 照译，
   含 push/play 通道；独立播放实现归 #86 R12 结论，本片不新增）。
 - 配置 mc_data.php `sound="1"` 共 34 动物；部署包实有 59 件（缺
@@ -127,9 +129,21 @@ NumbericStepper/JerryTabNavigation/LipiTile2/RadioButton/RadioGroup）
   deviations 候选）。单文件是 IDE stub 级 ABC（192B 零交互关键词）
   + DefineSound 纯音效资产，swf-audit 非 LEAK。
 - **跨声道文件名撞名**（1/s1001.swf 与 2/s1001.swf 同名）：libraries.xml
-  库 id 按文件名原形登记、先到先得——html5 运行期拉 2/ 声道会命中 1/
-  声道库。播放链接入时需在 LocalSwfLoader 加声道前缀消歧（diy/board
-  先例），偏差已记 libraries.xml 注释。
+  按 `snd1_`/`snd2_` 声道前缀消歧登记（diy/board 的 `board_` 先例），
+  LocalSwfLoader.libraryIdForUrl 按 URL 的 `sound/animal/<1|2>/` 段
+  同款映射——loader 规则与 libraries.xml id 必须同 commit 一起改，
+  render-gate 反查 libraries.xml 行缺一条都是「错误」级（attempt 1 把
+  2/ 声道 29 件整列漏登 + 库 id 撞名后声明覆盖先声明，CI web-build
+  红在这；attempt 2 立前缀规则修复）。
+- **渲染/时间轴基线**（render-gate.md「清单加了资产要记得跑基线子集
+  重建」）：入库新资产后跑
+  `node tools/RenderGate.mjs --update-baseline --only <子串>`——本片
+  跑了 sound/animal（288 拍点）+ farmui2_v_44（1675）+ commonui_v_12
+  （371）三段子集重建，增量纯加、旧键不动。不跑的后果：CI 双闸红在
+  「缺基线/没有 library 行」上（attempt 1 的教训）。
+- farmui2_v_44 的 SpecialFeedEnd/SpecialFeedCanEnd 两剪辑末帧帧脚本
+  stop+gotoAndStop(1)+removeChild——脚本驱动播放头的诚实红（farmui1
+  同型），已按裁决流登记 tools/tools/GateExemptions.hx（T3 豁免）。
 
 ## 素材宿主
 

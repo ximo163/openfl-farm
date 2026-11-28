@@ -235,47 +235,75 @@
     <library path="assets/legacy/source/core/module/mc/main/farmui2_v_44.swf" id="farmui2_v_44" />
     <library path="assets/legacy/source/core/module/mc/main/commonui_v_12.swf" id="commonui_v_12" />
     <!-- 幼仔叫声库（issue #89）：ShopSeedWindow.onSoundClick/2 按 cId 拼
-         main/sound/animal/<1|2>/s<cId>.swf 网络加载；本地化后 LocalSwfLoader
-         按文件名映射库名 s<cId>——两声道目录（1=成年/2=幼仔叫声，GetCropID
-         .idToSound==1 门控图标显隐）文件名相同（s1001 等），与 diy/board
-         同款撞名——库 id 加声道前缀 snd1_/snd2_ 消歧的规则**未立**：播放
-         链（R12）归 #86 结论、本片不入独立播放实现，loader 命中库与否
-         不影响测试与构建；库 id 暂按文件名原形登记（同声道文件唯一，
-         跨声道撞名时后声明覆盖先声明——html5 运行期拉 2/ 声道会命中 1/
-         声道库，偏差 deviations 候选，待播放链接入时随 LocalSwfLoader
-         消歧规则一并裁决）。配置 sound="1" 34 动物、部署包实有 59 件
-         （缺 1+2/s1010、2/s1027、1+2/s1497-1499 十件，原版同样 404 缺口）。
-         单文件 IDE stub 级 ABC + DefineSound 纯音效资产。不 preload：
-         原版为运行期网络加载。与 assets/legacy-assets.txt 同 commit 增删 -->
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1001.swf" id="s1001" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1003.swf" id="s1003" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1004.swf" id="s1004" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1005.swf" id="s1005" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1006.swf" id="s1006" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1008.swf" id="s1008" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1009.swf" id="s1009" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1011.swf" id="s1011" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1012.swf" id="s1012" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1013.swf" id="s1013" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1014.swf" id="s1014" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1019.swf" id="s1019" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1027.swf" id="s1027" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1501.swf" id="s1501" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1502.swf" id="s1502" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1504.swf" id="s1504" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1505.swf" id="s1505" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1507.swf" id="s1507" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1508.swf" id="s1508" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1509.swf" id="s1509" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1511.swf" id="s1511" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1513.swf" id="s1513" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1514.swf" id="s1514" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1515.swf" id="s1515" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1516.swf" id="s1516" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1517.swf" id="s1517" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1520.swf" id="s1520" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1521.swf" id="s1521" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1523.swf" id="s1523" />
-    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1525.swf" id="s1525" />
+         main/sound/animal/<1|2>/s<cId>.swf 加载（1=成年/2=幼仔叫声，GetCropID
+         .idToSound==1 门控图标显隐）。两声道文件名相同（1/s1001.swf 与
+         2/s1001.swf），与 diy/board 同款撞名——库 id 加声道前缀
+         snd1_/snd2_ 消歧，LocalSwfLoader.libraryIdForUrl 按 URL 的
+         sound/animal/<1|2>/ 段同款映射（attempt 1 曾按文件名原形登记、
+         跨声道后声明覆盖先声明，且 2/ 声道整列缺 <library> 行，CI
+         render-gate 红在 30 件未注册资产）。配置 sound="1" 34 动物、
+         部署包实有 59 件（缺 1+2/s1010、2/s1027、1+2/s1497-1499 十件，
+         原版同样 404 缺口）。单文件 IDE stub 级 ABC + DefineSound 纯音效
+         资产。不 preload：原版为运行期网络加载。与
+         assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1001.swf" id="snd1_s1001" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1001.swf" id="snd2_s1001" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1003.swf" id="snd1_s1003" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1003.swf" id="snd2_s1003" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1004.swf" id="snd1_s1004" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1004.swf" id="snd2_s1004" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1005.swf" id="snd1_s1005" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1005.swf" id="snd2_s1005" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1006.swf" id="snd1_s1006" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1006.swf" id="snd2_s1006" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1008.swf" id="snd1_s1008" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1008.swf" id="snd2_s1008" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1009.swf" id="snd1_s1009" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1009.swf" id="snd2_s1009" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1011.swf" id="snd1_s1011" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1011.swf" id="snd2_s1011" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1012.swf" id="snd1_s1012" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1012.swf" id="snd2_s1012" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1013.swf" id="snd1_s1013" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1013.swf" id="snd2_s1013" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1014.swf" id="snd1_s1014" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1014.swf" id="snd2_s1014" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1019.swf" id="snd1_s1019" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1019.swf" id="snd2_s1019" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1027.swf" id="snd1_s1027" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1501.swf" id="snd1_s1501" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1501.swf" id="snd2_s1501" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1502.swf" id="snd1_s1502" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1502.swf" id="snd2_s1502" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1504.swf" id="snd1_s1504" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1504.swf" id="snd2_s1504" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1505.swf" id="snd1_s1505" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1505.swf" id="snd2_s1505" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1507.swf" id="snd1_s1507" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1507.swf" id="snd2_s1507" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1508.swf" id="snd1_s1508" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1508.swf" id="snd2_s1508" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1509.swf" id="snd1_s1509" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1509.swf" id="snd2_s1509" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1511.swf" id="snd1_s1511" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1511.swf" id="snd2_s1511" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1513.swf" id="snd1_s1513" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1513.swf" id="snd2_s1513" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1514.swf" id="snd1_s1514" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1514.swf" id="snd2_s1514" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1515.swf" id="snd1_s1515" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1515.swf" id="snd2_s1515" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1516.swf" id="snd1_s1516" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1516.swf" id="snd2_s1516" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1517.swf" id="snd1_s1517" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1517.swf" id="snd2_s1517" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1520.swf" id="snd1_s1520" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1520.swf" id="snd2_s1520" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1521.swf" id="snd1_s1521" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1521.swf" id="snd2_s1521" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1523.swf" id="snd1_s1523" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1523.swf" id="snd2_s1523" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1525.swf" id="snd1_s1525" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1525.swf" id="snd2_s1525" />
 
 </project>

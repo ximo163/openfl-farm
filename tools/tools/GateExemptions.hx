@@ -38,5 +38,14 @@ class GateExemptions {
 				+ "期望侧 swf 结构静态提取推不出——非移植跑偏的诚实红，已裁决为偏差候选待人裁"
 				+ "（deviations 候选；#56 全清单首跑发现、#94 接线登记，真回归不适用本条）",
 		},
+		{
+			gate: Timeline,
+			asset: "source/core/module/mc/main/farmui2_v_44.swf", // assets/legacy-assets.txt:190
+			reason: "farmui2_v_44 的 SpecialFeedEnd/SpecialFeedCanEnd 两剪辑末帧帧脚本是"
+				+ " stop()+gotoAndStop(1)+parent.removeChild(this)（scriptFrames=[1,33,60]/[1,31,45]，"
+				+ "swf 字节实证）——脚本驱动播放头+脚本卸载自身，期望侧 swf 结构静态提取推不出，"
+				+ "与 farmui1 三剪辑同型的诚实红，非移植跑偏，已裁决为偏差候选待人裁"
+				+ "（deviations 候选；#89 入库首次进清单即暴露、同片登记，真回归不适用本条）",
+		},
 	];
 }

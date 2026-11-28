@@ -493,13 +493,15 @@ class ShopSeedWindow extends BaseWindow {
 		TipControl.hide();
 	}
 
-	// ShopSeedWindow.as:516-529
+	// ShopSeedWindow.as:516-529。PORT-NOTE(load-swf)：`new Loader()` →
+	// shim.LocalSwfLoader（CLAUDE.md 加载链映射：sound/animal/2/ 声道经
+	// loader 的 snd2_ 前缀消歧命中本入库资产库，不走 404 网络路径）
 	private function onSoundClick2(param1:MouseEvent):Void {
 		var _loc2_:String = null;
 		var _loc3_:Loader = null;
 		if (MaterialLib.getInstance().getClass("Sound_2_" + Reflect.field(this.data, "cId")) == null) {
 			_loc2_ = GetCropID.getSwfUrl() + "main/sound/animal/2/s" + Reflect.field(this.data, "cId") + ".swf";
-			_loc3_ = new Loader();
+			_loc3_ = new shim.LocalSwfLoader();
 			_loc3_.contentLoaderInfo.addEventListener(Event.COMPLETE, this.playSound2);
 			_loc3_.load(new URLRequest(_loc2_));
 			return;
@@ -742,13 +744,15 @@ class ShopSeedWindow extends BaseWindow {
 		TipControl.show("MouseTip", "播放动物声音");
 	}
 
-	// ShopSeedWindow.as:804-817
+	// ShopSeedWindow.as:804-817。PORT-NOTE(load-swf)：`new Loader()` →
+	// shim.LocalSwfLoader（同 onSoundClick2；sound/animal/1/ 声道经 snd1_
+	// 前缀消歧）
 	private function onSoundClick(param1:MouseEvent):Void {
 		var _loc2_:String = null;
 		var _loc3_:Loader = null;
 		if (MaterialLib.getInstance().getClass("Sound_1_" + Reflect.field(this.data, "cId")) == null) {
 			_loc2_ = GetCropID.getSwfUrl() + "main/sound/animal/1/s" + Reflect.field(this.data, "cId") + ".swf";
-			_loc3_ = new Loader();
+			_loc3_ = new shim.LocalSwfLoader();
 			_loc3_.contentLoaderInfo.addEventListener(Event.COMPLETE, this.playSound);
 			_loc3_.load(new URLRequest(_loc2_));
 			return;

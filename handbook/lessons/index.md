@@ -1919,3 +1919,28 @@
 - **`As3.parseFloat` 不存在**——解析前缀数值用 `As3.floatOf`（parse-
   prefix-numeric 语义内建）、前缀整数用 `As3.parseInt`；写翻译时别按
   AS3 肌记忆造 API 名，先翻 shim/As3.hx 真面。
+- **新资产入库后必须当轮跑 render-gate 基线子集重建，漏跑=CI web-build 红**
+  ——#89 attempt 1 入了 61 件新资产（59 叫声 + farmui2/commonui 两宿主库）
+  一件基线都没采，CI 红在「缺基线」几百笔 + 「libraries.xml 没有行」30 笔。
+  render-gate.md「全清单现状」节早写着这句（#58 RedUp 先例），attempt 1
+  没读。防：凡动了 assets/legacy-assets.txt 的片，收工前本地
+  `node tools/RenderGate.mjs --update-baseline --only <新资产子串>`（可
+  多次分段）+ `bash tools/ci-gates.sh` 全量过一遍——后者两分钟，直接
+  告诉你 CI 会不会红，比等 CI 往返快一个量级。
+- **库 id 撞名不是「偏差候选」是当场要修的登记错误**：#89 attempt 1 把
+  跨声道撞名（sound/animal/1/s1001 与 2/s1001）按文件名原形登记、注释
+  里写「后声明覆盖先声明，deviations 候选」——这不是可容忍偏差，是
+  loader 必命中错误库的确定性 bug（且 2/ 声道整列 29 件漏登 libraries.xml，
+  render-gate 反查一条条报「错误」）。diy/board 的 board_ 前缀消歧先例
+  就在同一个文件里，照先例立 snd1_/snd2_ 前缀（libraries.xml 与
+  LocalSwfLoader.libraryIdForUrl 同 commit 两侧一起改）才是正解。防：
+  入库前先看同清单里有没有同文件名资产；有撞名当场立前缀规则，不挂
+  「待裁决」——裁决流只管行为偏差，不管登记层面的确定性错误。
+- **`new Loader()` 直译远程 swf 加载 = 运行期 404**：CLAUDE.md 写明
+  「Loader.load() 远程 swf 统一走 Assets.getLibrary()，映射只写在
+  mcloader 对应的加载器类里」——#89 的 ShopSeedWindow 叫声加载直译
+  裸 Loader，html5 上必走网络 404（CI 冒烟测不到这条交互路径，本地
+  编译也不报错，纯靠审查/门禁才发现）。防：翻译遇 `new Loader()` +
+  `load(new URLRequest(…swf))` 先查 shim.LocalSwfLoader 的映射是否覆盖
+  该 URL 族；覆盖不到的按 PORT-NOTE(load-swf) 换 LocalSwfLoader 并在
+  libraries.xml 把对应资产入库。

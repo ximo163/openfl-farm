@@ -42,4 +42,82 @@ class JSProxy {
 			shim.QQOutlets.call("window.open", param1);
 		}
 	}
+
+	// JSProxy.as:127-136 + :42（getUpUrl：available 时 addCallBack(
+	// "setUploadUrl",param1) 注册回传、再 ExternalInterface.call(
+	// "SwfAppLib.method.getUploadUrl") 取相册上传地址；不可用回 undefined）。
+	// issue #88 为 mc.control.ToolCommand._getUploadUrlFromJS 编译链补签名。
+	// PORT-NOTE(qq-outlet)：同族——available 恒 false，回 null（= undefined），
+	// 调用方 `!== 0` 判真走快速拍照的取址失败路径，与原版在非 QZone 页面
+	// 的兜底一致（拍照上传本就依赖宿主页）。
+	public static function getUpUrl(param1:Dynamic):Dynamic {
+		var _loc2_:Dynamic = null;
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.addCallback("setUploadUrl", param1);
+			_loc2_ = shim.QQOutlets.call("SwfAppLib.method.getUploadUrl");
+		}
+		return _loc2_;
+	}
+
+	// JSProxy.as:326-333 + :40（showDNA：available 时先 addCallBack(
+	// "forDNA",param2) 注册 DNA 浮层的 JS 回调，再 ExternalInterface.call(
+	// "SwfAppLib.pay.showDna",url) 拉起 Q 币/Q 点支付二次确认浮层）。issue
+	// #88 为 mc.control.DiyItemCommand.buyDiyFn code==100 分支编译链补签名。
+	// PORT-NOTE(qq-outlet)：同 openWindow 决策族——QQOutlets.available
+	// 恒 false（独立部署无宿主），注册与拉起均原样落空，code==100 早返、
+	// forDNA 无回环（与原版在非 QZone 页面的兜底一致）。
+	public static function showDNA(param1:String, param2:Dynamic):Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.addCallback("forDNA", param2);
+			shim.QQOutlets.call("SwfAppLib.pay.showDna", param1);
+		}
+	}
+
+	// JSProxy.as:195-201（toApp：available 时 ExternalInterface.call(
+	// TO_APP="SwfAppLib.method.toApp",appid,param)——宿主内应用跳转）。issue
+	// #88 为 mc.control.MainCommand.enterMill/openVipToMcFn/setExpressUser
+	// 编译链补签名。PORT-NOTE(qq-outlet)：同 openWindow 决策族——
+	// QQOutlets.available 恒 false（独立部署无宿主），调用原样落空，与
+	// 原版在非 QZone 页面的兜底一致。
+	public static function toApp(param1:Int, param2:String = ""):Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.call("SwfAppLib.method.toApp", param1, param2);
+		}
+	}
+
+	// JSProxy.as:335-342（getNickname：available 时 ExternalInterface.call(
+	// GET_NICKNAME) 回宿主昵称，不可用回 ""）。issue #88 为 mc.control.
+	// MainCommand.setHostUser 的 qzone 昵称回退支编译链补签名。
+	// PORT-NOTE(qq-outlet)：同族——available 恒 false 回 ""，宿主昵称为空，
+	// 与原版在非 QZone 页面的兜底一致。
+	public static function getNickname():String {
+		if (shim.QQOutlets.available) {
+			var _loc1_:Dynamic = shim.QQOutlets.call("fusion2.util.getNickname");
+			return Std.isOfType(_loc1_, String) ? cast(_loc1_, String) : null;
+		}
+		return "";
+	}
+
+	// JSProxy.as:8-9/:139-146（addCallBackProxy 是宿主注入的**绑定通道字段**
+	// （原版声明 static var Function，宿主在 loaderInfo 阶段注入），
+	// addCallBack(param1,param2) 内判 `addCallBackProxy is Function` 转发之；
+	// 未注入时 addCallBack 抛 "请先绑定addCallBackProxy方法。"。issue #88 为
+	// mc.control.MainCommand 的 JSProxy.addCallBackProxy("onSuccess",…) 系
+	// 调用点编译链补字段。PORT-NOTE(qq-outlet)：独立部署无宿主注入，字段恒
+	// null——MainCommand 侧判空跳过注册（宿主回调通道本就不存在），调用点
+	// 行为与原版未注入时一致（原版未注入照走赋值但宿主侧空转））
+	public static var addCallBackProxy:Dynamic;
+
+	// JSProxy.as:110-117（getHeadList：available 时 addCallBack(
+	// "setHeadList",param3) 注册、ExternalInterface.call(GET_HEADLIST,
+	// param1,param2) 批量取头像）。issue #88 为 mc.control.MainCommand.
+	// updateHeadList/pageHandler 编译链补签名。PORT-NOTE(qq-outlet)：同
+	// toApp 决策族——available 恒 false，注册与调用原样落空，好友头像
+	// 列表为空回退（与原版在非 QZone 页面的兜底一致）。
+	public static function getHeadList(param1:Array<Dynamic>, param2:Int, param3:Dynamic):Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.addCallback("setHeadList", param3);
+			shim.QQOutlets.call("fusion2.util.getHeadList", param1, param2);
+		}
+	}
 }

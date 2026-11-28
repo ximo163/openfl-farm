@@ -17,6 +17,16 @@ class Animal extends Sprite {
 		super();
 	}
 
+	// Animal.as:27（waitingShengChan:Boolean = false——公共普通字段，
+	// FarmCommand.shengchanFn 读（:1123），场景片自写）
+	public var waitingShengChan:Bool = false;
+
+	// Animal.as:149（mov(param1:int = -1)——FarmCommand.shengchanFn 的
+	// 零参调用口（:1125）——场景状态机推进，体随动物场景片充真身）
+	public function mov(param1:Int = -1):Void {
+		throw new Error("not implemented");
+	}
+
 	// Animal.as:199/:368（data 存取——getter/setter 成对）
 	public var data(get, set):Dynamic;
 

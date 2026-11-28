@@ -24,6 +24,36 @@ class EventRecorder {
 	public static final FAULT_SNOW_ENTER:Int = 17;
 	public static final FAULT_SNOW_STEAL:Int = 18;
 
+	// EventRecorder.as:30/34/36/38/40/42/86/140（issue #88 命令层
+	// FarmCommand 应答上报点需要常量签名；均为 static var / const 原样，
+	// FAULT_ERROR 是 const——原文如此）
+	public static var MC_REPERTORY_PCAKAGE:String = "19116";
+	public static var MC_STEAL_PRODUCT:String = "19117";
+	public static var MC_POST_PRODUCT:String = "19118";
+	public static var MC_HARVEST_PRODUCT:String = "19119";
+	public static var MC_CLEAR_FLY:String = "19120";
+	public static var MC_CLEAR_BB:String = "19121";
+	public static var DENSHED_SUCCESS_BUYBYGOLD:String = "160527";
+	public static final FAULT_ERROR:Int = 14;
+
+	// EventRecorder.as:24/26/28/32/46/74/76/88/108/110/112/114/142/150
+	// （issue #88 命令层 MainCommand 应答上报点需要常量签名；static var /
+	// const 原样——原文如此）
+	public static var MC_ENTER:String = "19112";
+	public static var MC_GET_EXP:String = "19113";
+	public static var MC_REPERTORY_ANIMAl:String = "19114";
+	public static var MC_ANIMAL:String = "19115";
+	public static var MC_STEALFLAG:String = "160058";
+	public static var SUCCESS_BUYZS:String = "160468";
+	public static var SUCCESS_BUYDJ:String = "160469";
+	public static var DENSHED_SUCCESS_BUYBYQD:String = "160528";
+	public static var FEBRUARY_GIFT1_BUY:String = "160580";
+	public static var FEBRUARY_GIFT2_BUY:String = "160581";
+	public static var DENSHED_SUCCESS_HIREDEN:String = "160582";
+	public static var DENSHED_SUCCESS_HIRESHED:String = "160583";
+	public static final FAULT_SESSION:Int = 15;
+	public static final FAULT_FLAG_STEAL:Int = 19;
+
 	public function new() {}
 
 	// EventRecorder.as:276-294（签名逐字；体空见类头注——param4 原文
@@ -36,4 +66,11 @@ class EventRecorder {
 	// 本就不发送，空体即终态行为，mcloader 片充真身时按原文恢复概率
 	// 采样与 record 通道）
 	public static function recordMultiValueInCode(param1:String, param2:String):Void {}
+
+	// EventRecorder.as:333（recordSueecssEvent(param1:String, param2:Number,
+	// param3:String = null, param4:int = 0)——issue #88 命令层
+	// TaskCommand/ToolCommand/DonateAnimalCommand 等成功上报点需要签名；
+	// 体空同 recordErrorEvent 条：no-qq-telemetry 偏差下上报出口本就不
+	// 发送，空体即终态行为，mcloader 片充真身时按原文恢复 record 通道）
+	public static function recordSueecssEvent(param1:String, param2:Float, param3:String = null, param4:Int = 0):Void {}
 }

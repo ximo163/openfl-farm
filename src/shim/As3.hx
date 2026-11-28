@@ -453,10 +453,14 @@ class As3 {
 	 * AS3 `new Date(字符串)` 的日期串解析。Haxe Date.fromString 只认 ISO
 	 * "Y-M-D H:M:S"，而原版配置里走这一支的是美式串（xml/mod/nc_addon.php:113
 	 * `<jinPaiLand>7/10/2012-11/12/2012 23:59:59</jinPaiLand>`，FarmLand.as:233
-	 * `new Date(_loc3_[0])`），只复刻配置用到的 m/d/Y[ H:M[:S]] 形态。解析失败
-	 * 返回 null：原版是 time=NaN 的 Invalid Date，getTime 比较恒 false，等价于
-	 * 跳过窗口判断——但调用点必须先判 null 再比较（FarmLand.get__goldLand、
-	 * NPCView 构造器两处都是如此），裸读 null.getTime() 会抛。
+	 * `new Date(_loc3_[0])`），先复刻配置用到的 m/d/Y[ H:M[:S]] 形态；AS3 的
+	 * Date(字符串) 同时吃 ISO 连字串 Y-M-D（ModuleManager.checkSubModule 的
+	 * submodule @start/@end 走这支，mc_main.php:114 同族 magicalBaby
+	 * "7/2/2012 00:00:00" 证实两种形态都在配置面里——斜杠失败再试连字），
+	 * 解析失败返回 null：原版是 time=NaN 的 Invalid Date，getTime 比较恒 false，
+	 * 等价于跳过窗口判断——但调用点必须先判 null 再比较
+	 * （FarmLand.get__goldLand、NPCView 构造器两处都是如此），裸读
+	 * null.getTime() 会抛。
 	 */
 	public static function dateOf(s:String):Date {
 		if (s == null) {
@@ -464,12 +468,23 @@ class As3 {
 		}
 		var dateParts:Array<String> = s.split(" ");
 		var d:Array<String> = dateParts[0].split("/");
-		if (d.length < 3) {
-			return null;
+		var year:Int = 0;
+		var month:Int = 0;
+		var day:Int = 0;
+		if (d.length >= 3) {
+			month = As3.intOf(d[0]);
+			day = As3.intOf(d[1]);
+			year = As3.intOf(d[2]);
+		} else {
+			d = dateParts[0].split("-");
+			if (d.length < 3) {
+				return null;
+			}
+			// ISO Y-M-D（m/d/Y 反序——两侧分隔符即形态判据）
+			year = As3.intOf(d[0]);
+			month = As3.intOf(d[1]);
+			day = As3.intOf(d[2]);
 		}
-		var year:Int = As3.intOf(d[2]);
-		var month:Int = As3.intOf(d[0]);
-		var day:Int = As3.intOf(d[1]);
 		var h:Int = 0;
 		var m:Int = 0;
 		var sec:Int = 0;

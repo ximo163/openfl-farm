@@ -45,9 +45,46 @@ class INI {
 		return param1;
 	}
 
-	// INI.as:30-47（签名面 stub：mode=="qzone" 或 xymode=="" → postUrl.@url
-	// 否则 .@url_pengyou——真身随 mcloader 片，issue #88 命令层测试需要签名）
+	// INI.as:30-47（getPostUrl——issue #88 命令层（MainCommand.sendChat/
+	// TinItemCommand.buyTool 武器通道）与测试驱动需要真行为，按 mcloader
+	// 原文充身：mode=="qzone" 或 xymode=="" → postUrl.@url 否则 @url_pengyou。
+	// E4X 手译：XML 上 postUrl.@url 直取（Document 穿透 → xmlNormalize；
+	// 属性缺失 → 空串——E4X 空 XMLList 的 String 化）。`if(_loc1_ == ""){}`
+	// 原文空分支照抄）
 	public function getPostUrl():String {
-		throw new Error("not implemented");
+		var _loc1_:String = "";
+		if (this.data != null) {
+			var root:Xml = iniNormalize(this.data);
+			var postUrl:Xml = iniChildNamed(root, "postUrl");
+			if (LocalData.mode == "qzone" || LocalData.xymode == "") {
+				_loc1_ = postUrl == null || postUrl.get("url") == null ? "" : postUrl.get("url");
+			} else {
+				_loc1_ = postUrl == null || postUrl.get("url_pengyou") == null ? "" : postUrl.get("url_pengyou");
+			}
+		}
+		if (_loc1_ == "") {}
+		return _loc1_;
+	}
+
+	// E4X 手译助手（GetCropID 同款模式）：Document → firstElement 穿透
+	private function iniNormalize(x:Dynamic):Xml {
+		if (x == null) {
+			return null;
+		}
+		var xml:Xml = cast x;
+		if (xml.nodeType == Xml.Document) {
+			return xml.firstElement();
+		}
+		return xml;
+	}
+
+	private function iniChildNamed(parent:Xml, name:String):Xml {
+		if (parent == null) {
+			return null;
+		}
+		for (e in parent.elementsNamed(name)) {
+			return e;
+		}
+		return null;
 	}
 }

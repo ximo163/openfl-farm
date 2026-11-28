@@ -39,4 +39,39 @@ class BeastAPI extends EventDispatcher {
 	public function showWildStage():Void {
 		throw new Error("not implemented");
 	}
+
+	// BeastAPI.as:19/21（issue #88 MainCommand.setUserFarm 消费的两件——
+	// _configUrl 是野兽配置 XML 地址、_beastBaseData 是进棚应答的 beast
+	// 块；setter 语义按原文充真身）
+	private var _configUrl:String;
+	private var _beastBaseData:Dynamic;
+
+	// BeastAPI.as:111-114
+	public var beastConfigUrl(get, set):String;
+
+	private function get_beastConfigUrl():String {
+		return this._configUrl;
+	}
+
+	// BeastAPI.as:196-199
+	private function set_beastConfigUrl(param1:String):String {
+		this._configUrl = param1;
+		return param1;
+	}
+
+	// BeastAPI.as:126-131（setter 派 BEAST_DATA_CHANGE 事件——EvtAPI 属
+	// activities 模块未译，事件类型字符串逐字取自
+	// legacy/decompiled/Master2_v_142/scripts/EvtAPI.as:12）
+	public var beastBase(get, set):Dynamic;
+
+	private function set_beastBase(param1:Dynamic):Dynamic {
+		this._beastBaseData = param1;
+		dispatchEvent(new openfl.events.Event("animals_Change"));
+		return param1;
+	}
+
+	// BeastAPI.as:191-194
+	private function get_beastBase():Dynamic {
+		return this._beastBaseData;
+	}
 }

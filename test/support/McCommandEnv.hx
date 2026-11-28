@@ -107,9 +107,19 @@ class McCommandEnv {
 
 	// 静态位复位：serverTime 重锚 1700000000（FRequestTest 同锚——
 	// farmTime=String(int(serverTime)) 断言 "1700000000" 的定点基线，
-	// 见 FRequestTest 类头 serverTime 锚点漂移节）；lastRequest 四件清
+	// 见 FRequestTest 类头 serverTime 锚点漂移节）；lastRequest 四件清；
+	// CommonData.getKey 装入签名面闭包——生产上该函数位由外层启动链
+	// 注入（main3 module/Main.as:203-210，MD5(serverTime+密钥尾切片)），
+	// 无头 eval 不走启动链恒 null，而 FRequest.request 装饰段
+	// `farmKey = CommonData.getKey()`（FRequest.as:143）**无条件调用**——
+	// 缺位时 eval 抛 "Cannot call null"，命令层任何 postRequest 都在
+	// 装饰段夭折（请求根本没记进 rec）。闭包返回串的取值不进任何断言
+	// （farmKey 是装饰三键之一、非命令层拼装行为面），固定串即可；
+	// 真签名算法若有测试要钉，归 FRequest/启动链片的测试（#87 已覆盖
+	// 装饰键存在性，见其 farmKey 断言）
 	public function resetStatics():Void {
 		CommonData.serverTime = 1700000000;
+		CommonData.getKey = function():String return "testFarmKey";
 		LocalData.lastRequestValue = null;
 		LocalData.lastRequestUrl = null;
 		LocalData.lastRequestHandle = null;

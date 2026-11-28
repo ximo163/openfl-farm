@@ -193,13 +193,18 @@ class FarmCommandTest {
 	}
 
 	// ShengChan 放行（:681-700）：DAICHAN → cgi_post_product，me 单键
-	// serial、非 me 补 uId/nick
+	// serial、非 me 补 uId/nick。fixture 槽位-序号一致：animalData
+	// setter 按条目 serial 重排下标（MainData.as:1102
+	// `_loc2_[param1[i]["serial"]] = param1[i]`——服务端 serial 恒
+	// key+1 与槽位同源，cgi_feed_food.php:276 `($key+1)`），稀疏写法
+	// [null,{serial:11,…}] 实际落槽 11、槽 1 是洞；ShengChan(1) 读
+	// 槽 1 必须命中，serial 取 1（生产上槽位 1 动物的 serial 就是 1）
 	public function test_shengchan_posts_me_single_key() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 11, status: FarmData.ANIMAL_DAICHAN, cId: 1001}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_DAICHAN, cId: 1001}];
 		Command.getInstance().farmCommand.ShengChan(1);
 		Assert.equals("cgi_post_product", env.rec.postedUrl);
-		Assert.equals(11, Reflect.field(env.rec.postedValue, "serial"));
+		Assert.equals(1, Reflect.field(env.rec.postedValue, "serial"));
 		Assert.isFalse(Reflect.hasField(env.rec.postedValue, "uId"));
 	}
 
@@ -212,10 +217,12 @@ class FarmCommandTest {
 	// 对照面：场上改放兔子（cId 1002 匹配）则越过本分支进 SHENGZHANG
 	// 放行——cgi_feed_special 出网（spec/protocol.json entries.mc.mods
 	// .cgi_feed_special，三键 :234-237 serial/uId/tid）——同 tid 两态
-	// 对拍，解析通路错（查不到兔子/查错动物）时两态必有一反
+	// 对拍，解析通路错（查不到兔子/查错动物）时两态必有一反。
+	// fixture 槽位-序号一致（依据见 test_shengchan_posts_me_single_key
+	// 注释——serial 1 落槽 1，useTools(1) 读槽 1 命中）
 	public function test_useTools_type4_cid_mismatch() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 11, status: FarmData.ANIMAL_SHENGZHANG, cId: 1502}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_SHENGZHANG, cId: 1502}];
 		Command.getInstance().farmCommand.useTools(1, {tId: "3", type: 4});
 		var op = MData.getInstance().farmData.farmOperate;
 		Assert.notNull(op);
@@ -226,20 +233,21 @@ class FarmCommandTest {
 
 		// 对照态：兔子在场上（cId 1002 == toolToAnimal("3").@id）→ 放行
 		MData.getInstance().farmData.farmOperate = null;
-		md.animalData = [null, {serial: 11, status: FarmData.ANIMAL_SHENGZHANG, cId: 1002}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_SHENGZHANG, cId: 1002}];
 		Command.getInstance().farmCommand.useTools(1, {tId: "3", type: 4});
 		Assert.isNull(MData.getInstance().farmData.farmOperate);
 		Assert.equals("cgi_feed_special", env.rec.postedUrl);
 		var v = env.rec.postedValue;
-		Assert.equals(11, Reflect.field(v, "serial"));
+		Assert.equals(1, Reflect.field(v, "serial"));
 		Assert.equals("100", Reflect.field(v, "uId"));
 		Assert.equals(3, Reflect.field(v, "tid"));
 	}
 
-	// useTools type 7 DAICHAN 拦截（:240-245）
+	// useTools type 7 DAICHAN 拦截（:240-245）——fixture 槽位-序号一致
+	// 依据同 test_shengchan_posts_me_single_key 注释
 	public function test_useTools_type7_daichan_blocked() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 11, status: FarmData.ANIMAL_DAICHAN, cId: 1001}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_DAICHAN, cId: 1001}];
 		Command.getInstance().farmCommand.useTools(1, {tId: "4001", type: 7});
 		Assert.equals("当前状态不能使用罐头", Reflect.field(MData.getInstance().farmData.farmOperate, "text"));
 		Assert.equals(0, env.rec.postCount);
@@ -248,11 +256,11 @@ class FarmCommandTest {
 	// useTools type 7 放行（:256-262）→ cgi_feedcan {serial,uId,tid}
 	public function test_useTools_type7_posts_feedcan() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 11, status: FarmData.ANIMAL_SHENGZHANG, cId: 1001}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_SHENGZHANG, cId: 1001}];
 		Command.getInstance().farmCommand.useTools(1, {tId: "4001", type: 7});
 		Assert.equals("cgi_feedcan", env.rec.postedUrl);
 		var v = env.rec.postedValue;
-		Assert.equals(11, Reflect.field(v, "serial"));
+		Assert.equals(1, Reflect.field(v, "serial"));
 		Assert.equals("100", Reflect.field(v, "uId"));
 		Assert.equals(4001, Reflect.field(v, "tid"));
 	}
@@ -333,34 +341,37 @@ class FarmCommandTest {
 	}
 
 	// ShouHuo harvesttype 2 请求（:1122-1184）：serial 取动物、serialIndex
-	// 原位、all 且无可收获动物拦截
+	// 原位、all 且无可收获动物拦截。fixture 槽位-序号一致（依据见
+	// test_shengchan_posts_me_single_key 注释）：ShouHuo(1,2) 读槽 1——
+	// 该动物的 serial 就是 1（生产 serial 与槽位同源），`serial` 与
+	// `serialIndex` 两键同取 `_loc7_=_loc8_=animalData[1].serial` 恒等
 	public function test_shouhuo_type2_posts_serial_pair() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 42, status: FarmData.ANIMAL_SHOUHUO, cId: 1001}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_SHOUHUO, cId: 1001}];
 		Command.getInstance().farmCommand.ShouHuo(1, 2);
 		var v = env.rec.postedValue;
-		Assert.equals(42, Reflect.field(v, "serial"));
-		Assert.equals(42, Reflect.field(v, "serialIndex"));
+		Assert.equals(1, Reflect.field(v, "serial"));
+		Assert.equals(1, Reflect.field(v, "serialIndex"));
 		Assert.equals(2, Reflect.field(v, "harvesttype"));
 	}
 
 	public function test_shouhuo_type2_all_none_blocked() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 42, status: FarmData.ANIMAL_SHENGZHANG, cId: 1001}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_SHENGZHANG, cId: 1001}];
 		Command.getInstance().farmCommand.ShouHuo(1, 2, true);
 		Assert.equals("当前没有可以收获的动物哦！", Reflect.field(MData.getInstance().farmData.farmOperate, "text"));
 		Assert.equals("animal", Reflect.field(MData.getInstance().farmData.farmOperate, "type"));
-		Assert.equals(42, Reflect.field(MData.getInstance().farmData.farmOperate, "serial"));
+		Assert.equals(1, Reflect.field(MData.getInstance().farmData.farmOperate, "serial"));
 		Assert.equals(0, env.rec.postCount);
 	}
 
 	// harvesttype 2 all 有可收获 → serial -1、serialIndex 原位（:1220-1227）
 	public function test_shouhuo_type2_all_serial_minus1() {
 		var md = MData.getInstance().mainData;
-		md.animalData = [null, {serial: 42, status: FarmData.ANIMAL_SHOUHUO, cId: 1001}];
+		md.animalData = [null, {serial: 1, status: FarmData.ANIMAL_SHOUHUO, cId: 1001}];
 		Command.getInstance().farmCommand.ShouHuo(1, 2, true);
 		Assert.equals(-1, Reflect.field(env.rec.postedValue, "serial"));
-		Assert.equals(42, Reflect.field(env.rec.postedValue, "serialIndex"));
+		Assert.equals(1, Reflect.field(env.rec.postedValue, "serialIndex"));
 	}
 
 	// —— getUserSeedFn 重映射组 ——
@@ -429,8 +440,16 @@ class FarmCommandTest {
 		// ($mc_price * $foodnum)——mc_price 30/60 按 vip（:16-19）、无负号；
 		// 客户端 :774 取负后 addMoney——生产方向余额扣减：
 		// 5000-300=4700（fixture 300 取自同量级整数）。喂负值会把 `=-x`
-		// 与 Math.abs 等错译洗成不可分辨（#88 review-tests round 4）
-		env.respond({type: 1, total: 1050, money: 300, animal: []});
+		// 与 Math.abs 等错译洗成不可分辨（#88 review-tests round 4）。
+		// alert 键**恒在**：cgi_feed_food.php:105 type-1 应答 echo 全文
+		// 固定带 `"alert":"成功购买…"`（type 2 的 :151 同）——客户端
+		// :766-768 `hasOwnProperty("alert") || type==1` 成立即
+		// `floatWindow(alert || direction)`，生产键面两键必居其一
+		// （type 0 恒带 direction :66）；fixture 缺 alert 时
+		// `or(alert,direction)` 落 null、`null.indexOf` 崩溃是忠于原版
+		// 的行为（AS3 undefined.indexOf 同抛），非实现 bug——fixture
+		// 必须按真实下发补齐（#88 implement round 1 驳回点）
+		env.respond({type: 1, total: 1050, money: 300, animal: [], alert: "成功购买50棵牧草，共花费金币300，已放入您的饲料机内。"});
 		Assert.equals(1050, Reflect.field(md.host, "animalFood"));
 		Assert.equals(4700, Reflect.field(md.host, "money"));
 	}
@@ -567,10 +586,17 @@ class FarmCommandTest {
 		Assert.equals("9002", Reflect.field(seed[2], "cId"));
 	}
 
-	// 双键命中时的覆盖方向钉（:395-397）：同 cId 重复条目的服务端数组
-	// + 同 cId/typeP 活动卡 → 命中条 amount 被活动值覆盖、第二条不命中
-	// 原样。断言命中位序[0] 与未中位序[1] 的 amount 分野——覆盖方向
-	// 写反时两位数值对调立即现形
+	// 双键命中时的覆盖方向钉（:395-397）：同 cId/typeP 双条目的服务端
+	// 数组 + 同键活动卡。appendActivityItems 的 param1 是**已按 sortIndex
+	// 降序排好的** _loc2_（getUserSeedFn :868 先 sortOn 后 :870 才进
+	// 合并——扫描序=排序后展示序，不是应答原序）：90002(sortIndex 大)
+	// 排前 → 先命中被盖 amount=3 后 break（:398），90001 扫不到原样 9。
+	// 两条同 cId/typeP 是源码逐字可达的病态形状（生产背包 id 空间互斥
+	// 无重复，见类头 concat 条注释），双条同键才能区分「命中后 break」
+	// 与「扫到底全盖」两译法——break 缺失时 90001 也被盖成 3 立即
+	// 现形；覆盖方向写反（背包值盖活动值）时 90002 成 9 也现形。断言
+	// 按 tId 键取值不按位序，与排序稳定性解耦。tId 取 5 位互异值：
+	// 重映射只动 4 位长 tId（:844 `length == 4` 分支），5 位免疫扰动
 	public function test_appendActivityItems_overwrite_direction() {
 		var fc = Command.getInstance().farmCommand;
 		var fd = MData.getInstance().farmData;
@@ -580,13 +606,17 @@ class FarmCommandTest {
 		fd.reloadActivityItems = false;
 		fc.getUserSeed();
 		env.respond([
-			{tId: "9001", cId: "9001", typeP: 1, type: "-1", amount: 9},
-			{tId: "9001", type: "-1", amount: 7} // 无 cId 键 → 不命中原样
+			{tId: "90001", cId: "9001", typeP: 1, type: "-1", amount: 9},
+			{tId: "90002", cId: "9001", typeP: 1, type: "-1", amount: 7} // 排序后居前——命中位
 		]);
 		var seed:Array<Dynamic> = cast fd.userSeed;
 		Assert.equals(2, seed.length); // 活动卡命中不再 concat（:403-411）
-		Assert.equals(3, Reflect.field(seed[0], "amount")); // 9 被覆盖成 3（:397）
-		Assert.equals(7, Reflect.field(seed[1], "amount"));
+		var byTid:Dynamic = {};
+		for (s in seed) {
+			Reflect.setField(byTid, Reflect.field(s, "tId"), Reflect.field(s, "amount"));
+		}
+		Assert.equals(3, Reflect.field(byTid, "90002")); // 排序后先命中 7 被覆盖成 3（:397）
+		Assert.equals(9, Reflect.field(byTid, "90001")); // 后排同键扫不到原样——break 钉
 	}
 
 	// requestNum（:1440-1462）：**原版 bug 照抄**——hasOwnProperty 检查

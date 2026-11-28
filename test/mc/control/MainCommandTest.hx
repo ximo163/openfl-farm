@@ -723,13 +723,17 @@ class MainCommandTest {
 	}
 
 	// buyDiyFn 成功（:1952-1978）：CommonEvent "buyDiySuccess" data 取
-	// post_data.itemId
+	// post_data.itemId。data 读法：cast 回 CommonEvent 走 getter——
+	// eval 的 Dynamic 反射只见物理字段，（get,set) 访问器属性的
+	// Reflect.field(e,"data") 恒 null（lessons #8「eval/js 的 Dynamic
+	// 反射」条，McCommandEnv.onWindowEvent 类头同款处置——probe 实证
+	// 反射 null、typed getter 出 101）
 	public function test_buyDiyFn_success_event_data() {
 		var mc = Command.getInstance().mainCommand;
 		var md = MData.getInstance().mainData;
 		md.items = {"1": {}};
 		var datas:Array<Dynamic> = [];
-		mc.addEventListener("buyDiySuccess", function(e) datas.push(Reflect.field(e, "data")));
+		mc.addEventListener("buyDiySuccess", function(e) datas.push((cast(e, mc.events.CommonEvent).data)));
 		mc.buyDiy(101, "s", "m", false, 0, "", 0, true);
 		env.respond({code: 1, post_data: {itemId: 101, skinBool: "s", msgBool: "m"}, money: -100});
 		Assert.equals(1, datas.length);

@@ -77,19 +77,12 @@ class CropItem extends LipiListChild {
 
 	// CropItem.as:70-75
 	private function onOver(param1:MouseEvent):Void {
-		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
-		_loc2_.tipType = "MouseTip";
-		_loc2_.tipArgument = Reflect.field(data, "cName") + "\n动物价值：" + Reflect.field(data, "productprice");
-		ViewControl.getInstance().dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// CropItem.as:77-84
 	private function confirmButtonClick(param1:MouseEvent):Void {
-		WindowClassLib.register("ShopSeedWindow", ShopSeedWindow);
-		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
-		_loc2_.windowName = "ShopSeedWindow";
-		_loc2_.windowArgument = data;
-		ViewControl.getInstance().dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// CropItem.as:86-282（set data——先 super + setShopMode，再清多余子件、
@@ -113,16 +106,12 @@ class CropItem extends LipiListChild {
 
 	// CropItem.as:284-290
 	private function onClick(param1:MouseEvent):Void {
-		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
-		_loc2_.data = data;
-		dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// CropItem.as:292-297
 	private function onOut(param1:MouseEvent):Void {
-		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
-		_loc2_.tipType = "MouseTip";
-		ViewControl.getInstance().dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// CropItem.as:299-338（setShopMode——isvip==1→vipAnimal；否则 cType==6→
@@ -132,28 +121,6 @@ class CropItem extends LipiListChild {
 	// PORT-NOTE：`Boolean(data["isvip"]) && data["isvip"] == 1` AS3 松等
 	// → As3.truthy + As3.floatOf）
 	private function setShopMode():Void {
-		if (As3.truthy(Reflect.field(data, "isvip")) && As3.floatOf(Reflect.field(data, "isvip")) == 1) {
-			this._shopMode = "vipAnimal";
-		} else if (As3.truthy(Reflect.field(data, "cType")) && As3.floatOf(Reflect.field(data, "cType")) == 6) {
-			this._shopMode = "limitSales";
-		} else {
-			this._shopMode = "normal";
-		}
-		if (this._shopMode == "vipAnimal") {
-			this.houseLoc = new Point(105, 105);
-			this.leveltxtLoca = new Point(1, 103);
-			this.isGetVipPic = true;
-			this.isSWF = false;
-		} else if (this._shopMode == "limitSales") {
-			this.houseLoc = new Point(102, 102);
-			this.leveltxtLoca = new Point(1, 100);
-			this.isGetVipPic = false;
-			this.isSWF = true;
-		} else {
-			this.houseLoc = new Point(46, 46);
-			this.leveltxtLoca = new Point(1, 44);
-			this.isGetVipPic = false;
-			this.isSWF = false;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 }

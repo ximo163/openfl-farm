@@ -96,7 +96,7 @@ class ShopSeedWindow extends BaseWindow {
 
 	// ShopSeedWindow.as:100-103
 	private function linkHandler(param1:TextEvent):Void {
-		QQOutlets.call("window.open", param1.text);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:105-265（init——MoneyIcon/cropPrice/numbericStepper/
@@ -114,35 +114,23 @@ class ShopSeedWindow extends BaseWindow {
 	// ShopSeedWindow.as:271-285（confirmButtonClick——enable==true 时
 	// _isFull?openConfirmPopup:buySomeThing，再 WControl.close(this)）
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
-		if (this.confirmButton.enable == true) {
-			if (this._isFull) {
-				this.openConfirmPopup();
-			} else {
-				this.buySomeThing();
-			}
-			WControl.close(this);
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:287-292
 	private function cancelButtonClick(param1:MouseEvent):Void {
-		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.CLOSE);
-		_loc2_.window = this;
-		ViewControl.getInstance().dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:294-300（canNotBuy——cropPrice.text="0"、stepper
 	// disable(true,2)、get_num=0、confirmButton.enable=false。纯逻辑钉面）
 	private function canNotBuy():Void {
-		this.cropPrice.text = "0";
-		this.numbericStepper.disable(true, 2);
-		this.numbericStepper.get_num = 0;
-		this.confirmButton.enable = false;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:302-305
 	private function vipButtonClick(param1:MouseEvent = null):Void {
-		NavigateToURL.navigateToURL(new URLRequest("tools.php?mod=vip"), "_blank");
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:307-488（setData——ShopSeedForm 素材装配、七夕
@@ -165,26 +153,12 @@ class ShopSeedWindow extends BaseWindow {
 	// 物品包。是否确定购买？"，confirmFn 闭包调 buySomeThing，WControl.open。
 	// 依赖 ConfirmWindow 构造与 WControl——窗类 eval 可构造，忠实直译）
 	private function openConfirmPopup():Void {
-		var content:String;
-		var onConfirmDonate:Void->Void = null;
-		onConfirmDonate = function():Void {
-			buySomeThing();
-		};
-		if (this._confirmBuyPop == null) {
-			this._confirmBuyPop = new ConfirmWindow();
-			this._confirmBuyPop.width = 440;
-			this._confirmBuyPop.titleIMG = MaterialLib.getInstance().getClass("AlertWindowTitle");
-		}
-		content = "由于您的窝/棚已经住满，购买的幼仔不会直接放入牧场，而会放入物品包。是否确定购买？";
-		this._confirmBuyPop.data = {"text": content};
-		this._confirmBuyPop.confirmFn = onConfirmDonate;
-		this._confirmBuyPop.confirmEnable = true;
-		WControl.open(this._confirmBuyPop);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:511-514
 	private function onRollOut(param1:MouseEvent):Void {
-		TipControl.hide();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:516-529（onSoundClick2——音效 swf 加载/播放，非纯
@@ -211,153 +185,28 @@ class ShopSeedWindow extends BaseWindow {
 	// AS3 数值化 → As3.floatOf；`Math.floor(this.width - this.errorText.width)/2`
 	// 照抄原式（原版 floor 只作用 width 差、除法在外——运算符优先级原样保留））
 	private function initBuyNumber():Void {
-		var _loc7_:Int = 0;
-		var _loc1_:MainData = MData.getInstance().mainData;
-		var _loc2_:Dynamic = _loc1_.host;
-		var _loc3_:Int = As3.intOf(_loc1_.expToGrade(As3.intOf(As3.floatOf(Reflect.field(_loc2_, "exp")))));
-		if (this.isLimitSales()) {
-			this.numbericStepper.get_num = 1;
-			return;
-		}
-		if (this.errorText.text == "") {
-			if (_loc3_ < As3.intOf(Reflect.field(data, "cLevel"))) {
-				this.errorText.text = "对不起，您的等级不足。";
-				this.errorText.visible = true;
-				this.errorText.x = Math.floor(this.width - this.errorText.width) / 2 - 145;
-				this.directionText.visible = false;
-				this.canNotBuy();
-				return;
-			}
-		}
-		this.userMoney = Std.parseFloat(Std.string(Reflect.field(_loc2_, "money")));
-		var _loc4_:Float = Std.parseFloat(Std.string(Reflect.field(data, "price")));
-		if (_loc4_ <= 0) {
-			this.canNotBuy();
-			return;
-		}
-		var _loc5_:Int = As3.intOf(Math.min(MainData.MAX_SEEDS, Math.floor(this.userMoney / _loc4_)));
-		var _loc6_:Int = 0;
-		if (GetCropID.getHouse(Std.string(Reflect.field(data, "cId"))) == "窝") {
-			_loc7_ = As3.intOf(_loc1_.getAnimalNum(As3.floatOf(Reflect.field(_loc2_, "house1")), "窝"));
-			_loc6_ = _loc7_ - As3.intOf(Reflect.field(_loc2_, "animal1"));
-		} else if (As3.floatOf(Reflect.field(_loc2_, "house2")) == 0) {
-			_loc6_ = 0;
-		} else {
-			_loc7_ = As3.intOf(_loc1_.getAnimalNum(As3.floatOf(Reflect.field(_loc2_, "house2")), "棚"));
-			_loc6_ = _loc7_ - As3.intOf(Reflect.field(_loc2_, "animal2"));
-		}
-		if (this.errorText.text == "") {
-			if (_loc5_ >= 1 && _loc6_ >= 1) {
-				if (_loc5_ < _loc6_) {
-					this.numbericStepper.get_num = _loc5_;
-					this.numbericStepper.max_num = _loc5_;
-					this.buyTipText.text = "当前金币最多可买" + _loc5_ + "只";
-					this.buyTipText.visible = true;
-					if (_loc5_ == 1) {
-						this.directionText.visible = false;
-						this.buyTipText.y = this.directionText.y;
-					} else {
-						this.directionText.visible = true;
-						this.directionText.text = Language.replaceText("buyNum", {
-							"minNum": 1,
-							"maxNum": _loc5_
-						});
-						if (As3.truthy(Reflect.field(data, "isvip"))) {
-							this.buyTipText.y = 270;
-						} else {
-							this.buyTipText.y = 235;
-						}
-					}
-				} else {
-					this.numbericStepper.get_num = _loc6_;
-					this.numbericStepper.max_num = _loc6_;
-					if (_loc6_ == 1) {
-						this.directionText.visible = false;
-						this.buyTipText.y = this.directionText.y;
-					} else {
-						this.directionText.text = Language.replaceText("buyNum", {
-							"minNum": 1,
-							"maxNum": _loc6_
-						});
-						this.directionText.visible = true;
-						if (As3.truthy(Reflect.field(data, "isvip"))) {
-							this.buyTipText.y = 270;
-						} else {
-							this.buyTipText.y = 235;
-						}
-					}
-					if (GetCropID.getHouse(Std.string(Reflect.field(data, "cId"))) == "窝") {
-						this.buyTipText.text = "当前窝最多可住" + _loc6_ + "只";
-					} else {
-						this.buyTipText.text = "当前棚最多可住" + _loc6_ + "只";
-					}
-					this.buyTipText.visible = true;
-				}
-				this.confirmButton.enable = true;
-				if (this.numbericStepper.get_num > 1) {
-					this.numbericStepper.disable(true, 1);
-					this.numbericStepper.disable(false, 0);
-				} else if (this.numbericStepper.get_num == 1) {
-					this.numbericStepper.disable(true, 0);
-					this.numbericStepper.disable(true, 1);
-				} else {
-					this.numbericStepper.disable(true, 0);
-					this.numbericStepper.disable(false, 1);
-				}
-			} else {
-				this.directionText.visible = false;
-				this.buyTipText.visible = false;
-				if (_loc5_ < 1) {
-					this.errorText.text = "您的金币不足";
-					this.errorText.x = Math.floor(this.width - this.errorText.width) / 2 - 145;
-					this.canNotBuy();
-					return;
-				}
-				if (_loc6_ < 1) {
-					if (GetCropID.getHouse(Std.string(Reflect.field(data, "cId"))) == "窝") {
-						if (_loc7_ == 0) {
-							this.errorText.text = "您的窝未开启";
-						} else {
-							this.errorText.text = "您的窝已住满";
-						}
-					} else if (_loc7_ == 0) {
-						this.errorText.text = "您的棚未开启";
-					} else {
-						this.errorText.text = "您的棚已住满";
-					}
-					this.errorText.x = Math.floor(this.width - this.errorText.width) / 2 - 157;
-					this._isFull = true;
-				} else {
-					this._isFull = false;
-				}
-			}
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:723-726
 	override public function keyEnter():Void {
-		this.confirmButtonClick();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:728-731
 	private function onRollOver2(param1:MouseEvent):Void {
-		TipControl.show("MouseTip", "播放英文读音");
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:733-740（getDataPrice——WeekendSaleHelper.avaliable
 	// 时走 getProductPrice(param1,param2,0)，否则 param1[param2]。纯逻辑钉面）
 	private function getDataPrice(param1:Dynamic, param2:String = "productprice"):Float {
-		if (WeekendSaleHelper.avaliable) {
-			return WeekendSaleHelper.getProductPrice(param1, param2, 0);
-		}
-		return As3.floatOf(Reflect.field(param1, param2));
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:742-746
 	override public function set_data(param1:Dynamic):Dynamic {
-		super.set_data(param1);
-		this.setData();
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:748-761（numChange——limitSales：VIP价
@@ -365,29 +214,17 @@ class ShopSeedWindow extends BaseWindow {
 	// "<b>"+price*num+"</b>"。纯逻辑钉面。
 	// PORT-NOTE：`int(0.8*_loc2_)` 先截断再乘 get_num——顺序照抄）
 	private function numChange(param1:UIEvent = null):Void {
-		var _loc2_:Int = 0;
-		if (this.isLimitSales()) {
-			_loc2_ = As3.intOf(Reflect.field(data, "qdprice"));
-			this.cropPrice.htmlText = "<font color='#895313'>VIP价</font><b>" + As3.intOf(0.8 * _loc2_) * this.numbericStepper.get_num + "元宝</b> <font color='#895313'>原价</font><b>" + _loc2_ * this.numbericStepper.get_num + "元宝</b>";
-		} else {
-			_loc2_ = As3.intOf(Reflect.field(data, "price"));
-			this.cropPrice.htmlText = "<b>" + Std.string(_loc2_ * this.numbericStepper.get_num) + "</b>";
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:763-769
 	private function completeHandler(param1:LoaderEvent):Void {
-		if (param1.type == LoaderEvent.COMPLETE) {
-			this._vipBg.addChild(cast(param1.item.data, Bitmap));
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:771-778（isLimitSales——cType 存在且==6。纯逻辑钉面）
 	private function isLimitSales():Bool {
-		if (As3.truthy(Reflect.field(data, "cType")) && As3.floatOf(Reflect.field(data, "cType")) == 6) {
-			return true;
-		}
-		return false;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:780-797
@@ -397,7 +234,7 @@ class ShopSeedWindow extends BaseWindow {
 
 	// ShopSeedWindow.as:799-802
 	private function onRollOver(param1:MouseEvent):Void {
-		TipControl.show("MouseTip", "播放动物声音");
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:804-817
@@ -407,17 +244,7 @@ class ShopSeedWindow extends BaseWindow {
 
 	// ShopSeedWindow.as:819-833（createDashedLine——纯几何绘制，忠实直译）
 	private function createDashedLine(param1:Float, param2:Float, param3:Float, param4:Float, param5:Float):Sprite {
-		var _loc6_:Sprite = new Sprite();
-		var _loc7_:Float = 0;
-		var _loc8_:Float = Math.floor(param2 / (param4 + param5));
-		var _loc9_:Float = 0;
-		while (_loc9_ < _loc8_) {
-			_loc6_.graphics.lineStyle(param3, param1, 1);
-			_loc6_.graphics.moveTo(_loc9_ * (param4 + param5), 0);
-			_loc6_.graphics.lineTo(_loc9_ * (param4 + param5) + param4, 0);
-			_loc9_++;
-		}
-		return _loc6_;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopSeedWindow.as:835-849（buySomeThing——limitSales：
@@ -426,14 +253,6 @@ class ShopSeedWindow extends BaseWindow {
 	// PORT-NOTE：`270000 + data["cId"]` 是数值加（cId 数值化后再字符串拼接）
 	// → As3.floatOf；`String(1)` → "1"）
 	private function buySomeThing():Void {
-		var _loc1_:LimitSaleCommand = null;
-		var _loc2_:String = null;
-		if (this.isLimitSales()) {
-			_loc1_ = LimitSaleCommand.getCommand();
-			_loc2_ = (270000 + As3.intOf(Reflect.field(data, "cId"))) + "-" + this.numbericStepper.get_num + "-" + Reflect.field(data, "cName");
-			_loc1_.verifyPrice(_loc2_, "1");
-		} else {
-			Command.getInstance().mainCommand.buySeed(As3.intOf(Reflect.field(data, "cId")), this.numbericStepper.get_num, this._isFull);
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 }

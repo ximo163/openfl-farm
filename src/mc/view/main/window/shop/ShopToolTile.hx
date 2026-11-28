@@ -45,46 +45,34 @@ class ShopToolTile extends Sprite {
 	public var dataList(get, set):Array<Dynamic>;
 
 	private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
-		this.tile.dataList = param1;
-		this.tile.resetSize();
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopToolTile.as:45-48
 	public var errText(never, set):String;
 
 	private function set_errText(param1:String):String {
-		this.dataLoading.errorText = param1;
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	private function get_dataList():Array<Dynamic> {
-		return this.tile.dataList;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopToolTile.as:55-62
 	private function tileChildClick(param1:ViewEvent):Void {
-		var _loc2_:Dynamic = param1.data;
-		WindowClassLib.register("ShopToolWindow", ShopToolWindow);
-		var _loc3_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
-		_loc3_.windowName = "ShopToolWindow";
-		_loc3_.windowArgument = param1.data;
-		ViewControl.getInstance().dispatchEvent(_loc3_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopToolTile.as:64-68
 	public var loadingVisible(never, set):Bool;
 
 	private function set_loadingVisible(param1:Bool):Bool {
-		this.dataLoading.visible = param1;
-		this.tile.visible = !param1;
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopToolTile.as:70-75
 	private function linkClick(param1:ViewEvent):Void {
-		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
-		_loc2_.data = param1.data;
-		dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 }

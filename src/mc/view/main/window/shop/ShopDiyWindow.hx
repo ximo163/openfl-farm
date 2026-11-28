@@ -103,23 +103,12 @@ class ShopDiyWindow extends BaseWindow {
 	// ShopDiyWindow.as:104-119（useCFTBuy——cftBuyThing + CFT_BUYZS 埋点；
 	// yellowstatus 价格计算后未用（原版死代码照译））
 	private function useCFTBuy():Void {
-		var _loc3_:Float = Math.NaN;
-		var _loc1_:ConfirmWindow = new ConfirmWindow();
-		var _loc2_:Dynamic = MData.getInstance().mainData.host;
-		if (Reflect.field(_loc2_, "yellowstatus") != null && As3.floatOf(Reflect.field(_loc2_, "yellowstatus")) >= 1) {
-			_loc3_ = As3.floatOf(Reflect.field(data, "YFBPrice"));
-		} else {
-			_loc3_ = As3.floatOf(Reflect.field(data, "FBPrice"));
-		}
-		this.cftBuyThing();
-		EventRecorder.recordSueecssEvent(EventRecorder.CFT_BUYZS, 0, null, 10);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:121-126
 	private function setRaidoStyle(param1:RadioButton):Void {
-		param1.textDefaultFormat = this.getTextDefaultFormat();
-		param1.textDisabledFormat = this.getTextDisabledFormat();
-		param1.textSelectedFormat = this.getTextDefaultFormat();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:128-162（init——errorText/ShopDiyForm 素材/tip/预览钮
@@ -130,47 +119,30 @@ class ShopDiyWindow extends BaseWindow {
 
 	// ShopDiyWindow.as:164-171
 	private function getTextDisabledFormat():TextFormat {
-		if (this.textDefaultFormat == null) {
-			this.textDefaultFormat = new TextFormat("Verdana", 12, 8947848, null, null, null, null, null, "left");
-		}
-		return this.textDefaultFormat;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:173-176
 	private function useGoldBuy():Void {
-		this.confirmButtonClick();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopTinWindow 同款 / ShopDiyWindow.as:178-195（cftBuyThing——
 	// verifyCFTRequest(itemId,itemName,DIYTYPE=6,1)，inGameBuyType="DIY"，
 	// inGameBuyObject.itemID/exp，WControl.close。派单参数纯逻辑钉面）
 	private function cftBuyThing():Void {
-		var _loc2_:Float = Math.NaN;
-		var _loc1_:Dynamic = MData.getInstance().mainData.host;
-		if (Reflect.field(_loc1_, "yellowstatus") != null && As3.floatOf(Reflect.field(_loc1_, "yellowstatus")) >= 1) {
-			_loc2_ = As3.floatOf(Reflect.field(data, "YFBPrice"));
-		} else {
-			_loc2_ = As3.floatOf(Reflect.field(data, "FBPrice"));
-		}
-		Command.getInstance().mainCommand.verifyCFTRequest(As3.intOf(Reflect.field(data, "itemId")), Reflect.field(data, "itemName"), ShopDiyWindow.DIYTYPE, 1);
-		MainData.inGameBuyType = "DIY";
-		Reflect.setField(MainData.inGameBuyObject, "itemID", Reflect.field(data, "itemId"));
-		Reflect.setField(MainData.inGameBuyObject, "exp", Reflect.field(data, "exp"));
-		WControl.close(this);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:197-202
 	private function cancelButtonClick(param1:MouseEvent):Void {
-		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.CLOSE);
-		_loc2_.window = this;
-		ViewControl.getInstance().dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:204-208（confirmButtonClick——buyDiy(itemId,skin,msg,
 	// false)+WControl.close。派单参数纯逻辑钉面）
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
-		Command.getInstance().mainCommand.buyDiy(As3.intOf(Reflect.field(data, "itemId")), Reflect.field(data, "skin"), Reflect.field(data, "msg"), false);
-		WControl.close(this);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:210-244（setData——detailText 合成：price>0 金币行；
@@ -187,38 +159,28 @@ class ShopDiyWindow extends BaseWindow {
 
 	// ShopDiyWindow.as:246-249
 	private function onRollOut(param1:MouseEvent):Void {
-		TipControl.hide();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:251-258
 	private function getTextDefaultFormat():TextFormat {
-		if (this.textDefaultFormat == null) {
-			this.textDefaultFormat = new TextFormat("Verdana", 12, 0, null, null, null, null, null, "left");
-		}
-		return this.textDefaultFormat;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:260-263
 	override public function keyEnter():Void {
-		this.confirmButtonClick();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:265-274（viewBg——开 PreviewBackWindow、隐本窗、
 	// 派 "hideWindow"、preview(data)）
 	private function viewBg():Void {
-		var _loc1_:PreviewBackWindow = new PreviewBackWindow();
-		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
-		_loc2_.window = _loc1_;
-		ViewControl.getInstance().dispatchEvent(_loc2_);
-		this.visible = false;
-		ViewControl.getInstance().dispatchEvent(new ViewEvent("hideWindow"));
-		Command.getInstance().mainCommand.preview(data);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:276-279
 	override public function set_data(param1:Dynamic):Dynamic {
-		super.set_data(param1);
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:281-448（setRadioButton——rbtnDiy "VIP LV4及以上免费
@@ -240,41 +202,24 @@ class ShopDiyWindow extends BaseWindow {
 	// ShopDiyWindow.as:450-454（diyByYellowLvl——buyDiy(itemId,skin,msg,
 	// false,0,"",0,true)+WControl.close。派单参数纯逻辑钉面）
 	private function diyByYellowLvl():Void {
-		Command.getInstance().mainCommand.buyDiy(As3.intOf(Reflect.field(data, "itemId")), Reflect.field(data, "skin"), Reflect.field(data, "msg"), false, 0, "", 0, true);
-		WControl.close(this);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:456-459
 	private function showWindow(param1:ViewEvent):Void {
-		this.visible = true;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:461-470（getCftPrice——param1*0.88*0.1 toFixed(3)
 	// 截末位后乘 param2 返回（**注意**：与 ShopTinWindow 版不同，本版无
 	// toFixed(2) 收尾——原版如此，照译）。纯逻辑钉面）
 	private function getCftPrice(param1:Float, param2:Int):Float {
-		var _loc3_:Float = Math.NaN;
-		var _loc4_:String = null;
-		_loc3_ = param1 * 0.88 * 0.1;
-		_loc4_ = As3.toFixed(_loc3_, 3);
-		_loc4_ = _loc4_.substr(0, _loc4_.length - 1);
-		_loc3_ = Std.parseFloat(_loc4_);
-		return _loc3_ * param2;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:472-486（createDashedLine——纯几何绘制，忠实直译）
 	private function createDashedLine(param1:Float, param2:Float, param3:Float, param4:Float, param5:Float):Sprite {
-		var _loc6_:Sprite = new Sprite();
-		var _loc7_:Float = 0;
-		var _loc8_:Float = Math.floor(param2 / (param4 + param5));
-		var _loc9_:Float = 0;
-		while (_loc9_ < _loc8_) {
-			_loc6_.graphics.lineStyle(param3, param1, 1);
-			_loc6_.graphics.moveTo(_loc9_ * (param4 + param5), 0);
-			_loc6_.graphics.lineTo(_loc9_ * (param4 + param5) + param4, 0);
-			_loc9_++;
-		}
-		return _loc6_;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:488-504（useFbBuy——yellowstatus>=1→loc3=int(YFBPrice)
@@ -282,31 +227,17 @@ class ShopDiyWindow extends BaseWindow {
 	// itemName,loc3,this,exp)+WControl.close+QD_BUYZS 埋点。派单参数纯逻辑
 	// 钉面）
 	private function useFbBuy():Void {
-		var _loc1_:Dynamic = MData.getInstance().mainData.host;
-		var _loc2_:DiyItemCommand = Command.getInstance().diyCommand;
-		var _loc3_:Int = 0;
-		if (Reflect.field(_loc1_, "yellowstatus") != null && As3.floatOf(Reflect.field(_loc1_, "yellowstatus")) >= 1) {
-			_loc3_ = As3.intOf(Reflect.field(data, "YFBPrice"));
-		} else {
-			_loc3_ = As3.intOf(Reflect.field(data, "FBPrice"));
-		}
-		_loc2_.verifyQBRequest(As3.intOf(Reflect.field(data, "itemId")), ShopDiyWindow.DIYTYPE, true, Reflect.field(data, "itemName"), _loc3_, this,
-			As3.intOf(Reflect.field(data, "exp")));
-		WControl.close(this);
-		EventRecorder.recordSueecssEvent(EventRecorder.QD_BUYZS, 0, null, 10);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:506-512
 	private function addDashedLine(param1:Sprite):Void {
-		var _loc2_:Sprite = this.createDashedLine(13369344, 466, 2, 2, 4);
-		param1.addChild(_loc2_);
-		_loc2_.x = (this.width - _loc2_.width) / 2;
-		_loc2_.y = Reflect.field(this.boxLoc, "n0");
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:514-517
 	private function linkHandler(param1:TextEvent):Void {
-		QQOutlets.call("window.open", param1.text);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:519-537（okButtonClick——按 selectedTarget 四分派：
@@ -315,19 +246,11 @@ class ShopDiyWindow extends BaseWindow {
 	// PORT-NOTE：selectedTarget 是 DisplayObject 类型——与 RadioButton 的
 	// 同一性比较经 cast）
 	private function okButtonClick(param1:MouseEvent):Void {
-		if (this.radioGroup.selectedTarget == cast this.rbtnDiy) {
-			this.diyByYellowLvl();
-		} else if (this.radioGroup.selectedTarget == cast this.rbtnJB) {
-			this.useGoldBuy();
-		} else if (this.radioGroup.selectedTarget == cast this.rbtnQB) {
-			this.useFbBuy();
-		} else if (this.radioGroup.selectedTarget == cast this.rbtnCFT) {
-			this.useCFTBuy();
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyWindow.as:539-542
 	private function operation(param1:Event):Void {
-		this.viewBg();
+		throw new openfl.errors.Error("not implemented");
 	}
 }

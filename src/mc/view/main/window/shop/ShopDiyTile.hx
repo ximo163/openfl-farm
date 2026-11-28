@@ -78,7 +78,7 @@ class ShopDiyTile extends Sprite {
 	public var dataList(get, set):Array<Dynamic>;
 
 	private function get_dataList():Array<Dynamic> {
-		return this.tile.dataList;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyTile.as:78-106（updateShopDiyTile——嵌套循环：tile 每个
@@ -89,83 +89,40 @@ class ShopDiyTile extends Sprite {
 	// tile 子件按名/索引取出是 DisplayObject——`as ShopDiyItem` 判型后 data
 	// 经 Reflect 通道（scan_dyn_writes 禁令））
 	public function updateShopDiyTile(param1:Array<Dynamic>):Void {
-		var _loc2_:Int = 0;
-		var _loc3_:Int = 0;
-		var _loc4_:ShopDiyItem = null;
-		var _loc5_:Int = 0;
-		var _loc6_:Int = 0;
-		var _loc7_:Int = 0;
-		if (this.tile != null) {
-			_loc2_ = this.tile.numChildren;
-			_loc3_ = param1.length;
-			_loc6_ = 0;
-			while (_loc6_ < _loc2_) {
-				var _child:Dynamic = this.tile.getChildAt(_loc6_);
-				_loc4_ = Std.isOfType(_child, ShopDiyItem) ? cast _child : null;
-				_loc5_ = As3.intOf(Reflect.field(_loc4_.data, "itemId"));
-				_loc7_ = 0;
-				while (_loc7_ < _loc3_) {
-					if (As3.floatOf(Reflect.field(param1[_loc7_], "itemId")) == _loc5_) {
-						_loc4_.updateHaveBuyIcon(true);
-						break;
-					}
-					_loc7_++;
-				}
-				_loc6_++;
-			}
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyTile.as:108-111
 	public var errText(never, set):String;
 
 	private function set_errText(param1:String):String {
-		this.dataLoading.errorText = param1;
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyTile.as:113-117
 	public var loadingVisible(never, set):Bool;
 
 	private function set_loadingVisible(param1:Bool):Bool {
-		this.dataLoading.visible = param1;
-		this.tile.visible = !param1;
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyTile.as:119-124
 	private function linkClick(param1:ViewEvent):Void {
-		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
-		_loc2_.data = param1.data;
-		dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
-		this.tile.dataList = param1;
-		As3.setTimeout(function():Void {
-			this.tile.resetSize();
-		}, 200);
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyTile.as:133-139
 	private function tileChildClick(param1:ViewEvent):Void {
-		WindowClassLib.register("ShopDiyWindow", ShopDiyWindow);
-		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
-		_loc2_.windowName = "ShopDiyWindow";
-		_loc2_.windowArgument = param1.data;
-		ViewControl.getInstance().dispatchEvent(_loc2_);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopDiyTile.as:141-147（openMyDiyWindow——开 diy 窗 tabSelected:0，
 	// 0ms 后关 shop；非 me 时 setUser()）
 	private function openMyDiyWindow(param1:MouseEvent):Void {
-		WControl.openForName("diy", {"tabSelected": 0});
-		As3.setTimeout(function():Void {
-			WControl.closeForName("shop");
-		}, 0);
-		if (!MData.getInstance().mainData.me) {
-			Command.getInstance().mainCommand.setUser();
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 }

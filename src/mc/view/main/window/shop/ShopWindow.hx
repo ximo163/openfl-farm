@@ -64,27 +64,22 @@ class ShopWindow extends BaseWindow {
 
 	// ShopWindow.as:53-59
 	private function toolLinkClick(param1:ViewEvent):Void {
-		if (param1.data == "reload") {
-			Command.getInstance().mainCommand.getToolsInfo();
-			this.toolTile.loadingVisible = true;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:61-64
 	private function shopDiyErr(param1:Event):Void {
-		this.diyTile.errText = this.mainData.shopDiyErr;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:66-71
 	private function onGotUserItem(param1:Event):Void {
-		if (this.diyTile != null) {
-			this.diyTile.updateShopDiyTile(MData.getInstance().mainData.userItems);
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:73-76
 	private function showWindow(param1:Event):Void {
-		this.visible = true;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:78-128（init——事件订阅、addTab、首发 getSeedInfo、
@@ -96,99 +91,71 @@ class ShopWindow extends BaseWindow {
 
 	// ShopWindow.as:130-133
 	private function hideWindow(param1:Event):Void {
-		this.visible = false;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:135-139
 	override public function set_data(param1:Dynamic):Dynamic {
-		super.set_data(param1);
-		this.setData();
-		return param1;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:141-147
 	private function onBuyDiySuccess(param1:CommonEvent):Void {
-		var _loc2_:Int = param1.data;
-		if (this.diyTile != null) {
-			this.diyTile.updateShopDiyTile([{"itemId": _loc2_}]);
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:149-152
 	private function shopToolErr(param1:Event):Void {
-		this.toolTile.errText = this.mainData.shopToolErr;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:154-163（getStringWidth——LipiUtil.getTextLangth +
 	// param3*2，不足 param2(55)  floor 到 param2。纯逻辑钉面）
 	private function getStringWidth(param1:String, param2:Int = 55, param3:Int = 10):Float {
-		var _loc4_:Float = LipiUtil.getTextLangth(param1);
-		_loc4_ = _loc4_ + param3 * 2;
-		if (_loc4_ < param2) {
-			_loc4_ = param2;
-		}
-		return _loc4_;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:165-171
 	private function tinLinkClick(param1:ViewEvent):Void {
-		if (param1.data == "reload") {
-			Command.getInstance().tinCommand.getTinsInfo();
-			this.tinTile.loadingVisible = true;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:173-185
 	private function shopDiyLoading(param1:Event):Void {
-		if (this.mainData.shopDiyLoading == true) {
-			if (this.diyTile != null) {
-				this.diyTile.loadingVisible = true;
-			}
-		} else if (this.diyTile != null) {
-			this.diyTile.loadingVisible = false;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:187-192
 	private function tinInfo(param1:Event):Void {
-		if (this.tinTile != null) {
-			this.tinTile.dataList = this.tinData.allTinItems;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:194-198
 	private function diyInfo(param1:Event):Void {
-		this.diyTile.dataList = this.mainData.diyInfo;
-		Command.getInstance().mainCommand.getUserItems();
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:200-209（setData——data.tabSelected 存在且 tabNav 就绪时
 	// 置 selectedIndex 并手动构造 UIEvent 走 tabSelect。
 	// PORT-NOTE：`Boolean(data.tabSelected)` AS3 真值 → As3.truthy；键经 Reflect）
 	private function setData():Void {
-		var _loc1_:UIEvent = null;
-		if (As3.truthy(data) && As3.truthy(Reflect.field(data, "tabSelected")) && As3.truthy(this.tabNav)) {
-			this.tabNav.selectedIndex = Reflect.field(data, "tabSelected");
-			_loc1_ = new UIEvent("JerryTabNavigation.TAB_SELECT");
-			_loc1_.data = Reflect.field(data, "tabSelected");
-			this.tabSelect(_loc1_);
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:211-214
 	private function toolInfo(param1:Event):Void {
-		this.toolTile.dataList = this.mainData.toolsInfo;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:216-219（linkHandler——ExternalInterface.call window.open
 	// → QQOutlets.call，qq-outlet 先例）
 	private function linkHandler(param1:TextEvent):Void {
-		QQOutlets.call("window.open", param1.text);
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:221-224
 	private function shopTinErr(param1:Event):Void {
-		this.tinTile.errText = this.tinData.shopTinInfoErr;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:226-272（addTab——tabNav 皮肤/尺寸装配 + 四 tile 构造
@@ -200,18 +167,12 @@ class ShopWindow extends BaseWindow {
 
 	// ShopWindow.as:274-286
 	private function shopSeedLoading(param1:Event):Void {
-		if (this.mainData.shopSeedLoading == true) {
-			if (this.cropTile != null) {
-				this.cropTile.loadingVisible = true;
-			}
-		} else if (this.cropTile != null) {
-			this.cropTile.loadingVisible = false;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:288-291
 	private function shopSeedErr(param1:Event):Void {
-		this.cropTile.errText = this.mainData.shopSeedErr;
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:293-320（tabSelect——0:getSeedInfo；1:OpenControl.open("tool")
@@ -219,61 +180,27 @@ class ShopWindow extends BaseWindow {
 	// 2:tinTile 非空 getTinsInfo 否则 getDiyInfo；3:getDiyInfo。
 	// PORT-NOTE：`param1.data == 0` 等 AS3 松等 → As3.floatOf）
 	private function tabSelect(param1:UIEvent = null):Void {
-		if (As3.floatOf(param1.data) == 0) {
-			Command.getInstance().mainCommand.getSeedInfo();
-		} else if (As3.floatOf(param1.data) == 1) {
-			if (OpenControl.open("tool") || true) {
-				Command.getInstance().mainCommand.getToolsInfo();
-			} else {
-				Command.getInstance().mainCommand.getDiyInfo();
-			}
-		} else if (As3.floatOf(param1.data) == 2) {
-			if (this.tinTile != null) {
-				Command.getInstance().tinCommand.getTinsInfo();
-			} else {
-				Command.getInstance().mainCommand.getDiyInfo();
-			}
-		} else if (As3.floatOf(param1.data) == 3) {
-			Command.getInstance().mainCommand.getDiyInfo();
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:322-334
 	private function shopTinLoading(param1:Event):Void {
-		if (this.tinData.loadingData == true) {
-			if (this.tinTile != null) {
-				this.tinTile.loadingVisible = true;
-			}
-		} else if (this.tinTile != null) {
-			this.tinTile.loadingVisible = false;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:336-342
 	private function diyLinkClick(param1:ViewEvent):Void {
-		if (param1.data == "reload") {
-			Command.getInstance().mainCommand.getDiyInfo();
-			this.diyTile.loadingVisible = true;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:344-356
 	private function shopToolLoading(param1:Event):Void {
-		if (this.mainData.shopToolLoading == true) {
-			if (this.toolTile != null) {
-				this.toolTile.loadingVisible = true;
-			}
-		} else if (this.toolTile != null) {
-			this.toolTile.loadingVisible = false;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:358-364
 	private function cropLinkClick(param1:ViewEvent):Void {
-		if (param1.data == "reload") {
-			Command.getInstance().mainCommand.getSeedInfo();
-			this.cropTile.loadingVisible = true;
-		}
+		throw new openfl.errors.Error("not implemented");
 	}
 
 	// ShopWindow.as:366-415（seedInfo——按 mainData.seedType 四路过滤：
@@ -286,44 +213,6 @@ class ShopWindow extends BaseWindow {
 	// 是数值松等 → As3.floatOf；`deadline > 0`/`cType != 4` 同。
 	// Haxe Array 无 sortOn——手写降序比较器等价 DESCENDING|NUMERIC）
 	private function seedInfo(param1:Event):Void {
-		var _loc4_:Dynamic = null;
-		var _loc2_:Array<Dynamic> = [];
-		var _loc3_:Float = As3.floatOf(CommonData.serverTime);
-		for (_loc4_ in this.mainData.seedInfo) {
-			if (this.mainData.seedType == "vipAnimal") {
-				if (Reflect.hasField(_loc4_, "isvip") && Std.string(Reflect.field(_loc4_, "isvip")) == "1") {
-					_loc2_.push(_loc4_);
-				}
-			} else if (this.mainData.seedType == "limitSales") {
-				if (Reflect.hasField(_loc4_, "cType") && As3.floatOf(Reflect.field(_loc4_, "cType")) == 6) {
-					if (Reflect.hasField(_loc4_, "deadline") && As3.floatOf(Reflect.field(_loc4_, "deadline")) > 0) {
-						_loc2_.push(_loc4_);
-					}
-				}
-			} else if ((!Reflect.hasField(_loc4_, "isvip") || As3.floatOf(Reflect.field(_loc4_, "isvip")) != 1)
-				&& (!Reflect.hasField(_loc4_, "cType") || As3.floatOf(Reflect.field(_loc4_, "cType")) != 6)) {
-				if (this.mainData.seedType == "normal") {
-					if (As3.floatOf(Reflect.field(_loc4_, "cType")) != 4) {
-						_loc2_.push(_loc4_);
-					}
-				} else if (As3.floatOf(Reflect.field(_loc4_, "cType")) == 4) {
-					_loc2_.push(_loc4_);
-				}
-			}
-		}
-		if (this.mainData.seedType == "limitSales") {
-			_loc2_.sort(function(a:Dynamic, b:Dynamic):Int {
-				var da:Float = As3.floatOf(Reflect.field(a, "deadline"));
-				var db:Float = As3.floatOf(Reflect.field(b, "deadline"));
-				if (da > db) {
-					return -1;
-				}
-				if (da < db) {
-					return 1;
-				}
-				return 0;
-			});
-		}
-		this.cropTile.dataList = _loc2_;
+		throw new openfl.errors.Error("not implemented");
 	}
 }

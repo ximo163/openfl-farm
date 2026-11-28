@@ -64,17 +64,24 @@ class ToolItem extends LipiListChild {
 
 	// ToolItem.as:54-59
 	private function onClick(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
+		_loc2_.data = data;
+		dispatchEvent(_loc2_);
 	}
 
 	// ToolItem.as:61-66
 	private function onOut(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
+		_loc2_.tipType = "MouseTip";
+		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
 	// ToolItem.as:68-73
 	private function onOver(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
+		_loc2_.tipType = "MouseTip";
+		_loc2_.tipArgument = Reflect.field(data, "tName");
+		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
 	// ToolItem.as:75-128（set data——FBPrice==0 金币+294176 文本 price，
@@ -84,6 +91,43 @@ class ToolItem extends LipiListChild {
 	// 数据对象键经 Reflect 通道读取（scan_dyn_writes 禁令——data 是
 	// Dynamic 匿名对象）；`int(param1["FBPrice"])` 是 AS3 int 强转 → As3.intOf）
 	override public function set_data(param1:Dynamic):Dynamic {
-		throw new openfl.errors.Error("not implemented");
+		super.set_data(param1);
+		var _loc2_:TextField = new TextField();
+		_loc2_.autoSize = TextFieldAutoSize.LEFT;
+		_loc2_.htmlText = "<font color='#048020'>0级</font>";
+		_loc2_.selectable = false;
+		addChild(_loc2_);
+		_loc2_.x = 1;
+		_loc2_.y = 44;
+		_loc2_.filters = [new GlowFilter(16777215, 1, 4, 4, 3, 1, false, false)];
+		if (As3.intOf(Reflect.field(param1, "FBPrice")) == 0) {
+			if (this.goldIcon == null) {
+				this.goldIcon = new MoneyIcon();
+				addChild(this.goldIcon);
+			} else if (this.goldIcon.type != MoneyIcon.GOLD) {
+				removeChild(this.goldIcon);
+				this.goldIcon = null;
+				this.goldIcon = new MoneyIcon();
+				addChild(this.goldIcon);
+			}
+			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 294176, true, null, null, null, null, TextFormatAlign.LEFT);
+			this.priceText.text = Reflect.field(param1, "price");
+		} else {
+			if (this.goldIcon == null) {
+				this.goldIcon = new MoneyIcon(MoneyIcon.FB);
+				addChild(this.goldIcon);
+			} else if (this.goldIcon.type != MoneyIcon.FB) {
+				removeChild(this.goldIcon);
+				this.goldIcon = null;
+				this.goldIcon = new MoneyIcon(MoneyIcon.FB);
+				addChild(this.goldIcon);
+			}
+			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 15886653, true, null, null, null, null, TextFormatAlign.LEFT);
+			this.priceText.text = Reflect.field(param1, "FBPrice");
+		}
+		this.goldIcon.x = -5;
+		this.goldIcon.y = 65;
+		this._material.setContent(Reflect.field(param1, "type"), As3.intOf(Reflect.field(param1, "tId")));
+		return param1;
 	}
 }

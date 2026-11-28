@@ -53,6 +53,15 @@ class CommonData {
 	// CommonData.as:40
 	private static var _clientTime:Float = 0;
 
+	// mcloader CommonData.as:29（牧场部署的 CommonData 声明——本仓翻译以
+	// happyfarm/main3 系为本体，Master2 商店/科研消费的这两个静态位只在
+	// 牧场 mcloader 系 CommonData 存在；同名同语义，归并声明于此——
+	// 出处 legacy/decompiled/mcloader_v_53/scripts/common/CommonData.as）
+	public static var shopVScroll:Float = 0;
+
+	// mcloader CommonData.as:31（同上）
+	public static var shopTinPage:Bool = false;
+
 	public function new() {
 		trace("construct CommonData");
 	}

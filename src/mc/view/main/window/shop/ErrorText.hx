@@ -60,7 +60,17 @@ class ErrorText extends Sprite {
 	public var showBackGround(never, set):Bool;
 
 	private function set_showBackGround(param1:Bool):Bool {
-		throw new openfl.errors.Error("not implemented");
+		var _loc4_:DisplayObject = null;
+		var _loc2_:Int = this._error.numChildren;
+		var _loc3_:Int = 0;
+		while (_loc3_ < _loc2_) {
+			_loc4_ = this._error.getChildAt(_loc3_);
+			if (_loc3_ == 0) {
+				_loc4_.visible = param1;
+			}
+			_loc3_++;
+		}
+		return param1;
 	}
 
 	// ErrorText.as:56-75（text 存取——setter："" 隐否则显；errorTxt.htmlText
@@ -68,10 +78,18 @@ class ErrorText extends Sprite {
 	public var text(get, set):String;
 
 	private function set_text(param1:String):String {
-		throw new openfl.errors.Error("not implemented");
+		if (param1 == "") {
+			this.visible = false;
+		} else {
+			this.visible = true;
+		}
+		cast(shim.As3.childOf(this._error, "errorTxt"), TextField).htmlText = param1;
+		cast(shim.As3.childOf(this._error, "bg"), DisplayObject).width = cast(shim.As3.childOf(this._error, "errorTxt"), TextField).width + 30;
+		cast(shim.As3.childOf(this._error, "bg"), DisplayObject).height = cast(shim.As3.childOf(this._error, "errorTxt"), TextField).height + 10;
+		return param1;
 	}
 
 	private function get_text():String {
-		throw new openfl.errors.Error("not implemented");
+		return cast(shim.As3.childOf(this._error, "errorTxt"), TextField).text;
 	}
 }

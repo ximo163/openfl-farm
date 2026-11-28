@@ -1901,3 +1901,21 @@
   生产两键必居其一；fixture 两键皆缺时 floatWindow(null) 崩溃是忠于原版
   的行为，不是实现 bug。防：写 CGI 应答 fixture 先从对应 PHP 的 echo 行
   抄全键集，别只抄自己要断言的那几个键。
+
+## 2026-11 · #89（牧场商店窗族）
+
+- **AS3 `var _loc2_:Object` 收的是模型单例时，Haxe 直译 Dynamic 会丢
+  getter 通道——收型为真类才是忠实翻法**：ShopSeedTile.checkAnimal 的
+  `_loc2_ = MData.getInstance().mainData` 直译 `var _loc2_:Dynamic` 后
+  `_loc2_.host` 在 eval 读回 null（probe 实证：类型化访问 TObject、
+  Dynamic 裸读 TNull、Reflect.field null、`Reflect.callMethod(md,
+  Reflect.field(md,"get_host"),[])` 正常）——AVM 的 Object 是动态全见，
+  getter 也在其中；Haxe eval 的 Dynamic 裸读只走物理字段表（lessons
+  #8/#88 的测试侧同型坑，这次咬在**产品代码**里："Invalid operation:
+  null + 2" 浮在 getAnimalNum 深处，离真正断点三层调用）。防：AS3
+  `Object` 接收者的下游访问若命中 `(get,set)` 属性，接收者收型为真类
+  （`var _loc2_:MainData`）走编译期属性通道——AVM 语义不变（动态派发
+  在真类上同样落 getter），这不是「收型改进」是忠实等价。
+- **`As3.parseFloat` 不存在**——解析前缀数值用 `As3.floatOf`（parse-
+  prefix-numeric 语义内建）、前缀整数用 `As3.parseInt`；写翻译时别按
+  AS3 肌记忆造 API 名，先翻 shim/As3.hx 真面。

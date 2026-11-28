@@ -45,16 +45,18 @@ class PreviewBackWindow extends AddButtonWindow {
 	// PreviewBackWindow.as:39-44（closeHandler——super 关窗后派 "showWindow"
 	// 事件并 mainCommand.preview(null)；派单链是纯逻辑钉面）
 	override private function closeHandler():Void {
-		throw new openfl.errors.Error("not implemented");
+		super.closeHandler();
+		ViewControl.getInstance().dispatchEvent(new ViewEvent("showWindow"));
+		Command.getInstance().mainCommand.preview(null);
 	}
 
 	// PreviewBackWindow.as:46-49
 	private function backShop():Void {
-		throw new openfl.errors.Error("not implemented");
+		this.closeHandler();
 	}
 
 	// PreviewBackWindow.as:51-54
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.closeHandler();
 	}
 }

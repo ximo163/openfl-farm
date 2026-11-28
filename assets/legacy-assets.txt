@@ -177,3 +177,82 @@ source/core/module/ui/main/RequestError_2.swf
 # swf 在 scripts/decompile-legacy.sh 的 main_swfs 名单内（ABC 已进
 # legacy/decompiled/RedUp/），按素材库入库不违反 swf-code-audit 门禁：
 source/core/module/ui/main/RedUp.swf
+
+# 牧场商店片（issue #89）：商店四买入窗/条目瓦件的素材宿主两库。
+# farmui2_v_44.swf（mc_main.php:22 moduleList）导出 SoundIcon/SoundIcon2
+# （ShopSeedWindow 叫声图标，:446/:479）、DiyLine（ShopDiyWindow/ShopDiyItem
+# 分隔线）、Tool_<t>_<id> 道具图族（ShopTinWindow 罐头/武器物料）；
+# commonui_v_12.swf（mc_main.php:23）导出 ShopSeedForm/ShopToolForm
+# （种子/道具买入窗表单）。两库带 IDE 自动 stub 级 ABC 之外还有交互关键词
+# （swf-audit 普查 kw 命中）——属 swf-code-baseline.json「source/core/
+# module/mc/main/*」牧场批次族在册件（门禁对账通过，反编译/翻译归牧场
+# 批次专项，本片只按素材库消费其视觉符号；farmui1_v_42 同族此前已入库）：
+source/core/module/mc/main/farmui2_v_44.swf
+source/core/module/mc/main/commonui_v_12.swf
+# 幼仔叫声（issue #89）：ShopSeedWindow.onSoundClick/2 按 cId 拼
+# main/sound/animal/<1|2>/s<cId>.swf 经 Loader 网络加载（播放链 R12 归
+# #86 结论，本片不入独立播放实现——入库为防 html5 运行期 404 与后续
+# 牧场批次接线备料）。配置 mc_data.php sound="1" 共 34 个动物；部署包
+# 实际缺 1+2/s1010、2/s1027、1+2/s1497-1499 共十件（原版同样 404
+# 缺口，deviations 候选）——按磁盘实有入库，缺件不造。单文件是
+# IDE stub 级 ABC（192B 零交互关键词，census 实证）+ DefineSound 纯
+# 音效资产：
+source/core/module/mc/main/sound/animal/1/s1001.swf
+source/core/module/mc/main/sound/animal/2/s1001.swf
+source/core/module/mc/main/sound/animal/1/s1003.swf
+source/core/module/mc/main/sound/animal/2/s1003.swf
+source/core/module/mc/main/sound/animal/1/s1004.swf
+source/core/module/mc/main/sound/animal/2/s1004.swf
+source/core/module/mc/main/sound/animal/1/s1005.swf
+source/core/module/mc/main/sound/animal/2/s1005.swf
+source/core/module/mc/main/sound/animal/1/s1006.swf
+source/core/module/mc/main/sound/animal/2/s1006.swf
+source/core/module/mc/main/sound/animal/1/s1008.swf
+source/core/module/mc/main/sound/animal/2/s1008.swf
+source/core/module/mc/main/sound/animal/1/s1009.swf
+source/core/module/mc/main/sound/animal/2/s1009.swf
+source/core/module/mc/main/sound/animal/1/s1011.swf
+source/core/module/mc/main/sound/animal/2/s1011.swf
+source/core/module/mc/main/sound/animal/1/s1012.swf
+source/core/module/mc/main/sound/animal/2/s1012.swf
+source/core/module/mc/main/sound/animal/1/s1013.swf
+source/core/module/mc/main/sound/animal/2/s1013.swf
+source/core/module/mc/main/sound/animal/1/s1014.swf
+source/core/module/mc/main/sound/animal/2/s1014.swf
+source/core/module/mc/main/sound/animal/1/s1019.swf
+source/core/module/mc/main/sound/animal/2/s1019.swf
+source/core/module/mc/main/sound/animal/1/s1027.swf
+source/core/module/mc/main/sound/animal/1/s1501.swf
+source/core/module/mc/main/sound/animal/2/s1501.swf
+source/core/module/mc/main/sound/animal/1/s1502.swf
+source/core/module/mc/main/sound/animal/2/s1502.swf
+source/core/module/mc/main/sound/animal/1/s1504.swf
+source/core/module/mc/main/sound/animal/2/s1504.swf
+source/core/module/mc/main/sound/animal/1/s1505.swf
+source/core/module/mc/main/sound/animal/2/s1505.swf
+source/core/module/mc/main/sound/animal/1/s1507.swf
+source/core/module/mc/main/sound/animal/2/s1507.swf
+source/core/module/mc/main/sound/animal/1/s1508.swf
+source/core/module/mc/main/sound/animal/2/s1508.swf
+source/core/module/mc/main/sound/animal/1/s1509.swf
+source/core/module/mc/main/sound/animal/2/s1509.swf
+source/core/module/mc/main/sound/animal/1/s1511.swf
+source/core/module/mc/main/sound/animal/2/s1511.swf
+source/core/module/mc/main/sound/animal/1/s1513.swf
+source/core/module/mc/main/sound/animal/2/s1513.swf
+source/core/module/mc/main/sound/animal/1/s1514.swf
+source/core/module/mc/main/sound/animal/2/s1514.swf
+source/core/module/mc/main/sound/animal/1/s1515.swf
+source/core/module/mc/main/sound/animal/2/s1515.swf
+source/core/module/mc/main/sound/animal/1/s1516.swf
+source/core/module/mc/main/sound/animal/2/s1516.swf
+source/core/module/mc/main/sound/animal/1/s1517.swf
+source/core/module/mc/main/sound/animal/2/s1517.swf
+source/core/module/mc/main/sound/animal/1/s1520.swf
+source/core/module/mc/main/sound/animal/2/s1520.swf
+source/core/module/mc/main/sound/animal/1/s1521.swf
+source/core/module/mc/main/sound/animal/2/s1521.swf
+source/core/module/mc/main/sound/animal/1/s1523.swf
+source/core/module/mc/main/sound/animal/2/s1523.swf
+source/core/module/mc/main/sound/animal/1/s1525.swf
+source/core/module/mc/main/sound/animal/2/s1525.swf

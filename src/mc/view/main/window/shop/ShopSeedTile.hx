@@ -166,21 +166,137 @@ class ShopSeedTile extends Sprite {
 		this.checkAnimal();
 	}
 
-	// ShopSeedTile.as:177-231（setPositionByLevel——按等级定位滚动；滚动/
-	// 定时器耦合，非纯逻辑面，write-tests 掷 stub）
+	// ShopSeedTile.as:177-231（setPositionByLevel——按等级定位滚动。
+	// PORT-NOTE：`this.tile.dataList[i].cLevel` 数组元素动态键读 → Reflect；
+	// `this.tile.getPosition(i)[1]` 返回 [x,y] 数组——下标 1 取 y；
+	// `host["exp"]` 数值化 → As3.floatOf；定时闭包捕获 position/contentHeight/
+	// h1——AS3 闭包语义照翻（Haxe 闭包同按引用捕获局部变量））
 	private function setPositionByLevel():Void {
-		throw new openfl.errors.Error("not implemented");
+		var rowHeight:Float = Math.NaN;
+		var level:Int = 0;
+		var host:Dynamic = null;
+		var l:Int = 0;
+		var i:Int = 0;
+		var row:Int = 0;
+		var position:Float = Math.NaN;
+		var contentHeight:Int = 0;
+		var h1:Int = 0;
+		this.tile.vScrollPosition = 0;
+		Utils.clearTimeout(this.timer);
+		if (this.tile == null || this.tile.dataList == null) {
+			return;
+		}
+		host = MData.getInstance().mainData.host;
+		level = MData.getInstance().mainData.expToGrade(As3.intOf(Reflect.field(host, "exp")));
+		if (level < 10) {
+			return;
+		}
+		contentHeight = Std.int(this.tile.contentPane.height);
+		row = Math.ceil(this.tile.dataList.length / 5);
+		rowHeight = 196;
+		trace("行", row);
+		trace("位置", this.tile.vScrollPosition);
+		if (row <= 3) {
+			return;
+		}
+		i = 0;
+		l = As3.intOf(this.tile.dataList.length);
+		while (i < l) {
+			if (As3.floatOf(Reflect.field(this.tile.dataList[i], "cLevel")) > level) {
+				break;
+			}
+			position = As3.floatOf(this.tile.getPosition(i)[1]);
+			i++;
+		}
+		h1 = Std.int(this.tile.height - rowHeight);
+		this.timer = Utils.setTimeout(300, function():Void {
+			var _loc1_:Float = tile.verticalScrollBar.maxScrollPosition;
+			position = (position - h1) * _loc1_ / (contentHeight - tile.height);
+			position = position > _loc1_ ? _loc1_ : position;
+			tile.vScrollPosition = position;
+		});
 	}
 
-	// ShopSeedTile.as:233-260（addVipText——VIP 黄钻提示条装配；素材/文本
-	// 装配面，write-tests 掷 stub）
+	// ShopSeedTile.as:233-260（addVipText——VIP 黄钻提示条装配。
+	// PORT-NOTE(E4X)：`INI.data.vipAnimal[0].yellowText.vip[0/1].@content`
+	// ——vipAnimal 首元素下 yellowText/vip 序列按黄钻档位取 content 属性；
+	// 手译经 Xml 逐层 elementsNamed 首元素；`host["yellowstatus"] >= 1`
+	// AS3 松等 → As3.floatOf）
 	private function addVipText():Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc1_:TextFormat = null;
+		var _loc2_:Xml = null;
+		if (this.txtSprite == null) {
+			this.txtSprite = new Sprite();
+			this.txtSprite.graphics.beginFill(16777176);
+			this.txtSprite.graphics.drawRect(0, 0, 470, 30);
+			this.txtSprite.graphics.endFill();
+			this.txtSprite.x = 10;
+			this.txtSprite.y = 5;
+			if (this._yellowText == null) {
+				this._yellowText = new TextField();
+			}
+			this._yellowText.y = 5;
+			this._yellowText.width = 478;
+			this._yellowText.height = 18;
+			this._yellowText.selectable = false;
+			this.txtSprite.addChild(this._yellowText);
+			_loc1_ = new TextFormat("Verdana", 12, 8999699, null, null, null, null, null, "left");
+			_loc1_.indent = 15;
+			this._yellowText.defaultTextFormat = _loc1_;
+			_loc2_ = xmlFirst(xmlFirst(INI.getInstance().data, "vipAnimal"), "yellowText");
+			var _vip0:Xml = xmlVipAt(_loc2_, 0);
+			var _vip1:Xml = xmlVipAt(_loc2_, 1);
+			this._yellowText.text = As3.floatOf(Reflect.field(this.mainData.host, "yellowstatus")) >= 1 ? xmlContent(_vip0) : xmlContent(_vip1);
+			this._vipMc.addChildAt(this.txtSprite, 1);
+		}
+	}
+
+	// vipAnimal[0].yellowText 下第 idx 个 vip 元素（E4X `vip[idx]` 手译）
+	private static function xmlVipAt(parent:Xml, idx:Int):Xml {
+		if (parent == null) {
+			return null;
+		}
+		var n:Int = 0;
+		for (el in parent.elementsNamed("vip")) {
+			if (n == idx) {
+				return el;
+			}
+			n++;
+		}
+		return null;
+	}
+
+	// 首个命名子元素（E4X `x.y[0]` 手译——root 传进来时先下钻一层：
+	// INI.data 是文档节点，vipAnimal 在其根元素下）
+	private static function xmlFirst(node:Xml, name:String):Xml {
+		if (node == null) {
+			return null;
+		}
+		for (el in node.elements()) {
+			if (el.nodeName == name) {
+				return el;
+			}
+		}
+		for (el in node.elements()) {
+			for (sub in el.elements()) {
+				if (sub.nodeName == name) {
+					return sub;
+				}
+			}
+		}
+		return null;
+	}
+
+	// E4X `.@content` 手译——元素缺失或属性缺失都得 null（AS3 undefined→
+	// 串拼接 "undefined"/赋值 null——本路径只做 TextField.text 赋值，
+	// null 落 null 与原 undefined 的文本表现差异属素材缺失不可达面）
+	private static function xmlContent(el:Xml):String {
+		return el == null ? null : el.get("content");
 	}
 
 	// ShopSeedTile.as:262-265
 	private function vipBtnHandler(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		NavigateToURL.navigateToURL(new URLRequest("tools.php?mod=vip"), "_blank");
 	}
 
 	// ShopSeedTile.as:267-275（set dataList——WeekendSaleHelper.avaliable
@@ -189,19 +305,35 @@ class ShopSeedTile extends Sprite {
 	public var dataList(get, set):Array<Dynamic>;
 
 	private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new openfl.errors.Error("not implemented");
+		if (As3.truthy(param1) && WeekendSaleHelper.avaliable) {
+			param1 = param1.filter(function(item:Dynamic):Bool {
+				return WeekendSaleHelper.weekendSaleProdFilter(item, 0, param1);
+			});
+		}
+		this.tile.dataList = param1;
+		if (this._needsAotoPosition) {
+			this.setPositionByLevel();
+		}
+		return param1;
 	}
 
 	// ShopSeedTile.as:277-280
 	public var errText(never, set):String;
 
 	private function set_errText(param1:String):String {
-		throw new openfl.errors.Error("not implemented");
+		this.dataLoading.errorText = param1;
+		return param1;
 	}
 
-	// ShopSeedTile.as:282-290
+	// ShopSeedTile.as:282-290（PORT-NOTE：`param1.target as Button` 失配
+	// -null → isOfType 门）
 	private function filterTypeClick(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _tgt:Dynamic = param1.target;
+		var _loc2_:Button = Std.isOfType(_tgt, Button) ? cast _tgt : null;
+		if (_loc2_ != null) {
+			this.mainData.seedType = _loc2_.name;
+			this.vipAnimalHandler(_loc2_.name);
+		}
 	}
 
 	// ShopSeedTile.as:292-354（vipAnimalHandler——vipAnimal：_needsAotoPosition
@@ -210,47 +342,153 @@ class ShopSeedTile extends Sprite {
 	// limitSales：tile.y=tileLoc、height=300、colAmount=3、itemWidth=154、
 	// itemHeight=240、_needsAotoPosition false、隐 _vipMc、getSeedInfo；
 	// 其他（normal/restaurant）：tile 同复位但 colAmount=5、itemWidth=90、
-	// itemHeight=98、_needsAotoPosition true。tile 参数三分支是纯逻辑钉面；
-	// VIP 素材拉取段涉及 LoadManager，保留直译但测试只钉 tile 参数分支。
+	// itemHeight=98、_needsAotoPosition true。
 	// PORT-NOTE：`host["yellowstatus"] >= 1` AS3 松等 → As3.floatOf）
 	private function vipAnimalHandler(param1:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (param1 == "vipAnimal") {
+			this._needsAotoPosition = false;
+			if (this._vipMc == null) {
+				this._vipMc = new Sprite();
+				addChildAt(this._vipMc, 0);
+				this._vipMc.y = 48;
+			} else {
+				this._vipMc.visible = true;
+			}
+			this._loadManger = new LoadManager();
+			this._loadManger.add(GetCropID.getVipAnimalURL("VipSeedTabBg.jpg"));
+			if (As3.floatOf(Reflect.field(MData.getInstance().mainData.host, "yellowstatus")) >= 1) {
+				this._loadManger.add(GetCropID.getVipAnimalURL("vipUser.png"));
+			} else {
+				this._loadManger.add(GetCropID.getVipAnimalURL("normalUser.png"));
+			}
+			if (this.mainData.vipIcon == null) {
+				this._loadManger.add(GetCropID.getVipAnimalURL("VipIcon.png"));
+			}
+			this._loadManger.addEventListener(LoaderEvent.COMPLETE, this.completeHandler);
+			this._loadManger.addEventListener(LoaderEvent.QUEUE_COMPLETE, this.completeHandler);
+			this._loadManger.addEventListener(LoaderEvent.ERROR, this.completeHandler);
+			this._loadManger.start();
+		} else if (param1 == "limitSales") {
+			this._needsAotoPosition = false;
+			this.tile.y = this.tileLoc;
+			this.tile.height = 300;
+			this.tile.colAmount = 3;
+			this.tile.itemWidth = 154;
+			this.tile.itemHeight = 240;
+			if (this._vipMc != null) {
+				this._vipMc.visible = false;
+			}
+			Command.getInstance().mainCommand.getSeedInfo();
+		} else {
+			this._needsAotoPosition = true;
+			this.tile.y = this.tileLoc;
+			this.tile.height = 300;
+			this.tile.colAmount = 5;
+			this.tile.itemWidth = 90;
+			this.tile.itemHeight = 98;
+			if (this._vipMc != null) {
+				this._vipMc.visible = false;
+			}
+			Command.getInstance().mainCommand.getSeedInfo();
+		}
 	}
 
 	// ShopSeedTile.as:356-363
 	private function tileChildClick(param1:ViewEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		WindowClassLib.register("ShopSeedWindow", ShopSeedWindow);
+		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
+		_loc2_.windowName = "ShopSeedWindow";
+		_loc2_.windowArgument = param1.data;
+		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
 	// ShopSeedTile.as:365-407（completeHandler——COMPLETE 按 url 后缀分派
 	// 位图；QUEUE_COMPLETE 调 tile 参数 + addVipText + getSeedInfo。
-	// 素材位图装配面，write-tests 掷 stub；tile 参数调整在注释备录）
+	// PORT-NOTE：`param1.item.data as Bitmap` 失配-null → isOfType 门；
+	// `addEventListener(...,false,0,true)` 的 useWeakReference 第五参
+	// openfl 同签名照传）
 	private function completeHandler(param1:LoaderEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:String = null;
+		if (param1.type == LoaderEvent.COMPLETE) {
+			_loc2_ = param1.item.url;
+			if (_loc2_.substr(_loc2_.length - 3, _loc2_.length) == "jpg") {
+				var _jpg:Dynamic = param1.item.data;
+				this._vipMc.addChildAt(Std.isOfType(_jpg, Bitmap) ? cast _jpg : null, 0);
+			} else if (_loc2_.substr(_loc2_.length - 11, _loc2_.length) == "VipIcon.png") {
+				var _icon:Dynamic = param1.item.data;
+				this.mainData.vipIcon = Std.isOfType(_icon, Bitmap) ? cast _icon : null;
+			} else {
+				if (this._vipBtn == null) {
+					this._vipBtn = new Sprite();
+					this._vipMc.addChild(this._vipBtn);
+				}
+				var _btn:Dynamic = param1.item.data;
+				this.mainData.vipBtn = Std.isOfType(_btn, Bitmap) ? cast _btn : null;
+				this._vipBtn.addChild(this.mainData.vipBtn);
+				this._vipBtn.x = 340;
+				this._vipBtn.y = 2;
+				this._vipBtn.buttonMode = true;
+				this._vipBtn.addEventListener(MouseEvent.CLICK, this.vipBtnHandler, false, 0, true);
+			}
+		} else if (param1.type == LoaderEvent.QUEUE_COMPLETE) {
+			this.tile.y = this.tileLoc + 40;
+			this.tile.height = 260;
+			this.tile.colAmount = 3;
+			this.tile.itemWidth = 155;
+			this.tile.itemHeight = 175;
+			this.addVipText();
+			Command.getInstance().mainCommand.getSeedInfo();
+		} else if (param1.type == LoaderEvent.ERROR) {} else {}
 	}
 
 	// ShopSeedTile.as:409-413
 	public var loadingVisible(never, set):Bool;
 
 	private function set_loadingVisible(param1:Bool):Bool {
-		throw new openfl.errors.Error("not implemented");
+		this.dataLoading.visible = param1;
+		this.tile.visible = !param1;
+		return param1;
 	}
 
 	private function get_dataList():Array<Dynamic> {
-		throw new openfl.errors.Error("not implemented");
+		return this.tile.dataList;
 	}
 
 	// ShopSeedTile.as:420-444（checkAnimal——窝位 getAnimalNum(house1,"窝")
 	// 减 animal1、棚位 getAnimalNum(house2,"棚") 减 animal2，按四位组合写
 	// 温馨提示四文案。
 	// PORT-NOTE：`Number(...)` 强转与 `host["animal1"]` 减法——AS3 数值化
-	// → As3.floatOf；host 键经 Reflect（scan_dyn_writes 禁令））
+	// → As3.floatOf；host 键经 Reflect（scan_dyn_writes 禁令）；
+	// `_loc2_:Object` 在 eval 上不能保留 Dynamic——openfl getter 属性
+	// （host 是 get/set 对）对 Dynamic 接收者裸读不可见（读回 null，
+	// probe 实证；原版 Object 在 AVM 是动态全见）——收型 MainData 走
+	// 编译期属性通道，语义不变（方法体对 _loc2_ 只做 host/getAnimalNum
+	// 两件 MainData 本有事）
 	private function checkAnimal(param1:Event = null):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:MainData = MData.getInstance().mainData;
+		var _loc3_:Dynamic = _loc2_.host;
+		var _loc4_:Float = As3.floatOf(_loc2_.getAnimalNum(Reflect.field(_loc3_, "house1"), "窝"));
+		var _loc5_:Float = As3.floatOf(_loc2_.getAnimalNum(Reflect.field(_loc3_, "house2"), "棚"));
+		var _loc6_:Float = _loc4_ - As3.floatOf(Reflect.field(_loc3_, "animal1"));
+		var _loc7_:Float = _loc5_ - As3.floatOf(Reflect.field(_loc3_, "animal2"));
+		if (_loc6_ <= 0 && _loc7_ <= 0) {
+			this.alertTxt2.htmlText = "温馨提示：<b>窝</b>已经住满了，<b>棚</b>已经住满了";
+		}
+		if (_loc7_ <= 0 && _loc6_ > 0) {
+			this.alertTxt2.htmlText = "温馨提示：您还可以领养<b>" + _loc6_ + "</b>只住<b>窝</b>的动物，<b>棚</b>已经住满了";
+		}
+		if (_loc6_ <= 0 && _loc7_ > 0) {
+			this.alertTxt2.htmlText = "温馨提示：您还可以领养<b>" + _loc7_ + "</b>只住<b>棚</b>的动物，<b>窝</b>已经住满了";
+		}
+		if (_loc7_ > 0 && _loc6_ > 0) {
+			this.alertTxt2.htmlText = "温馨提示：您还可以领养<b>" + _loc6_ + "</b>只住<b>窝</b>的动物，<b>" + _loc7_ + "</b>只住<b>棚</b>的动物";
+		}
 	}
 
 	// ShopSeedTile.as:446-451
 	private function linkClick(param1:ViewEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
+		_loc2_.data = param1.data;
+		dispatchEvent(_loc2_);
 	}
 }

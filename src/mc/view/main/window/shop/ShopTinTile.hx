@@ -74,38 +74,84 @@ class ShopTinTile extends Sprite {
 	// ShopTinTile.as:67-99（set dataList——先 groupSeeds 分缓存；
 	// CommonData.shopTinPage 为 true 时强制回 normal 并清位；再按
 	// _filterType 路由对应缓存进 tile；最后 setTimeout(resetAll,200)。
-	// PORT-NOTE：`CommonData.shopTinPage` 见类头 PORT-NOTE；原文直读静态位，
-	// Haxe 经 Reflect 通道读（字段尚缺——implement 补声明后此通道语义不变））
+	// PORT-NOTE：`CommonData.shopTinPage`/`shopVScroll` 已在
+	// src/common/CommonData.hx 补声明（mcloader CommonData.as:29/:31
+	// 归并，见彼处注释）——原文直读静态位照翻）
 	public var dataList(get, set):Array<Dynamic>;
 
 	private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new openfl.errors.Error("not implemented");
+		this.groupSeeds(param1);
+		if (CommonData.shopTinPage) {
+			this.normalBtn.selected = true;
+			this.weaponBtn.selected = false;
+			this._filterType = "normal";
+			CommonData.shopTinPage = false;
+		}
+		if (this._filterType == "normal") {
+			this.tile.removeAll();
+			this.tile.dataList = this._normalCache;
+		} else if (this._filterType == "weapon") {
+			this.tile.removeAll();
+			this.tile.dataList = this._weaponCache;
+			this.tile.verticalScrollBar.scrollPosition = 0;
+		}
+		As3.setTimeout(this.resetAll, 200);
+		return param1;
 	}
 
 	// ShopTinTile.as:101-104
 	public var errText(never, set):String;
 
 	private function set_errText(param1:String):String {
-		throw new openfl.errors.Error("not implemented");
+		this.dataLoading.errorText = param1;
+		return param1;
 	}
 
 	// ShopTinTile.as:106-111（resetAll——resetSize 后回滚 scrollPosition
 	// 到 shopVScroll 并清零）
 	private function resetAll():Void {
-		throw new openfl.errors.Error("not implemented");
+		this.tile.resetSize();
+		this.tile.verticalScrollBar.scrollPosition = CommonData.shopVScroll;
+		CommonData.shopVScroll = 0;
 	}
 
 	// ShopTinTile.as:113-135（filterTypeClick——按 target.name 切
-	// _filterType 并重路由对应缓存）
+	// _filterType 并重路由对应缓存。
+	// PORT-NOTE：`param1.target as Button` 失配-null → isOfType 门）
 	private function filterTypeClick(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (param1 == null) {
+			return;
+		}
+		var _tgt:Dynamic = param1.target;
+		var _loc2_:Button = Std.isOfType(_tgt, Button) ? cast _tgt : null;
+		if (_loc2_ != null && this._filterType != _loc2_.name) {
+			this._filterType = _loc2_.name;
+			if (this.tile == null) {
+				return;
+			}
+			if (this._filterType == "normal") {
+				this.tile.removeAll();
+				this.tile.dataList = this._normalCache;
+			} else if (this._filterType == "weapon") {
+				this.tile.removeAll();
+				this.tile.dataList = this._weaponCache;
+			}
+		}
 	}
 
 	// ShopTinTile.as:137-147（tileChildClick——tp==1 走活动物购买通道早退；
 	// 否则注册并开 ShopTinWindow。
 	// PORT-NOTE：`param1.data["tp"] == 1` AS3 松等 → As3.floatOf）
 	private function tileChildClick(param1:ViewEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (As3.floatOf(Reflect.field(param1.data, "tp")) == 1) {
+			MissionActivityHelper.gi().buyActivityItemHydra(358, 1, 1, 1);
+			return;
+		}
+		WindowClassLib.register("ShopTinWindow", ShopTinWindow);
+		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
+		_loc2_.windowName = "ShopTinWindow";
+		_loc2_.windowArgument = param1.data;
+		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
 	// ShopTinTile.as:149-163（groupSeeds——appid!=undefined&&==353 入
@@ -113,27 +159,79 @@ class ShopTinTile extends Sprite {
 	// PORT-NOTE：`param1` 元素是 Dynamic 匿名对象——`.` 访问改 Reflect；
 	// `appid == 353` AS3 松等（353 数值/"353" 字符串双形态）→ As3.floatOf）
 	private function groupSeeds(param1:Array<Dynamic>):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:Dynamic = null;
+		this._normalCache = [];
+		this._weaponCache = [];
+		for (_loc2_ in param1) {
+			if (Reflect.field(_loc2_, "appid") != null && As3.floatOf(Reflect.field(_loc2_, "appid")) == 353) {
+				this._weaponCache.push(_loc2_);
+			} else {
+				this._normalCache.push(_loc2_);
+			}
+		}
 	}
 
 	private function get_dataList():Array<Dynamic> {
-		throw new openfl.errors.Error("not implemented");
+		return this.tile.dataList;
 	}
 
 	// ShopTinTile.as:170-175
 	private function linkClick(param1:ViewEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
+		_loc2_.data = param1.data;
+		dispatchEvent(_loc2_);
 	}
 
 	// ShopTinTile.as:177-224
 	private function drawTabView():Void {
-		throw new openfl.errors.Error("not implemented");
+		this.hBox = new HBox(482, 30);
+		this.hBox.verticalScrollPolicy = ScrollPolicy.OFF;
+		this.hBox.horizontalScrollPolicy = ScrollPolicy.OFF;
+		this.hBox.alignH = Align.LEFT;
+		this.hBox.alignV = Align.TOP;
+		this.hBox.paddingH = 10;
+		this.hBox.paddingV = 5;
+		this.hBox.defaultSkin = null;
+		this.hBox.backgroundColor = 15651977;
+		this.hBox.backgroundAlpha = 1;
+		this.radioG = new RadioGroup();
+		this.normalBtn = new Button("常规道具");
+		this.normalBtn.name = "normal";
+		this.normalBtn.defaultSkin = Shape;
+		this.normalBtn.selectedSkin = MaterialLib.getInstance().getClass("SeedNormalBtnSelectedSkin");
+		this.normalBtn.useHandCursor = true;
+		this.normalBtn.textSelectedFormat = TextFormatUtil.clone(this.normalBtn.textSelectedFormat);
+		this.normalBtn.textSelectedFormat.color = 16777215;
+		this.normalBtn.textDefaultFormat = TextFormatUtil.clone(this.normalBtn.textDefaultFormat);
+		this.normalBtn.textDefaultFormat.color = 10773568;
+		this.normalBtn.textOverFormat = TextFormatUtil.clone(this.normalBtn.textOverFormat);
+		this.normalBtn.textOverFormat.color = null;
+		this.normalBtn.toggle = true;
+		this.normalBtn.selected = true;
+		this.radioG.addTarget(this.normalBtn);
+		this.hBox.addElement(this.normalBtn);
+		this.weaponBtn = new Button("武器");
+		this.weaponBtn.name = "weapon";
+		this.weaponBtn.defaultSkin = this.normalBtn.defaultSkin;
+		this.weaponBtn.selectedSkin = this.normalBtn.selectedSkin;
+		this.weaponBtn.textDefaultFormat = this.normalBtn.textDefaultFormat;
+		this.weaponBtn.textSelectedFormat = this.normalBtn.textSelectedFormat;
+		this.weaponBtn.textOverFormat = this.normalBtn.textOverFormat;
+		this.weaponBtn.toggle = true;
+		this.radioG.addTarget(this.weaponBtn);
+		this.hBox.addElement(this.weaponBtn);
+		this.normalBtn.useHandCursor = true;
+		this.weaponBtn.useHandCursor = true;
+		this.hBox.addEventListener(MouseEvent.CLICK, this.filterTypeClick);
+		this.addChild(this.hBox);
 	}
 
 	// ShopTinTile.as:226-230
 	public var loadingVisible(never, set):Bool;
 
 	private function set_loadingVisible(param1:Bool):Bool {
-		throw new openfl.errors.Error("not implemented");
+		this.dataLoading.visible = param1;
+		this.tile.visible = !param1;
+		return param1;
 	}
 }

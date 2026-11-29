@@ -25,10 +25,16 @@ import openfl.system.ApplicationDomain;
  */
 @:access(common.MaterialLib)
 class MaterialFakes {
-	// 静态引用锚（见类头注）：把素材假类模块拉进 eval 编译表
+	// 静态引用锚（见类头注）：把素材假类模块拉进 eval 编译表。
+	// LevelAndExperienss 是 src/ 真身符号绑定类（farmui_full_v_40 导出，
+	// SymbolClass.bind 在 eval 只留痕不做事——ctor 出来的空 MovieClip
+	// 恰好就是假面语义，与 SuccessIcon 等同款）；HouseIcon1/HouseIcon2/
+	// LExpTitle 是 #90 write-tests 在 test root 平的假面（Update 库
+	// 素材测试期无真绑定）
 	static var anchor:Array<Class<Dynamic>> = [
 		SuccessIcon, ErrorIcon, ConfirmIcon, ButtonOrange, ButtonBlue, TipBg,
-		CursorTool_1_101, Animal_1001_1, Animal_1502_1
+		CursorTool_1_101, Animal_1001_1, Animal_1502_1,
+		LevelAndExperienss, HouseIcon1, HouseIcon2, LExpTitle
 	];
 
 	public function new() {}

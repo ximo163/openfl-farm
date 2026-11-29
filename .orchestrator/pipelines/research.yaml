@@ -1,0 +1,37 @@
+# pipeline:research —— /new（Telegram）和 ./dev.sh new 登记的需求进这条：
+# 调研 agent 通读仓库与 handbook/ 台账、对账已做范围，把需求拆成规格级子
+# issue（每条新会话只读正文就能开工），全程零人手。
+# 机制是 kind: plan 的 confirm:false 形状（orchestrator-agent docs/pipeline/
+# plan.md）：与手工 pipeline:plan 的 confirm:true 人批闸并存不互斥——
+# pipeline:research 走零人手流，手工拆分照旧等我 /agent approve。
+version: 1
+base: main
+agent_dockerfile: agent.Dockerfile
+required_checks: []
+protected: [legacy/, spec/, checks/, scripts/, harness/, ci/, .github/, "*.md", Project.xml, "*.hxml"]
+suites: {}
+preflight: []
+budget: { max_runs: 8, max_time: 4h }   # 同 plan.yaml 口径：200/90m × 默认 3 attempts 的最坏情况
+stages:
+  - id: plan
+    kind: plan
+    model: strong
+    prompt: prompts/research.md
+    # 200/90m（对齐 plan.yaml 的 #22 校准）：调研读全仓 + handbook/spec 台账
+    # 再产出至多 8 条 spec 级正文，读量与 #22 牧场拆分（350 类清单）同级。
+    max_turns: 200
+    timeout: 90m
+    # max_issues 不写走默认 8（DefaultMaxIssues）；一次拆不够的需求由所有者
+    # 再发一条 /new，不靠单次调研放大上限。
+    # 子 issue 生而带 ready：watch 下一轮按依赖顺序接走实现。子任务是普通
+    # 实现单、照占本仓 -max-running 名额；调研候选本身不占（全局上限照算）。
+    ready_label: "agent:ready"
+    # allowed_labels 不配：LABELS: 行只允许 pipeline: 标签（运行时自动列出本仓
+    # 流水线供选择），子 issue 不需要其他标签。
+    confirm: false
+    # close 不写＝默认 false：调研 issue 建成子 issue 后以 status:passed 结束、
+    # **保持打开**——所有者要等子 issue 全部完成后亲自验收需求整体的实现完成
+    # 度，验收过了再手动关（2026-11-29 定；close:true 的自动关不用）。
+    # attempts/escalate 不写也写不得：编排器校验把 plan 阶段上的这两个键当
+    # ConfigError 拒（planNoEffectProblems，openfl-farm #22 教训）——plan 永远
+    # 走默认 3 次尝试，烧完转 needs-human，没有换模型通道。

@@ -541,6 +541,50 @@ class TestMain {
 		runner.addCase(new mc.view.main.window.shop.TinItemTest());
 		runner.addCase(new mc.view.main.window.shop.ToolItemTest());
 		runner.addCase(new mc.view.main.window.shop.ShopDiyItemTest());
+		// issue #90（write-tests 阶段，对 stub 失败）：牧场仓库/DIY/升级/
+		// 任务窗族——WarehouseWindow 页签派单/首开序列/页签宽；ProductTile
+		// 锁跳过总价/显隐；CubsTile 键位改写/type==9 过滤无回落/半价总价；
+		// MaterialTile isLock 跳过/全价总价/childClick 窗型分流/allSellFn
+		// cIds 收集；SellCropWindow 收入公式/派单分流/锁态门/锁四件
+		runner.addCase(new mc.view.main.window.warehouse.WarehouseWindowTest());
+		runner.addCase(new mc.view.main.window.warehouse.WarehouseProductTileTest());
+		runner.addCase(new mc.view.main.window.warehouse.WarehouseCubsTileTest());
+		runner.addCase(new mc.view.main.window.warehouse.WarehouseMaterialTileTest());
+		runner.addCase(new mc.view.main.window.warehouse.SellCropWindowTest());
+		runner.addCase(new mc.view.main.window.warehouse.SellCubWindowTest());
+		runner.addCase(new mc.view.main.window.warehouse.SellCubSureWinTest());
+		runner.addCase(new mc.view.main.window.warehouse.SellAllCubWinTest());
+		runner.addCase(new mc.view.main.window.warehouse.SellCrystalWindowTest());
+		runner.addCase(new mc.view.main.window.warehouse.FruitItemTest());
+		runner.addCase(new mc.view.main.window.warehouse.CubItemTest());
+		// issue #90 diy 族——DiyWindow 页签分派/tabSelected 手动补发；
+		// DiyTile 当前装扮首项选择/yellowtype 过滤空滤回落（与 CubsTile
+		// 相反）；MyDiy activeItem 派单/行高公式/商店跳转/currentDiy 互斥
+		// 写；DiyItem used currentDiy 闸/补零日期/无限期提示；HunterItem
+		// used 无闸/无补零日期；HunterTile 点击三分支与确认链 deferred
+		runner.addCase(new mc.view.main.window.diy.DiyWindowTest());
+		runner.addCase(new mc.view.main.window.diy.DiyTileTest());
+		runner.addCase(new mc.view.main.window.diy.MyDiyTest());
+		runner.addCase(new mc.view.main.window.diy.DiyItemTest());
+		runner.addCase(new mc.view.main.window.diy.HunterItemTest());
+		runner.addCase(new mc.view.main.window.diy.HunterTileTest());
+		// issue #90 levelup 族——AlignUtils int 截断对齐/超限缩放；
+		// LevelUpModel 四表逐字/黄钻判式/常量 URL；LevelUpWindow 窝棚
+		// index+1 命中拼块/种子四条件过滤/字号纵偏三档/双就绪四态；
+		// DenShedItemRender 窝棚文案逐字/科研-8 减位/8 级边界；
+		// SeedItemRender proxy 三件套/HouseIcon1/2 窝棚分流/GAP_ROW；
+		// LevelUpModule while 逐级开窗发帖计数
+		runner.addCase(new mc.view.main.levelup.AlignUtilsTest());
+		runner.addCase(new mc.view.main.levelup.LevelUpModelTest());
+		runner.addCase(new mc.view.main.levelup.LevelUpWindowTest());
+		runner.addCase(new mc.view.main.levelup.DenShedItemRenderTest());
+		runner.addCase(new mc.view.main.levelup.SeedItemRenderTest());
+		runner.addCase(new mc.view.main.levelup.LevelUpModuleTest());
+		// issue #90 task 族——Task 双按钮排布数学/缺省值八件/缓存语义/
+		// floor 居中/operation fun 门；LevelAndExperience ctor 预置单钮
+		// 形态/LevelAndExperienss 双 s 素材名/缓存不直入树
+		runner.addCase(new mc.view.main.task.TaskTest());
+		runner.addCase(new mc.view.main.task.LevelAndExperienceTest());
 		Report.create(runner);
 		runner.run();
 	}

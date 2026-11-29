@@ -25,10 +25,23 @@ import openfl.system.ApplicationDomain;
  */
 @:access(common.MaterialLib)
 class MaterialFakes {
-	// 静态引用锚（见类头注）：把素材假类模块拉进 eval 编译表
+	// 静态引用锚（见类头注）：把素材假类模块拉进 eval 编译表。
+	// changed for #90：LevelAndExperienss 是 src/ 真身符号绑定类
+	// （farmui_full_v_40 导出，SymbolClass.bind 在 eval 只留痕不做事——
+	// ctor 出来的空 MovieClip 恰好就是假面语义，与 SuccessIcon 等同款）；
+	// HouseIcon1/HouseIcon2/LExpTitle 是 #90 write-tests 在 test root
+	// 平的假面（Update 库素材测试期无真绑定）
 	static var anchor:Array<Class<Dynamic>> = [
 		SuccessIcon, ErrorIcon, ConfirmIcon, ButtonOrange, ButtonBlue, TipBg,
-		CursorTool_1_101, Animal_1001_1, Animal_1502_1
+		CursorTool_1_101, Animal_1001_1, Animal_1502_1,
+		LevelAndExperienss, HouseIcon1, HouseIcon2, LExpTitle,
+		// SellLockIcon 是 src/ 真身符号绑定类（farmui_full_v_40 导出，
+		// lock/unlock 两帧标签——FruitItem ctor 取它挂上再 addChild，
+		// 缺位时 eval 抛 #2007，与 AVM 同语义）：零静态引用不进 eval
+		// 编译表，锚进来让假域按名解析到它（SymbolClass.bind eval
+		// 留痕不做事，ctor 出的空 MovieClip 的 gotoAndStop 对无时间轴
+		// 实例是 no-op，正好当假面）
+		SellLockIcon
 	];
 
 	public function new() {}

@@ -138,27 +138,40 @@ class LipiContainer extends LipiUIComponent {
 		return param1;
 	}
 
-	// :152-161
+	// :152-161（super.addChild 的等价通道见 init 行 PORT-NOTE）
 	private function addVerticalScrollBar():Void {
 		this.verticalScrollBar = new LipiScrollBar();
 		this.verticalScrollBar.addEventListener(LipiScrollBar.SCROLL, this.verticalScroll);
 		this.verticalScrollBar.visible = false;
 		this.verticalScrollBar.container = this;
 		this.verticalScrollBar.updateSkin();
-		super.addChild(this.verticalScrollBar);
+		super.addChildAt(this.verticalScrollBar, super.numChildren);
 		this._setBarSkin();
 	}
 
 	// :163-186
+	// PORT-NOTE（super.addChild → super.addChildAt(child, super.numChildren)，
+	// 本方法两处 + addVerticalScrollBar/addHorizontalScrollBar 两处，issue #90
+	// 实证修正）：AVM2 的 super.addChild 是静态绑定直进父类方法体；openfl
+	// 9.5.2 的 addChild 方法体是一行 `addChildAt(child, numChildren)` 虚拟
+	// 调用（Haxe super 只上溯方法体、this 不变）：虚拟派发落回本类
+	// addChildAt 覆写（:131 重定向进 _contentPane）——init 第一句即成
+	// `_contentPane.addChildAt(_contentPane, …)` 自加，构造即抛 Error #2024
+	// （eval 探针实证 new LipiTile2()/new LipiContainer() 双崩；DiyTile 族
+	// 真构造链全灭）。super.addChildAt 直进父类方法体、不再二次派发，索引
+	// 取 super.numChildren（容器自身真实子数——本类 get_numChildren 覆写已
+	// 重定向成 _contentPane.numChildren，不能用）= AVM2 尾部追加语义。
+	// 与 LipiPanel.hx:99-114 的 #87 同款修正同型（handbook pasture-netdata.md
+	// 「同款地雷未排」条即指本类，本次随 #90 排除）。
 	private function init():Void {
 		this._contentPane = new Sprite();
 		this._contentPane.x = 0;
 		this._contentPane.y = 0;
-		super.addChild(this._contentPane);
+		super.addChildAt(this._contentPane, super.numChildren);
 		this._mask = new Sprite();
 		this._mask.x = 0;
 		this._mask.y = 0;
-		super.addChild(this._mask);
+		super.addChildAt(this._mask, super.numChildren);
 		this._contentPane.mask = this._mask;
 		this._clipContentChange = true;
 		this._verticalScrollPolicyChange = true;
@@ -376,14 +389,14 @@ class LipiContainer extends LipiUIComponent {
 		return param1;
 	}
 
-	// :416-425
+	// :416-425（super.addChild 的等价通道见 init 行 PORT-NOTE）
 	private function addHorizontalScrollBar():Void {
 		this.horizontalScrollBar = new LipiScrollBar();
 		this.horizontalScrollBar.direction = ScrollBarDirection.HORIZONTAL;
 		this.horizontalScrollBar.addEventListener(LipiScrollBar.SCROLL, this.horizontalScroll);
 		this.horizontalScrollBar.visible = false;
 		this.horizontalScrollBar.container = this;
-		super.addChild(this.horizontalScrollBar);
+		super.addChildAt(this.horizontalScrollBar, super.numChildren);
 		this._setBarSkin();
 	}
 

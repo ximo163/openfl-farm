@@ -37,13 +37,6 @@
 	  排序注意：1002 排在 1083 前纯粹让 @sf=="0" 的首命中 [0] 保持
 	  鸡 1001（XML 文档序取首——GetCropIDTest.test_xml_node_lookup 的
 	  既有断言），与 id 序无关（原版 mc_data 本身非单调序）
-	- animal 1100（雪怪）：mc_data.php:3423-3435 全文抄录（issue #91
-	  implement——ResearchAnimalWinTest 的可买数推算走
-	  GetCropID.getHouse("1100")=="窝" 分支：house 窝、cost/price
-	  16899、researchable 1、houseLv 9；nextTime 六档
-	  18000,18000,226800,15,32385,262800；tip/info 原文均单行「雪怪」，
-	  fixture 内联单行、文本逐字）。排序注意：sf="0" 故必须排在 1001
-	  之后（@sf=="0" 首命中保持鸡 1001，同上条）——置 animals 末尾
 	- cards 2001/2002：mc_card.php:8-9 抄录（isLock 两张都是 1——真实卡表
 	  8 张全为 isLock="1"，不存在 0 样本；src 的 $url 实例化同上）
 	- tip / <l> 排版：部署原文是多行缩进排版（文本节点带首尾空白），
@@ -140,14 +133,6 @@
 				<l>青青河边草，我要吃到老。</l>
 				<l>不想当厨子的裁缝不是好司机。</l>
 				<l>喝纯净水，产纯牛奶，所以我很单纯。</l>
-			</info>
-		</animal>
-		<animal childNum="8" cost="16899" desc="" elapse="28800" house="窝" houseLv="9" id="1100" isvip="0" name="雪怪" price="16899" product="小雪球" researchable="1" sf="0" sound="0" u="个" v="0">
-			<nextText value="幼仔,成长期,生产期,生产期,待产期,收获期"/>
-			<nextTime value="18000,18000,226800,15,32385,262800"/>
-			<tip>雪怪</tip>
-			<info>
-				<l>雪怪</l>
 			</info>
 		</animal>
 	</animals>

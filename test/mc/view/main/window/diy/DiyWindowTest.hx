@@ -60,6 +60,24 @@ class DiyWindowTest {
 		return cast Type.createEmptyInstance(DiyWindow);
 	}
 
+	// tabNav 真构造链驱动（changed for #90 write-tests 修正——implement
+	// round 1 驳回点「真空 JerryTabNavigation」）：原驱动用
+	// Type.createEmptyInstance(JerryTabNavigation)——字段初始化器未跑，
+	// menu/tabContainer 皆 null，`selectedIndex =` 写进 setter 即崩在
+	// 底座库内脏（JerryTabNavigation.hx:174 menu null 引用），崩溃点不在
+	// 被测代码、实现侧无法守卫（生产真 ctor 恒建两子件——
+	// JerryTabNavigation.hx:36-42）。改走真构造链：`new JerryTabNavigation()`
+	// + addItem 两页签（生产 addTab 即此形态）——容器内 probe 实证 eval
+	// 可全程跑通（ctor/addItemx2/selectedIndex 写读回 1 全绿）；写位本身
+	// 不是钉点（selectedIndex setter 不自发事件——手动补发才是），写进
+	// 后 tabSelect 被直调即出帖
+	function makeTabNav():com.minutes.ui.control.JerryTabNavigation {
+		var nav = new com.minutes.ui.control.JerryTabNavigation();
+		nav.addItem("装饰", new openfl.display.Sprite());
+		nav.addItem("看守员", new openfl.display.Sprite());
+		return nav;
+	}
+
 	function tabEvent(idx:Int):UIEvent {
 		var e = new UIEvent("JerryTabNavigation.TAB_SELECT");
 		e.data = idx;
@@ -94,7 +112,7 @@ class DiyWindowTest {
 	// 钉点（selectedIndex setter 不自发事件，缺补发则不派单）
 	public function test_setData_tabSelected_fires_tabSelect() {
 		var win = makeWindow();
-		win.tabNav = Type.createEmptyInstance(com.minutes.ui.control.JerryTabNavigation);
+		win.tabNav = makeTabNav();
 		win._data = {tabSelected: 1};
 		win.setData();
 		Assert.isTrue(env.rec.postedUrl != null && env.rec.postedUrl.indexOf("cgi_get_userguard") >= 0);
@@ -103,7 +121,7 @@ class DiyWindowTest {
 	// setData 无 tabSelected 不派单（:88 三件齐判）：data={} → 零帖
 	public function test_setData_no_tabSelected_silent() {
 		var win = makeWindow();
-		win.tabNav = Type.createEmptyInstance(com.minutes.ui.control.JerryTabNavigation);
+		win.tabNav = makeTabNav();
 		win._data = {};
 		win.setData();
 		Assert.equals(0, env.rec.postCount);

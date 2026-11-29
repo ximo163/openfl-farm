@@ -126,6 +126,14 @@ class SellCubWindowTest {
 	// confirmButtonClick 转窗载荷（:236-241）：开 SellCubSureWin 喂
 	// {cId, income:int(income.text), num:get_num}——income 回读表单文本
 	// 再 int()：文本 "36" → 36
+	// changed for #90 write-tests 修正（implement round 1 驳回点——eval
+	// Dynamic 读 openfl 访问器恒 null 族）：`Reflect.field(opened,"data")`
+	// 在 eval 恒 null——data 是 BaseWindow 的 (get,set) 访问器非物理字段，
+	// Dynamic 反射只见物理位（probe 实证：写入经 `cw.data =` 类型化通道
+	// 落位正确、Dynamic 读回恒 null；support/McCommandEnv.hx:88-96 头注
+	// 同款判据）。断言改走类型化通道：cast 回 SellCubSureWin 后读公开
+	// 访问器 data——getter 直返 _data backing（BaseWindow.hx:136-138），
+	// 载荷三键在匿名对象上 Reflect 读回不受影响
 	public function test_confirm_opens_sure_win_with_payload() {
 		var win = makeWindow({cId: 1001, type: "9", price: 25, amount: 3});
 		win.numbericStepper.get_num = 3;
@@ -134,7 +142,7 @@ class SellCubWindowTest {
 		var opened = openedWin();
 		Assert.notNull(opened);
 		Assert.equals("SellCubSureWin", Type.getClassName(Type.getClass(opened)).split(".").pop());
-		var data:Dynamic = Reflect.field(opened, "data");
+		var data:Dynamic = cast(opened, SellCubSureWin).data;
 		Assert.equals(1001, Reflect.field(data, "cId"));
 		Assert.equals(36, Reflect.field(data, "income"));
 		Assert.equals(3, Reflect.field(data, "num"));
@@ -142,14 +150,19 @@ class SellCubWindowTest {
 
 	// confirmButtonClick confirmFn 接线（:240）：SellSureFn 本体装入
 	// confirmFn——非 null 且是函数
+	// changed for #90 write-tests 修正（implement round 1 驳回点，同上
+	// eval Dynamic 读访问器恒 null 族）：confirmFn 是 SellCubSureWin 的
+	// (get,set) 访问器（SellCubSureWin.hx:195-199），Reflect.field 读回
+	// 恒 null。改走类型化通道读回——getter 直返 _confirmFn backing
 	public function test_confirm_wires_confirmFn() {
 		var win = makeWindow({cId: 1001, type: "9", price: 20, amount: 5});
 		win.numbericStepper.get_num = 5;
 		fireNumChange(win);
 		win.confirmButtonClick();
 		var opened = openedWin();
-		Assert.notNull(Reflect.field(opened, "confirmFn"));
-		Assert.isTrue(Reflect.isFunction(Reflect.field(opened, "confirmFn")));
+		var fn:Dynamic = cast(opened, SellCubSureWin).confirmFn;
+		Assert.notNull(fn);
+		Assert.isTrue(Reflect.isFunction(fn));
 	}
 
 	// confirmButtonClick 本窗不发帖（:234-244——cgi_sale_cub 在

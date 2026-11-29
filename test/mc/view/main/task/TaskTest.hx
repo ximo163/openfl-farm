@@ -161,6 +161,14 @@ class TaskTest {
 
 	// init 落缓存（:122-126——缓存件在 init 统一 addChild：init 后件进
 	// 显示树）
+	// changed for #90 write-tests 修正（implement round 1 驳回点——与原版
+	// 行为结构性矛盾）：原断言 `s.parent == t` 在原版也不成立——Task.init
+	// 的 `this.addChild(缓存件)` 走 LipiPanel.addChild 覆写重定向进
+	// _contentPane 内容区（LipiPanel.as:366-374 原文即如此，ports
+	// LipiPanel.hx:75-81 同款逐字），s.parent 在原版同样是 contentPane
+	// 而非窗本体。修正：改钉「缓存件经窗的显示列表接口可达」——
+	// numChildren/getChildAt 是同族覆写重定向通道（LipiPanel.hx:239-242/
+	// 251-255），内容与原版观测面一致且不断 parent 居间性
 	public function test_init_flushes_cache_to_display_list() {
 		var t = makeTask();
 		injectStage(t, 800, 600);
@@ -169,7 +177,11 @@ class TaskTest {
 		var s = new Sprite();
 		t.taskAddChild(s);
 		t.init();
-		Assert.isTrue(s.parent == t);
+		var found = false;
+		for (i in 0...t.numChildren) {
+			if (t.getChildAt(i) == s) found = true;
+		}
+		Assert.isTrue(found);
 	}
 
 	// toCenterPositon 居中公式（:210-212——800x600 台、370x260 窗：

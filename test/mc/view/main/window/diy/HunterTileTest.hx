@@ -1,6 +1,7 @@
 package mc.view.main.window.diy;
 
 import mc.view.ViewEvent;
+import mc.view.common.ConfirmWindow;
 import mc.view.main.window.diy.HunterTile;
 import support.McCommandEnv;
 import utest.Assert;
@@ -75,6 +76,13 @@ class HunterTileTest {
 
 	// 分支二 status==1&&itemValidTime>0 开确认窗（:83-90）：点击时
 	// **不发帖**——ConfirmWindow 开出、文本逐字
+	// changed for #90 write-tests 修正（implement round 1 驳回点——eval
+	// Dynamic 读 openfl 访问器恒 null 族）：`Reflect.field(win,"data")`
+	// 在 eval 恒 null——data 是 BaseWindow 的 (get,set) 访问器非物理
+	// 字段（support/McCommandEnv.hx:88-96 头注同款判据）。断言改走类型
+	// 化通道：cast 回 ConfirmWindow 后读公开访问器 data——getter 直返
+	// _data backing（BaseWindow.hx:136-138），text 键在匿名对象上
+	// Reflect 读回不受影响
 	public function test_click_active_with_salary_opens_confirm() {
 		var t = makeTile();
 		t.tileChildClick(clickEvent({itemId: 7, status: 1, itemValidTime: 99999}));
@@ -82,18 +90,22 @@ class HunterTileTest {
 		var win = openedWin();
 		Assert.notNull(win);
 		Assert.equals("ConfirmWindow", Type.getClassName(Type.getClass(win)).split(".").pop());
-		var data:Dynamic = Reflect.field(win, "data");
+		var data:Dynamic = cast(win, ConfirmWindow).data;
 		Assert.equals("您的看守员当前还有剩余工资，隐藏看守员后，看守员将不再帮您看守牧场。是否现在隐藏？<br> <br>特别说明：隐藏看守员后依旧会正常消耗工资。", Reflect.field(data, "text"));
 	}
 
 	// 分支二确认链 deferred 发帖（:87-89——confirmFn 闭包 setHide）：
 	// 驱动 confirmFn → cgi_hide_guard {itemId,action:"hide"}
 	// （MainCommand.as:3373-3379）
+	// changed for #90 write-tests 修正（implement round 1 驳回点，同上
+	// eval Dynamic 读访问器恒 null 族）：confirmFn 是 ConfirmWindow 的
+	// (get,set) 访问器（ConfirmWindow.hx:158-163），Reflect.field 读回
+	// 恒 null。改走类型化通道读回——getter 直返 _confirmFn backing
 	public function test_confirm_fn_posts_hide_hunter() {
 		var t = makeTile();
 		t.tileChildClick(clickEvent({itemId: 7, status: 1, itemValidTime: 99999}));
 		var win = openedWin();
-		var fn:Dynamic = Reflect.field(win, "confirmFn");
+		var fn:Dynamic = cast(win, ConfirmWindow).confirmFn;
 		Assert.notNull(fn);
 		fn();
 		Assert.equals("cgi_hide_guard", env.rec.postedUrl);

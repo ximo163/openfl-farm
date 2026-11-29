@@ -170,11 +170,18 @@ class SellCropWindowTest {
 
 	// confirmButtonClick 恒派 CLOSE（:86-88）：发帖之后 WindowEvent.CLOSE
 	// 落 ViewControl——win 载荷是本窗
+	// changed for #90 write-tests 修正（implement round 1 驳回点——
+	// Assert.same 深递归伪证）：same 深比较会递归进 openfl 显示对象内脏
+	// （numbericStepper.rightButton.__iterators[addedToStage][0] 的
+	// DispatchIterator 结构态比对恒 mismatch——#89 review 驳回同款形态，
+	// PreviewBackWindowTest.hx:30 先例）。改引用相等 `==`——eval 堆对象
+	// 引用语义稳定（ probe 实证 a==a true），所钉即「CLOSE 携带的 window
+	// 就是本实例」的同一性
 	public function test_confirm_dispatches_close() {
 		var win = makeWindow({cId: 1, type: "2", price: 12, amount: 5});
 		win.confirmButtonClick();
 		Assert.equals(1, closeCount());
-		Assert.same(win, env.windowEvents[0].win);
+		Assert.isTrue(win == env.windowEvents[0].win);
 	}
 
 	// keyEnter 非锁放行至确认（:287-289）：lock/isLock 双假 → 发帖 +

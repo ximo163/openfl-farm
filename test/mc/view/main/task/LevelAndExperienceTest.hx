@@ -70,11 +70,17 @@ class LevelAndExperienceTest {
 
 	// 素材入缓存三件写位（:21-27——LevelAndExperienss 假面在假域时：
 	// 件入 addChildCache、y=55/x=30/mouseEnabled=false 逐字）
+	// changed for #90 write-tests 修正（implement round 1 驳回点——eval
+	// Dynamic 读 openfl 访问器恒 null 族）：缓存件以 Dynamic 接收后裸读
+	// `cached.y`/`cached.x`/`cached.mouseEnabled` 恒 null（eval 无
+	// implements Dynamic，访问器读不到——probe 实证）。断言改走类型化
+	// 通道：for-in 循环变量先经 Std.isOfType 分流后 cast DisplayObject
+	// 读回——写位本身是 ctor 里 `_loc1_:Sprite` 类型化写，读回同通道
 	public function test_ctor_material_cached_with_positions() {
 		var win = new LevelAndExperience();
-		var cached:Dynamic = null;
+		var cached:openfl.display.Sprite = null;
 		for (c in win.addChildCache) {
-			if (Std.isOfType(c, LevelAndExperienss)) cached = c;
+			if (Std.isOfType(c, LevelAndExperienss)) cached = cast(c, openfl.display.Sprite);
 		}
 		Assert.notNull(cached);
 		Assert.equals(55, cached.y);

@@ -139,6 +139,15 @@ class WarehouseMaterialTileTest {
 
 	// childClick type==9 开水晶窗（:98-101）：data.type==9 → SellCrystalWindow
 	// ——窗经 WControl.open 收 param1.data 本体
+	// changed for #90 write-tests 修正（implement round 1 驳回点——eval
+	// Dynamic 读 openfl 访问器恒 null 族）：`Reflect.field(win,"data")`
+	// 在 eval 恒 null——data 是 BaseWindow 的 (get,set) 访问器非物理
+	// 字段（support/McCommandEnv.hx:88-96 头注同款判据）。断言改走类型
+	// 化通道：窗型分流已断后 cast 具体窗类读公开访问器 data——getter
+	// 直返 _data backing（BaseWindow.hx:136-138）；「喂本体非拷贝」的
+	// 同一性钉点用 == 引用相等（Assert.same 会深递归 openfl 显示对象
+	// 内部状态假阳性——#89 PreviewBackWindowTest.hx:30 先例），此处
+	// data 是匿名对象不涉及 openfl 内脏，== 语义即所钉
 	public function test_childClick_type9_opens_crystal_window() {
 		var t = makeTile();
 		var data:Dynamic = {cId: 5001, type: 9, cName: "蓝水晶"};
@@ -147,10 +156,11 @@ class WarehouseMaterialTileTest {
 		t.childClick(e);
 		Assert.equals(1, env.windowEvents.length);
 		Assert.equals("SellCrystalWindow", Type.getClassName(Type.getClass(env.windowEvents[0].win)).split(".").pop());
-		Assert.same(data, Reflect.field(env.windowEvents[0].win, "data"));
+		Assert.isTrue(data == cast(env.windowEvents[0].win, SellCrystalWindow).data);
 	}
 
 	// childClick 非 9 开普通卖出窗（:102-105）：type 11/其他 → SellCropWindow
+	// （data 读回通道修正同 type9 案注）
 	public function test_childClick_other_opens_crop_window() {
 		var t = makeTile();
 		var data:Dynamic = {cId: 3001, type: 11, cName: "活动卡片"};
@@ -159,7 +169,7 @@ class WarehouseMaterialTileTest {
 		t.childClick(e);
 		Assert.equals(1, env.windowEvents.length);
 		Assert.equals("SellCropWindow", Type.getClassName(Type.getClass(env.windowEvents[0].win)).split(".").pop());
-		Assert.same(data, Reflect.field(env.windowEvents[0].win, "data"));
+		Assert.isTrue(data == cast(env.windowEvents[0].win, SellCropWindow).data);
 	}
 
 	// allSellFn 收集非锁 cId（:284-295）：锁项不进数组——[1,3]；发帖

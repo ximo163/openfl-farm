@@ -103,11 +103,18 @@ class SeedItemRenderTest {
 
 	// 窝图标分流（:36-40——getHouse(1001)=="窝" → HouseIcon1 假面入树，
 	// x=53/y=48 写位（:43-44））
+	// changed for #90 write-tests 修正（implement round 1 驳回点——eval
+	// Dynamic 读 openfl 访问器恒 null 族）：icon 变量以 Dynamic 接子件时
+	// `icon.x`/`icon.y` 经 Dynamic 通道读 openfl 访问器（x/y 是 get/set
+	// 存取器非物理字段）恒 null——写位本身经类型化通道落位正确（probe
+	// 实证：同一对象 cast(…, Sprite).x 读回 53）。断言改走类型化通道
+	// 读回——循环变量 c 本就是 DisplayObject 类型，直读 c.x 即类型化
+	// 通道（写读同一对象、引用保持 Dynamic 仅为类型分流）
 	public function test_den_house_icon_one() {
 		var r = makeRender({cId: "1001", cName: "鸡", cLevel: 1});
 		r.setData();
 		var ui = uiOf(r);
-		var icon:Dynamic = null;
+		var icon:openfl.display.DisplayObject = null;
 		for (i in 0...ui.numChildren) {
 			var c = ui.getChildAt(i);
 			if (Std.isOfType(c, HouseIcon1)) icon = c;

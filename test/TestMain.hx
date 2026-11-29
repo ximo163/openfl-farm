@@ -585,6 +585,25 @@ class TestMain {
 		// 形态/LevelAndExperienss 双 s 素材名/缓存不直入树
 		runner.addCase(new mc.view.main.task.TaskTest());
 		runner.addCase(new mc.view.main.task.LevelAndExperienceTest());
+
+		// issue #91（write-tests 阶段，对 stub 失败）：牧场动物与地块/
+		// 科研所族——Animal 游走速度算术与方位映射/早退闸、AnimalManager
+		// getTime 格式化/animals 时钟派发/clearAll、HunterInfo 工资倒计
+		// 天时分段 html 与 mY 上抬 70；AnimalInfo 成长碎片 h 吞秒/状态
+		// 文案分支/growBar 宽度、ProductInfo name 五分支 html 与生产中
+		// 无 br 追加；ResearchModel endTimeDate 三式/槽位判式/setHGNum
+		// 事件序/请求键集/openFirstBox 三闸/常量表逐字、ResearchController
+		// payitem 拼装/应答链、ResearchWin 倒计时递减/沙漏分拣/槽回填/
+		// reclaimPay 应答分派、ResearchAnimalWin 等级×金币×槽位三闸
+		runner.addCase(new mc.view.farm.animals.AnimalTest());
+		runner.addCase(new mc.view.farm.animals.AnimalManagerTest());
+		runner.addCase(new mc.view.farm.animals.HunterInfoTest());
+		runner.addCase(new mc.view.farm.land.AnimalInfoTest());
+		runner.addCase(new mc.view.farm.land.ProductInfoTest());
+		runner.addCase(new mc.view.farm.research.ResearchModelTest());
+		runner.addCase(new mc.view.farm.research.ResearchControllerTest());
+		runner.addCase(new mc.view.farm.research.ResearchWinTest());
+		runner.addCase(new mc.view.farm.research.ResearchAnimalWinTest());
 		Report.create(runner);
 		runner.run();
 	}

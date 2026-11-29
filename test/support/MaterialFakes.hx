@@ -41,7 +41,13 @@ class MaterialFakes {
 		// 编译表，锚进来让假域按名解析到它（SymbolClass.bind eval
 		// 留痕不做事，ctor 出的空 MovieClip 的 gotoAndStop 对无时间轴
 		// 实例是 no-op，正好当假面）
-		SellLockIcon
+		SellLockIcon,
+		// ProductInfo/Animalnfo/Grass/GrassPointNew 是 #91 write-tests 在
+		// test root 平的假面（牧场 farmui 库素材测试期无真绑定——
+		// ProductInfo 供 HunterInfo/ProductInfo 提示窗、Animalnfo 供
+		// AnimalInfo（原文素材名即缺 I 的 "Animalnfo"，AnimalInfo.as:43）、
+		// Grass/GrassPointNew 供 GrassCutter 食槽）
+		ProductInfo, Animalnfo, Grass, GrassPointNew
 	];
 
 	public function new() {}

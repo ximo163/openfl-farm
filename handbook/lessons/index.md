@@ -2011,3 +2011,77 @@
   远程 swf」条的适用面），图片加载直译裸 Loader 是对的。判据：
   URL 尾坠 .swf 才考虑 LocalSwfLoader；eval 侧的 load 崩溃用
   `Lib.current.loaderInfo != null` 闸退化（HunterItem.hx 先例）。
+
+## 2026-11 · #91（牧场动物与地块 + 科研所族）
+
+- **eval 的 Array\<Dynamic\> 元素经 Dynamic 接收者读「属性存取器」
+  恒 null——#90 的 Reflect 抹平条延伸到了方法分派面**：AnimalManager
+  原文 `this._animals[i].data`（数组类型 Array\<Dynamic\>，元素直链
+  读取）在 eval 全部返 null——data 是 Animal 的 (get,set) 存取器，
+  Dynamic 通道拿不到方法分派；同数组 typed 直读（`var a:Animal =
+  arr[i]`）正常。#90 条说的是 x/y/width 等 openfl 真属性，本条确认
+  **自定义类的存取器同病**。分流：逐元素先 `cast arr[i]` 入类型化
+  槽位再读写（onTimer/animals setter/查表环全部此法）——AS3 里
+  这些数组本来只装一种类型，零行为差；cpp 上裸 Dynamic 写本就
+  违禁，类型化顺带合规。翻译「数组元素裸链读写」一律先想这条。
+- **As3.toFixed 的 digits==0 曾全量 +1——shim 边缘分支要靠档位
+  边界测试喂出来**：旧实现小数段进位判 `fracStr.length > digits`
+  在 digits==0 时恒真（空小数段补位后 "0" 长度 1 > 0），任何
+  toFixed(x, 0) 多 +1（AnimalManager.getTime "1分钟"→"2分钟"、
+  "9分钟"→"10分钟"）。digits>=1 的消费方（ShopTinWindow 折价链）
+  全正常所以潜伏三轮没炸——**shim 函数的每个 digits 档位都要有
+  边界样本**（0/1/多、.5 中值、.999 进位），getTime 测试是首个
+  digits=0 消费方即现形。修复：digits==0 走专用通道直返整数。
+- **cpp typer 的 filters 类型收编**：`MainData.rollOverFilter` 原文
+  类型 Array（译作 Array\<Dynamic\>），`DisplayObject.filters` 要
+  Array\<BitmapFilter\>——cpp typer 静态目标不收 Dynamic 数组，
+  eval/html5 全绿照炸。元素本来就是 GlowFilter/ColorMatrixFilter
+  真滤镜（MainData.as:353-362），`cast MainData.rollOverFilter`
+  收编零行为差。牧场族 onMouseOver 的 rollOverFilter 赋值点
+  （Hunter/GrassCutter/Pasturelands/ProductContainer/InsectScene）
+  全是同一形态——翻一处查一族。
+- **MData/MainData 属性读经 Dynamic 接收者 eval 恒 null——单例
+  数据中枢的类型化读位不是「顺手优化」是语义等价通道**：
+  ResearchAnimalWin 原文 `var _loc1_:Object = MData.getInstance().
+  mainData; _loc1_.host`——AS3 Object 动态分派照常命中属性
+  getter；Haxe Dynamic 接收者读经反射，eval 上私有 get_host 不在
+  实例字段表**返 null**（probe 实测：host.exp 全 null → 可买数
+  推算的等级闸恒触发、四个测试全挂）。`_loc1_:MainData` 类型化
+  后 `_loc1_.host` 编译期解析属性存取器正常取读
+  （ShopSeedWindow.hx:552 同款先例）。与 #90/#91 数组元素条同族
+  但形态更隐蔽：数组条是「元素直链」，本条是「原文就写 Object
+  型局部变量」——AS3 的 Object 动态分派语义在 Haxe 没有对应物，
+  翻 `var x:Object = <单例>` 一律落单例真类型。
+- **createEmptyInstance 真空实例的 width/height 是 null 不是
+  0/100——LipiUIComponent 的 `_width=100` 初始化器与窗 ctor 的
+  `width=510` 双双跳过**：initBuyNumber 的
+  `this.width - this.errorText.width` 在 eval 抛
+  `Invalid operation: null - 34`（errorText 有实测宽 34、
+  this.width 是 null）。懒回填要用**生产 ctor 值**（510）不是
+  字段初始化器值（100）——生产路径 ctor 必覆写初始化器，回填
+  的是「 ctor 必写」语义；null 判须 Dynamic 读经
+  （`var probe:Dynamic = this.width`）避开 cpp 的 Float==null
+  编译红。所有继承 LipiPanel/LipiUIComponent 的窗族真空驱动
+  共享此坑——凡窗内算术碰 this.width/height 都要查。
+- **serverTime 漂移让 1 秒余量的锚点 fixture 结构性抖动——同一驱动
+  连跑成败交替，不是实现 bug**：CommonData.serverTime 的 getter 是
+  漂移钟（锚值 + getTimer 真实流逝，CommonData.hx:153-159）——
+  write-tests 的 `endtime = 1700000000±1` 余量 fixture 在 resetStatics
+  重锚与断言读取之间跨过 1 秒真实边界即翻转（canGetDenAnimal
+  future_false、useHourGlass lastTime 1800↔1799——#91 implement
+  实测连跑 7 次 3 绿 4 红交替）。判定：失败的 expected/actual
+  **差值恒为 1 秒**（1800 vs 1799）或边界布尔翻转即此族——实现
+  无涉，别为它改产品代码；write-tests 期该用宽余量（±120 秒级）
+  或冻结钟。跑门禁断言前连跑 2-3 次取交集。
+  **修法落实（#91 write-tests visit 4 实证补记）**：冻结钟**做不
+  到**——setter 的 ±1 同值守卫挡重锚、但 bump+写回强制重锚后
+  getter 的 `floor(getTimer/1000)-_clientTime` 差仍随真实秒单
+  调走（probe 实证重锚 2 秒后读回仍 +2），「冻结」只能冻结锚
+  的基线不能冻结流逝项；唯一正解是宽余量——布尔判式 fixture
+  用 ±120 秒级（未到期 serverTime+120、已到期 serverTime-120，
+  相等边界的语义钉点由恰等值用例独担），差值断言（lastTime =
+  endtime-serverTime 类）改区间钉（理想值为上界、下界减 120—
+  —漂移只向上收不反向，写错公式必落区间外）。另：utest 的
+  setup/teardown 里 throw 会**挂死整个 runner**（不会报红只会
+  无输出卡死）——想在 setup 加锚点自检的别做，自检落空成死
+  锁比抖动更难查。

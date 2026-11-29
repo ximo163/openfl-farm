@@ -3,6 +3,7 @@ package mc.view.main.task;
 import mc.view.main.task.Task;
 import openfl.display.Sprite;
 import openfl.events.Event;
+import support.FakeStage;
 import utest.Assert;
 
 /**
@@ -28,25 +29,37 @@ import utest.Assert;
  * y=floor(300-130)=170）。
  * —— operation :215-221（fun!=null 时调 fun()——null 静默）。
  *
- * 驱动说明：ctor 是纯写位（width/height/titleIMG/windowName/mode——
- * titleIMG 取 MaterialLib.getClass 无库返 null 不炸）——但 write-tests
- * 对的是 stub 面：setter 族与 init/taskAddChild/operation 全掷，
- * Type.createEmptyInstance 跳过 ctor 后直调。**按钮排布的驱动前提**是
- * init 内部 new LipiButton 真身（eval 实证 ctor 可建、宽高可写——probe
- * 容器内 ctor-ok）；stage 注入走 Reflect.setField(win,"stage",...)——
- * eval 实证 Sprite 的 stage 是 backing 直读位可注入（probe：匿名
- * {stageWidth,stageHeight} 即可满足 toCenterPositon 的两处读取）。
+ * 驱动说明（changed for #90 attempt 2，review 驳回点）：真 ctor
+ * `new Task()` 驱动——Type.createEmptyInstance 跳过字段初始化器
+ * （lesson #87 登记坑），缺省值断言永远读 null、init 的
+ * addChildCache/_addOperationButton 位也全空，implement 填身后依旧红，
+ * 属不可修死结；真 ctor 全链（BaseWindow→LipiPanel）eval 可建（本套件
+ * LevelAndExperienceTest 同链先例，容器内 probe 复核）。stage 注入用
+ * support.FakeStage.make() + 反射写 stageWidth/stageHeight：init 以
+ * toCenterPositon 收尾需要 stage；且 width/height 写入走
+ * LipiUIComponent.set_width 真身（#86）→ invalidateDisplayList →
+ * stage.invalidate()——匿名对象过不了这条写路径（eval 对非实例调用掷
+ * Unexpected value），FakeStage 是真 Stage，stage.invalidate() 只写
+ * __invalidated/__renderDirty 两个物理字段（openfl 9.5.2 Stage.hx:1277
+ * -1282），stageWidth/stageHeight 是 (default,null) 物理位反射写后直读
+ * （Stage.hx:806/878，容器内 probe 写读复核）。
  */
 @:access(mc.view.main.task.Task)
 class TaskTest {
 	public function new() {}
 
 	function makeTask():Task {
-		return cast Type.createEmptyInstance(Task);
+		return new Task();
 	}
 
 	function injectStage(win:Task, w:Int, h:Int):Void {
-		Reflect.setField(win, "stage", {stageWidth: w, stageHeight: h});
+		// FakeStage 是真 Stage（非匿名对象）：set_width → invalidateDisplayList
+		// → stage.invalidate() 写路径终点安全；宽高反射写物理位供
+		// toCenterPositon 读取
+		var stage = FakeStage.make();
+		Reflect.setField(stage, "stageWidth", w);
+		Reflect.setField(stage, "stageHeight", h);
+		Reflect.setField(win, "stage", stage);
 	}
 
 	// 缺省值八件（:14-54——高 25/宽 60/字号 12/白 16777215/不粗/空字体/

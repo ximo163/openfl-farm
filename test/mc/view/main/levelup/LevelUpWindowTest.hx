@@ -192,15 +192,19 @@ class LevelUpWindowTest {
 		Assert.equals(10, makeWindow(100).getLevelTxtY());
 	}
 
-	// checkAllReady 双就绪门（:300——_panelClass null 时不分派：shareType
-	// 保持初值 0——eval Int 缺省 0 与 AS3 int 缺省 0 同态）
+	// checkAllReady 双就绪门（:300——_panelClass null 时整个 if 体跳过、
+	// _shareType 不被覆写。changed for #90 attempt 2（review 驳回点）：
+	// createEmptyInstance 实例上 Int 字段缺省是 null 不是 0（lesson #87），
+	// 断「门后为 0」在 implement 填身后也永假；改钉「门不写位」——预置
+	// 哨兵 99，门跳过时哨兵原样保留，目标平台无关）
 	public function test_checkAllReady_gates_on_panel_class() {
 		var win = makeWindow(5);
 		win._newSeedsInfo = [{cId: "1001"}];
 		win._denShedInfo = {isDen: true, level: 1, addNum: 1};
 		win._panelClass = null;
+		win._shareType = 99;
 		win.checkAllReady();
-		Assert.equals(0, win._shareType);
+		Assert.equals(99, win._shareType);
 	}
 
 	// checkAllReady 四态一（:302-304——种子+窝棚齐 → 1 DEN_SHED_AND_SEEDS）

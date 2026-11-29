@@ -161,17 +161,26 @@ class ResearchModelTest {
 		Assert.isFalse(m.canGetDenAnimal(0));
 	}
 
-	// canGetDenAnimal 未到期假（endtime = serverTime+1）
+	// canGetDenAnimal 未到期假（endtime = serverTime+120 宽余量——
+	// changed for #91 review round 3：原 ±1 秒余量在漂移钟下结构性
+	// 抖动，CommonData.serverTime getter 叠加 getTimer 真实流逝
+	// （CommonData.hx:153-159，probe 实证 bump+写回冻不住），跨过
+	// 1 秒边界即翻转；lessons「serverTime 漂移」条明写 write-tests
+	// 期用 ±120 秒级宽余量，120 秒余量下分钟级套件漂移不翻转判式）
 	public function test_canGetDenAnimal_future_false() {
 		var m = makeModel();
-		m._updataW2 = [{endtime: 1700000001, animalid: "1100", index: 0, type: 0}];
+		m._updataW2 = [{endtime: 1700000120, animalid: "1100", index: 0, type: 0}];
 		Assert.isFalse(m.canGetDenAnimal(0));
 	}
 
-	// canGetShedAnimal 同款棚槽判（:560-566——读 _updataP2 非窝槽）
+	// canGetShedAnimal 同款棚槽判（:560-566——读 _updataP2 非窝槽；
+	// 到期侧锚-120 宽余量，changed for #91 review round 3 见
+	// future_false 注——漂移钟向上走，锚-1 恒真虽不失效但语义太贴
+	// 边界，宽余量让判式意图显式化；相等边界钉点在
+	// boundary_equal_true 独担）
 	public function test_canGetShedAnimal_reads_shed_slots() {
 		var m = makeModel();
-		m._updataP2 = [{endtime: 1699999999, animalid: "1605", index: 0, type: 1}];
+		m._updataP2 = [{endtime: 1699999880, animalid: "1605", index: 0, type: 1}];
 		m._updataW2 = [{endtime: 0, animalid: 0, index: 0, type: 0}];
 		Assert.isTrue(m.canGetShedAnimal(0));
 	}
@@ -182,22 +191,25 @@ class ResearchModelTest {
 		var m = makeModel();
 		m._updataW2 = [
 			{endtime: 0, animalid: 0, index: 0, type: 0},
-			{endtime: 1699999999, animalid: "1100", index: 1, type: 0}
+			{endtime: 1699999880, animalid: "1100", index: 1, type: 0}
 		];
 		Assert.isTrue(m.isDenCanShouhuo());
+		// 未到期侧同样宽余量 +120（changed for #91 review round 3——
+		// 漂移钟翻转防护见 future_false 注）
 		m._updataW2 = [
 			{endtime: 0, animalid: 0, index: 0, type: 0},
-			{endtime: 1700000001, animalid: "1100", index: 1, type: 0}
+			{endtime: 1700000120, animalid: "1100", index: 1, type: 0}
 		];
 		Assert.isFalse(m.isDenCanShouhuo());
 	}
 
-	// isShedCanShouhuo 同款棚槽遍历（:543-556）
+	// isShedCanShouhuo 同款棚槽遍历（:543-556——未到期侧 +120 宽
+	// 余量，changed for #91 review round 3 见 future_false 注）
 	public function test_isShedCanShouhuo_scans_slots() {
 		var m = makeModel();
-		m._updataP2 = [{endtime: 1700000001, animalid: "1605", index: 0, type: 1}];
+		m._updataP2 = [{endtime: 1700000120, animalid: "1605", index: 0, type: 1}];
 		Assert.isFalse(m.isShedCanShouhuo());
-		m._updataP2 = [{endtime: 1699999999, animalid: "1605", index: 0, type: 1}];
+		m._updataP2 = [{endtime: 1699999880, animalid: "1605", index: 0, type: 1}];
 		Assert.isTrue(m.isShedCanShouhuo());
 	}
 

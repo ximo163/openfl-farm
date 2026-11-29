@@ -120,7 +120,9 @@ class ResearchWinTest {
 	}
 
 	// lastTime 恰 1 → 递减到 0（`--lastTime` 先行——`<=0` 判在递减
-	// 前：1 不进 closeAll 分支，递减后落 0 是顺序钉点）
+	// 前：1 不进 closeAll 分支，递减后落 0 是顺序钉点；本用例不注
+	// timeTxt——刷文本行在判式外恒执行但 timeTxt 键缺位时 truthy
+	// 闸跳过，分支差只看递减行为）
 	public function test_setTimeDown_one_decrements_to_zero_no_close() {
 		var w = makeWin();
 		var mc = new openfl.display.MovieClip();
@@ -281,6 +283,21 @@ class ResearchWinTest {
 	// 实例 _theBox null 在 eval 直接 NPE（review-tests round 1 驳回
 	// 点）。_theBox 以真 MovieClip + 具名 doing 子件注入，实现按
 	// 原文逐字（经 As3.childOf 取 doing）即过、不依赖 null 闸降级。
+	//
+	// changed for #91 review round 3（两段守注）：
+	// 1. lastTime 漂移钉法改区间——见断言上方逐行注；
+	// 2. lastTime>0 续段（:895-906 工具箱 btn 解锁）在真空实例上
+	//    必然早退：getChildByName("__tool__") 对无子件真空实例返
+	//    null → :893-895 return（原文同路径——生产窗壳才挂工具箱），
+	//    btn 解锁段本族不执行；解锁行为面归显示链不进单测。而
+	//    lastTime<=0 分支（:880-881 closeAll+setToCanGet）永不可达
+	//    ——endtime 恒未来时、漂移钟只把 lastTime 压小压不到 <=0
+	//    （压到 <=0 需漂移超 1800 秒），故 endtime 的取值本身就是
+	//    分支选择器，本用例锁在解锁/continue 主路径。
+	// 3. ecode 0 路径 :884-889 的 As3.setTimeout(2500) 在 eval 是
+	//    haxe.Timer 真注册——VM 等全部挂起 timer 才退出，两个用例
+	//    叠 5 秒（整套件仍秒级）。闭包行为面（filters 置空/摘侦听）
+	//    属 2.5 秒后显示链，不进断言。
 	public function test_useHourGlassHandler_rewrites_slot_and_decrements() {
 		var w = makeWin();
 		w._denShed = "house1";
@@ -304,15 +321,24 @@ class ResearchWinTest {
 		w.researchingAry = [mc];
 		w.useHourGlassHandler({ecode: 0, endtime: 1700000000 + 1800});
 		Assert.equals(1700001800, Reflect.field(rm.UpdataW2[0], "endtime"));
-		// lastTime = 1700001800 - 1700000000 = 1800
-		Assert.equals(1800, shim.ClipProps.get(mc, "lastTime"));
+		// lastTime = endtime - serverTime 重算——changed for #91 review
+		// round 3：原精确相等 1800 对漂移钟结构性抖动（CommonData
+		// .serverTime getter 叠加 getTimer 真实流逝、写锚冻不住——
+		// probe 实证与 lessons「serverTime 漂移」条），跨过 1 秒边界
+		// 即 1799 随机红。改区间钉：理想值 1800、套件内真实漂移只向
+		// 上收（分钟级 << 120 下界），[1680,1800] 内恒真；公式语义
+		// （endtime-serverTime 差值写面）由区间上界与断言同框的漂移
+		// 方向性共证——写错公式（如反向相减/写死值）必落区间外。
+		var lastTime = shim.ClipProps.get(mc, "lastTime");
+		Assert.isTrue(lastTime <= 1800 && lastTime >= 1800 - 120, 'lastTime ' + lastTime + ' in [1680,1800]');
 		// 沙漏扣一（:881——tinPro 41 出处 ResearchModel.as:65-75）
 		Assert.equals(1, rm._myhg[0].amount);
 	}
 
 	// 沙漏用尽失败面：ecode -50111（cgi_pasture_hourglass.php:13
-	// "您的沙漏已用完！"）无 direction/errorContent 键 → floatWindow
-	// "系统繁忙，请稍后再试"（:907-915）——库存不扣、槽不改写
+	// "您的沙漏已用完！"——真应答带 direction 键，floatWindow 直通
+	// 显示面不钉）——库存不扣、槽不改写（changed for #91 review
+	// round 3：应答体补 direction 键贴合真服形态，断言面不变）
 	public function test_useHourGlassHandler_exhausted_no_decrement() {
 		var w = makeWin();
 		w._denShed = "house1";
@@ -329,7 +355,7 @@ class ResearchWinTest {
 		var mc2 = new openfl.display.MovieClip();
 		shim.ClipProps.set(mc2, "lastTime", 3600);
 		w.researchingAry = [mc2];
-		w.useHourGlassHandler({ecode: -50111});
+		w.useHourGlassHandler({ecode: -50111, direction: "您的沙漏已用完！"});
 		// ecode 非 0 整段跳过——endtime/lastTime/库存全不动
 		Assert.equals(1700003600, Reflect.field(rm.UpdataW2[0], "endtime"));
 		Assert.equals(3600, shim.ClipProps.get(mc2, "lastTime"));

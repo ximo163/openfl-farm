@@ -480,23 +480,36 @@ class RenderProbe {
 		return swfPath;
 	}
 
-	/** 拦 console.log/info/warn/error 进全局缓冲（截断 400 条，每条 300 字符）。 */
+	/** 拦 console.log/info/warn/error 进全局缓冲（截断 60 条，每条 250 字符）。
+	 * 同款重复行去重为「…（本行同款共 N 次）」一条（slots 原位重写）：与
+	 * TimelineProbe 同款——帧脚本求值错步步同一句，不去重徒增 stdout 体积，
+	 * 体积越大管道短写/截尾的暴露面越大（#89 CI 实证见 TimelineProbe 注释）。 */
 	static function captureConsole():Void {
 		#if js
 		js.Syntax.code("(function() {
 			var buf = globalThis.__rpConsoleLog;
+			var slots = Object.create(null);
+			var counts = Object.create(null);
 			['log', 'info', 'warn', 'error'].forEach(function(m) {
 				console[m] = function() {
-					if (buf.length >= 60) {
-						if (!buf.capped) { buf.capped = true; buf.push('…（库日志超 60 条，截断）'); }
-						return;
-					}
 					var parts = [];
 					for (var i = 0; i < arguments.length; i++) {
 						var s = String(arguments[i]);
 						parts.push(s.length > 250 ? s.slice(0, 250) + '…' : s);
 					}
-					buf.push(parts.join(' '));
+					var line = parts.join(' ');
+					if (counts[line] != null) {
+						counts[line]++;
+						buf[slots[line]] = line + '（本行同款共 ' + counts[line] + ' 次）';
+						return;
+					}
+					if (buf.length >= 60) {
+						if (!buf.capped) { buf.capped = true; buf.push('…（库日志超 60 条，截断）'); }
+						return;
+					}
+					counts[line] = 1;
+					slots[line] = buf.length;
+					buf.push(line);
 				};
 			});
 		})()");
@@ -544,9 +557,22 @@ class RenderProbe {
 		#elseif js
 		// 不走 console.log（captureConsole 全拦）也不走 process.stdout.write：
 		// 管道上它是异步的，紧随其后的 process.exit 会截掉大 JSON 的尾巴
-		// （farmui2 的 280KB 输出实测丢 60KB）。fs.writeSync(1) 同步落盘。
-		var fs:Dynamic = js.Syntax.code("require('fs')");
-		js.Syntax.code("{0}.writeSync(1, {1})", fs, s + "\n");
+		// （farmui2 的 280KB 输出实测丢 60KB）。writeSync 也可能短写（POSIX 管道
+		// write 不保证全量，实测 reader 早退时 1MB 只落 219KB——writeSync 的返回
+		// 值必须看），循环到写完才是真同步落盘；Buffer 按字节偏移写（串里有中文，
+		// 字符下标切片会错位）。EPIPE/EBADF 别再试：读者已走，死循环只会挂着。
+		js.Syntax.code("(function(fs, line) {
+			var buf = Buffer.from(line, 'utf8');
+			var off = 0;
+			while (off < buf.length) {
+				try {
+					off += fs.writeSync(1, buf, off, buf.length - off);
+				} catch (e) {
+					if (e && e.code === 'EAGAIN') continue;
+					break;
+				}
+			}
+		})({0}, {1})", js.Syntax.code("require('fs')"), s + "\n");
 		#end
 	}
 

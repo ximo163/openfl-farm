@@ -94,9 +94,11 @@ source=self，报告头会提示这一立场。
 
 ## 非显然约定
 
-- **探针 stdout = 单行 JSON**，且 `println` 走 `fs.writeSync(1, …)` 不走
-  `process.stdout.write`（管道上异步，紧随的 process.exit 截掉大 JSON 尾巴
-  ——farmui2 的 280KB 实测丢 60KB）。
+- **探针 stdout = 单行 JSON**，且 `println` 走 **writeSync 写循环**
+  （`Buffer.from` 按字节偏移循环到写完）不走 `process.stdout.write`（管道上
+  异步，紧随的 process.exit 截掉大 JSON 尾巴——farmui2 的 280KB 实测丢
+  60KB）。writeSync 单发也不够：POSIX 管道 write 不保证全量（实测 reader
+  早退时 1MB 只落 219KB，2026-11-29 #89 复验）——返回值必须看、循环到写完。
 - **每资产一个独立 node 进程**，DisplayObject/软画布静态表不跨资产串。
 - **`run-openfl-node.js` 传探针绝对路径**（相对路径 require 解析失败）。
 - **js 上 `Bytes.get` 被内联进 `.b[i]`**：像素读出来要静态定型

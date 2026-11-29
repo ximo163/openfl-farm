@@ -98,12 +98,25 @@ function runProbe(asset, inject) {
   let d = null;
   try { d = jsonLine ? JSON.parse(jsonLine) : null; } catch { d = null; }
   if (!d) {
-    const tail = (r.stdout || '').slice(-300);
     // 探针崩时真实报错在 stderr（require 抛错/未捕获异常都在那），只拼 stdout
     // 尾会把环境性崩全遮成空尾巴（2026-11-26 runner 首跑：pako 路径写死容器
-    // 布局，全资产 exit=1 空 stdout，stderr 里才有 MODULE_NOT_FOUND）
+    // 布局，全资产 exit=1 空 stdout，stderr 里才有 MODULE_NOT_FOUND）。
+    // stdout 尾若是截断的 JSON 碎片，里面塞满库日志噪音（frameScript 求值错
+    // 的多行堆栈，2026-11-28 #89 farmui2 实证整段 detail 全是「btn is not
+    // defined」复读、真因一字没有）——识别出来就标注「截断的 JSON」，体积与
+    // 首尾入 detail，别把噪音当 detail 搬进步日志。
+    const stdout = r.stdout || '';
+    const tail = stdout.slice(-300);
     const errTail = (r.stderr || '').trim().split('\n').slice(-3).join(' | ');
-    return { asset, kind: 'error', detail: `stdout 末行不是 JSON（exit=${r.status}）… ${errTail || tail}` };
+    let stdoutPart;
+    if (stdout.length === 0) {
+      stdoutPart = '（stdout 空）';
+    } else if (stdout.trimStart().startsWith('{') && !stdout.trimEnd().endsWith('}')) {
+      stdoutPart = `（stdout ${stdout.length} 字节，是截断的 JSON——首 80 字符：${stdout.trimStart().slice(0, 80)}…）`;
+    } else {
+      stdoutPart = tail;
+    }
+    return { asset, kind: 'error', detail: `stdout 末行不是 JSON（exit=${r.status}）… ${errTail || stdoutPart}` };
   }
   if (d.error) {
     return { asset, kind: 'error', detail: String(d.error).split('\n').slice(0, 3).join(' ') };

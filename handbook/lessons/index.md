@@ -1944,3 +1944,17 @@
   `load(new URLRequest(…swf))` 先查 shim.LocalSwfLoader 的映射是否覆盖
   该 URL 族；覆盖不到的按 PORT-NOTE(load-swf) 换 LocalSwfLoader 并在
   libraries.xml 把对应资产入库。
+- **探针 stdout 大 JSON 的截尾不是「老教训已修」——`writeSync` 单发照样短写**：
+  #89 两次 attempt 的 CI web-build 红在同一处——farmui2_v_44 T3 探针
+  「stdout 末行不是 JSON（exit=1）」，detail 整段是被截断 JSON 尾部的库日志
+  噪音（「btn is not defined」复读），真因一字没有。本地 20 核容器 10/10
+  复现不出，CI 2-4 核必现——环境相关的 stdout 截尾。实证：① TimelineProbe
+  的 println 一直是 `process.stdout.write`（#57 给 RenderProbe 修过的同一个
+  坑，T3 侧从没跟进）；② 就算换成 `fs.writeSync(1, …)` 单发也不够——POSIX
+  管道 write 不保证全量，实测 reader 早退时 1MB 只落 219KB，返回值必须看。
+  防：大 payload 落 stdout 一律 `Buffer.from` + 按**字节**偏移 writeSync
+  循环到写完（串里有中文时字符下标切片会错位，EPIPE/EBADF 别再试——读者
+  已走，死循环只会挂着）；库日志刷屏的同款重复行去重为「（本行同款共 N
+  次）」原位一条，别把体积喂大（farmui2 从 ~162KB 压到 ~60KB）。排查线索
+  反向：gate 错误 detail 里若全是库日志堆栈、没有「异常:」「Error:」
+  开头的真因，先怀疑 stdout 截尾而不是探针逻辑。

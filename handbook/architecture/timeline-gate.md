@@ -92,8 +92,12 @@ RedUp.swf），红仍只有 farmui1 一处（同三剪辑）。本红已按裁�
 
 - **探针 stdout = 单行 JSON**。库侧日志两条路（haxe trace 的缺字体警告、
   lime.utils.Log → console.info 的帧脚本求值错）都被探针拦进 JSON 的
-  `scriptLog` 字段（截断 400 条/条 300 字），自己的 println 走
-  `process.stdout.write`。给探针加输出时保持这条。
+  `scriptLog` 字段（截断 400 条/条 300 字，**同款重复行去重为「…（本行同款
+  共 N 次）」原位一条**——farmui2 的帧脚本求值错 300 步步步同一句，不去重
+  stdout ~162KB，体积越大管道短写暴露面越大）。println 走 **writeSync 写循环**
+  （`Buffer.from` 按字节偏移循环到写完——writeSync 短写实测 1MB 只落 219KB；
+  更不能用 `process.stdout.write`，异步缓冲紧随 process.exit 截尾）。
+  给探针加输出时保持这条。
 - **每资产一个独立 node 进程**（gate spawnSync），DisplayObject/静态表不跨
   资产串。
 - **run-openfl-node.js 的 `require(script)` 相对 tools/ 解析**——探针 js 要

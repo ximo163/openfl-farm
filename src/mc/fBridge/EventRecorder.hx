@@ -68,6 +68,16 @@ class EventRecorder {
 	public static var LIMIT_SALES_OPEN_1109:String = "160695";
 	public static var LIMIT_SALES_OPEN_1110:String = "160696";
 
+	// EventRecorder.as:90-96/120-122（mcloader_v_53 行号；issue #91 科研窗
+	// ResearchWin 沙漏扣时分档上报与窝/棚开窗埋点需要常量签名；static var
+	// 原样——原文如此）
+	public static var DENSHED_HOUSEGLASS_1:String = "160530";
+	public static var DENSHED_HOUSEGLASS_2:String = "160529";
+	public static var DENSHED_HOUSEGLASS_3:String = "160531";
+	public static var DENSHED_HOUSEGLASS_4:String = "160532";
+	public static var OPEN_RESEARCH_WIN_WO:String = "160690";
+	public static var OPEN_RESEARCH_WIN_PENG:String = "160691";
+
 	public function new() {}
 
 	// EventRecorder.as:276-294（签名逐字；体空见类头注——param4 原文

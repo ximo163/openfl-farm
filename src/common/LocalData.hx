@@ -89,6 +89,13 @@ class LocalData {
 	// issue #88 MainCommand.getCropStatusAllFn 复位）
 	public static var playingAnimation:Bool = false;
 
+	// LocalData.as:37/61（stealTxt/stealFlag——偷取开关与拦截文案位，
+	// stealFlag 由 useflag 位串第 6 位解码（LocalData.as:137，装配面在
+	// mcloader 片）；issue #91 ProductContainer.onClick 的 Cursor_Theft
+	// 分支读）
+	public static var stealTxt:String;
+	public static var stealFlag:Bool;
+
 	// LocalData.as:121-127/141-143（parameters 读写——读方向在 mode==qzone
 	// 或 xymode=="" 时有加工（LocalData.as:129），stub 直通存取，加工逻辑
 	// 随 mcloader 片充真身）

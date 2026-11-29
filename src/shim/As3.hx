@@ -530,6 +530,13 @@ class As3 {
 		var negative:Bool = rounded < 0;
 		var abs:Float = Math.abs(rounded);
 		var intPart:Float = Math.floor(abs);
+		// digits==0 无小数段——整数即 rounded 本体，先走专用通道（issue
+		// #91 修复：旧实现小数分支的进位判 `fracStr.length > 0` 恒真，
+		// 任何 digits==0 调用多 +1——AnimalManager.getTime "1分钟"→"2分钟"
+		// 曾在此跑偏）。
+		if (digits == 0) {
+			return (negative ? "-" : "") + Std.string(intPart);
+		}
 		var fracStr:String = Std.string(Math.round((abs - intPart) * scale));
 		while (fracStr.length < digits) {
 			fracStr = "0" + fracStr;
@@ -542,9 +549,6 @@ class As3 {
 		var base:String = Std.string(intPart);
 		if (base.indexOf(".") >= 0) {
 			base = base.substr(0, base.indexOf("."));
-		}
-		if (digits == 0) {
-			return (negative ? "-" : "") + base;
 		}
 		return (negative ? "-" : "") + base + "." + fracStr;
 	}

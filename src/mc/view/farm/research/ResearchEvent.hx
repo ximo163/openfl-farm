@@ -3,13 +3,12 @@ package mc.view.farm.research;
 import openfl.events.Event;
 
 /**
- * mc.view.farm.Research.ResearchEvent —— ResearchEvent.as 的签名面 stub
- * （科研所片真身待译——非 issue #88 范围；#88 命令层 FarmCommand 构造/监听
- * 该事件：ctor 建事件、`_loc2_.data = param1` 写载荷、监听
- * UPDATEDENSHED_SUCESS）。事件类型常量是真值非 stub、data 存取照原文
- * （getter/setter 即私有位直存直读，ResearchEvent.as:43-53），命令层
- * 触碰面即全类载荷面。签名逐字取自
- * legacy/decompiled/Master2_v_142/scripts/mc/view/farm/Research/ResearchEvent.as。
+ * mc.view.farm.Research.ResearchEvent —— ResearchEvent.as 逐句对应
+ * （issue #91 科研所片真身；#88 命令层期是签名面 stub，本片对账原文后
+ * 确认 stub 面即全类面：13 个事件类型常量 + ctor + data 存取 getter/
+ * setter 即私有位直存直读（ResearchEvent.as:43-53），无缺员）。签名逐字
+ * 取自 legacy/decompiled/Master2_v_142/scripts/mc/view/farm/Research/
+ * ResearchEvent.as。
  *
  * PORT-NOTE(命名)：原包 `mc.view.farm.Research` 的 Research 段首字母大写，
  * Haxe 包段必须小写开头，落 `research`（ResearchModel 同款先例）。

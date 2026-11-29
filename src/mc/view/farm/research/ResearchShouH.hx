@@ -16,7 +16,7 @@ import openfl.utils.Timer;
  * Haxe 包段必须小写开头，落 `research`（ResearchModel 同款先例）。
  * PORT-NOTE(int 零值)：`_animalID:int`（:13）原文无初始化器——AS3 int
  * 型字段按类型恒零值（非初始化器语义），Haxe 侧补 `= 0` 对齐（ResearchWin
- * stub 的 _speedID/_hourglassID 同款先例）。
+ * 的 _speedID/_hourglassID 同款先例）。
  * PORT-NOTE(动态键)：`_animals[i]["id"]/["num"]` 数组元素的动态键读经
  * Reflect.field（scan_dyn_writes 禁令——cpp 下标动态键崩）。
  */

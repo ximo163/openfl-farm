@@ -1958,3 +1958,56 @@
   次）」原位一条，别把体积喂大（farmui2 从 ~162KB 压到 ~60KB）。排查线索
   反向：gate 错误 detail 里若全是库日志堆栈、没有「异常:」「Error:」
   开头的真因，先怀疑 stdout 截尾而不是探针逻辑。
+
+## 2026-11 · #90（牧场仓库/装饰/升级/任务窗族）
+
+- **LipiContainer 也有 super.addChild 自加地雷——凡覆写 addChild/
+  addChildAt 的显示容器类，内部自装配必须 super.addChildAt(child,
+  super.numChildren)**：#87 在 LipiPanel 排过的同一颗雷，#90 在
+  LipiContainer 又炸（DiyTile 族真构造链全灭——`new LipiTile2()` 即
+  Error #2024）。openfl 9.5.2 `addChild` 方法体是一行
+  `addChildAt(child, numChildren)` 虚拟调用，Haxe super 只上溯方法体
+  this 不变，虚拟派发落回本类 addChildAt 覆写（重定向进 _contentPane）
+  ——init 第一句就成 `_contentPane.addChildAt(_contentPane,…)` 自加。
+  修法与 LipiPanel.hx:99-114 同型：`super.addChildAt(child,
+  super.numChildren)`——索引必须取 **super**.numChildren（本类
+  get_numChildren 覆写已重定向成 _contentPane.numChildren，用错即偏）。
+  防：翻译任何 AS3 显示容器类时先查它有没有覆写 addChild 族——有，
+  则原文里所有 `super.addChild(x)` 都必须按上式改写并挂 PORT-NOTE；
+  改完用真空探针 `new X()` 裸构造验证不抛 #2024。
+- **`const` 译成实例 final = 真空测试必崩——CLAUDE.md 的
+  「const → static final」是硬性规则不是风格建议**：MyDiy 的
+  `private const _height:Number = 175` 初版按实例 final 译，
+  Type.createEmptyInstance 真空壳跳过字段初始化器读回 null，
+  `Math.ceil(len/2)*null` 抛 Invalid operation。AS3 const 本就不再
+  赋值，static final 语义完全等价且真空实例可读——没有例外情况。
+- **eval 解释器里 Dynamic 接收者读 openfl 真属性（x/y/width…）也恒
+  null——不只是 get/set 访问器**：probe 实证 HouseIcon1 实例 x=53
+  写入后，`icon.x`（icon 是 Dynamic 型变量）读回 null、
+  `Reflect.field(icon,"x")` 也是 null、`cast(icon,Sprite).x` 才读回
+  53——x/y 在 openfl 是 (get,set) 访问器不是物理字段，与 data/
+  confirmFn 同族。write-tests 用 Dynamic 变量接显示对象再裸读属性的
+  断言形态对任何实现都不可过（SeedItemRenderTest:116-117/
+  LevelAndExperienceTest:80-81 中招）。实现侧的正确姿势不变：写入走
+  类型化通道（cast 后写或类型化局部变量），测试能不能读到是测试
+  驱动设计问题。
+- **write-tests 的「s.parent == 窗」断言与 LipiPanel 内容区重定向
+  结构性矛盾**：Task 基窗 init 的 `this.addChild(缓存件)` 走
+  LipiPanel.addChild 覆写重定向进 _contentPane——原版 AS3 即如此
+  （LipiPanel.as:366-374 原文照在），s.parent 在原版也是
+  contentPane 不是窗本体。write-tests 若按「件进显示树」的字面理解
+  钉 `s.parent == t`，对逐字译文恒假——这类「父级同一性」断言必须
+  改钉 numChildren/getChildAt 通道（两族都已重定向、语义可对拍）
+  或 contentPane 居间性。
+- **探针驱动与 utest 套件的崩溃形态可以完全不同——探针挂起不代表
+  套件也挂**：#90 排查 LevelUpModuleTest 时，裸探针里跑同驱动在
+  eval 直接挂死（RSLLoader 网络链无事件循环），utest 套件里同代码
+  是秒级 Null Access——解释器状态、模块初始化序、事件泵全都不同。
+  排查测试失败就在测试套件里排（haxe test.hxml 的报错行已经够
+  定位），别为探针里的二阶现象改产品代码。
+- **`new Loader()` 加载 jpg/png 图片不走 LocalSwfLoader**：
+  DenShedItemRender 的窝棚升级图是 farm/diy/ 下的 jpg/png——
+  LocalSwfLoader 的映射面是 swf 资产库（CLAUDE.md「Loader.load()
+  远程 swf」条的适用面），图片加载直译裸 Loader 是对的。判据：
+  URL 尾坠 .swf 才考虑 LocalSwfLoader；eval 侧的 load 崩溃用
+  `Lib.current.loaderInfo != null` 闸退化（HunterItem.hx 先例）。

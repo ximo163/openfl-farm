@@ -57,9 +57,15 @@ class FruitItemTest {
 		env.swapInRecorder();
 		env.captureViewControl([]);
 		INI.getInstance().data = Xml.parse(FIXTURE);
+		// ctor 的 SellLockIcon 与 set_data 预规范化 zip（getChildByName
+		// 再 addChild——生产等价推顶 no-op）在素材缺位环境抛 #2007（AVM
+		// 同语义）——注册假域让符号命中即正常路径；eval 退化只包
+		// setContent 装载链，zip 不在其内
+		support.MaterialFakes.install();
 	}
 
 	function teardown() {
+		support.MaterialFakes.reset();
 		env.releaseViewControl();
 		env.restoreRecorder();
 	}

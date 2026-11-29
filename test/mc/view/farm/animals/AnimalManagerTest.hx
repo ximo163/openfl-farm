@@ -29,9 +29,12 @@ import utest.Assert;
  * 取 CandoMC 素材（:54-70）——eval 下 Timer 真走表但 100ms 窗口内
  * 不触发断言面（onTimer 空动物表自安全）；MaterialLib 空表
  * getMaterial 返 null 不炸。单例跨用例共享不复位——测试用
- * Type.createEmptyInstance 真空实例驱动（private _animals/_gameTimer
- * 经 @:access 注入观测）；animals setter 的 _gameTimer 依赖注入
- * 实例计时器避免共享单例心跳互踩。getTime 是 private，经 @:access
+ * Type.createEmptyInstance 真空实例驱动（private _animals/_gameTimer/
+ * farmData 经 @:access 注入观测）；animals setter 的 _gameTimer 依赖
+ * 注入实例计时器避免共享单例心跳互踩，**farmData 私有位也必须注入**
+ * （原文 :286 `this.farmData.farmOperate`——真空实例该位 null 会在
+ * eval NPE，ctor 原文 :57 从 MData 单例取——注入同一单例对象即
+ * ctor 行为等价，不属降级抉择）。getTime 是 private，经 @:access
  * 直调。
  */
 @:access(mc.view.farm.animals.AnimalManager)
@@ -42,6 +45,8 @@ class AnimalManagerTest {
 		var m = cast(Type.createEmptyInstance(AnimalManager), AnimalManager);
 		m._gameTimer = new openfl.utils.Timer(100);
 		m._animals = [];
+		// farmData 注入——见类头注（ctor 原文 :57 同源单例）
+		m.farmData = MData.getInstance().farmData;
 		return m;
 	}
 

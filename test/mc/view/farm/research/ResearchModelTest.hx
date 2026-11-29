@@ -40,10 +40,10 @@ import utest.Assert;
  *   回喂 farmData.userSeed 不发帖）；
  * —— pastureResearch :533-541（{action,aid,target:researchType,index}
  *   四键——target 读模型位非入参，mod 应答形出处
- *   cgi_pasture_research.php:64 `{"endtime":ts+hours*3600,"aid":aid,
+ *   cgi_pasture_research.php:57 `{"endtime":ts+hours*3600,"aid":aid,
  *   "ecode":0}`）；pastureResearchOK :428-438（同 mod 加 denlv/shedlv
  *   两键——收成应答形 {researchext,aid:0,ecode:0,flag:1,animals} 出处
- *   cgi_pasture_research.php:53）；
+ *   cgi_pasture_research.php:50）；
  * —— shouComplete :378-383（派 DENSHED_RESEARCH_SHOUCOMPLETE 载荷
  *   {animals:param1} 原数组）；
  * —— openFirstBox :403-414（三闸：expToGrade(host.exp)>=int(INI.data
@@ -326,7 +326,7 @@ class ResearchModelTest {
 	}
 
 	// pastureResearch 四键（:535-540——target 读 researchType 模型位
-	// 非入参；mod 应答 {endtime,aid,ecode:0} 出处 cgi_pasture_research.php:64）
+	// 非入参；mod 应答 {endtime,aid,ecode:0} 出处 cgi_pasture_research.php:57）
 	public function test_pastureResearch_keyset() {
 		var m = makeModel();
 		m.researchType = 1;
@@ -341,7 +341,7 @@ class ResearchModelTest {
 
 	// pastureResearchOK 六键（:430-437——同 mod 加 denlv/shedlv；
 	// 收成应答形 {researchext,aid:0,ecode:0,flag:1,animals} 出处
-	// cgi_pasture_research.php:53）
+	// cgi_pasture_research.php:50）
 	public function test_pastureResearchOK_keyset() {
 		var m = makeModel();
 		m.researchType = 0;

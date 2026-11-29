@@ -35,6 +35,12 @@ class AnimalManager extends EventDispatcher {
 	private var _gameTimer:openfl.utils.Timer;
 	private var _animals:Array<Dynamic>;
 
+	// AnimalManager.as:40/44（backing——farmData/mainData 私有字段声明：
+	// ctor :57-58 从 MData 单群取——animals setter :286 经 farmData 派
+	// farmOperate 时钟，真空注入须在类内存在）
+	private var farmData:mc.model.FarmData;
+	private var mainData:mc.model.MainData;
+
 	// AnimalManager.as:72-79
 	public static function getInstance():AnimalManager {
 		if (instance == null) {

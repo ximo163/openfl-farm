@@ -105,9 +105,13 @@ class AnimalInfoTest {
 		tip.data = {data: {serial: 3}, x: 100, y: 100};
 		MData.getInstance().mainData.animalData = old;
 		var html = readHtml(tip);
-		// 鸡(1001) numToNext(1001,2,3)——三参 next 位 3：nextText[2]="
-		// 生产期"（GetCropID.hx:428 下标 num-1 语义——三参调用 num 位是
-		// statusNext=3 → statusList[2]="生产期"）；碎片 "2小时1分"
+		// 鸡(1001) "后到达" 分支调 numToNext(cId,statusNext) 两参
+		// （AnimalInfo.as:142）——statusNext=3 按下标 num-1 查 nextText
+		// 得 statusList[2]="生产期"（numToNext 语义出处
+		// GetCropID.as:442-462：`statusList[num-1]`，三参里 next 位仅
+		// 在 next==6&&num==5 特判参与，下标恒由 num 位决——本断言只
+		// 钉时间碎片不钉状态名，numToNext 推导链见 GetCropIDTest）；
+		// 碎片 "2小时1分"
 		Assert.isTrue(html.indexOf("2小时1分后到达") >= 0);
 		Assert.isFalse(html.indexOf("秒") >= 0);
 	}

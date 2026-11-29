@@ -21,6 +21,11 @@ import utest.Assert;
  *   只" :351、confirmButton.enable=true :396；`_loc5_<1` →
  *   errorText "您的金币不足" :402-407；`_loc6_<1` → canNotBuy 静默
  *   无文案 :409-413——空位不足不设错误文案是两分支不对称钉点）；
+ * —— canNotBuy :173-176（全身只有 `cropPrice.text = "0"` 一行——
+ *   **原文没有任何代码把 confirmButton.enable 置 false**：全文仅
+ *   :396 一处写 true 与 :63 一处读，且 LipiButton.as:19 `_enable
+ *   = true`——不可买路径按钮保持可用是原文行为，失败路径钉
+ *   cropPrice "0" 与 errorText 文案、不钉 enable）；
  * —— 容量公式出处 MainData.getAnimalNum MainData.hx:1047（窝 1 级 2
  *   只、2 级 3 只、>=3 级 level+2、>=8 级恒 10；棚非 0 level+2）。
  *
@@ -30,7 +35,9 @@ import utest.Assert;
  * LipiButton 真身可 eval 构造），data 经 backing 直写绕过 setData
  * 素材链（setData 依赖 ResearchMsgForm 素材——显示面）。host 样本
  * 经 MData.mainData.host 注入（exp 反查 expToGrade——grade 35 需
- * exp>=100*35*36=126000）。
+ * exp>=100*35*36=126000）。注意 confirmButton 真空实例的 enable
+ * 初始读为 null（字段初始化器被 createEmptyInstance 跳过）——成功
+ * 路径断言 isTrue 依赖实现按 :396 显式写 true。
  */
 @:access(mc.view.farm.research.ResearchAnimalWin)
 class ResearchAnimalWinTest {
@@ -78,7 +85,9 @@ class ResearchAnimalWinTest {
 		w.initBuyNumber();
 		setHost(old);
 		Assert.equals("对不起，您的等级不足。", w.errorText.text);
-		Assert.isFalse(w.confirmButton.enable);
+		// canNotBuy 唯一写入面 cropPrice "0"（:175——原文不触 enable，
+		// 见类头注）
+		Assert.equals("0", w.cropPrice.text);
 	}
 
 	// —— 金币限组（:329/:347-374）——
@@ -105,7 +114,7 @@ class ResearchAnimalWinTest {
 		w.initBuyNumber();
 		setHost(old);
 		Assert.equals("您的金币不足", w.errorText.text);
-		Assert.isFalse(w.confirmButton.enable);
+		Assert.equals("0", w.cropPrice.text);
 	}
 
 	// —— 槽位限组（:331-344/:375-395）——
@@ -131,20 +140,21 @@ class ResearchAnimalWinTest {
 		w.data = {cId: "1100", cLevel: 35, price: 16899, isvip: 0};
 		w.initBuyNumber();
 		setHost(old);
-		Assert.isFalse(w.confirmButton.enable);
 		Assert.equals("", w.errorText.text);
+		Assert.equals("0", w.cropPrice.text);
 	}
 
 	// —— price 闸组（:323-327）——
 
 	// price 0 → canNotBuy（元宝动物 researchcost 0 价面——floor
-	// 除零前的显式闸）
+	// 除零前的显式闸；errorText 无文案——price 闸在 errorText 判空
+	// 段之外早退，canNotBuy 只写 cropPrice）
 	public function test_initBuyNumber_zero_price_cannot_buy() {
 		var w = makeWin();
 		var old = setHost({exp: 126000, money: 999999, house1: 8, house2: 8, animal1: 0, animal2: 0});
 		w.data = {cId: "1106", cLevel: 30, price: 0, isvip: 0};
 		w.initBuyNumber();
 		setHost(old);
-		Assert.isFalse(w.confirmButton.enable);
+		Assert.equals("0", w.cropPrice.text);
 	}
 }

@@ -58,6 +58,12 @@ class HunterInfoTest {
 		return old;
 	}
 
+	function restoreHunter(old:Dynamic):Void {
+		// 单例恢复用存下的 old——setHunter(0,"") 会留污染样本在单例
+		// 里（review-tests round 1 次要项）
+		MData.getInstance().mainData.hunter = old;
+	}
+
 	// —— 工资倒计时文案组（:77-94）——
 
 	// t/3600>=1 → 天/小时分段（:80——t=90000s → 25 小时 → int(25/24)
@@ -66,7 +72,7 @@ class HunterInfoTest {
 		var old = setHunter(90000, "猎人");
 		var tip = new HunterInfo();
 		tip.data = {data: {name: "猎人", id: "1"}, x: 100, y: 100};
-		setHunter(0, "");
+		restoreHunter(old);
 		var html = cast(shim.As3.childOf(tip.pInfo, "info"), openfl.text.TextField).htmlText;
 		Assert.equals("猎人<br>剩余工资可维持时间：<br><font color='#FF6600'><b>1</b></font> 天 <font color='#FF6600'><b>1</b></font> 小时<br>状态：工作", html);
 	}
@@ -77,7 +83,7 @@ class HunterInfoTest {
 		var old = setHunter(0, "猎人");
 		var tip = new HunterInfo();
 		tip.data = {data: {name: "猎人", id: "1"}, x: 100, y: 100};
-		setHunter(0, "");
+		restoreHunter(old);
 		var html = cast(shim.As3.childOf(tip.pInfo, "info"), openfl.text.TextField).htmlText;
 		Assert.equals("猎人<br>剩余工资可维持时间：<br>小于<font color='#FF6600'><b>1</b></font>小时<br>状态：<font color='#FF6600'>罢工</font>", html);
 	}
@@ -88,7 +94,7 @@ class HunterInfoTest {
 		var old = setHunter(1800, "猎人");
 		var tip = new HunterInfo();
 		tip.data = {data: {name: "猎人", id: "1"}, x: 100, y: 100};
-		setHunter(0, "");
+		restoreHunter(old);
 		var html = cast(shim.As3.childOf(tip.pInfo, "info"), openfl.text.TextField).htmlText;
 		Assert.equals("猎人<br>剩余工资可维持时间：<br>小于<font color='#FF6600'><b>1</b></font>小时<br>状态：工作", html);
 	}

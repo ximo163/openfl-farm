@@ -278,8 +278,9 @@ class ShopToolWindow extends BaseWindow {
 		addChild(this.numbericStepper);
 		var _sf:Dynamic = MaterialLib.getInstance().getMaterial("ShopToolForm");
 		this._shopToolForm = _sf;
-		Reflect.setField(this._shopToolForm, "x", 156);
-		Reflect.setField(this._shopToolForm, "y", 60);
+		// x/y 是 openfl 真属性——cast 后类型化写（同 ShopSeedWindow 分流）
+		cast(this._shopToolForm, openfl.display.DisplayObject).x = 156;
+		cast(this._shopToolForm, openfl.display.DisplayObject).y = 60;
 		addChild(Std.isOfType(_sf, Sprite) ? cast _sf : null);
 		this.errorText = new ErrorText();
 		this.errorText.visible = false;

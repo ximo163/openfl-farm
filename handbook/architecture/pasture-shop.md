@@ -114,6 +114,30 @@ NumbericStepper/JerryTabNavigation/LipiTile2/RadioButton/RadioGroup）
 - **RadioGroup.selectedTarget 是对象同一性**：测试注入真 RadioButton
   经 `radioGroup.selectedTarget = win.rbtnX` 驱动；翻译里比较照抄
   `==` 即可（DisplayObject 引用相等）。
+- **素材表单（`getMaterial("ShopSeedForm")` 等）的 x/y 与具名子件三
+  律**（implement round 4 复审驳回实证，probe 复核）：
+  ① x/y/width 是 openfl 真属性——`Reflect.setField(form,"x",225)`
+  写入无效（eval 实证写后 x 仍 0、Reflect 读回 null），整窗渲染在
+  原点错位；必须 `cast(form, DisplayObject).x = 225`。
+  ② `form["level"]` 这类时间轴具名子件 `Reflect.field` 恒 null——
+  走 `As3.childOf`（getChildByName 兜底），否则整块子件处理逻辑成
+  死代码（等级占位替换块曾整段失效）。
+  ③ 子件的 x/y/width 读取同样要 cast 后类型化读——`Reflect.field`
+  对 getter 属性读回 null。
+- **服务端 JSON 数值直赋 `TextField.text` 抛 Unexpected value**：
+  qf_jsonCode 编码的 price/FBPrice/p/qd/setprice[].money 是无引号
+  整数；AS3 TextField.text 赋值隐式 toString，Haxe setter 严型拒绝
+  数值（eval 实证 `Unexpected value 20000, expected instance`——
+  条目一 set_data 就崩）。译法：`Std.string(Reflect.field(...))`。
+  拼接进 htmlText 的数值键不受影响（`"a" + v` 在 Haxe 对 Dynamic
+  v 走字符串拼接，与 AVM 一致）——只有**直接赋值**需要包。
+- **`getAnimalNum(house1,…)` 的 house1/house2 运行时是 String**：
+  MainCommand.as:1469/1473 明确 `String(...)` 赋值，原版靠 AVM
+  Number 形参隐式数值化；Haxe 直传字符串进 Float 形参——比较
+  `"3">=3` 为 false、`"3"+2` 变拼接 "32"，窝棚四档温馨提示容量
+  全错。译法：调用点 `As3.floatOf(Reflect.field(host,"house1"))`
+  先转再传（MainCommand.hx:1012/ShopSeedWindow/ShopSeedTile 三处
+  同防线，漏一处即驳回级）。
 
 ## 叫声素材链（本片入库、播放不在本片）
 

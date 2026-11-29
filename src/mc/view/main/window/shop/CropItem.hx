@@ -274,7 +274,8 @@ class CropItem extends LipiListChild {
 			priceText.width = 45;
 			priceText.height = 23;
 			addChild(priceText);
-			priceText.text = Reflect.field(value, "price");
+			// price 服务端 JSON 数值——显式 Std.string（同 ToolItem/TinItem）
+			priceText.text = Std.string(Reflect.field(value, "price"));
 			priceText.x = 27;
 			priceText.y = 65;
 			goldIcon = new MoneyIcon();

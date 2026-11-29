@@ -111,7 +111,10 @@ class ToolItem extends LipiListChild {
 				addChild(this.goldIcon);
 			}
 			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 294176, true, null, null, null, null, TextFormatAlign.LEFT);
-			this.priceText.text = Reflect.field(param1, "price");
+			// price/FBPrice 服务端 JSON 是数值（qf_jsonCode 无引号整数）——
+			// AVM 的 TextField.text 赋值隐式 toString，Haxe 须显式
+			// Std.string（数值直赋 setter 抛 Unexpected value）
+			this.priceText.text = Std.string(Reflect.field(param1, "price"));
 		} else {
 			if (this.goldIcon == null) {
 				this.goldIcon = new MoneyIcon(MoneyIcon.FB);
@@ -123,7 +126,7 @@ class ToolItem extends LipiListChild {
 				addChild(this.goldIcon);
 			}
 			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 15886653, true, null, null, null, null, TextFormatAlign.LEFT);
-			this.priceText.text = Reflect.field(param1, "FBPrice");
+			this.priceText.text = Std.string(Reflect.field(param1, "FBPrice"));
 		}
 		this.goldIcon.x = -5;
 		this.goldIcon.y = 65;

@@ -463,12 +463,16 @@ class ShopSeedTile extends Sprite {
 	// （host 是 get/set 对）对 Dynamic 接收者裸读不可见（读回 null，
 	// probe 实证；原版 Object 在 AVM 是动态全见）——收型 MainData 走
 	// 编译期属性通道，语义不变（方法体对 _loc2_ 只做 host/getAnimalNum
-	// 两件 MainData 本有事）
+	// 两件 MainData 本有事）；
+	// `getAnimalNum(house1,"窝")` 的 house1/house2 运行时是 String
+	// （MainCommand.as:1469/1473 明确 String(...) 赋值），原版按 AVM 隐式
+	// 数值化进 Number 形参——As3.floatOf 先转再传（字符串直传 Float
+	// 形参时比较/加法全走字符串语义，四档容量全错）
 	private function checkAnimal(param1:Event = null):Void {
 		var _loc2_:MainData = MData.getInstance().mainData;
 		var _loc3_:Dynamic = _loc2_.host;
-		var _loc4_:Float = As3.floatOf(_loc2_.getAnimalNum(Reflect.field(_loc3_, "house1"), "窝"));
-		var _loc5_:Float = As3.floatOf(_loc2_.getAnimalNum(Reflect.field(_loc3_, "house2"), "棚"));
+		var _loc4_:Float = As3.floatOf(_loc2_.getAnimalNum(As3.floatOf(Reflect.field(_loc3_, "house1")), "窝"));
+		var _loc5_:Float = As3.floatOf(_loc2_.getAnimalNum(As3.floatOf(Reflect.field(_loc3_, "house2")), "棚"));
 		var _loc6_:Float = _loc4_ - As3.floatOf(Reflect.field(_loc3_, "animal1"));
 		var _loc7_:Float = _loc5_ - As3.floatOf(Reflect.field(_loc3_, "animal2"));
 		if (_loc6_ <= 0 && _loc7_ <= 0) {

@@ -117,7 +117,9 @@ class TinItem extends LipiListChild {
 				addChild(this.goldIcon);
 			}
 			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 294176, true, null, null, null, null, TextFormatAlign.LEFT);
-			this.priceText.text = Reflect.field(param1, "p");
+			// p/qd/setprice[0].money 服务端 JSON 是数值——TextField.text
+			// 赋值须显式 Std.string（同 ToolItem，AVM 隐式 toString）
+			this.priceText.text = Std.string(Reflect.field(param1, "p"));
 		} else if (As3.intOf(Reflect.field(param1, "qd")) != 0) {
 			if (this.goldIcon == null) {
 				this.goldIcon = new MoneyIcon(MoneyIcon.FB);
@@ -129,7 +131,7 @@ class TinItem extends LipiListChild {
 				addChild(this.goldIcon);
 			}
 			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 15886653, true, null, null, null, null, TextFormatAlign.LEFT);
-			this.priceText.text = Reflect.field(param1, "qd");
+			this.priceText.text = Std.string(Reflect.field(param1, "qd"));
 		} else {
 			if (this.goldIcon == null) {
 				this.goldIcon = new MoneyIcon(MoneyIcon.FB);
@@ -141,7 +143,7 @@ class TinItem extends LipiListChild {
 				addChild(this.goldIcon);
 			}
 			this.priceText.defaultTextFormat = new TextFormat("Verdana", 11, 15886653, true, null, null, null, null, TextFormatAlign.LEFT);
-			this.priceText.text = Reflect.field((Reflect.field(param1, "setprice") : Array<Dynamic>)[0], "money");
+			this.priceText.text = Std.string(Reflect.field((Reflect.field(param1, "setprice") : Array<Dynamic>)[0], "money"));
 		}
 		if (this.goldIcon != null) {
 			this.goldIcon.x = -5;

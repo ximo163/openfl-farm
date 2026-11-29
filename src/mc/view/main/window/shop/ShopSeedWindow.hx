@@ -321,13 +321,19 @@ class ShopSeedWindow extends BaseWindow {
 			_loc16_ = "";
 			var _sf:Dynamic = MaterialLib.getInstance().getMaterial("ShopSeedForm");
 			this._shopSeedForm = _sf;
-			Reflect.setField(this._shopSeedForm, "x", 225);
-			Reflect.setField(this._shopSeedForm, "y", 50);
-			var _lv:Dynamic = Reflect.field(this._shopSeedForm, "level");
+			// x/y 是 openfl 真属性——Reflect.setField 走动态通道对 getter
+			// 属性无效（写不进），必须 cast 后走类型化写（scan_dyn_writes
+			// 禁令分流：openfl 真属性 → cast 真类型）
+			cast(this._shopSeedForm, DisplayObject).x = 225;
+			cast(this._shopSeedForm, DisplayObject).y = 50;
+			// `this._shopSeedForm["level"]` 是时间轴具名子件——As3.childOf
+			// 取出（Reflect.field 查不到具名子实例，恒 null）；x/y/width
+			// 同为 openfl 真属性，cast 后类型化读
+			var _lv:Dynamic = As3.childOf(this._shopSeedForm, "level");
 			if (_lv != null) {
-				this.levelText.x = Reflect.field(_lv, "x");
-				this.levelText.y = Reflect.field(_lv, "y");
-				this.levelText.width = Reflect.field(_lv, "width");
+				this.levelText.x = cast(_lv, DisplayObject).x;
+				this.levelText.y = cast(_lv, DisplayObject).y;
+				this.levelText.width = cast(_lv, DisplayObject).width;
 				cast(this._shopSeedForm, openfl.display.DisplayObjectContainer).removeChild(Std.isOfType(_lv, DisplayObject) ? cast _lv : null);
 				cast(this._shopSeedForm, openfl.display.DisplayObjectContainer).addChild(this.levelText);
 			}

@@ -1901,3 +1901,60 @@
   生产两键必居其一；fixture 两键皆缺时 floatWindow(null) 崩溃是忠于原版
   的行为，不是实现 bug。防：写 CGI 应答 fixture 先从对应 PHP 的 echo 行
   抄全键集，别只抄自己要断言的那几个键。
+
+## 2026-11 · #89（牧场商店窗族）
+
+- **AS3 `var _loc2_:Object` 收的是模型单例时，Haxe 直译 Dynamic 会丢
+  getter 通道——收型为真类才是忠实翻法**：ShopSeedTile.checkAnimal 的
+  `_loc2_ = MData.getInstance().mainData` 直译 `var _loc2_:Dynamic` 后
+  `_loc2_.host` 在 eval 读回 null（probe 实证：类型化访问 TObject、
+  Dynamic 裸读 TNull、Reflect.field null、`Reflect.callMethod(md,
+  Reflect.field(md,"get_host"),[])` 正常）——AVM 的 Object 是动态全见，
+  getter 也在其中；Haxe eval 的 Dynamic 裸读只走物理字段表（lessons
+  #8/#88 的测试侧同型坑，这次咬在**产品代码**里："Invalid operation:
+  null + 2" 浮在 getAnimalNum 深处，离真正断点三层调用）。防：AS3
+  `Object` 接收者的下游访问若命中 `(get,set)` 属性，接收者收型为真类
+  （`var _loc2_:MainData`）走编译期属性通道——AVM 语义不变（动态派发
+  在真类上同样落 getter），这不是「收型改进」是忠实等价。
+- **`As3.parseFloat` 不存在**——解析前缀数值用 `As3.floatOf`（parse-
+  prefix-numeric 语义内建）、前缀整数用 `As3.parseInt`；写翻译时别按
+  AS3 肌记忆造 API 名，先翻 shim/As3.hx 真面。
+- **新资产入库后必须当轮跑 render-gate 基线子集重建，漏跑=CI web-build 红**
+  ——#89 attempt 1 入了 61 件新资产（59 叫声 + farmui2/commonui 两宿主库）
+  一件基线都没采，CI 红在「缺基线」几百笔 + 「libraries.xml 没有行」30 笔。
+  render-gate.md「全清单现状」节早写着这句（#58 RedUp 先例），attempt 1
+  没读。防：凡动了 assets/legacy-assets.txt 的片，收工前本地
+  `node tools/RenderGate.mjs --update-baseline --only <新资产子串>`（可
+  多次分段）+ `bash tools/ci-gates.sh` 全量过一遍——后者两分钟，直接
+  告诉你 CI 会不会红，比等 CI 往返快一个量级。
+- **库 id 撞名不是「偏差候选」是当场要修的登记错误**：#89 attempt 1 把
+  跨声道撞名（sound/animal/1/s1001 与 2/s1001）按文件名原形登记、注释
+  里写「后声明覆盖先声明，deviations 候选」——这不是可容忍偏差，是
+  loader 必命中错误库的确定性 bug（且 2/ 声道整列 29 件漏登 libraries.xml，
+  render-gate 反查一条条报「错误」）。diy/board 的 board_ 前缀消歧先例
+  就在同一个文件里，照先例立 snd1_/snd2_ 前缀（libraries.xml 与
+  LocalSwfLoader.libraryIdForUrl 同 commit 两侧一起改）才是正解。防：
+  入库前先看同清单里有没有同文件名资产；有撞名当场立前缀规则，不挂
+  「待裁决」——裁决流只管行为偏差，不管登记层面的确定性错误。
+- **`new Loader()` 直译远程 swf 加载 = 运行期 404**：CLAUDE.md 写明
+  「Loader.load() 远程 swf 统一走 Assets.getLibrary()，映射只写在
+  mcloader 对应的加载器类里」——#89 的 ShopSeedWindow 叫声加载直译
+  裸 Loader，html5 上必走网络 404（CI 冒烟测不到这条交互路径，本地
+  编译也不报错，纯靠审查/门禁才发现）。防：翻译遇 `new Loader()` +
+  `load(new URLRequest(…swf))` 先查 shim.LocalSwfLoader 的映射是否覆盖
+  该 URL 族；覆盖不到的按 PORT-NOTE(load-swf) 换 LocalSwfLoader 并在
+  libraries.xml 把对应资产入库。
+- **探针 stdout 大 JSON 的截尾不是「老教训已修」——`writeSync` 单发照样短写**：
+  #89 两次 attempt 的 CI web-build 红在同一处——farmui2_v_44 T3 探针
+  「stdout 末行不是 JSON（exit=1）」，detail 整段是被截断 JSON 尾部的库日志
+  噪音（「btn is not defined」复读），真因一字没有。本地 20 核容器 10/10
+  复现不出，CI 2-4 核必现——环境相关的 stdout 截尾。实证：① TimelineProbe
+  的 println 一直是 `process.stdout.write`（#57 给 RenderProbe 修过的同一个
+  坑，T3 侧从没跟进）；② 就算换成 `fs.writeSync(1, …)` 单发也不够——POSIX
+  管道 write 不保证全量，实测 reader 早退时 1MB 只落 219KB，返回值必须看。
+  防：大 payload 落 stdout 一律 `Buffer.from` + 按**字节**偏移 writeSync
+  循环到写完（串里有中文时字符下标切片会错位，EPIPE/EBADF 别再试——读者
+  已走，死循环只会挂着）；库日志刷屏的同款重复行去重为「（本行同款共 N
+  次）」原位一条，别把体积喂大（farmui2 从 ~162KB 压到 ~60KB）。排查线索
+  反向：gate 错误 detail 里若全是库日志堆栈、没有「异常:」「Error:」
+  开头的真因，先怀疑 stdout 截尾而不是探针逻辑。

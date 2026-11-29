@@ -94,9 +94,11 @@ source=self，报告头会提示这一立场。
 
 ## 非显然约定
 
-- **探针 stdout = 单行 JSON**，且 `println` 走 `fs.writeSync(1, …)` 不走
-  `process.stdout.write`（管道上异步，紧随的 process.exit 截掉大 JSON 尾巴
-  ——farmui2 的 280KB 实测丢 60KB）。
+- **探针 stdout = 单行 JSON**，且 `println` 走 **writeSync 写循环**
+  （`Buffer.from` 按字节偏移循环到写完）不走 `process.stdout.write`（管道上
+  异步，紧随的 process.exit 截掉大 JSON 尾巴——farmui2 的 280KB 实测丢
+  60KB）。writeSync 单发也不够：POSIX 管道 write 不保证全量（实测 reader
+  早退时 1MB 只落 219KB，2026-11-29 #89 复验）——返回值必须看、循环到写完。
 - **每资产一个独立 node 进程**，DisplayObject/软画布静态表不跨资产串。
 - **`run-openfl-node.js` 传探针绝对路径**（相对路径 require 解析失败）。
 - **js 上 `Bytes.get` 被内联进 `.b[i]`**：像素读出来要静态定型
@@ -154,6 +156,7 @@ CI 红了先定性再动手，**豁免不是静默放行**（step 日志照打�
 | 登记条目 | 闸 | 定性 | 状态 |
 |---|---|---|---|
 | `source/core/module/mc/main/farmui1_v_42.swf` | T3 | GiftIcon、farmui1_fla.Timeline_39、farmui1_fla.a_151 三剪辑帧脚本是 gotoAndPlay 族（含 `gotoAndPlay(Math.floor(Math.random()*100))`），脚本驱动播放头、期望侧 swf 结构静态提取推不出——非移植跑偏的诚实红（#56 全清单首跑发现，[timeline-gate.md](timeline-gate.md)「全清单现状」节） | 偏差候选待人裁（deviations 候选）；#94 接线（2026-11-26）按裁决流登记豁免，CI 照打红行带理由 |
+| `source/core/module/mc/main/farmui2_v_44.swf` | T3 | SpecialFeedEnd/SpecialFeedCanEnd 两剪辑末帧帧脚本是 `stop()+gotoAndStop(1)+parent.removeChild(this)`（scriptFrames=[1,33,60]/[1,31,45]，swf 字节实证），脚本驱动播放头+脚本卸载自身、期望侧静态提取推不出——与 farmui1 同型的诚实红（#89 入库首次进清单即暴露，2026-11-28 同片登记） | 偏差候选待人裁（deviations 候选）；按裁决流登记豁免，CI 照打红行带理由 |
 
 ### 人管线（.github/、.orchestrator/，agent 不改）
 

@@ -514,6 +514,41 @@ class As3 {
 	 * Haxe 的 Math.isNaN 不做转换（eval 实测 Math.isNaN("")==true、
 	 * "" < 1 为 false——与 AS3 两个分支都错位）。
 	 */
+	/**
+	 * AS3 Number.toFixed(digits)：四舍五入到 digits 位小数的**字符串**（返回
+	 * 串非数值）。ShopTinWindow.as:734 getCftPrice 靠 `toFixed(3)` 后再截末位
+	 * 实现「先四舍五入到毫位再地板到分位」的财付通折价。half-up 舍入（AS3
+	 * 文档行为；浮点边界如 2.675 在 IEEE754 下是 2.67499… 得 "2.67"，
+	 * 与 Flash 一致——两者都跑同一二进制浮点）。
+	 */
+	public static function toFixed(v:Float, digits:Int):String {
+		if (Math.isNaN(v)) {
+			return "NaN";
+		}
+		var scale:Float = Math.pow(10, digits);
+		var rounded:Float = Math.round(v * scale) / scale;
+		var negative:Bool = rounded < 0;
+		var abs:Float = Math.abs(rounded);
+		var intPart:Float = Math.floor(abs);
+		var fracStr:String = Std.string(Math.round((abs - intPart) * scale));
+		while (fracStr.length < digits) {
+			fracStr = "0" + fracStr;
+		}
+		if (fracStr.length > digits) {
+			// Math.round((abs-intPart)*scale) 进位（如 .9995→1）——并入整数段
+			intPart += 1;
+			fracStr = StringTools.rpad("", "0", digits);
+		}
+		var base:String = Std.string(intPart);
+		if (base.indexOf(".") >= 0) {
+			base = base.substr(0, base.indexOf("."));
+		}
+		if (digits == 0) {
+			return (negative ? "-" : "") + base;
+		}
+		return (negative ? "-" : "") + base + "." + fracStr;
+	}
+
 	public static function isNaN(v:Dynamic):Bool {
 		if (v == null) {
 			return true;

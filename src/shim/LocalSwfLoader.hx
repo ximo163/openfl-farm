@@ -29,10 +29,13 @@ class LocalSwfLoader extends Loader {
 
 	// URL → 资产库 id：取 "module/" 之后的尾段，再取最后一个 "/" 后的文件名，
 	// 去掉 .swf 后缀（module/main3_v_221.swf → main3_v_221）。不是 .swf 或不
-	// 含 module/ 的返回 null。例外：diy/board/ 下的看板素材与 diy/ 的装饰素材
+	// 含 module/ 的返回 null。例外一：diy/board/ 下的看板素材与 diy/ 的装饰素材
 	// 文件名同为纯数字（nc_data.php:2260 board/1.swf vs :51 diy/1.swf），文件名
 	// id 会撞库——原版按整条 URL 网络加载没有这个问题，本地化后看板加 board_
-	// 前缀消歧（libraries.xml 的 id="board_1" 同款）
+	// 前缀消歧（libraries.xml 的 id="board_1" 同款）。例外二：mc/main/sound/
+	// animal/<1|2>/s<cId>.swf 幼仔叫声两声道文件名相同（ShopSeedWindow.
+	// onSoundClick/2 按声道目录拼 URL），同型撞名——加 snd1_/snd2_ 声道前缀
+	// 消歧（libraries.xml 的 id="snd1_s1001"/"snd2_s1001" 同款，#89）
 	private static function libraryIdForUrl(url:String):String {
 		if (url == null) {
 			return null;
@@ -50,6 +53,12 @@ class LocalSwfLoader extends Loader {
 		var id:String = filename.substr(0, filename.length - 4);
 		if (tail.indexOf("diy/board/") != -1) {
 			id = "board_" + id;
+		}
+		if (tail.indexOf("sound/animal/1/") != -1) {
+			id = "snd1_" + id;
+		}
+		if (tail.indexOf("sound/animal/2/") != -1) {
+			id = "snd2_" + id;
 		}
 		return id;
 	}

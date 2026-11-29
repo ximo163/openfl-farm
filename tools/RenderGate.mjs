@@ -137,12 +137,23 @@ function runProbe(asset, mode) {
   let d = null;
   try { d = jsonLine ? JSON.parse(jsonLine) : null; } catch { d = null; }
   if (!d) {
-    const tail = (r.stdout || '').slice(-300);
     // 探针崩时真实报错在 stderr（require 抛错/未捕获异常都在那），只拼 stdout
     // 尾会把环境性崩全遮成空尾巴（2026-11-26 runner 首跑：pako 路径写死容器
-    // 布局，全资产 exit=1 空 stdout，stderr 里才有 MODULE_NOT_FOUND）
+    // 布局，全资产 exit=1 空 stdout，stderr 里才有 MODULE_NOT_FOUND）。
+    // stdout 是截断的 JSON 时尾段全是库日志噪音（TimelineGate 同款，2026-11-28
+    // #89 farmui2 实证）——标注「截断的 JSON」带体积与首段，不搬噪音进步日志。
+    const stdout = r.stdout || '';
+    const tail = stdout.slice(-300);
     const errTail = (r.stderr || '').trim().split('\n').slice(-3).join(' | ');
-    return { asset, kind: 'error', detail: `stdout 末行不是 JSON（exit=${r.status}）… ${errTail || tail}` };
+    let stdoutPart;
+    if (stdout.length === 0) {
+      stdoutPart = '（stdout 空）';
+    } else if (stdout.trimStart().startsWith('{') && !stdout.trimEnd().endsWith('}')) {
+      stdoutPart = `（stdout ${stdout.length} 字节，是截断的 JSON——首 80 字符：${stdout.trimStart().slice(0, 80)}…）`;
+    } else {
+      stdoutPart = tail;
+    }
+    return { asset, kind: 'error', detail: `stdout 末行不是 JSON（exit=${r.status}）… ${errTail || stdoutPart}` };
   }
   if (d.error) {
     return { asset, kind: 'error', detail: String(d.error).split('\n').slice(0, 3).join(' ') };

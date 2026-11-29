@@ -296,23 +296,37 @@ class TimelineProbe {
 	}
 
 	/** 拦 console.log/info/warn/error 进全局缓冲（只本探针进程内；截断 400 条，
-	 * 每条 300 字符）。frameScript 求值错每圈都来一条，不设限 JSON 会爆炸。 */
+	 * 每条 300 字符）。frameScript 求值错每圈都来一条，不设限 JSON 会爆炸。
+	 * 同款重复行去重为「…（本行同款共 N 次）」一条：farmui2 的帧脚本求值错
+	 * 300 步步步同一句（「btn is not defined」），不去重 stdout JSON 到 ~162KB
+	 * （2026-11-28 #89 CI 实证）——体积越大管道短写/截尾的暴露面越大，证据
+	 * 本身一句就够。实现记 slots（原文 → buf 下标），重复时原位重写带计数。 */
 	static function captureConsole():Void {
 		#if js
 		js.Syntax.code("(function() {
 			var buf = globalThis.__tlConsoleLog;
+			var slots = Object.create(null);
+			var counts = Object.create(null);
 			['log', 'info', 'warn', 'error'].forEach(function(m) {
 				console[m] = function() {
-					if (buf.length >= 400) {
-						if (!buf.capped) { buf.capped = true; buf.push('…（库日志超 400 条，截断）'); }
-						return;
-					}
 					var parts = [];
 					for (var i = 0; i < arguments.length; i++) {
 						var s = String(arguments[i]);
 						parts.push(s.length > 300 ? s.slice(0, 300) + '…' : s);
 					}
-					buf.push(parts.join(' '));
+					var line = parts.join(' ');
+					if (counts[line] != null) {
+						counts[line]++;
+						buf[slots[line]] = line + '（本行同款共 ' + counts[line] + ' 次）';
+						return;
+					}
+					if (buf.length >= 400) {
+						if (!buf.capped) { buf.capped = true; buf.push('…（库日志超 400 条，截断）'); }
+						return;
+					}
+					counts[line] = 1;
+					slots[line] = buf.length;
+					buf.push(line);
 				};
 			});
 		})()");
@@ -347,8 +361,26 @@ class TimelineProbe {
 		#if sys
 		Sys.println(s);
 		#elseif js
-		// 不走 console.log：captureConsole 把 console.* 全拦了
-		js.Syntax.code("process.stdout.write({0})", s + "\n");
+		// 不走 console.log：captureConsole 把 console.* 全拦了。也不走
+		// process.stdout.write：管道上它是异步缓冲，紧随的 process.exit 会截掉
+		// 大 JSON 的尾巴（lessons #57 farmui2 280KB 丢 60KB 实证；farmui2 T3 的
+		// ~162KB JSON 在 CI 上同样截尾——web-build 红在「stdout 末行不是 JSON」，
+		// #89 两次 attempt 同因）。writeSync 也可能短写（POSIX 管道 write 不保证
+		// 全量，实测 reader 早退时 1MB 只落 219KB），循环到写完才是真同步落盘。
+		// writeSync(1, buf, off, len) 的返回是**字节**数——串里有中文（报告行
+		// 「跑偏/降级」等）按字符下标切片会错位，先一次转 Buffer 再按字节偏移写。
+		js.Syntax.code("(function(fs, line) {
+			var buf = Buffer.from(line, 'utf8');
+			var off = 0;
+			while (off < buf.length) {
+				try {
+					off += fs.writeSync(1, buf, off, buf.length - off);
+				} catch (e) {
+					if (e && e.code === 'EAGAIN') continue;
+					break; // EPIPE/EBADF：读者已走，再写也是错——别死循环
+				}
+			}
+		})({0}, {1})", js.Syntax.code("require('fs')"), s + "\n");
 		#end
 	}
 

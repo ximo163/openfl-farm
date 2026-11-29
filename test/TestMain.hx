@@ -517,6 +517,30 @@ class TestMain {
 		runner.addCase(new mc.control.FarmCommandTest());
 		runner.addCase(new mc.control.MainCommandTest());
 		runner.addCase(new mc.control.ModuleManagerTest());
+		// issue #89（write-tests 阶段，对 stub 失败）：牧场商店窗族——
+		// ShopWindow 页签派单/seedInfo 过滤排序/getStringWidth；ShopSeedWindow
+		// 购买数推算/价格合成/buySeed 派单；ShopToolWindow 黄钻折价/牧草
+		// 上限/buyTool 派单；ShopTinWindow 明细文本/财付通折价/setprice 电台
+		// 与验价；ShopDiyWindow 四电台分派/cgi_buy_item/验价；CropItem
+		// 三态四参数表+事件转发/开窗；PreviewBackWindow 取消预览三段链；
+		// 瓦件容器 ShopSeedTile 窝棚提示/排版/开窗、ShopTinTile appid 分缓存/
+		// 过滤迁移/开窗、ShopToolTile/ShopDiyTile 开窗、TinItem/ToolItem/
+		// ShopDiyItem 事件转发与「已购买」遮罩状态机
+		runner.addCase(new mc.view.main.window.shop.ShopWindowTest());
+		runner.addCase(new mc.view.main.window.shop.ShopSeedWindowTest());
+		runner.addCase(new mc.view.main.window.shop.ShopToolWindowTest());
+		runner.addCase(new mc.view.main.window.shop.ShopTinWindowTest());
+		runner.addCase(new mc.view.main.window.shop.ShopDiyWindowTest());
+		runner.addCase(new mc.view.main.window.shop.ErrorTextTest());
+		runner.addCase(new mc.view.main.window.shop.CropItemTest());
+		runner.addCase(new mc.view.main.window.shop.PreviewBackWindowTest());
+		runner.addCase(new mc.view.main.window.shop.ShopSeedTileTest());
+		runner.addCase(new mc.view.main.window.shop.ShopTinTileTest());
+		runner.addCase(new mc.view.main.window.shop.ShopToolTileTest());
+		runner.addCase(new mc.view.main.window.shop.ShopDiyTileTest());
+		runner.addCase(new mc.view.main.window.shop.TinItemTest());
+		runner.addCase(new mc.view.main.window.shop.ToolItemTest());
+		runner.addCase(new mc.view.main.window.shop.ShopDiyItemTest());
 		Report.create(runner);
 		runner.run();
 	}

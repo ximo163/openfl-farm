@@ -53,6 +53,12 @@ class LocalData {
 	// 回调位，issue #88 ToolCommand._getUploadUrlFromJS 赋值/回调）
 	public static var onJSsetUrl:Dynamic;
 
+	// LocalData.as:79/81（YD_SHEET/AD_SHEET——元宝/广告文本的 StyleSheet
+	// 空表位，issue #89 ShopTinWindow.contentText 挂 YD_SHEET；表体在
+	// mcloader 装配面填充（非本类职责），此声明保持原文空表初值）
+	public static var YD_SHEET:openfl.text.StyleSheet = new openfl.text.StyleSheet();
+	public static var AD_SHEET:openfl.text.StyleSheet = new openfl.text.StyleSheet();
+
 	// LocalData.as:71（plands:Sprite——牧场场景根引用位，issue #88
 	// DonateAnimalCommand.onDonateSuccess 经 `LocalData.plands as
 	// Pasturelands` 转型取场景）

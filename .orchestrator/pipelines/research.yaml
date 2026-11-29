@@ -1,6 +1,6 @@
 # pipeline:research —— /new（Telegram）和 ./dev.sh new 登记的需求进这条：
 # 调研 agent 通读仓库与 handbook/ 台账、对账已做范围，把需求拆成规格级子
-# issue（每条新会话只读正文就能开工），建成即自动关闭调研 issue，全程零人手。
+# issue（每条新会话只读正文就能开工），全程零人手。
 # 机制是 kind: plan 的 confirm:false 形状（orchestrator-agent docs/pipeline/
 # plan.md）：与手工 pipeline:plan 的 confirm:true 人批闸并存不互斥——
 # pipeline:research 走零人手流，手工拆分照旧等我 /agent approve。
@@ -29,8 +29,9 @@ stages:
     # allowed_labels 不配：LABELS: 行只允许 pipeline: 标签（运行时自动列出本仓
     # 流水线供选择），子 issue 不需要其他标签。
     confirm: false
-    # 拆分即调研的全部答案：建成后机器贴关闭附言并自动关掉调研 issue。
-    close: true
+    # close 不写＝默认 false：调研 issue 建成子 issue 后以 status:passed 结束、
+    # **保持打开**——所有者要等子 issue 全部完成后亲自验收需求整体的实现完成
+    # 度，验收过了再手动关（2026-11-29 定；close:true 的自动关不用）。
     # attempts/escalate 不写也写不得：编排器校验把 plan 阶段上的这两个键当
     # ConfigError 拒（planNoEffectProblems，openfl-farm #22 教训）——plan 永远
     # 走默认 3 次尝试，烧完转 needs-human，没有换模型通道。

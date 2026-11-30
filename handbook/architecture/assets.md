@@ -84,6 +84,28 @@
   全部署 swf 都不导出——main3 代码比部署包的 farmui_full 新一个版本位）：
   保空 MovieClip 垫片让 getMaterial 反射可构造、启动不炸（原版跑这份
   部署包同样 null 后 NPE），不渲染是 deviations 候选。
+  ⑥ **带 DefineScalingGrid 的皮肤符号（PanelSkin/WindowBg/ButtonOrange
+  等，全部库共 58 枚）由 `shim/Scale9Skin` 九宫格渲染补偿接管**（#107，
+  2026-11-30）：openfl 自己的 scale9 渲染链（CanvasGraphics 顶点重映射
+  + backing canvas 合成）在 BitmapData.draw 软画布通道上双重求逆、
+  backing 画布按父级变换分配不含自身 scale——拉伸越大内容越缩，窗口
+  底板呈空白框（issue #107 用户报告；haxelib 库不能改，方向①「置 null
+  换普通拉伸」是行为偏差被否）。补偿接在 SymbolClass 绑定漏斗的三个
+  attach 路径上（bindAny 早退支、attach 早退支、attach 尾部），对该
+  实例幂等跑一次：scale9Grid 置 null 绕开坏链 → 素材天然尺寸整只栅格
+  化 → 按 `Scale9Skin.slices()` 九宫格分区切 9 张切片位图（按符号缓存）
+  → 清空本体 graphics/摘子件 → 换反缩放宿主 Sprite 挂切片；尺寸跟随
+  由实例级 ENTER_FRAME + stage 级 RENDER priority -1000（晚于 qui
+  delayCall 的 priority 0 延迟写，同帧收敛）驱动——**width/height 写后
+  不是当写即重排，无帧循环的探针要手动 dispatchEvent(ENTER_FRAME)**。
+  目标尺寸小于边条和的收缩态（经验条低百分比，ExpBar 写 119×percent%
+  的小宽度）按 openfl toScale9Position 的 center<0 同式压缩：边条同
+  比例缩、中心归零。护栏：子件含 MovieClip 的符号不补偿（不冻结动
+  画）；无 scale9Grid 的符号（PanelCloseButton 对照）零行为改变。新
+  增皮肤符号 shim 不用做任何事——漏斗自动覆盖；验证用
+  `tools/Scale9RenderProbe.hx`（编译/运行命令见文件头，extent 填满
+  目标 + 四角不缩放为正确重铺的判据；量拉伸态必须经恒等父级包裹
+  再 draw，见 lessons #107 的 draw 变换中和条）。
 - 当前已入库的库和每个库的来源依据，看 `libraries.xml` 和
   `assets/legacy-assets.txt` 里的分组注释（V1 样本 / V2 加载链 / V3a
   启动链 / V3b 作物分档 + 场景装饰 / V3c 收获飘字苗图）。

@@ -55,6 +55,13 @@ class PackItemTest {
 	function makeItem():PackItem {
 		var item:PackItem = cast Type.createEmptyInstance(PackItem);
 		Reflect.setField(item, "__children", []);
+		// __transform 补丁（PackBarTest.makeHList 先例）：空实例跳过
+		// DisplayObject ctor 后 __transform 为 null，平时无碍——但
+		// dispatchEvent(MouseEvent) 走 openfl 的 __getRenderTransform→
+		// __updateTransforms 链读 `local`（=__transform）的矩阵字段
+		// （DisplayObject.hx:1196-1202/:1951-1996），CLICK 转派两个用例
+		// 实测 field access on null；真构造里 Sprite.new 初始化它
+		Reflect.setField(item, "__transform", new openfl.geom.Matrix());
 		return item;
 	}
 

@@ -8,6 +8,7 @@ import mc.view.ViewEvent;
 import mc.view.farm.packBar.PackBar;
 import mc.view.main.cursor.Cursor;
 import support.McCommandEnv;
+import support.MaterialFakes;
 import utest.Assert;
 
 /**
@@ -45,7 +46,13 @@ import utest.Assert;
  * selectMuCao 发帖走 RecordingRequest。me 极性 host/currentUser 同
  * ToolsPackTest 手法。onUseAnimalCub 的 hlist 夹具不走真 HList 构造
  * （真 ctor 在 ScrollBase.new 即炸 null 算术）——空实例补丁 +
- * 消费字段注入，见 makeHList 注释。
+ * 消费字段注入，见 makeHList 注释。childClick 牧草窗支的被测代码
+ * 内联 `new SelectWindow()` 真构造（PackBar.as:525——无法注入），
+ * 其 dataLoading 字段初始化器经 MaterialLib.getMaterial("DataLoading")
+ * 取素材（SelectWindow.as:51 → DataLoading.as:23-26），eval 素材库
+ * 空载即 Null Access——MaterialFakes 假域 + test root 的 DataLoading
+ * 假面垫住（SelectWindowTest 同款），install/reset 进出 setup/
+ * teardown。
  */
 @:access(mc.view.farm.packBar.PackBar)
 class PackBarTest {
@@ -56,6 +63,7 @@ class PackBarTest {
 	function setup() {
 		env = new McCommandEnv();
 		env.resetStatics();
+		MaterialFakes.install();
 		env.swapInRecorder();
 		env.captureViewControl([]);
 		Cursor.name = "";
@@ -70,6 +78,7 @@ class PackBarTest {
 		Cursor.name = "";
 		Cursor.preName = "";
 		Cursor.cursorArgument = null;
+		MaterialFakes.reset();
 		env.releaseViewControl();
 		env.restoreRecorder();
 	}
@@ -120,6 +129,11 @@ class PackBarTest {
 		return hlist;
 	}
 
+	// me 极性布置：host 是**操作者**（登录自己，MainCommand.as:294-298
+	// setHostUser），currentUser 是**当前所看牧场的牧场主**（MainData.me
+	// 按两者 uId 同异判，MainData.as:1141-1153）——勿望文生义：fixture
+	// 串值 "主人" 只是 host.userName 的占位字面，nick 断言读它直通；
+	// 发帖 uId 是 currentUser 的（目标牧场），见 selectMuCao 用例注释
 	function setMe(me:Bool):Void {
 		var md = MData.getInstance().mainData;
 		md.host = {uId: "100", userName: "主人"};
@@ -285,13 +299,25 @@ class PackBarTest {
 		Assert.isFalse(Reflect.hasField(env.rec.postedValue, "uId"));
 	}
 
-	// selectMuCao 好友场带 uId/nick（FarmCommand.as:543-549）
+	// selectMuCao 好友场带 uId/nick（FarmCommand.as:538-554——uId 逐字
+	// 是 mainData.currentUserId（:538 `_loc3_ = this.mainData.currentUserId`
+	// → :551 `"uId":_loc3_`），即**目标牧场主** currentUser 的 uId，
+	// 非操作者 host：MainData.me（MainData.as:1141-1153）按
+	// currentUser.uId != host.uId 判好友场，currentUser 是看谁牧场就是谁
+	// （MainCommand.as:294-298 登录时 clone host、:1604-1632 进好友场换
+	// 好友数据；SelectWindow.as:295 窗文案「赠送给【currentUser.userName】」
+	// 同证）；PHP 权威 cgi_feed_food.php 同极——`$_REQUEST['uId'] !=
+	// $_QFG['uid']` 时 $toFriend=true、饲料与日志都写 uId 的牧场行，经验
+	// 归操作者。nick 是 host.userName（操作者名，:539/:552）——fixture
+	// host.userName "主人" 直通。changed for #92 implement round 1：
+	// 原断言 uId=="100"（host.uId）与两端 legacy 同时矛盾，忠实实现不可
+	// 能通过，按 FarmCommand.as:538 逐字修正为 currentUser.uId "200"）
 	public function test_selectMuCao_friend_carries_uid_nick() {
 		setMe(false);
 		var bar = makeBar();
 		bar.selectMuCao(5);
 		Assert.equals("cgi_feed_food", env.rec.postedUrl);
-		Assert.equals("100", Std.string(env.rec.postedValue.uId));
+		Assert.equals("200", Std.string(env.rec.postedValue.uId));
 		Assert.equals("主人", env.rec.postedValue.nick);
 	}
 

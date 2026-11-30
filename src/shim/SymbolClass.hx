@@ -284,6 +284,10 @@ class SymbolClass {
 			// 恒走绑定（构造器每实例一次，不存在二次绑定）
 			var mc:MovieClip = cast target;
 			if (@:privateAccess mc.__timeline != null) {
+				// #107 九宫格补偿：经库实例化进来的实例（super() 消费
+				// Sprite.__constructor 已挂好时间轴）也走这条早退路径，
+				// 补偿在此登记（幂等，非 scale9 符号零行为改变）
+				Scale9Skin.compensate(mc, libraryId, symbolName);
 				return;
 			}
 		}
@@ -356,6 +360,8 @@ class SymbolClass {
 				// 登记——Timeline.__addFrameScript 同帧是 set，重复登记幂等；
 				// 首见即挂上，不依赖首次路径
 				FrameScriptCompensation.attach(mc, libraryId, symbolName);
+				// #107 九宫格补偿（幂等，非 scale9 符号零行为改变）
+				Scale9Skin.compensate(mc, libraryId, symbolName);
 				return;
 			}
 		}
@@ -368,6 +374,9 @@ class SymbolClass {
 		// addFrameScript 本就是无操作，恒可安全调用
 		if (Std.isOfType(target, MovieClip)) {
 			FrameScriptCompensation.attach(cast target, libraryId, symbolName);
+			// #107 九宫格补偿：bind 挂上时间轴后结构改造（幂等；异步按需
+			// 拉起路径也经本函数，覆盖全部绑定通道）
+			Scale9Skin.compensate(cast target, libraryId, symbolName);
 		}
 #end
 	}

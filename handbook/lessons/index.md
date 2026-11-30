@@ -2085,3 +2085,34 @@
   setup/teardown 里 throw 会**挂死整个 runner**（不会报红只会
   无输出卡死）——想在 setup 加锚点自检的别做，自检落空成死
   锁比抖动更难查。
+
+## 2026-11 · #107（scale9Grid 皮肤符号九宫格渲染补偿）
+
+- **openfl `BitmapData.draw(obj)` 不带矩阵时把被绘对象自身的变换求逆
+  摘掉——直 draw 拉伸后的剪辑量到的不是真实渲染**：探针对照实证
+  （plainRect scaleX=2 与不缩放 extent 完全相同）：draw 内部
+  `transform.copyFrom(source.__renderTransform); transform.invert()`
+  把对象自身 scale 中和掉，量到的恒是「素材天然尺寸的世界」。后果
+  两面：①量测陷阱——想量「对象在父级空间里的真实合成」（scale9
+  重铺、子件定位），必须把对象**包进一个恒等父级 Sprite 再 draw 父级**，
+  摘掉的是父级恒等变换、对象自身 scale 照常作用（与真实舞台渲染同
+  语义）；②正好可用——想拿「素材天然尺寸」的栅格（Scale9Skin 切片
+  素材化），直 draw 对象即得，与对象当前 scale 无关。timeline 摆放
+  带 authoring scale 的符号两义都在这一条上。
+- **openfl 的 scale9 渲染链三通道全坏且坏法不同，别试图修通其中一
+  条**：CanvasGraphics 顶点重映射本身数学正确，但 backing 画布分配
+  尺寸按父级变换不含自身 scale（Graphics.__update）先裁一刀，
+  BitmapData.draw 通道合成矩阵再对对象自身 scale 双重求逆——探针
+  实测 PanelSkin 拉伸 320×240 内容缩到 230×156、拉越大缩越小。
+  haxelib 库不能改，正解是 shim 层整体绕开（置 null scale9Grid +
+  自实现九宫格重铺，见 assets.md ⑥）。教训：openfl 渲染链出问题时
+  先想「shim 层替换语义」而不是「修补链上的一环」——链是库的，
+  语义是自己的。
+- **openfl 广播事件（ENTER_FRAME/RENDER）对不在舞台上的对象也派
+  发**（Stage.hx __broadcastEvent 的 `dispatcher.stage == null` 分支）
+  ——与 Flash 不同（Flash 只派舞台上/显式监听 stage 的对象）。可用
+  性：构造期（还没上树）的实例监听 ENTER_FRAME 也能收帧，尺寸写
+  在第一帧渲染前即收敛，不用等 ADDED_TO_STAGE。同族事实：广播数组
+  跨对象按**注册序**派发，priority 排序只在同一 dispatcher 内生效
+  ——要晚于别人的 stage RENDER 监听（qui delayCall 族）必须挂在
+  **stage 本身**上配 priority，挂在实例上的 RENDER 监听序不可控。

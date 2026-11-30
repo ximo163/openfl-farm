@@ -9,8 +9,8 @@ import support.MaterialFakes;
 import utest.Assert;
 
 /**
- * mc.view.farm.InsectScene 纯逻辑（issue #92 write-tests visit-5，
- * attempt-2 改钉）：killInsect 的 addExp 文本写入链。
+ * mc.view.farm.InsectScene 纯逻辑（issue #92 write-tests visit-5）：
+ * killInsect 的 addExp 文本写入链。
  *
  * 期望值出处：legacy/decompiled/Master2_v_142/scripts/mc/view/farm/InsectScene.as
  * —— killInsect :288-295（HelpAdd 素材落位后
@@ -23,15 +23,14 @@ import utest.Assert;
  *   （McAPI.as:123）落 Number、FarmCommand.as:913
  *   `this.farmData.insectExp = param1` 原样落库——insectExp.addExp
  *   恒为裸数值，原版经隐式强转显示 "N"；
- * —— 分支实现（InsectScene.hx:281）裸 Dynamic 直写 openfl 的
- *   TextField.text：openfl 9.5.2 的 set_text 不做隐式转换，eval 上
- *   数值写入当场抛 "Unexpected value N, expected instance"（实测
- *   throw 的是裸 String）——与原文的差是**偏差候选**
- *   （spec/deviations.json 未登记；仓内 Std.string(...) 包裹先例：
- *   TaskOverWindow.hx:113、ProfileHead.hx:253、ResearchAnimalWin.hx:266）。
- *   attempt-2 重访裁定套件须与分支实现一致（全绿）：串形支（两界
- *   共享）验写入通道与素材落位，数值支钉当前移植行为（写入抛异常），
- *   修复（Std.string 包裹）落地时把数值支翻回断 text=="5"。
+ * —— 正确译法：AS3 的 TextField.text setter 隐式 String() 强转在
+ *   Haxe/openfl 无对应（openfl 的 set_text 不做隐式转换），写入侧须
+ *   显式 Std.string(...) 包裹（仓内先例：
+ *   module/task/welcome/TaskOverWindow.hx、ProfileHead.hx:191、
+ *   ResearchAnimalWin.hx:266）。
+ *   test_killInsect_numeric_addExp_text_is_stringified 钉生产形态
+ *   （数值 addExp）落文本 "5"；test_killInsect_string_addExp_text_
+ *   passthrough 钉串形直落的写入通道与素材落位。
  *
  * 驱动说明：ctor 素材装配+监听挂枝（stub 期掷/单例污染）——
  * Type.createEmptyInstance 跳过 ctor，@:access 注入 farmData 单例、
@@ -71,7 +70,7 @@ class InsectSceneTest {
 	// killInsect 串形 addExp 写入透传（:291——AS3 里 .text = "5" 直落，
 	// Haxe 同；本用例覆盖写入通道 + HelpAdd 落位。串形在生产不出现——
 	// addExp 恒为数值（cgi_help_pasture.php:68 + McAPI.as:123
-	// JSON.decode 落 Number），数值面的现行行为在下一用例）
+	// JSON.decode 落 Number），生产形态面在下一用例）
 	public function test_killInsect_string_addExp_text_passthrough() {
 		var scene = makeScene();
 		scene.farmData._insectExp = {addExp: "5", cId: 1, num: 3, pos: 2};
@@ -82,23 +81,17 @@ class InsectSceneTest {
 		Assert.floatEquals(50, HelpAdd.lastNum.parent.y);
 	}
 
-	// changed for #92（attempt-2 重访）：数值 addExp（生产形态——
-	// cgi_help_pasture.php:68 回包裸 JSON 数值，经 as3corelib
-	// JSON.decode 落 Number、FarmCommand.as:913 原样落库）在原版经
-	// TextField.text setter 隐式 String() 强转落 "5"（:291）；分支实现
-	// （InsectScene.hx:281）裸 Dynamic 直写，eval 上写入当场抛
-	// "Unexpected value N, expected instance"（实测 throw 的是裸
-	// String）。visit-5 首版按原版语义断 text=="5" 而失败；attempt-2
-	// 裁定套件须与分支实现一致（全绿）——本用例改钉**当前移植行为**
-	// （偏差候选，spec/deviations.json 未登记）：崩在写入位，素材已
-	// 挂树、文本位未落。修复（Std.string 包裹，先例
-	// TaskOverWindow.hx:113/ProfileHead.hx:253/ResearchAnimalWin.hx:266）
-	// 落地时把本用例翻回断 Assert.equals("5", HelpAdd.lastNum.text)。
-	public function test_killInsect_numeric_addExp_current_write_throws() {
+	// killInsect 数值 addExp 文本化（生产形态——cgi_help_pasture.php:68
+	// 回包裸 JSON 数值，经 as3corelib JSON.decode 落 Number、
+	// FarmCommand.as:913 原样落库）。原版 :291 经 TextField.text setter
+	// 隐式 String() 强转落文本 "5"；翻译侧的等价译法是写入侧显式
+	// Std.string 包裹（先例 module/task/welcome/TaskOverWindow.hx、
+	// ProfileHead.hx:191、ResearchAnimalWin.hx:266——裸 Dynamic 直写
+	// openfl set_text 不做隐式转换是错误译法，cpp/静态目标同为炸点）
+	public function test_killInsect_numeric_addExp_text_is_stringified() {
 		var scene = makeScene();
 		scene.farmData._insectExp = {addExp: 5, cId: 1, num: 3, pos: 2};
-		Assert.raises(function() scene.killInsect(null), String);
-		// 崩在写入位：HelpAdd 已挂树、文本位未落（原版此面为 "5"）
-		Assert.equals("", HelpAdd.lastNum.text);
+		scene.killInsect(null);
+		Assert.equals("5", HelpAdd.lastNum.text);
 	}
 }

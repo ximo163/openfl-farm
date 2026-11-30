@@ -55,6 +55,29 @@ import utest.Assert;
  * 修复（去掉 mouseEnabled=false、保留 mouseChildren=false，hitObject 落
  * 宿主不穿透也不把位图子件变事件目标）形态经 write-tests 探针实测全绿。
  *
+ * attempt 3 复核（write-tests visit 3 attempt 3，证据固化）：
+ * - 命中行为出处补链——原版 Button.as:45 `this.mouseChildren = false` 收在
+ *   **按钮本体**（子件不成事件目标、按钮在皮肤覆盖区照常命中冒泡）；原版
+ *   仅在收薄层用 mouseEnabled=false，且恒配 mouseChildren=true
+ *   （PopUpLayer.as:23——本件跳过、内容子件照常命中），皮肤/底图这类内容
+ *   面从未见过它。补偿宿主正确的形态（review 裁决）正是 Button.as:45 同款
+ *   「mouseChildren=false + mouseEnabled 缺省 true」。
+ * - openfl 命中遍历语义逐行核证（openfl 9.5.2
+ *   src/openfl/display/DisplayObjectContainer.hx）：:814 早退需
+ *   mouseEnabled 与 mouseChildren **双** false；:835-848
+ *   mouseChildren=false 时子件以 stack=null 几何计命中、hitObject（宿主
+ *   本身）进栈——与 Flash 的容器收薄语义同式。implement 现状
+ *   （Scale9Skin.hx:257 mouseEnabled=false + :258 mouseChildren=false）
+ *   双 false 撞 :814，宿主子树连几何一并跳过，皮肤覆盖区点击整体穿透——
+ *   生产后果：按钮只有标签文本一点可点（qui Button mouseChildren=false
+ *   靠皮肤几何撑热区，皮肤热区被摘后只剩 TextField 命中）、窗体底板覆盖
+ *   区点击穿透到背后农场。
+ * - 单行修复独立复现：attempt 3 在副本树仅删 Scale9Skin.hx:257
+ *   （host.mouseEnabled = false;）重跑全套，Scale9SkinHitTest 零失败、
+ *   无新增红——与 attempt 2 的副本树实证一致。残留测试失败全部属本行，
+ *   无测试面缺陷（本阶段不改 src/shim/Scale9Skin.hx——implement attempt 1
+ *   的受保护交付物）。
+ *
  * attempt 2 补强（再入复核，探针实证钉死，结果见各用例注释）：
  * - 穿透回归场景（testClickInsideSkinNeverLandsOnSiblingBehind）逐字节
  *   复现用户可见 bug：皮肤盖在「农场形」背后对象上，implement 现状点击

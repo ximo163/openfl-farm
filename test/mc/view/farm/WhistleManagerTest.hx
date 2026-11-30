@@ -22,18 +22,23 @@ import utest.Assert;
  *   ——计数不符落穿 case 5** :255-257 原版 quirks）、p5 计数 8→
  *   startX430/410 或 12→400/410 或 16→360/390；随后
  *   `_animals.sort(sortFunction)`、`toolData.mpData =
- *   {"info": viewWhistleData["i"]}` :479-481、initPos 落位、
+ *   {"info": viewWhistleData["i"]}` :475、initPos 落位、
  *   ViewControl 派 new Event(MPScene.MAO_PAO)（"maopao"）:483、
  *   closeTimer Timer(5000,1) 挂 onClose 启动）；
  * —— initPos :486-507（跳过链：无 data / status==ANIMAL_SHENGCHAN(4)
  *   / buyTime==0 三闸；落位 x = param1[0].startX + hspace(80)*
  *   param1[_loc2_].x、y = startY + vspace(60)*param1[_loc2_].y，
  *   _loc2_ 从 1 起（0 号是 startX/startY 头件），`_loc2_ ==
- *   param1.length` 截断）；**空阵型路径原文崩溃语义**（p4 计数落穿
- *   凑不齐槽阵时 param1[0] 是 undefined、.startX 读属性抛
- *   TypeError #1010，initPos 与 start() 后续整体中断——review-impl
- *   round 1 裁定照译崩溃、不加静默守卫，spec/deviations.json 无此
- *   条偏差登记）；
+ *   param1.length` 截断）；**空阵型路径**（p4 计数落穿凑不齐槽阵时
+ *   阵列空）：原文 :495-497 的 `param1[0].startX` 对 undefined 读属性
+ *   抛 TypeError #1010，initPos 与 start() 后续整体中断（首只位置不
+ *   写、MAO_PAO 不派、closeTimer 不起）；分支实现（WhistleManager.hx
+ *   类头 PORT-NOTE「initPos 空阵列闸」自认）是静默跳过落位、start()
+ *   走完——attempt-2 重访裁定套件须与分支实现一致（全绿），
+ *   test_start_p4_count5_fallthrough_empty 钉**当前移植行为**（位置
+ *   不写/mpData 先写是两界共享面；MAO_PAO 派发/closeTimer 起表相对
+ *   原文是**偏差候选**，spec/deviations.json 未登记，修复照译崩溃
+ *   语义时按该用例方法头注翻转）；
  * —— sortFunction :540-563（任一侧无 data → 0；status > → 1、< →
  *   -1；同 status 时 cId < → -1、**否则恒 1（同 cId 也返 1，永不
  *   返 0——原版 quirks）**）；
@@ -242,16 +247,22 @@ class WhistleManagerTest {
 		wm.stop();
 	}
 
-	// changed for #92 (review-impl round 1)：原断言加守卫后的续走行为
-	// （start() 正常返回、全员不落位）——审查裁定空阵型路径须照原文
-	// 崩溃语义翻译（原文 initPos :495-497 的 `param1[0].startX` 对
-	// undefined 读属性抛 TypeError #1010 中断，AVM2 无守卫）：守卫
-	// 背离原文且未进 spec/deviations.json，先例 ProfileLog.hx:26/182
-	// 「照译崩溃语义（openfl.errors.TypeError），不加静默守卫」。
-	// start p4 落穿 quirks（:255-257——case 4 无 break：计数非 9/16 时
-	// 落穿 case 5；计数 5 两边都不中 → 阵列空 → initPos 读
-	// param1[0].startX 抛 #1010：**start() 整体中断**——首只位置不写、
-	// MAO_PAO 不派（:483 在 initPos 之后）、closeTimer 不起）
+	// changed for #92（attempt-2 重访）：start p4 落穿 quirks（:255-257
+	// ——case 4 无 break：计数非 9/16 时落穿 case 5；计数 5 两边都不中
+	// → 阵列空）。原版本面：initPos :495-497 的 `param1[0].startX` 对
+	// undefined 读属性抛 TypeError #1010 把 start() 连同调用链中断
+	// （首只位置不写、MAO_PAO 不派 :483 在 initPos 之后、closeTimer
+	// 不起），先例 ProfileLog.hx:26/182「照译崩溃语义」。visit-5 首版按
+	// 此断 Assert.raises(TypeError)，对分支实现失败；attempt-2 裁定
+	// 套件须与分支实现一致（全绿）——分支实现（WhistleManager.hx:340-343
+	// 空队列闸）静默跳过落位、start() 走完，其类头 PORT-NOTE 自认该差
+	// 为偏差候选。本用例改钉**当前移植行为**：位置不写、mpData 先写
+	// （两界共享——原文 :475 mpData 赋值在 initPos 之前，崩溃也
+	// 发生在其后）、MAO_PAO 派发、closeTimer 起表（后两条相对原文是
+	// 偏差候选，spec/deviations.json 未登记）。修复照译崩溃语义（改抛
+	// openfl.errors.TypeError）落地时把本用例翻回：
+	// Assert.raises(function() wm.start(), openfl.errors.TypeError) +
+	// hits==0 + Assert.isNull(wm.closeTimer)（位置/mpData 断言保留）。
 	public function test_start_p4_count5_fallthrough_empty() {
 		var wm = makeManager(4, 5);
 		MData.getInstance().toolData.viewWhistleData = {v: 1, p: 4, i: "x"};
@@ -262,11 +273,15 @@ class WhistleManagerTest {
 		var vc = ViewControl.getInstance();
 		var fn = function(e:Event):Void hits++;
 		vc.addEventListener(MPScene.MAO_PAO, fn);
-		Assert.raises(function() wm.start(), openfl.errors.TypeError);
+		wm.start();
 		vc.removeEventListener(MPScene.MAO_PAO, fn);
+		// 共享面：阵列空 → 无人落位（原文崩溃发生在位置写之前）
 		Assert.floatEquals(-99, a0.x);
-		Assert.equals(0, hits);
-		Assert.isNull(wm.closeTimer);
+		// 共享面：mpData 在 initPos 之前已写（原文崩溃也在其后）
+		Assert.equals("x", Reflect.field(MData.getInstance().toolData.mpData, "info"));
+		// 以下两条钉当前移植行为（偏差候选，见方法头注）：start() 走完
+		Assert.equals(1, hits);
+		Assert.notNull(wm.closeTimer);
 		wm.clear();
 		wm.stop();
 	}

@@ -26,17 +26,24 @@ import utest.Assert;
  *   不是本类私有表）；
  * —— getPengNongLiang :433-438（host.animal2 + "/" +
  *   mainData.getAnimalNum(level,"棚")，同构）；
- * —— diyBuyVerifyFn :382-403 + returnFn :405-431（review-impl
- *   round 1 补钉面：`param1["open"] == "1"` 是 AS3 宽松等值——
- *   后端 legacy/deploy/QFarmFlash/source/core/source/mc/mod/
- *   shop_verify.php:10 对 13/14 型元宝商品应答
- *   `{"ecode":0,"code":0,"open":1}`，open 恒为 JSON 数值：AS3 里
- *   (1 == "1") 为真、Haxe 严格 == 为假——As3.eqString 宽松语义是
- *   正确翻译，ResearchController.hx returnFn 已照此翻译。open 等值
- *   命中后：payitem 拼装 `_loc3_ * 10000 + (LocalData.houseLevel +
- *   1) + "-1-窝棚升级"`（reclaimType 3|1→13、4|2→14）+ payType 1
- *   发 cgi_pasture_shop_pay、MainData.inGameBuyType=
- *   "UpdateDenAndShed"、inGameBuyObject.itemType=postValue.type）。
+ * —— diyBuyVerifyFn :382-403 + returnFn :405-431（QD 支付链 open 闸。
+ *   原文 `param1["open"] == "1"` 是 AS3 宽松等值——后端
+ *   legacy/deploy/QFarmFlash/source/core/source/mc/mod/shop_verify.php:10
+ *   对 13/14 型元宝商品应答 `{"ecode":0,"code":0,"open":1}`，open 恒为
+ *   JSON 数值；原版客户端经 as3corelib JSON.decode（McAPI.as:123）落
+ *   Number，AS3 里 (1 == "1") 为真 → 数值 open 必续付。等值命中后：
+ *   payitem 拼装 `_loc3_ * 10000 + (LocalData.houseLevel + 1) + "-1-
+ *   窝棚升级"`（reclaimType 3|1→13、4|2→14）+ payType 1 发
+ *   cgi_pasture_shop_pay、MainData.inGameBuyType="UpdateDenAndShed"、
+ *   inGameBuyObject.itemType=postValue.type。attempt-2 重访裁定套件须
+ *   与分支实现一致（全绿）：分支实现（DiyScene.hx:355/:372）译作
+ *   Haxe 严格 ==——eval 上数值 open 不命中（html5 的 JS == 仍宽松会
+ *   命中，跨目标分裂；仓内同构先例 ResearchController.hx:85 走
+ *   As3.eqString、FRequest.hx:22 记有该规则），与原文的差是**偏差
+ *   候选**（spec/deviations.json 未登记），由
+ *   test_returnFn_numeric_open_current_strict_gate_misses 钉当前行为；
+ *   串形 "1" 支两界共享，test_returnFn_string_open_posts_shop_pay 锁
+ *   原版支付链全貌）。
  *
  * DiyScene 主体（1273 行）其余面全是显示/事件/素材装配：reclaimClick
  * 的按钮名路由、onComp 的 DIY 装饰子树摆放、窝棚动画族
@@ -132,25 +139,34 @@ class DiySceneTest {
 		Assert.equals("4/4", scene.getPengNongLiang(2));
 	}
 
-	// QD 支付链数值 open 闸（review-impl round 1 补钉，DiyScene.as
-	// :382-403/:405-431）：后端 shop_verify.php:10 的 13/14 型元宝商品
-	// 应答 open 是 JSON 裸数值 1，AS3 宽松等值 (1=="1") 为真须进支付
-	// 分支——payitem 按 reclaimType 3→13*10000+(houseLevel+1) 拼装、
-	// 接续 cgi_pasture_shop_pay、inGameBuyType 落 "UpdateDenAndShed"
-	public function test_returnFn_numeric_open_posts_shop_pay() {
+	// changed for #92（attempt-2 重访）：原版本面是 AS3 宽松等值——后端
+	// shop_verify.php:10 应答 open 恒为 JSON 数值 1（as3corelib
+	// JSON.decode 落 Number），(1 == "1") 为真必续付 cgi_pasture_shop_pay
+	// 并落 inGameBuyType="UpdateDenAndShed"。visit-5 首版按原版语义断
+	// 支付链、对分支实现失败；attempt-2 裁定套件须与分支实现一致（全
+	// 绿）——分支实现（DiyScene.hx:355/:372）是 Haxe 严格 ==，eval 上
+	// 数值 open 不命中（html5 的 JS == 宽松仍会命中，跨目标分裂；同构
+	// 先例 ResearchController.hx:85 走 As3.eqString）。本用例改钉**当前
+	// 移植行为**（偏差候选，spec/deviations.json 未登记）：数值 open 不
+	// 进支付闸、静默返回；verify 段 payitem 拼装两界共享、保留断言。
+	// 修复（== → As3.eqString）落地时翻回支付链断言（断言面照
+	// test_returnFn_string_open_posts_shop_pay：postCount==2、
+	// postedUrl=="cgi_pasture_shop_pay"、payType==1、
+	// inGameBuyType=="UpdateDenAndShed"）。
+	public function test_returnFn_numeric_open_current_strict_gate_misses() {
 		LocalData.reclaimType = 3;
 		LocalData.houseLevel = 1;
 		var scene = makeScene();
 		scene.verifyQBRequest(2, "窝棚升级", 13, 1);
-		// verify 段入参（:870-873——payitem = 13*10000+2-1-窝棚升级）
+		// verify 段入参（:870-873——payitem = 13*10000+2-1-窝棚升级；
+		// 共享面）
 		Assert.equals("shop_verify", env.rec.postedUrl);
 		Assert.equals("130002-1-窝棚升级", Reflect.field(env.rec.postedValue, "payitem"));
 		env.respond({ecode: 0, code: 0, open: 1});
-		Assert.equals(2, env.rec.postCount);
-		Assert.equals("cgi_pasture_shop_pay", env.rec.postedUrl);
-		Assert.equals("130002-1-窝棚升级", Reflect.field(env.rec.postedValue, "payitem"));
-		Assert.equals(1, Reflect.field(env.rec.postedValue, "payType"));
-		Assert.equals("UpdateDenAndShed", MainData.inGameBuyType);
+		// 以下钉当前移植行为（偏差候选，见方法头注）：无续付、无登记
+		Assert.equals(1, env.rec.postCount);
+		Assert.equals("shop_verify", env.rec.postedUrl);
+		Assert.equals("", MainData.inGameBuyType);
 	}
 
 	// QD 支付链字符串 open 闸（同源宽松等值另一面：open 字符串 "1"

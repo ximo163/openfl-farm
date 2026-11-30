@@ -43,7 +43,9 @@ import utest.Assert;
  * 数组返）。childClick 的 ViewEvent 带 data 载荷手工构造。WControl.
  * open 捕获走 McCommandEnv.captureViewControl 的 WindowEvent 链；
  * selectMuCao 发帖走 RecordingRequest。me 极性 host/currentUser 同
- * ToolsPackTest 手法。
+ * ToolsPackTest 手法。onUseAnimalCub 的 hlist 夹具不走真 HList 构造
+ * （真 ctor 在 ScrollBase.new 即炸 null 算术）——空实例补丁 +
+ * 消费字段注入，见 makeHList 注释。
  */
 @:access(mc.view.farm.packBar.PackBar)
 class PackBarTest {
@@ -74,6 +76,48 @@ class PackBarTest {
 
 	function makeBar():PackBar {
 		return cast Type.createEmptyInstance(PackBar);
+	}
+
+	// hlist 夹具：真身 ctor 在 ScrollBase.new 就炸（`_width/_scrollW/
+	// borderSizeH` 是 Int 型字段、ctor 外的初值化顺序让 _scrollRect 拼
+	// Rectangle 时 null 算术——review-tests round 1 实证 `new HList()`
+	// 抛 Invalid operation: null - null），不走真构造：空实例 +
+	// __children/__transform 补丁（PackItemTest/ToolsPackTest 先例）+
+	// onUseAnimalCub 实际消费的字段注入——`_data`（dataProvider getter
+	// 直返）、`_content`/`_dataMap`/direction/行列尺寸件（清零摘除支的
+	// dataProvider 重灌 setter 链要穿 deSelectAll/updateScrollProperties/
+	// rebuild：rowCount 0 + _width 0 → _pageSizeH 0 → rebuild 渲染循环
+	// 零次、不碰 itemRenderer 构造；容器内 ProbeHList 实测全链穿过）。
+	// holder 是 hlist 的第 0 子件——原文 `(this.hlist.getChildAt(0) as
+	// Sprite)` 遍历的就是它；内挂一枚 cId 不命中的 PackItem 瓦片（注入
+	// ListItemRenderer._data 直存位）让瓦片刷新循环真实迭代但不触发
+	// 命中支的 data 重灌（重灌走素材链，非本用例断言面）
+	function makeHList(dp:Array<Dynamic>):com.qzone.qui.controls.HList {
+		var hlist:com.qzone.qui.controls.HList = cast Type.createEmptyInstance(com.qzone.qui.controls.HList);
+		Reflect.setField(hlist, "__children", []);
+		Reflect.setField(hlist, "__transform", new openfl.geom.Matrix());
+		Reflect.setField(hlist, "_data", dp);
+		Reflect.setField(hlist, "_dataMap", []);
+		Reflect.setField(hlist, "direction", "horizontal");
+		Reflect.setField(hlist, "rowCount", 0);
+		Reflect.setField(hlist, "rowHeight", 22);
+		Reflect.setField(hlist, "_width", 0.0);
+		Reflect.setField(hlist, "_height", 0.0);
+		Reflect.setField(hlist, "borderSizeH", 0);
+		Reflect.setField(hlist, "borderSizeV", 0);
+		Reflect.setField(hlist, "paddingH", 0);
+		Reflect.setField(hlist, "paddingV", 0);
+		Reflect.setField(hlist, "_scrollW", 0);
+		Reflect.setField(hlist, "_scrollH", 0);
+		Reflect.setField(hlist, "_content", new openfl.display.Sprite());
+		var holder = new openfl.display.Sprite();
+		var tile:PackItem = cast Type.createEmptyInstance(PackItem);
+		Reflect.setField(tile, "__children", []);
+		Reflect.setField(tile, "__transform", new openfl.geom.Matrix());
+		Reflect.setField(tile, "_data", {tId: "9999"});
+		holder.addChild(tile);
+		hlist.addChild(holder);
+		return hlist;
 	}
 
 	function setMe(me:Bool):Void {
@@ -254,12 +298,8 @@ class PackBarTest {
 	// onUseAnimalCub 数量递减不清零（:486-496——amount 2→1，原位留）
 	public function test_onUseAnimalCub_decrements_amount() {
 		var bar = makeBar();
-		var hlist = new com.qzone.qui.controls.HList();
-		var holder = new openfl.display.Sprite();
-		hlist.addChild(holder);
 		var dp:Array<Dynamic> = [{tId: "1001", amount: 2, type: "4"}];
-		hlist.dataProvider = dp;
-		bar.hlist = hlist;
+		bar.hlist = makeHList(dp);
 		var e = new CommonEvent(FarmData.USE_ANIMAL_CUB);
 		e.data = {cId: "1001"};
 		bar.onUseAnimalCub(e);
@@ -270,12 +310,8 @@ class PackBarTest {
 	// onUseAnimalCub 清零摘除（:492-499——amount 1→0 splice + 重灌）
 	public function test_onUseAnimalCub_splice_at_zero() {
 		var bar = makeBar();
-		var hlist = new com.qzone.qui.controls.HList();
-		var holder = new openfl.display.Sprite();
-		hlist.addChild(holder);
 		var dp:Array<Dynamic> = [{tId: "1001", amount: 1, type: "4"}, {tId: "1002", amount: 3, type: "4"}];
-		hlist.dataProvider = dp;
-		bar.hlist = hlist;
+		bar.hlist = makeHList(dp);
 		var e = new CommonEvent(FarmData.USE_ANIMAL_CUB);
 		e.data = {cId: "1001"};
 		bar.onUseAnimalCub(e);

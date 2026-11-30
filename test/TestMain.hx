@@ -627,11 +627,26 @@ class TestMain {
 		// ToolBar 光标路由往返开关与野兽闸早退/setPosition 步进、
 		// ToolsPack 四件路由/me 双面显隐/paradeError 灰化、PackBar
 		// normal/tool 过滤/好友三件锁/牧草窗与 CursorTool 分流/
-		// selectMuCao 发帖/幼仔数量递减清零摘除
+		// selectMuCao 发帖/幼仔数量递减清零摘除、SelectWindow 步进封顶
+		// 与锁文案、PackItem 瓦片 id 取位与锁滤镜、BuyFoodWindow 高价
+		// 买窗封顶与金币不足链、WhistleToolWindow 五队形只数闸/生产闸/
+		// 欢迎语 18 字闸/selectWhistle==0 尾覆写/setWhistle 发帖、
+		// DiyScene 私有窝棚限容表与 nongliang 串。
+		// CancelViewWindow 不进纯逻辑测试：confirmButtonClick 的还原链
+		// 是 `new WhistleToolWindow()` 真构造 + WControl.open 开窗 +
+		// WhistleManager.stop 的窗编排（CancelViewWindow.as:54-78），
+		// 逐字直译后无参数拼装/数值公式/JSON 解析类钉点；DiyScene 主体
+		// 同理（装饰摆放/动画/开窗——CI 场景连拍门禁承接），仅其表驱动
+		// 纯函数经 DiySceneTest 覆盖
 		runner.addCase(new mc.view.farm.WhistleManagerTest());
 		runner.addCase(new mc.view.farm.ToolBarTest());
 		runner.addCase(new mc.view.farm.toolsPack.ToolsPackTest());
 		runner.addCase(new mc.view.farm.packBar.PackBarTest());
+		runner.addCase(new mc.view.farm.packBar.SelectWindowTest());
+		runner.addCase(new mc.view.farm.packBar.PackItemTest());
+		runner.addCase(new mc.view.farm.packBar.BuyFoodWindowTest());
+		runner.addCase(new mc.view.main.window.tool.WhistleToolWindowTest());
+		runner.addCase(new mc.view.farm.DiySceneTest());
 		Report.create(runner);
 		runner.run();
 	}

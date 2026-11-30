@@ -32,6 +32,11 @@ import mc.events.WindowEvent;
 class McCommandEnv {
 	public var savedInstance:HTTPRequest;
 	public var rec:RecordingRequest;
+	// changed for #92：元组扩 startX/startY 两维——WindowEvent 的
+	// startX/startY 是开窗落位载荷（WhistleManagerTest 不消费，但
+	// WhistleToolWindow/CancelViewWindow 预览链的开窗事件带 startX
+	// =stage.stageWidth-360/startY=220，工具窗片用例要钉），捕获行
+	// 同步读出 e.startX/e.startY
 	public var windowEvents:Array<{kind:String, name:String, arg:Dynamic, win:Dynamic, startX:Int, startY:Int}>;
 	public var plainEvents:Array<String>;
 	var plainNames:Array<String>;

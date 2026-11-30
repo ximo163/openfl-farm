@@ -115,7 +115,7 @@ class BuyFoodWindowTest {
 		var win = makeWindow("3000");
 		win.data = {};
 		win.numChange(new UIEvent(UIEvent.TEXT_CHANGE));
-		Assert.equals("<font color='cc3300'>购买共需:</font><font color='047d20'><b>金币600</b></font>", win.price2.htmlText);
+		Assert.equals("<font color='#cc3300'>购买共需:</font><font color='#047d20'><b>金币600</b></font>", win.price2.htmlText);
 	}
 
 	// numChange 金币不足提示（:88-95——get_num*60 > money：10*60=600 >
@@ -147,7 +147,7 @@ class BuyFoodWindowTest {
 		var win = makeWindow("3000");
 		win.data = {};
 		win.numChange(new UIEvent(UIEvent.TEXT_CHANGE));
-		Assert.equals("<font color='cc3300'>VIP半价特惠 </font><font color='047d20'><b>金币300  </b></font>", win.halfMoneyText.htmlText);
+		Assert.equals("<font color='#cc3300'>VIP半价特惠 </font><font color='#047d20'><b>金币300  </b></font>", win.halfMoneyText.htmlText);
 	}
 
 	// confirmButtonClick 发帖链（:195-201——先关窗后 addFood(get_num,

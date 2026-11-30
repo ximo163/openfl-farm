@@ -50,7 +50,12 @@ max_jumps: 3
 suites:
   manifest: { cmd: "bash checks/manifest-valid.sh", timeout: 2m }
   # 全量编译检查：翻译错误的第一道网。html5 目标只需 haxe + haxelib（镜像里已装）。
-  compile: { cmd: "haxelib run openfl build html5", timeout: 10m }
+  # 工程文件显式点名（2026-11-30 五任务 preflight 齐倒补的）：lime 的工程文件查找
+  # 固定名只试小写 project.xml，试不到就扫目录取**第一个** *.xml——根目录还有
+  # libraries.xml，readdir 顺序翻到它先被扫到时 build 直接报「must have a
+  # project.xml」（libraries.xml 被当工程解析成零 source）。顺序是文件系统
+  # 实例相关的彩票，裸 build 此前一直是靠 runner 顺序的运气绿的。
+  compile: { cmd: "haxelib run openfl build Project.xml html5", timeout: 10m }
   # 单元测试：utest + eval 解释器，秒级。test.hxml 里失败时以非零退出码结束。
   test: { cmd: "haxe test.hxml", timeout: 5m }
   # JSON 解析只许走 as3corelib 门面（宽松语义 + 串内控制字符消毒）：直连

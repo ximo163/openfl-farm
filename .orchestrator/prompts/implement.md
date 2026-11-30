@@ -18,8 +18,9 @@
   在根目录 `libraries.xml` 加一行 `<library>`（两个文件同 commit 改）。`Project.xml`
   本体不改，其他构建配置（`*.hxml`、haxelib 依赖）需要动时 BLOCKED。
 - 只读需要的部分：先 `rg -n` 找名字，再读附近的行。
-- 验证命令只有：`haxelib run openfl build html5`、`haxe test.hxml`。不要尝试
-  `openfl build android`（容器里没有 SDK/NDK），不要安装任何大型工具。
+- 验证命令只有：`haxelib run openfl build Project.xml html5`（工程文件必须显式点名——
+  裸 build 的工程文件查找依赖目录扫描，会被根目录的 libraries.xml 干扰）、`haxe test.hxml`。
+  不要尝试 `openfl build android`（容器里没有 SDK/NDK），不要安装任何大型工具。
 - CI（GitHub 的 web-build/web-smoke）反馈是**基建类失败**时——apt/包下载
   超时、HTTP 429、connection timed out/refused 这类网络错误，且失败步骤与
   源码无关（装 haxe、装浏览器、依赖解析之类）——不要改代码硬修：说明

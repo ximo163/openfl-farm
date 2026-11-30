@@ -607,6 +607,14 @@ class TestMain {
 		runner.addCase(new mc.view.farm.research.ResearchControllerTest());
 		runner.addCase(new mc.view.farm.research.ResearchWinTest());
 		runner.addCase(new mc.view.farm.research.ResearchAnimalWinTest());
+
+		// issue #107（write-tests 阶段，对 stub 失败）：scale9Grid 皮肤符号
+		// 渲染修复的分区坐标纯逻辑（shim.Scale9Skin.slices——九宫格分区数学：
+		// PanelSkin/ButtonSkin/ButtonOrange 按窗/按钮目标尺寸的 9 片 src/dst
+		// 矩形、恒等目标 dst==src、单轴独立、无 grid（PanelCloseButton 对照）
+		// 返回 null）。软画布像素/窗底板可见按 issue 走 implement 的 node
+		// 探针 + CI web-smoke/场景对拍
+		runner.addCase(new shim.Scale9SkinTest());
 		Report.create(runner);
 		runner.run();
 	}

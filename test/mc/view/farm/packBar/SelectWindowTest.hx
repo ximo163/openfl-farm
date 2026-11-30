@@ -41,10 +41,13 @@ import utest.Assert;
  *   {tabSelected:1}) + 关己）。
  *
  * 驱动说明：ctor 素材装配（stub 期掷）——Type.createEmptyInstance
- * 跳过 ctor，@:access 注入 confirmButton/buyButton/cancelButton/
- * numbericStepper/errorText/infoTxt/mucaoPic/wl/alertText/
- * yellowBuyText 真身控件（ErrorText ctor 依赖 ErrorTips 假面——
- * MaterialFakes 假域 + 静态锚，ResearchAnimalWinTest 先例）。data
+ * 跳过 ctor（连字段初始化器也跳，eval 实证），@:access 注入
+ * confirmButton/buyButton/cancelButton/numbericStepper/errorText/
+ * infoTxt/mucaoPic/wl/alertText/yellowBuyText 真身控件（ErrorText
+ * ctor 依赖 ErrorTips 假面——MaterialFakes 假域 + 静态锚，
+ * ResearchAnimalWinTest 先例）+ _width/_height/_confirmEnable 三个
+ * ctor 直存位（WhistleToolWindowTest 的 _width 注入同款，缺它们
+ * setData 实现后 :92/:169 算式抛、:330 确认键闸恒关）。data
  * setter 触发链：data 载荷形如 {data:{amount:...}}（原版农场包食品
  * 项的嵌套形态）。me 极性 host/currentUser 布置（ToolsPackTest 手法）
  * + host.animalFood 注入；farmData.animalFood 经窗内注入的 farmData
@@ -86,6 +89,18 @@ class SelectWindowTest {
 	// 字段——:161 读的是 farmData.animalFood 非 host）
 	function makeWindow(?foodFull:Bool):SelectWindow {
 		var win:SelectWindow = cast Type.createEmptyInstance(SelectWindow);
+		// createEmptyInstance 连字段初始化器一起跳过（eval 实证 `= true`
+		// 初始化器读出 null），须补 ctor 直存位（SelectWindow.as:57/:64-65）：
+		// —— _width/_height：LipiUIComponent 的 get_width/get_height 覆写
+		//    直返背存（WhistleToolWindowTest 同款），:92 `height - 55`
+		//    （非 me 支没有 me 支的 280 预写）与 :169 `(width-…)/2` 读
+		//    null 直接抛 Invalid operation；
+		// —— _confirmEnable：:171-173 尾段 `confirmButton.enable =
+		//    this.confirmEnable` 写入 null 会把确认键闸（:330
+		//    `enable == true`）恒关死
+		Reflect.setField(win, "_width", 376.0);
+		Reflect.setField(win, "_height", 345.0);
+		Reflect.setField(win, "_confirmEnable", true);
 		win.confirmButton = new LipiButton();
 		win.buyButton = new LipiButton();
 		win.cancelButton = new LipiButton();

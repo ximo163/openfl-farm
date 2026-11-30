@@ -21,9 +21,12 @@ import utest.Assert;
  * —— numChange :84-103（price2.htmlText 拼装——**「购买共需:」无空格
  *   （init 里的初始串「购买共需: 」有空格——同字面差异原版如此）**；
  *   get_num*60 > Number(host.money) → errorText.text「对不起，您的金
- *   币不足」，否则空；**`if(errorText.visible)` → 确认键 enable=false
- *   ——visible 在 numChange 里从不置真（init 置假），原版 quirks：
- *   金币不足时确认键实际不会被本链禁用** :97-102；尾段 setHalfMoney）；
+ *   币不足」否则空；**`if(errorText.visible)` → 居中重算 + 确认键
+ *   enable=false :96-99——ErrorText.set_text 非空置 visible=true
+ *   （ErrorText.as:57-63），金币不足时确认键真的会被禁**；触发面：
+ *   setData :220-222 已把 get_num 夹进 min(10, max(1, floor(money/
+ *   60)))，floor(money/60)*60 ≤ money 恒成立 → 唯一走「不足」支的是
+ *   money < 60（保底 1 → 1*60 > money）；尾段 setHalfMoney）；
  * —— setHalfMoney :232-235（「VIP半价特惠 」+「金币" + get_num*60/2
  *   + "  」——半价串两空格收尾）；
  * —— setData :212-231（_loc3_=floor(money/60)>1?floor:1 保底 1；
@@ -35,7 +38,11 @@ import utest.Assert;
  *   发帖 cgi_feed_food {foodnum,type:2}）。
  *
  * 驱动说明：ctor 素材装配（stub 期掷）——Type.createEmptyInstance
- * 跳过 ctor + 控件真身注入（同 SelectWindowTest 手法，ErrorTips 锚）。
+ * 跳过 ctor（连字段初始化器也跳，eval 实证）+ 控件真身注入（同
+ * SelectWindowTest 手法，ErrorTips 锚）+ _width/_confirmEnable 两个
+ * ctor 直存位注入（numChange :96-99 的 visible 支要读 `this.width`
+ * 居中、setData 尾段 :227-229 把 confirmEnable 落 confirmButton——
+ * 缺注入实现后一处抛一处把确认键闸 :197 恒关死）。
  * host.money 注入；me 极性不必——addFood 的 me 分流已在 PackBarTest
  * selectMuCao 覆盖，本条只钉 type==2 与 foodnum==get_num。numChange
  * 经 UIEvent 直派。
@@ -70,6 +77,14 @@ class BuyFoodWindowTest {
 		md.host = {uId: "100", money: money, userName: "主人"};
 		md.currentUser = {uId: "100", uin: 1, userName: "主人"};
 		var win:BuyFoodWindow = cast Type.createEmptyInstance(BuyFoodWindow);
+		// createEmptyInstance 连字段初始化器一起跳过（eval 实证 `= true`
+		// 初始化器读出 null），补 ctor 直存位（BuyFoodWindow.as:55/:62）：
+		// _width——numChange :96-99 visible 支 `(this.width - …)/2` 读
+		// null 抛；_confirmEnable——setData 尾段 :227-229
+		// `confirmButton.enable = this.confirmEnable` 写入 null 会把
+		// confirmButtonClick :197 的 `enable == true` 闸恒关死
+		Reflect.setField(win, "_width", 376.0);
+		Reflect.setField(win, "_confirmEnable", true);
 		win.confirmButton = new LipiButton();
 		win.cancelButton = new LipiButton();
 		win.buyButton = new LipiButton();
@@ -118,10 +133,14 @@ class BuyFoodWindowTest {
 		Assert.equals("<font color='#cc3300'>购买共需:</font><font color='#047d20'><b>金币600</b></font>", win.price2.htmlText);
 	}
 
-	// numChange 金币不足提示（:88-95——get_num*60 > money：10*60=600 >
-	// 500 → 提示；600<=600 清空）
+	// numChange 金币不足提示（:88-95——get_num*60 > money）。触发面只有
+	// money < 60：setData :220-222 先把 get_num 夹进 min(10, max(1,
+	// floor(money/60)))，而 floor(money/60)*60 ≤ money 恒成立——money 500
+	// 时 get_num=8 → 480 ≤ 500 走不到这支（NumbericStepper 实测）；
+	// money 50 → 保底 1 → get_num=1 → 1*60=60 > 50 → 提示；money 600 →
+	// get_num=10 → 600 ≤ 600 → 清空
 	public function test_numChange_money_insufficient_text() {
-		var win = makeWindow("500");
+		var win = makeWindow("50");
 		win.data = {};
 		win.numChange(new UIEvent(UIEvent.TEXT_CHANGE));
 		Assert.equals("对不起，您的金币不足", win.errorText.text);
@@ -131,14 +150,21 @@ class BuyFoodWindowTest {
 		Assert.equals("", win2.errorText.text);
 	}
 
-	// numChange visible 门 quirks（:97-102——errorText.visible 在
-	// numChange 恒假（init 置假、本链不置真），故确认键不被禁用——
-	// 即使金币不足）
-	public function test_numChange_confirm_never_disabled_quirk() {
-		var win = makeWindow("500");
+	// numChange 确认键闸（:96-99——金币不足：errorText.text 非空 →
+	// ErrorText.set_text 副作用置 visible=true（ErrorText.as:57-63，
+	// init :120 置假救不了——set_text 每次重写）→ `if(errorText.visible)`
+	// 成立 → confirmButton.enable=false；足额：text="" → visible=false
+	// → 闸跳过 → enable 保持 setData 尾段 :227-229 写入的
+	// confirmEnable（true））
+	public function test_numChange_insufficient_money_disables_confirm() {
+		var win = makeWindow("50");
 		win.data = {};
 		win.numChange(new UIEvent(UIEvent.TEXT_CHANGE));
-		Assert.isTrue(win.confirmButton.enable);
+		Assert.isFalse(win.confirmButton.enable);
+		var win2 = makeWindow("600");
+		win2.data = {};
+		win2.numChange(new UIEvent(UIEvent.TEXT_CHANGE));
+		Assert.isTrue(win2.confirmButton.enable);
 	}
 
 	// numChange 半价串（:103/:232-235——get_num 10 → 金币300 两空格

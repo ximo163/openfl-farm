@@ -136,13 +136,15 @@ class PackItemTest {
 		Assert.isFalse(item.amountText.mouseEnabled);
 	}
 
-	// setAmount 几何（:190-191——x=61-textWidth-5、y=61-height）：
-	// height 16 → y=45；x 依赖 textWidth（字体度量环境相关），只钉
-	// y 与「x<56」的上界关系（textWidth>=0 → x<=56）
+	// setAmount 几何（:190-191——x=61-textWidth-5、y=61-height）：赋值
+	// 时刻的 textWidth/height 都要经 autoSize=LEFT 重测（:180-184 先
+	// height=16 再 autoSize 再赋 text，重测后 18-19px、字体度量环境
+	// 相关——eval 实测 19，与 45 常量不符），故两断言都钉关系不钉
+	// 常量：textWidth>=0 → x<=56；y==61-重测后 height
 	public function test_setAmount_geometry() {
 		var item = makeItem();
 		item.setAmount(7);
-		Assert.floatEquals(45, item.amountText.y);
+		Assert.floatEquals(61 - item.amountText.height, item.amountText.y);
 		Assert.isTrue(item.amountText.x <= 56);
 	}
 

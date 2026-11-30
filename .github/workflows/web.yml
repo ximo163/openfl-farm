@@ -55,7 +55,9 @@ jobs:
           haxelib install swf 3.4.0
           haxelib install utest 1.13.2
           haxelib list
-          haxelib run openfl build html5
+          # 工程文件显式点名（2026-11-30，与编排器 preflight 同改）：裸 build 的
+          # 工程文件查找是 readdir 彩票（根目录 libraries.xml 先被扫到时必红）。
+          haxelib run openfl build Project.xml html5
 
       - name: 单元测试（与编排器 preflight 同一条命令，main 上必须绿）
         run: haxe test.hxml

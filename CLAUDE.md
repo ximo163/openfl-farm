@@ -192,7 +192,9 @@
 
 - 反编译产物（`legacy/decompiled/`）只能读，不能再生成——缺了就 BLOCKED。
 - Android 构建不要在本地试，`openfl build android` 会失败，这不是代码问题。
-- 验证命令只有：`openfl build html5`（全量编译检查）、`haxe test.hxml`（单测）、
+- 验证命令只有：`openfl build Project.xml html5`（全量编译检查；工程文件必须显式
+  点名——裸 build 的工程文件查找是目录扫描，readdir 顺序扫到根目录 libraries.xml
+  时整个构建直接报「must have a project.xml」）、`haxe test.hxml`（单测）、
   `bash checks/*.sh`。
 - PHP 片段可以用 `php -l`/`php -r` 试跑来读懂逻辑（容器里有 php-cli）。
 - 要解析 swf/ABC 结构时**先看 `tools/` 有没有现成的**（`dump_swf.php` 零依赖结构

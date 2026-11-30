@@ -21,7 +21,9 @@ generated:
   cmd: "bash scripts/sync-legacy-assets.sh"
 suites:
   manifest: { cmd: "bash checks/manifest-valid.sh", timeout: 2m }
-  compile: { cmd: "haxelib run openfl build html5", timeout: 10m }
+  # 工程文件显式点名（对齐默认流水线，2026-11-30）：裸 build 依赖 lime 目录扫描
+  # 取第一个 *.xml 的 readdir 顺序，libraries.xml 先被扫到时构建必红。
+  compile: { cmd: "haxelib run openfl build Project.xml html5", timeout: 10m }
   test: { cmd: "haxe test.hxml", timeout: 5m }
   # JSON 解析只许走门面（对齐默认流水线，2026-11-21）：#10 这类 chore 要碰
   # FlashVars/config 解析，#7 裸控制字符红两轮 CI 的坑对 chore 同样存在。

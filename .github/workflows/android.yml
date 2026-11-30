@@ -117,7 +117,9 @@ jobs:
           # HXCPP_STACK_TRACE 异常栈采集，release 下闪退日志只有一行消息没有
           # Called from 栈（#10 真机 Invalid field:x 靠 455 候选静态排除的教训）。
           # 验收期结束是否回 -release 由人再定。
-          haxelib run openfl build android -debug
+          # 工程文件显式点名（2026-11-30，与 web.yml/preflight 同改）：裸 build 的
+          # 工程文件查找是 readdir 彩票（根目录 libraries.xml 先被扫到时必红）。
+          haxelib run openfl build Project.xml android -debug
 
       - name: 找 APK
         id: apk

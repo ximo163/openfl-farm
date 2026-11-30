@@ -78,6 +78,20 @@ class EventRecorder {
 	public static var OPEN_RESEARCH_WIN_WO:String = "160690";
 	public static var OPEN_RESEARCH_WIN_PENG:String = "160691";
 
+	// EventRecorder.as:98/164（mcloader_v_53 行号；issue #92 DiyScene
+	// reclaimPay 的窝棚升级埋点需要常量签名；DENSHED_UPDATEBUTTON 是
+	// static var、PGVID_UPDATEDENSHED 是 const——原文如此）
+	public static var DENSHED_UPDATEBUTTON:String = "160558";
+	public static final PGVID_UPDATEDENSHED:String = "ISD.SNSAPP.PASTURE.UPDATEDENSHED";
+
+	// EventRecorder.as:100/102/166/168（mcloader_v_53 行号；issue #92
+	// UpdataDen 连续升级翻倍价的埋点链需要常量签名；前两条 static var、
+	// PGVID 两条 const——原文如此）
+	public static var DENSHED_DOUBLEINPRICE:String = "160559";
+	public static var DENSHED_DOUBLEINPRICE_SURE:String = "160560";
+	public static final PGVID_DOUBLE_IN_PRICE:String = "ISD.SNSAPP.PASTURE.DOUBLE_IN_PRICE";
+	public static final PGVID_DOUBLE_IN_PRICE_SURE:String = "ISD.SNSAPP.PASTURE.DOUBLE_IN_PRICE_SURE";
+
 	public function new() {}
 
 	// EventRecorder.as:276-294（签名逐字；体空见类头注——param4 原文
@@ -97,4 +111,11 @@ class EventRecorder {
 	// 体空同 recordErrorEvent 条：no-qq-telemetry 偏差下上报出口本就不
 	// 发送，空体即终态行为，mcloader 片充真身时按原文恢复 record 通道）
 	public static function recordSueecssEvent(param1:String, param2:Float, param3:String = null, param4:Int = 0):Void {}
+
+	// EventRecorder.as:211-225（pgvSendClick(param1:String)——issue #92
+	// DiyScene reclaimPay 编译链需要签名；体空同 recordErrorEvent 条：
+	// no-qq-telemetry 偏差下 hottag 上报出口本就不发送，空体即终态行为，
+	// mcloader 片充真身时按原文恢复 ExternalInterface 取 pgv_pvid +
+	// sendToURL 通道——出口同样按偏差禁用）
+	public static function pgvSendClick(param1:String):Void {}
 }

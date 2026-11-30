@@ -615,6 +615,12 @@ class TestMain {
 		// 返回 null）。软画布像素/窗底板可见按 issue 走 implement 的 node
 		// 探针 + CI web-smoke/场景对拍
 		runner.addCase(new shim.Scale9SkinTest());
+		// issue #107（review-impl round 2 回流）：压缩分支表驱动覆盖已并进
+		// 上面的 Scale9SkinTest（ExpBlue 低百分比 X 压缩/双轴压缩/Y 单轴/
+		// 边条和边界）；本用例钉补偿后皮肤的交互命中契约——双 false 的宿主
+		// 让按钮 padding 与窗口皮肤区点击穿透（openfl DisplayObjectContainer
+		// .hx:814 早退），现状对 implement 失败
+		runner.addCase(new shim.Scale9SkinHitTest());
 		Report.create(runner);
 		runner.run();
 	}

@@ -1,0 +1,161 @@
+package shim;
+
+import openfl.display.DisplayObjectContainer;
+import openfl.display.MovieClip;
+import openfl.display.Sprite;
+import openfl.events.Event;
+import openfl.geom.Rectangle;
+import shim.Scale9Skin;
+import utest.Assert;
+
+/**
+ * 九宫格补偿后皮肤的交互命中契约（issue #107 review-impl round 2 驳回点 1，
+ * write-tests 补钉）。
+ *
+ * 为什么这归单测面：命中判定是纯几何/标志位计算——openfl 的交互命中
+ *（DisplayObjectContainer.__hitTest，openfl 9.5.2
+ * src/openfl/display/DisplayObjectContainer.hx:811-899）不渲染、不需要
+ * 舞台、eval 上可全量复算（write-tests 探针实测：构造 compensate 全链
+ * 在 --interp 跑通，Bitmap 命中走矩形几何 Bitmap.hx:162-189 不读像素），
+ * 与 ButtonMakerTest「真 new Sprite() + dispatchEvent 驱动状态机」的
+ * 内存态先例同款；像素/场景端由 node 探针与 CI 兜底（Scale9SkinTest 头注
+ * 同分工）。
+ *
+ * 契约出处：
+ * - issue #107 范围约束原文「本 issue 只修渲染这一处」+「修复不得改变无
+ *   scale9 符号的现有行为」——补偿前的皮肤（Flash 原版矢量皮肤与 openfl
+ *   copyFrom 矢量两种形态）在皮肤覆盖区内对鼠标命中可见：点击落在皮肤上、
+ *   沿祖先链冒泡到监听者（Button 的 CLICK 监听挂在按钮本体上，
+ *   legacy/decompiled/main3_v_221/scripts/com/qzone/qui/controls/
+ *   Button.as:48-55 addEvent），不穿透到背后农场。修复渲染不得把这层
+ *   交互行为改掉。
+ * - 真实热区形状：Button.setSize 把皮肤铺满整个按钮尺寸（_skin.width =
+ *   _width、_skin.height = _height，src/com/qzone/qui/controls/Button.hx
+ *   :57-65，逐句对应 Button.as），而文本框内缩在 paddingH 内（Label.hx
+ *   :57-71 `_textField.x = paddingH`、宽 _width - paddingH×2）——文本两侧
+ *   的皮肤 padding 区在 Flash 里是按钮热区本体，点那里触发 onClick。
+ *   120×25 实尺寸出处 TaskOverWindow.as:50-51、64×25 出处
+ *   WelcomeTaskWindow.as:173-174（Scale9SkinTest 头注同）。
+ * - 穿透的机制判据：openfl 交互命中的第一道门在命中对象自身——
+ *   `interactiveOnly && !mouseEnabled && !mouseChildren → return false`
+ *   （DisplayObjectContainer.hx:814，两标志**都** false 才跳过）；Stage
+ *   鼠标分发恒以 interactiveOnly=true 命中（Stage.hx:3265/:3294 起
+ *   `__hitTest(__mouseX, __mouseY, true, stack, true, this)`）。补偿换上
+ *   的切片宿主若双 false，皮肤覆盖区整体对鼠标透明 → 点击穿透。
+ *
+ * 合成素材：42×21 矢量矩形 + ButtonOrange 的 scale9Grid——char#580
+ * DefineScalingGrid RECT 字节实测 [85,745,110,295] twips ÷20（出处同
+ * Scale9SkinTest 头注）。合成而非真实素材绑定：eval 容器没有素材库，
+ * 契约测的是「补偿结构对命中可见」，与栅格化像素内容无关（命中走几何
+ * 不走像素，见上）。
+ *
+ * 失败的判定（write-tests 阶段）：implement 现状给宿主同时设
+ * mouseEnabled=false 与 mouseChildren=false（src/shim/Scale9Skin.hx
+ * :257-258）——双 false 撞 :814 早退，下面前三个用例全红；review 裁决的
+ * 修复（去掉 mouseEnabled=false、保留 mouseChildren=false，hitObject 落
+ * 宿主不穿透也不把位图子件变事件目标）形态经 write-tests 探针实测全绿。
+ */
+class Scale9SkinHitTest {
+	public function new() {}
+
+	// 合成 ButtonOrange 形态皮肤并补偿（key 逐用例唯一——补偿按 库:符号 键
+	// 缓存切片位图，复用键会让前一用例的栅格化产物串进本用例）。
+	//  compensate 参数语义：libraryId/symbolName 只作缓存键（Scale9Skin.hx
+	// :168-172），合成皮肤无真实库可绑
+	private function buildCompensatedSkin(key:String):MovieClip {
+		var skin = new MovieClip();
+		skin.graphics.beginFill(0xF7941E);
+		skin.graphics.drawRect(0, 0, 42, 21);
+		skin.graphics.endFill();
+		// char#580 [85,745,110,295] twips ÷20（farmui_full_v_40.swf 字节实测）
+		skin.scale9Grid = new Rectangle(4.25, 5.5, 33.0, 9.25);
+		Scale9Skin.compensate(skin, "hitTest", key);
+		return skin;
+	}
+
+	// openfl 交互命中入口（interactiveOnly=true＝Stage 鼠标分发同款形态，
+	// Stage.hx:3265/:3294）；hitObject 传被测对象自身、stack=null 只问挡不挡
+	private function hit(obj:MovieClip, x:Float, y:Float):Bool {
+		return @:privateAccess obj.__hitTest(x, y, false, null, true, obj);
+	}
+
+	// 拉伸形态（Button.setSize 写 64×25 的实尺寸，WelcomeTaskWindow.as
+	// :173-174）下，皮肤覆盖区内任意点必须命中可见——左右 padding 区
+	//（文本框内缩后的两侧空白，Label.hx:62 内缩、皮肤铺满 Button.hx:57-65）
+	// 是 Flash 里按钮热区本体。手动派 ENTER_FRAME 收敛重排（测试免时间
+	// 驱动先例 FrameTimerTest 的 FakeStage；Scale9Skin.hx:378-386 的实例级
+	// 监听就是探针/游戏的收敛入口）
+	function testCompensatedSkinStaysHitVisibleInsideStretchedPadding() {
+		var skin = buildCompensatedSkin("ButtonOrange64");
+		skin.width = 64;
+		skin.height = 25;
+		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		Assert.isTrue(hit(skin, 32, 12.5), "中心点 (32,12.5)：皮肤覆盖区内必须命中");
+		Assert.isTrue(hit(skin, 2, 12.5), "左 padding (2,12.5)：皮肤铺满整宽，padding 区是热区本体");
+		Assert.isTrue(hit(skin, 62, 12.5), "右 padding (62,12.5)：同上");
+		Assert.isTrue(hit(skin, 32, 1), "上边条 (32,1)：上下边条同样在皮肤覆盖区内");
+		Assert.isTrue(hit(skin, 32, 24), "下边条 (32,24)：同上");
+	}
+
+	// 反向门：皮肤矩形之外必须不命中——命中域恰好是皮肤覆盖区，既不穿透也
+	// 不外溢（外溢会把皮肤周边变成幽灵热区，同样是改了交互行为）
+	function testHitOutsideStretchedSkinRectStaysFalse() {
+		var skin = buildCompensatedSkin("ButtonOrange64neg");
+		skin.width = 64;
+		skin.height = 25;
+		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		Assert.isFalse(hit(skin, 70, 12.5), "右界外 (70,12.5)：64 宽之外不得命中");
+		Assert.isFalse(hit(skin, -5, 12.5), "左界外 (-5,12.5)：负坐标不得命中");
+		Assert.isFalse(hit(skin, 32, 30), "下界外 (32,30)：25 高之外不得命中");
+	}
+
+	// 未拉伸初态（attach 时 Panel/Button 还没写尺寸的瞬时态）同样要命中
+	// 可见——identity 尺寸下宿主反缩放是恒等，双 false 早退一样穿透
+	function testCompensatedSkinHitVisibleAtIdentitySize() {
+		var skin = buildCompensatedSkin("ButtonOrangeIdent");
+		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		Assert.isTrue(hit(skin, 21, 10.5), "素材中心 (21,10.5)：identity 下必须命中");
+		Assert.isTrue(hit(skin, 2, 2), "左上角内 (2,2)");
+		Assert.isTrue(hit(skin, 41, 20), "右下角内 (41,20)");
+	}
+
+	// 冒泡链契约：经父容器命中（Stage 分发的真实形态——命中栈沿显示树
+	// 上推，Button 的 CLICK 监听靠祖先链冒泡触达）时命中必须成立且栈非空。
+	// 对照：修复前探针实测 hit=false、stackLen=0（write-tests 容器复跑同值）
+	function testHitThroughParentResolvesInsideSkinChain() {
+		var skin = buildCompensatedSkin("ButtonOrangeParent");
+		skin.width = 64;
+		skin.height = 25;
+		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		var parent = new Sprite();
+		parent.addChild(skin);
+		var stack:Array<openfl.display.DisplayObject> = [];
+		var hitResult = @:privateAccess parent.__hitTest(32, 12.5, false, stack, true, parent);
+		Assert.isTrue(hitResult, "经父容器命中皮肤覆盖区：不得穿透到背后");
+		Assert.isTrue(stack.length > 0, "命中栈非空：冒泡链上有可派发对象");
+	}
+
+	// 对照锚点：未补偿的同形矢量皮肤（＝原版 Flash 皮肤与 openfl copyFrom
+	// 形态的命中基线）在覆盖区内命中可见。该断言在修复前后都绿——它钉的是
+	// 「原版行为」参照系本身，补偿后皮肤的命中语义向它对齐
+	function testUncompensatedVectorSkinBaselineIsHitVisible() {
+		var plain = new MovieClip();
+		plain.graphics.beginFill(0xF7941E);
+		plain.graphics.drawRect(0, 0, 42, 21);
+		plain.graphics.endFill();
+		Assert.isTrue(hit(plain, 21, 10.5), "矢量皮肤基线：覆盖区内命中可见");
+	}
+
+	// 无 scale9Grid 符号不受补偿影响（issue #107 硬约束「修复不得改变无
+	// scale9 符号的现有行为」）：compensate 后 numChildren 不变、命中行为
+	// 与未补偿基线一致（PanelCloseButton char#649 天然对照的同形合成）
+	function testNonScale9SymbolUntouchedByCompensate() {
+		var skin = new MovieClip();
+		skin.graphics.beginFill(0xFF0000);
+		skin.graphics.drawRect(0, 0, 16, 16);
+		skin.graphics.endFill();
+		Scale9Skin.compensate(skin, "hitTest", "PanelCloseButton");
+		Assert.equals(0, skin.numChildren, "无 grid 符号：compensate 不得改结构（未加子件）");
+		Assert.isTrue(hit(skin, 8, 8), "无 grid 符号：矢量命中行为不变");
+	}
+}

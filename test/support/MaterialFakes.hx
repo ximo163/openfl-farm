@@ -59,7 +59,12 @@ class MaterialFakes {
 		// 初始化器在真 ctor 链必跑（childClick/buyButtonClick 被测支路
 		// 的 `new SelectWindow()`/`new BuyFoodWindow()` 无从绕开），
 		// 素材库 eval 空载时 null.stop() 即 Null Access
-		DataLoading
+		DataLoading,
+		// changed for #92 (visit-5)：HelpAdd 是 #92 write-tests visit-5
+		// 在 test root 平的假面——InsectScene.killInsect 按名取素材并写
+		// 具名子件 num 的 text（InsectScene.as:288-291），假面 ctor
+		// 挂 "num" 名 TextField 并经 lastNum 静态锚暴露断言面
+		HelpAdd
 	];
 
 	public function new() {}

@@ -1,12 +1,17 @@
 package mc.view.farm;
 
+import common.INI;
+import common.LocalData;
 import mc.model.MData;
+import mc.model.MainData;
 import mc.view.farm.DiyScene;
+import support.McCommandEnv;
 import utest.Assert;
 
 /**
- * mc.view.farm.DiyScene 纯逻辑（issue #92 write-tests，对 stub 失败）：
- * 窝棚场景的本类私有「限容表」getAnimalNum 与 nongliang 文案拼装。
+ * mc.view.farm.DiyScene 纯逻辑（issue #92 write-tests，对 stub
+ * 失败）：窝棚场景的本类私有「限容表」getAnimalNum、nongliang 文案
+ * 拼装，与元宝（QD）升级支付链的 open 宽松等值闸。
  *
  * 期望值出处：legacy/decompiled/Master2_v_142/scripts/mc/view/farm/DiyScene.as
  * —— getAnimalNum :516-535（**本类私有表，与 MainData.getAnimalNum
@@ -20,7 +25,18 @@ import utest.Assert;
  *   mainData.getAnimalNum(level,"窝")——denominator 是 MainData 的表
  *   不是本类私有表）；
  * —— getPengNongLiang :433-438（host.animal2 + "/" +
- *   mainData.getAnimalNum(level,"棚")，同构）。
+ *   mainData.getAnimalNum(level,"棚")，同构）；
+ * —— diyBuyVerifyFn :382-403 + returnFn :405-431（review-impl
+ *   round 1 补钉面：`param1["open"] == "1"` 是 AS3 宽松等值——
+ *   后端 legacy/deploy/QFarmFlash/source/core/source/mc/mod/
+ *   shop_verify.php:10 对 13/14 型元宝商品应答
+ *   `{"ecode":0,"code":0,"open":1}`，open 恒为 JSON 数值：AS3 里
+ *   (1 == "1") 为真、Haxe 严格 == 为假——As3.eqString 宽松语义是
+ *   正确翻译，ResearchController.hx returnFn 已照此翻译。open 等值
+ *   命中后：payitem 拼装 `_loc3_ * 10000 + (LocalData.houseLevel +
+ *   1) + "-1-窝棚升级"`（reclaimType 3|1→13、4|2→14）+ payType 1
+ *   发 cgi_pasture_shop_pay、MainData.inGameBuyType=
+ *   "UpdateDenAndShed"、inGameBuyObject.itemType=postValue.type）。
  *
  * DiyScene 主体（1273 行）其余面全是显示/事件/素材装配：reclaimClick
  * 的按钮名路由、onComp 的 DIY 装饰子树摆放、窝棚动画族
@@ -32,20 +48,42 @@ import utest.Assert;
  * getPengNongLiang 消费 mainData.getAnimalNum（真身已在仓）+ host
  * 的 animal1/animal2 注入；MainData.getAnimalNum 期望值出处
  * MainData.as:859-885（窝 level 1→2、棚 level 非 0→level+2）。
+ * QD 支付链驱动同 ResearchControllerTest 先例：公开入口
+ * verifyQBRequest（:867-874）发帖后 env.respond 回放应答——
+ * diyBuyVerifyFn 是 postedCallback 本体（:874 以 this.diyBuyVerifyFn
+ * 注册）；verifyQBRequest 的 _postValue 是直写字段不涉初始化器，
+ * createEmptyInstance 路径无碍。reclaimType/houseLevel 是 LocalData
+ * 静态位，用例间复位。
  */
 @:access(mc.view.farm.DiyScene)
 class DiySceneTest {
+	static var FIXTURE:String = sys.io.File.getContent("test/fixtures/mc-ini.xml");
+
 	var oldHost:Dynamic;
+	var env:McCommandEnv;
 
 	public function new() {}
 
 	function setup() {
 		var md = MData.getInstance().mainData;
 		oldHost = md.host;
+		env = new McCommandEnv();
+		env.resetStatics();
+		env.swapInRecorder();
+		env.captureViewControl([]);
+		INI.getInstance().data = Xml.parse(FIXTURE);
+		MainData.inGameBuyType = "";
+		MainData.inGameBuyObject = {};
 	}
 
 	function teardown() {
 		MData.getInstance().mainData.host = oldHost;
+		env.restoreRecorder();
+		env.releaseViewControl();
+		LocalData.reclaimType = 0;
+		LocalData.houseLevel = 0;
+		MainData.inGameBuyType = "";
+		MainData.inGameBuyObject = {};
 	}
 
 	function makeScene():DiyScene {
@@ -92,5 +130,53 @@ class DiySceneTest {
 		md.host = {uId: "100", animal1: 3, animal2: 4};
 		var scene = makeScene();
 		Assert.equals("4/4", scene.getPengNongLiang(2));
+	}
+
+	// QD 支付链数值 open 闸（review-impl round 1 补钉，DiyScene.as
+	// :382-403/:405-431）：后端 shop_verify.php:10 的 13/14 型元宝商品
+	// 应答 open 是 JSON 裸数值 1，AS3 宽松等值 (1=="1") 为真须进支付
+	// 分支——payitem 按 reclaimType 3→13*10000+(houseLevel+1) 拼装、
+	// 接续 cgi_pasture_shop_pay、inGameBuyType 落 "UpdateDenAndShed"
+	public function test_returnFn_numeric_open_posts_shop_pay() {
+		LocalData.reclaimType = 3;
+		LocalData.houseLevel = 1;
+		var scene = makeScene();
+		scene.verifyQBRequest(2, "窝棚升级", 13, 1);
+		// verify 段入参（:870-873——payitem = 13*10000+2-1-窝棚升级）
+		Assert.equals("shop_verify", env.rec.postedUrl);
+		Assert.equals("130002-1-窝棚升级", Reflect.field(env.rec.postedValue, "payitem"));
+		env.respond({ecode: 0, code: 0, open: 1});
+		Assert.equals(2, env.rec.postCount);
+		Assert.equals("cgi_pasture_shop_pay", env.rec.postedUrl);
+		Assert.equals("130002-1-窝棚升级", Reflect.field(env.rec.postedValue, "payitem"));
+		Assert.equals(1, Reflect.field(env.rec.postedValue, "payType"));
+		Assert.equals("UpdateDenAndShed", MainData.inGameBuyType);
+	}
+
+	// QD 支付链字符串 open 闸（同源宽松等值另一面：open 字符串 "1"
+	// 亦须命中支付分支——AS3 ("1"=="1") 直等，防止「修复」退化成
+	// 只认数值的窄闸）
+	public function test_returnFn_string_open_posts_shop_pay() {
+		LocalData.reclaimType = 4;
+		LocalData.houseLevel = 8;
+		var scene = makeScene();
+		scene.verifyQBRequest(9, "窝棚升级", 14, 1);
+		env.respond({ecode: 0, code: 0, open: "1"});
+		Assert.equals(2, env.rec.postCount);
+		Assert.equals("cgi_pasture_shop_pay", env.rec.postedUrl);
+		Assert.equals("140009-1-窝棚升级", Reflect.field(env.rec.postedValue, "payitem"));
+		Assert.equals("UpdateDenAndShed", MainData.inGameBuyType);
+	}
+
+	// QD 支付链 open 零值负闸（open==0 数值不命中——宽松等值
+	// (0=="1") 为假：不续付不登记，静默返回）
+	public function test_returnFn_zero_open_silent() {
+		LocalData.reclaimType = 3;
+		LocalData.houseLevel = 1;
+		var scene = makeScene();
+		scene.verifyQBRequest(2, "窝棚升级", 13, 1);
+		env.respond({ecode: 0, code: 0, open: 0});
+		Assert.equals(1, env.rec.postCount);
+		Assert.equals("", MainData.inGameBuyType);
 	}
 }

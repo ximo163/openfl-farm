@@ -29,7 +29,11 @@ import utest.Assert;
  *   / buyTime==0 三闸；落位 x = param1[0].startX + hspace(80)*
  *   param1[_loc2_].x、y = startY + vspace(60)*param1[_loc2_].y，
  *   _loc2_ 从 1 起（0 号是 startX/startY 头件），`_loc2_ ==
- *   param1.length` 截断）；
+ *   param1.length` 截断）；**空阵型路径原文崩溃语义**（p4 计数落穿
+ *   凑不齐槽阵时 param1[0] 是 undefined、.startX 读属性抛
+ *   TypeError #1010，initPos 与 start() 后续整体中断——review-impl
+ *   round 1 裁定照译崩溃、不加静默守卫，spec/deviations.json 无此
+ *   条偏差登记）；
  * —— sortFunction :540-563（任一侧无 data → 0；status > → 1、< →
  *   -1；同 status 时 cId < → -1、**否则恒 1（同 cId 也返 1，永不
  *   返 0——原版 quirks）**）；
@@ -238,16 +242,31 @@ class WhistleManagerTest {
 		wm.stop();
 	}
 
+	// changed for #92 (review-impl round 1)：原断言加守卫后的续走行为
+	// （start() 正常返回、全员不落位）——审查裁定空阵型路径须照原文
+	// 崩溃语义翻译（原文 initPos :495-497 的 `param1[0].startX` 对
+	// undefined 读属性抛 TypeError #1010 中断，AVM2 无守卫）：守卫
+	// 背离原文且未进 spec/deviations.json，先例 ProfileLog.hx:26/182
+	// 「照译崩溃语义（openfl.errors.TypeError），不加静默守卫」。
 	// start p4 落穿 quirks（:255-257——case 4 无 break：计数非 9/16 时
-	// 落穿 case 5；计数 5 两边都不中 → 阵列空 → 全员不落位）
+	// 落穿 case 5；计数 5 两边都不中 → 阵列空 → initPos 读
+	// param1[0].startX 抛 #1010：**start() 整体中断**——首只位置不写、
+	// MAO_PAO 不派（:483 在 initPos 之后）、closeTimer 不起）
 	public function test_start_p4_count5_fallthrough_empty() {
 		var wm = makeManager(4, 5);
 		MData.getInstance().toolData.viewWhistleData = {v: 1, p: 4, i: "x"};
 		var animals:Array<Dynamic> = wm._animals;
 		var a0:Animal = cast animals[0];
 		a0.x = -99;
-		wm.start();
+		var hits = 0;
+		var vc = ViewControl.getInstance();
+		var fn = function(e:Event):Void hits++;
+		vc.addEventListener(MPScene.MAO_PAO, fn);
+		Assert.raises(function() wm.start(), openfl.errors.TypeError);
+		vc.removeEventListener(MPScene.MAO_PAO, fn);
 		Assert.floatEquals(-99, a0.x);
+		Assert.equals(0, hits);
+		Assert.isNull(wm.closeTimer);
 		wm.clear();
 		wm.stop();
 	}

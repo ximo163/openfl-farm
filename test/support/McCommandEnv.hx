@@ -32,7 +32,7 @@ import mc.events.WindowEvent;
 class McCommandEnv {
 	public var savedInstance:HTTPRequest;
 	public var rec:RecordingRequest;
-	public var windowEvents:Array<{kind:String, name:String, arg:Dynamic, win:Dynamic}>;
+	public var windowEvents:Array<{kind:String, name:String, arg:Dynamic, win:Dynamic, startX:Int, startY:Int}>;
 	public var plainEvents:Array<String>;
 	var plainNames:Array<String>;
 	var vc:ViewControl;
@@ -98,7 +98,7 @@ class McCommandEnv {
 		// WindowEvent，属性访问编译期走 getter，落进捕获数组的是读出的
 		// **值**——后续测试从数组里取 win 是 Dynamic 但对象本体是
 		// ConfirmWindow 真身，再 cast 回强类型即可读窗的访问器
-		windowEvents.push({kind: e.type, name: e.windowName, arg: e.windowArgument, win: e.window});
+		windowEvents.push({kind: e.type, name: e.windowName, arg: e.windowArgument, win: e.window, startX: e.startX, startY: e.startY});
 	}
 
 	function onPlain(e:openfl.events.Event):Void {

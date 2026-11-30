@@ -47,7 +47,12 @@ class MaterialFakes {
 		// ProductInfo 供 HunterInfo/ProductInfo 提示窗、Animalnfo 供
 		// AnimalInfo（原文素材名即缺 I 的 "Animalnfo"，AnimalInfo.as:43）、
 		// Grass/GrassPointNew 供 GrassCutter 食槽）
-		ProductInfo, Animalnfo, Grass, GrassPointNew
+		ProductInfo, Animalnfo, Grass, GrassPointNew,
+		// Tool_12_5/Tool_12_9/Tool_2_1/Tool_2_34 是 #92 write-tests 在
+		// test root 平的假面（PackItem type "12"/"2"|("7"&&id==34) 支
+		// 的 "Tool_12_"+id/"Tool_2_"+id 素材名，真实符号在牧场 farmui
+		// 库未绑定）
+		Tool_12_5, Tool_12_9, Tool_2_1, Tool_2_34
 	];
 
 	public function new() {}

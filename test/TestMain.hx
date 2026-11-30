@@ -621,6 +621,17 @@ class TestMain {
 		// 让按钮 padding 与窗口皮肤区点击穿透（openfl DisplayObjectContainer
 		// .hx:814 早退），现状对 implement 失败
 		runner.addCase(new shim.Scale9SkinHitTest());
+
+		// issue #92（write-tests 阶段，对 stub 失败）：牧场场景装配——
+		// WhistleManager 队形阵列/排序 quirks/落位跳过链/MAO_PAO 派发、
+		// ToolBar 光标路由往返开关与野兽闸早退/setPosition 步进、
+		// ToolsPack 四件路由/me 双面显隐/paradeError 灰化、PackBar
+		// normal/tool 过滤/好友三件锁/牧草窗与 CursorTool 分流/
+		// selectMuCao 发帖/幼仔数量递减清零摘除
+		runner.addCase(new mc.view.farm.WhistleManagerTest());
+		runner.addCase(new mc.view.farm.ToolBarTest());
+		runner.addCase(new mc.view.farm.toolsPack.ToolsPackTest());
+		runner.addCase(new mc.view.farm.packBar.PackBarTest());
 		Report.create(runner);
 		runner.run();
 	}

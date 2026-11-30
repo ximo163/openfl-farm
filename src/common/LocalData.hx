@@ -49,6 +49,10 @@ class LocalData {
 	// ResearchModel.isOpenFirstUpdateTip 读）
 	public static var reclaimType:Int;
 
+	// LocalData.as:47（houseLevel:int——窝/棚当前等级位，issue #92
+	// DiyScene.reclaimClick/denshedUpdate/confirmUpDataDen/returnFn 读写）
+	public static var houseLevel:Int;
+
 	// LocalData.as:33（onJSsetUrl:Function——quickshoot 拍照的 JS 上传地址
 	// 回调位，issue #88 ToolCommand._getUploadUrlFromJS 赋值/回调）
 	public static var onJSsetUrl:Dynamic;

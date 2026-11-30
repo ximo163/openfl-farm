@@ -4,6 +4,7 @@ import mc.control.ViewControl;
 import mc.model.FarmData;
 import mc.model.MData;
 import mc.view.farm.animals.Animal;
+import openfl.errors.TypeError;
 import openfl.events.Event;
 import openfl.events.EventDispatcher;
 import openfl.events.IEventDispatcher;
@@ -30,19 +31,20 @@ import shim.As3;
  * PORT-NOTE(case 4 落穿)：原 case 4 尾无 break——计数非 9/16 时落穿
  * case 5 继续配阵列。Haxe 的 switch 不落穿，case 4 的两 if 都不中时
  * 把 case 5 的三 if 逐字重抄一遍接在 else 里（分支体原样、无合并）。
- * PORT-NOTE(initPos 空阵列闸，:494-497）：原文槽位耗尽闸是
+ * PORT-NOTE(initPos 空阵列崩溃照译，:494-497）：原文槽位耗尽闸是
  * `_loc2_ == param1.length`（`==` 非 `>=`）——队列为空（p4 落穿、
  * p 未配）时 `1 == 0` 不中，`param1[0]` 读 undefined、`.startX` 在
- * AVM2 抛 #1010 TypeError 把 start() 连同调用链中断（位置写未发生、
- * MAO_PAO/closeTimer 段被跳过）。Haxe 侧该路径在 eval 上是
- * `80 * null` 抛 "Invalid operation"，同为中断但 utest 记 error；
- * #92 write-tests 已按「阵列空 → 全员不落位」钉该路径（测试只断言
- * 位置不动）。落法：槽位件经 As3.arrAt 取（越界 null），头件或槽件
- * 缺位时跳过本只的位置写（位置保持原值——与 AVM2 异常中止时的可观
- * 测面一致：写从未发生），循环继续。非空队列（checkParade 过闸的
- * 生产路径——p 配对时阵列恒满员）闸恒不触发，行为零差。空阵列路径
- * 与原文的差（AVM2 中断 vs 继续派 MAO_PAO/closeTimer）是偏差候选，
- * 见回报。
+ * AVM2 抛 #1010 TypeError 把 initPos 与 start() 后续整体中断（位置
+ * 写表达式求值期崩——x 写未发生、MAO_PAO 不派 :483 在 initPos 之后、
+ * closeTimer 不起）。照译崩溃语义（先例 ProfileLog.hx:26/181-186）：
+ * Haxe 的 Reflect.field(null, ...) 各目标只落 null 不抛，头件缺位时
+ * 显式 throw openfl.errors.TypeError（构造器只收 message、1010 并进
+ * 消息文本）复现同一中断面。崩溃点保持原文时序：stopMov() 在崩溃
+ * 之前已跑（原文 :498 先于 :499 的位置写）。非空阵型头件恒在、闸
+ * 永不触发，正常路径零差。空阵型路径生产可达：好友设阵时
+ * checkParade 按当时只数过闸，其后只数漂移（卖出/死亡）——访客侧
+ * onViewWhistle（Pasturelands.as:286-300）不带校验直调 start，只数
+ * 与队形档位错配（如 p4 余 5 只）即落空阵列。
  * PORT-NOTE(buyTime 闸)：`_loc4_.data.buyTime != 0` 的 AS3 抽象等值
  * ——键缺位是 undefined、undefined != 0 为真（计入落位）；Haxe
  * null != 0 为假方向相反，照 MainCommand.checkParade 同式处理
@@ -335,11 +337,13 @@ class WhistleManager extends EventDispatcher {
 					break;
 				}
 				_loc4_.stopMov();
-				// 空队列闸（见类头 PORT-NOTE）：头件/槽件缺位跳过本只
-				// 的位置写、循环继续（原文该路径 AVM2 抛 #1010 中断）
-				if (As3.arrAt(param1, 0) == null || As3.arrAt(param1, As3.intOf(_loc2_)) == null) {
-					_loc3_++;
-					continue;
+				// 照译崩溃语义（见类头 PORT-NOTE）：空阵型时原文
+				// `param1[0].startX` 对 undefined 读属性抛 #1010——
+				// Reflect.field(null, ...) 在 Haxe 各目标不抛只落 null，
+				// 显式抛 openfl.errors.TypeError 复现中断面（位置写表达式
+				// 求值期崩——x 写不发生、initPos 与 start() 后续整体中断）
+				if (As3.arrAt(param1, 0) == null) {
+					throw new TypeError("Error #1010: A term is undefined and has no properties.");
 				}
 				_loc4_.x = Reflect.field(As3.arrAt(param1, 0), "startX") + this.hspace * Reflect.field(As3.arrAt(param1, As3.intOf(_loc2_)), "x");
 				_loc4_.y = Reflect.field(As3.arrAt(param1, 0), "startY") + this.vspace * Reflect.field(As3.arrAt(param1, As3.intOf(_loc2_)), "y");

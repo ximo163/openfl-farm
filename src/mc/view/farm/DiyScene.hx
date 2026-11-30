@@ -54,6 +54,12 @@ import shim.As3;
  * `host["animal1"]` 等字符串键动态读写走 Reflect.field/Reflect.
  * setField（数据对象写先例 GetCropID.hx:720）；`hasOwnProperty` →
  * As3.hasProp；`int()`/`Number()` 强转 → As3.intOf/As3.floatOf。
+ * PORT-NOTE(open/errorType 宽松等值，:390/:407/:428)：`param1["open"]
+ * == "1"` 是 AS3 宽松等值——shop_verify.php:10 应答 open 恒为 JSON
+ * 数值，as3corelib JSON.decode 落 Number，AS3 里 (1 == "1") 为真 →
+ * 数值 open 必续付。译法 As3.eqString（先例 ResearchController.hx:85
+ * ——同构函数族同判式）；裸 Haxe 严格 == 在数值 open 时落假、支付链
+ * 中断，是错误译法。
  * PORT-NOTE(时间轴具名子件)：`_btnArr[i]["woNongLiang"]` 等是素材剪辑
  * 时间轴具名子件——读取经 As3.childOf（AnimalManager.hx:357 同款先
  * 例），显隐/文本写落在取出的真类型件上（scan_dyn_writes 三选一之③）。
@@ -352,7 +358,7 @@ class DiyScene extends Sprite {
 			EventRecorder.recordSueecssEvent("160956", 0);
 			Reflect.setField(_loc2_, "code", 1);
 			Reflect.setField(_loc2_, "postValue", this._postValue);
-			if (As3.hasProp(param1, "open") && Reflect.field(param1, "open") == "1") {
+			if (As3.hasProp(param1, "open") && As3.eqString(Reflect.field(param1, "open"), "1")) {
 				Reflect.setField(_loc2_, "open", Reflect.field(param1, "open"));
 			}
 		} else if (As3.hasProp(param1, "errorType")) {
@@ -369,7 +375,7 @@ class DiyScene extends Sprite {
 	private function returnFn(param1:Dynamic):Void {
 		var _loc2_:Dynamic = null;
 		var _loc3_:Int = 0;
-		if (Reflect.field(param1, "open") == "1") {
+		if (As3.eqString(Reflect.field(param1, "open"), "1")) {
 			_loc2_ = {};
 			if (LocalData.reclaimType == 3 || LocalData.reclaimType == 1) {
 				_loc3_ = 13;
@@ -383,7 +389,7 @@ class DiyScene extends Sprite {
 			Reflect.setField(MainData.inGameBuyObject, "itemType", Reflect.field(Reflect.field(param1, "postValue"), "type"));
 			return;
 		}
-		if (Reflect.field(param1, "errorType") == "logic" || Reflect.field(param1, "errorType") == "system") {
+		if (As3.eqString(Reflect.field(param1, "errorType"), "logic") || As3.eqString(Reflect.field(param1, "errorType"), "system")) {
 			Command.getInstance().mainCommand.alertWindow("error", Reflect.field(param1, "direction"));
 		}
 	}

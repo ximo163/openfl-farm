@@ -41,7 +41,11 @@ import shim.As3;
  * Reflect.field 语义等价。数值字段入 Float 走 As3.floatOf。
  * PORT-NOTE(num.text 具名子件，:292)：HelpAdd 素材剪辑的时间轴具名
  * 文本子件 num——As3.childOf 取出后强转 TextField 写 text（具名子件
- * 分流，CLAUDE.md 翻译规则）。
+ * 分流，CLAUDE.md 翻译规则）。原文 `_loc2_.num.text = insectExp["addExp"]`
+ * 依赖 AS3 TextField.text setter 的隐式 String() 强转（addExp 是裸
+ * JSON 数值，cgi_help_pasture.php:68）——openfl 的 set_text 不做隐式
+ * 转换，写入侧显式 Std.string 包裹（先例 ProfileHead.hx:191/
+ * ResearchAnimalWin.hx:266）。
  * PORT-NOTE(me 布尔入时长参，:363)：farmOperate 的事件应答用
  * `new FarmOperateFloating(farmOperate["me"])`——me 是布尔（true/false）
  * 直进 AS3 Number 时长参（true→1ms、false→0 不赋值保持 1000 默认）。
@@ -278,7 +282,7 @@ class InsectScene extends Sprite {
 	private function killInsect(param1:Event):Void {
 		var _loc2_:MovieClip = cast(MaterialLib.getInstance().getMaterial("HelpAdd"), MovieClip);
 		addChild(_loc2_);
-		cast(As3.childOf(_loc2_, "num"), TextField).text = Reflect.field(this.farmData.insectExp, "addExp");
+		cast(As3.childOf(_loc2_, "num"), TextField).text = Std.string(Reflect.field(this.farmData.insectExp, "addExp"));
 		_loc2_.x = this._helpPos.x;
 		_loc2_.y = this._helpPos.y;
 	}

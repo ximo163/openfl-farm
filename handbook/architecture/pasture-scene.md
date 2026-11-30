@@ -40,7 +40,10 @@ ResearchModel/HouseStatus）见 [pasture-research.md](pasture-research.md)；
     表并存不是笔误，各依其原文。
 - **WhistleManager**（580 行）：哨子动画与提示排序。quirks：case-4
   落空贯穿（fallthrough 原文）、sortFunction 同 cId 返回 1（非 0）、
-  initPos 空阵型在 AVM2 会中止而翻译续走（PORT-NOTE 在类内）。
+  initPos 空阵型**照译 AVM2 崩溃语义**（`param1[0].startX` 对
+  undefined 读属性 → 显式抛 openfl.errors.TypeError 中断 start()，
+  ProfileLog 先例；空阵型生产可达——好友设阵过闸后只数漂移、访客
+  onViewWhistle 不带校验直调，PORT-NOTE 在类内）。
 - **InsectScene**（377 行）：蚊子场景。要点：
   - `onAddFly` 的 Cursor_Fly 闸 + **5px 拖拽判**（按下位与抬起位
     差 ≥5 即弃）+ maxFly/leftFly 上限（CursorArrow 回置）+ 8 只

@@ -31,8 +31,13 @@ import utest.Assert;
  * - 目标尺寸：320×240＝issue #107 验收探针场景（原文「PanelSkin 实例在
  *   320×240 拉伸下」）；360×240＝引导结束窗（WelcomeTaskWindow.as:33-34
  *   width=360/height=240，TaskOverWindow.as:24-25 同）；120×25＝TaskOver
- *   确认按钮（TaskOverWindow.as:50-51，Button 默认皮肤即 ButtonSkin：
- *   ButtonDefaultSkin.skin）；64×25＝WelcomeTaskWindow 确认/取消按钮
+ *   确认按钮实尺寸（TaskOverWindow.as:50-51。注意该按钮 :49 把 defaultSkin
+ *   覆盖为 ButtonOrange——按钮上实际拉伸的皮肤是 ButtonOrange，真实配对
+ *   由 testButtonOrangeSlicesTo120x25TaskOverConfirmButton 锁定；ButtonSkin
+ *   只是 Button 的默认皮肤（legacy Button.as:36 → ButtonDefaultSkin.skin），
+ *   反编译树里被拉伸的 new Button() 都显式设了 defaultSkin，ButtonSkin 没有
+ *   被拉伸到 120×25 的真实调用点，ButtonSkin→120×25 仅作同一目标尺寸下
+ *   另一 grid 的纯数学覆盖）；64×25＝WelcomeTaskWindow 确认/取消按钮
  *   （WelcomeTaskWindow.as:173-174/182-183，issue #107 的探针例同尺寸）。
  * - PanelCloseButton char#649 无 DefineScalingGrid（实测；issue #107 probe
  *   实测 kids=1 正常）——无九宫格符号的天然对照。
@@ -122,11 +127,16 @@ class Scale9SkinTest extends utest.Test {
 		]);
 	}
 
-	// TaskOverWindow 确认按钮（TaskOverWindow.as:50-51 width=120/height=25）：
-	// ButtonSkin 素材 46×19（char#671 920×380 twips）→ 120×25。
+	// 纯数学覆盖：ButtonSkin（Button 的默认皮肤，legacy Button.as:36 →
+	// ButtonDefaultSkin.skin＝ButtonSkin；素材 46×19＝char#671 920×380 twips）
+	// 在 120×25 目标下的分区。120×25 借自 TaskOverWindow.as:50-51 确认按钮
+	// 实尺寸——但该按钮 :49 已把 defaultSkin 覆盖为 ButtonOrange，按钮上实际
+	// 渲染的是下一个用例锁定的真实配对；反编译树里被拉伸的 new Button() 都
+	// 显式设了 defaultSkin，ButtonSkin 无被拉伸的真实调用点，本用例只把
+	// 另一 grid（四条边条宽互异）的切片数学钉死。
 	// l=3.1 r=46-3.1-39.9=3.0 t=3.0 b=19-3-12.75=3.25；
 	// 中心 dst 120-6.1=113.9 宽、25-6.25=18.75 高；右列 dst.x=117、下行 dst.y=21.75
-	function testButtonSkinSlicesTo120x25TaskOverConfirmButton() {
+	function testButtonSkinSlicesTo120x25() {
 		var s = Scale9Skin.slices(46, 19, BUTTON_SKIN_GRID, 120, 25);
 		assertSlices("ButtonSkin→120×25", s, [
 			[0, 0, 3.1, 3.0, 0, 0, 3.1, 3.0], // 左上角
@@ -138,6 +148,28 @@ class Scale9SkinTest extends utest.Test {
 			[0, 15.75, 3.1, 3.25, 0, 21.75, 3.1, 3.25], // 左下角
 			[3.1, 15.75, 39.9, 3.25, 3.1, 21.75, 113.9, 3.25], // 下边
 			[43.0, 15.75, 3.0, 3.25, 117.0, 21.75, 3.0, 3.25] // 右下角
+		]);
+	}
+
+	// TaskOverWindow 确认按钮的真实渲染配对（issue #107 上报空白窗里实际被
+	// 拉伸的皮肤）：TaskOverWindow.as:48-51 new Button() → :49
+	// defaultSkin=ButtonOrange、:50-51 width=120/height=25。
+	// ButtonOrange 素材 42×21（char#579）→ 120×25。
+	// l=4.25 r=42-4.25-33=4.75 t=5.5 b=21-5.5-9.25=6.25；
+	// 中心 dst 120-9=111 宽、25-11.75=13.25 高；右列 dst.x=120-4.75=115.25、
+	// 下行 dst.y=25-6.25=18.75（纵向三行与 64×25 例逐片相同，仅横轴目标不同）
+	function testButtonOrangeSlicesTo120x25TaskOverConfirmButton() {
+		var s = Scale9Skin.slices(42, 21, BUTTON_ORANGE_GRID, 120, 25);
+		assertSlices("ButtonOrange→120×25", s, [
+			[0, 0, 4.25, 5.5, 0, 0, 4.25, 5.5], // 左上角
+			[4.25, 0, 33.0, 5.5, 4.25, 0, 111.0, 5.5], // 上边
+			[37.25, 0, 4.75, 5.5, 115.25, 0, 4.75, 5.5], // 右上角
+			[0, 5.5, 4.25, 9.25, 0, 5.5, 4.25, 13.25], // 左边
+			[4.25, 5.5, 33.0, 9.25, 4.25, 5.5, 111.0, 13.25], // 中心
+			[37.25, 5.5, 4.75, 9.25, 115.25, 5.5, 4.75, 13.25], // 右边
+			[0, 14.75, 4.25, 6.25, 0, 18.75, 4.25, 6.25], // 左下角
+			[4.25, 14.75, 33.0, 6.25, 4.25, 18.75, 111.0, 6.25], // 下边
+			[37.25, 14.75, 4.75, 6.25, 115.25, 18.75, 4.75, 6.25] // 右下角
 		]);
 	}
 

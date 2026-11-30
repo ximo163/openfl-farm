@@ -254,8 +254,6 @@ class Scale9Skin {
 			mc.removeChildAt(mc.numChildren - 1);
 		}
 		var host = new Sprite();
-		host.mouseEnabled = false;
-		host.mouseChildren = false;
 		var bmps:Array<Bitmap> = [];
 		for (i in 0...9) {
 			var bmp = new Bitmap(bitmaps[i]);

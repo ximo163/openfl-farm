@@ -106,9 +106,10 @@ ResearchModel/HouseStatus）见 [pasture-research.md](pasture-research.md)；
     动界面使用」，den/shed 锁 "12"。
   - `selectMuCao` → FarmCommand.addFood(intOf(amount))——addFood
     的 uId 取 **currentUserId（牧场主）** 非 host，PHP
-    cgi_feed_food.php 确认 uId 是目标牧场主（赠送语义）。**测试
-    断言 uId 用 host 值与两端 legacy 矛盾**（NEEDS-TESTS，见实现
-    报告）。
+    cgi_feed_food.php 确认 uId 是目标牧场主（赠送语义）；nick 才是
+    host.userName。write-tests attempt-1 曾按 host 望文生义断错 uId，
+    visit-4 已改回 currentUserId（极性出处的证据链在 PackBarTest
+    `test_selectMuCao_posts_feed_food` 注释里，后续测试别再翻案）。
   - `onUseAnimalCub` 的数量递减 + 归零 splice + dataProvider 重赋
     保滚动位，然后逐瓦 `_loc7_.data = _loc7_.data` **自赋值触发
     刷新**（原文如此）。
@@ -128,8 +129,8 @@ ResearchModel/HouseStatus）见 [pasture-research.md](pasture-research.md)；
   CHILD_CLICK 事件携带 data——**MouseEvent 派发在 openfl 需要先
   有 `__transform`**（Type.createEmptyInstance 跳过初始化器导致
   矩阵 null，dispatchEvent 算 stageX 先崩——测试 fixture 必须注入
-  `Reflect.setField(item, "__transform", new Matrix())`，ToolsPackTest
-  有先例；PackItemTest 漏注入是 NEEDS-TESTS）。
+  `Reflect.setField(item, "__transform", new Matrix())`，
+  ToolsPackTest 先例；PackItemTest 首版漏注入，visit-4 已补）。
 
 ## 工具窗/工具栏
 
@@ -138,9 +139,20 @@ ResearchModel/HouseStatus）见 [pasture-research.md](pasture-research.md)；
   headless 无 stage 的潜在崩点（原文如此，未测分支）。
 - **CancelViewWindow**（108 行）：预览取消窗——cancelButtonClick
   派 WindowEvent(CLOSE) 带 window=this。
+- 同包 **QuickShootWindow 不在本片**：拍照确认窗，spec 归
+  activities 模块快照片（spec/modules/activities.json:1033），
+  #88 命令层期立的签名面 stub 仍在（src/mc/view/main/window/
+  tool/QuickShootWindow.hx），快照片充真身时消掉。
 - **ToolsPack**（250 行）：道具包弹出条。
 - **Tool_* 小件**（13 件）：工具按钮族，ToolBase 基类。`tipText`
-  等动态属性走 ClipProps 侧表。
+  等动态属性走 ClipProps 侧表。spec 清单外两个跨切依赖同包：
+  **Tool_Camera 充了真身**（AS3 体只有 getMaterial("CameraButton")
+  + addChild 两句，ToolsPack.as:50 引用），**Tool_Wild 留签名面
+  stub**（ctor/actived 的野兽图标换装链归 activities 模块的
+  wild 片——spec/modules/activities.json 收了 mc.view.common.
+  Tool_Wild，pasture.json 不收；ToolBar.as:52/:331 编译引用要
+  签名。stub 在 src/mc/view/common/Tool_Wild.hx，throw 体不是
+  遗留垃圾——wild 片充真身时连带消掉）。
 
 ## 本片通用约定与坑
 
@@ -169,5 +181,7 @@ ResearchModel/HouseStatus）见 [pasture-research.md](pasture-research.md)；
 - **DataLoading ctor 不可构造**：`new DataLoading()` 在 eval 必崩
   （getMaterial("DataLoading") 无根包绑定类）——SelectWindow/
   BuyFoodWindow 等的字段初始化器内嵌 `new DataLoading()`，测试想
-  触达它们的 ctor 链必须有 MaterialFakes 锚点；测试文件不可改时
-  这是 NEEDS-TESTS 而非实现问题（#92 两处先例）。
+  触达它们的 ctor 链必须有 MaterialFakes 锚点。#92 的修法（visit-4
+  定稿）：test root 平放假面 `test/DataLoading.hx`（空 MovieClip，
+  MaterialLib 假域按字面名解析）+ MaterialFakes 名单登记——测试
+  只断言开窗事件，不涉加载动画时间轴，假面不进 src/。

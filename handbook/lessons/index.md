@@ -2116,3 +2116,36 @@
   跨对象按**注册序**派发，priority 排序只在同一 dispatcher 内生效
   ——要晚于别人的 stage RENDER 监听（qui delayCall 族）必须挂在
   **stage 本身**上配 priority，挂在实例上的 RENDER 监听序不可控。
+
+## 2026-11 · #92（牧场场景装配与工具/背包条）
+
+- **openfl `filters` 的 cpp 数组不变性——`Array<Dynamic>` 滤镜表赋值
+  eval 全绿、cpp typer 必红**：`x.filters = rollOverFilter`
+  （rollOverFilter: Array<Dynamic>）在 eval/html5 无任何动静，cpp 上
+  `want Array<BitmapFilter> have Array<Dynamic>` 编译错（#92 BBScene/
+  InsectScene 3 处，scan_cpp_typer 当场抓出）。修法只在赋值点加
+  `cast`（`x.filters = cast arr`），**不改数组声明类型**——AS3
+  Array 异质语义要保（滤镜表声明是原文形态）。同类隐患：
+  openfl 一切 `Array<BitmapFilter>` 形参/属性位置接 Dynamic 数组。
+- **scan_dyn_writes 的命中要按「文件级变量名碰撞」过滤再估工作
+  量**：扫描器按文件全局收集 Dynamic 变量名——同名 `_loc2_`/
+  `_loc3_` 在文件内任一函数是 Dynamic 来源（`var x:Dynamic` 或
+  Reflect.field 赋值），**其他函数里同名类型确定局部的写也命中**。
+  #92 新片 25 处命中逐一核对接收者声明行后**全部是误报**（接收者
+  是 Sprite/ResearchModel/WindowEvent/TipEvent/FarmOperateFloating
+  类型，写的是真访问器）。triage 方法：先取命中行的函数内
+  `var _locN_:` 声明，类型确定即过；别按命中数量估修复量，也
+  别为了降噪改 `_loc` 命名（逐字对应优先）。
+- **`obj["key"]` 裸写下标在 cpp 直接编译红**（Dynamic 字符串键
+  下标，`String should be Int`）——InsectScene killInsect 一处漏
+  写 `insectExp["addExp"]` 被抓。数据对象键访问**读写**都走
+  Reflect.field/setField（原文点取 `flyData.num` 形态在 cpp 上是
+  Reflect 运行期读没问题、但括号下标是编译期就拒）。
+- **MouseEvent 派发要求实例 `__transform` 非 null**：openfl 的
+  DisplayObject.dispatchEvent 在调监听**之前**用
+  `__getRenderTransform` 算 stageX/stageY——Type.createEmptyInstance
+  造的实例跳过构造与字段初始化器，`__transform` 恒 null，派发
+  任何 MouseEvent 必崩 "field access on null"（崩溃点在
+  DisplayObjectContainer.__update，与实现代码无关）。测试 fixture
+  必须 `Reflect.setField(obj, "__transform", new Matrix())` 注入
+  （ToolsPackTest 先例）；漏注入的测试修不了——不是实现侧问题。

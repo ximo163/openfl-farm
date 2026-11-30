@@ -54,6 +54,20 @@ import utest.Assert;
  * :257-258）——双 false 撞 :814 早退，下面前三个用例全红；review 裁决的
  * 修复（去掉 mouseEnabled=false、保留 mouseChildren=false，hitObject 落
  * 宿主不穿透也不把位图子件变事件目标）形态经 write-tests 探针实测全绿。
+ *
+ * attempt 2 补强（再入复核，探针实证钉死，结果见各用例注释）：
+ * - 穿透回归场景（testClickInsideSkinNeverLandsOnSiblingBehind）逐字节
+ *   复现用户可见 bug：皮肤盖在「农场形」背后对象上，implement 现状点击
+ *   皮肤覆盖区时命中栈里没有皮肤链、**背后对象进栈**（点窗体背面误触
+ *   农场）；review 裁决形态同场景背后对象不进栈、皮肤链进栈。
+ * - 生产分发形态（shapeFlag=true，Stage.hx:3265-3294 鼠标分发恒 true）
+ *   的命中覆盖此前只测了 shapeFlag=false——两形态在修复态都必须命中
+ *   可见（探针实测：修复形态两 flag 下逐点结果一致）。
+ * - 补偿前的命中基线实测补钉：带 scale9Grid 的 copyFrom 形态（swf 3.4.0
+ *   AnimateTimeline 导出结构）在 width/height 写后覆盖区内命中可见
+ *   （eval 探针：shapeFlag 两值下 (32,12.5)/(2,12.5) 均 true、(70,12.5)
+ *   false）——即 #107 修复前 openfl 侧交互行为本就正确，implement 把
+ *   它改坏是净回归，「只修渲染」的 issue 约束原文钉死。
  */
 class Scale9SkinHitTest {
 	public function new() {}
@@ -77,6 +91,12 @@ class Scale9SkinHitTest {
 	// Stage.hx:3265/:3294）；hitObject 传被测对象自身、stack=null 只问挡不挡
 	private function hit(obj:MovieClip, x:Float, y:Float):Bool {
 		return @:privateAccess obj.__hitTest(x, y, false, null, true, obj);
+	}
+
+	// shapeFlag=true 变体——Stage 鼠标分发的真实形态（Stage.hx:3265 的第
+	// 三个参数 true 即 shapeFlag）；矩形几何入口（hit()）之外的补充覆盖
+	private function hitShape(obj:MovieClip, x:Float, y:Float):Bool {
+		return @:privateAccess obj.__hitTest(x, y, true, null, true, obj);
 	}
 
 	// 拉伸形态（Button.setSize 写 64×25 的实尺寸，WelcomeTaskWindow.as
@@ -144,6 +164,54 @@ class Scale9SkinHitTest {
 		plain.graphics.drawRect(0, 0, 42, 21);
 		plain.graphics.endFill();
 		Assert.isTrue(hit(plain, 21, 10.5), "矢量皮肤基线：覆盖区内命中可见");
+	}
+
+	// 穿透回归场景（issue #107 「修复不得改变现有行为」的反向钉死，用户
+	// 可见 bug 的逐字节复现）：皮肤盖在「农场形」背后对象上时，点击皮肤
+	// 覆盖区**不得落到背后**。implement 现状（探针实测）：命中栈无皮肤链、
+	// 背后对象进栈——点窗体皮肤/按钮 padding 误触农场；Flash 原版与 #107
+	// 修复前 openfl 都是皮肤挡住（皮肤本身命中可见，见类头基线条）。
+	// 反向对照：皮肤矩形之外、背后矩形之内的点必须照常命中背后——修复
+	// 不得把皮肤周边变成幽灵遮挡。
+	function testClickInsideSkinNeverLandsOnSiblingBehind() {
+		var parent = new Sprite();
+		var back = new MovieClip();
+		back.graphics.beginFill(0x00FF00);
+		back.graphics.drawRect(0, 0, 200, 200);
+		back.graphics.endFill();
+		parent.addChild(back);
+		var skin = buildCompensatedSkin("ButtonOrangePassthru");
+		skin.width = 64;
+		skin.height = 25;
+		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		parent.addChild(skin);
+
+		var stack:Array<openfl.display.DisplayObject> = [];
+		var hitResult = @:privateAccess parent.__hitTest(32, 12.5, false, stack, true, parent);
+		Assert.isTrue(hitResult, "穿透场景 (32,12.5)：父容器整体必须命中（无论落在谁身上）");
+		Assert.isFalse(stack.indexOf(back) >= 0, "点击皮肤覆盖区：背后对象不得进命中栈（穿透回归）");
+
+		var outside:Array<openfl.display.DisplayObject> = [];
+		var hitOutside = @:privateAccess parent.__hitTest(32, 100, false, outside, true, parent);
+		Assert.isTrue(hitOutside, "皮肤矩形之外 (32,100)：背后对象照常命中（无幽灵遮挡）");
+		Assert.isTrue(outside.indexOf(back) >= 0, "皮肤矩形之外：命中栈应含背后对象");
+	}
+
+	// 生产分发形态钉死：Stage 鼠标分发恒以 shapeFlag=true 命中（Stage.hx
+	// :3265/:3294 `__hitTest(__mouseX, __mouseY, true, stack, true, this)`
+	// ——第二个 true 即 shapeFlag）。此前用例全走 shapeFlag=false 矩形几何；
+	// 两形态在皮肤覆盖区内必须一致命中可见（探针实测修复形态逐点同结果）。
+	// Bitmap.hx:162-189 的命中在 shapeFlag 两值下都走矩形/alpha 几何，
+	// 不透明填充矩形的素材中心/padding/边条点两形态等价
+	function testHitVisibleUnderProductionShapeFlagTrue() {
+		var skin = buildCompensatedSkin("ButtonOrangeShapeFlag");
+		skin.width = 64;
+		skin.height = 25;
+		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		Assert.isTrue(hitShape(skin, 32, 12.5), "shapeFlag=true 中心点 (32,12.5)：生产分发形态必须命中");
+		Assert.isTrue(hitShape(skin, 2, 12.5), "shapeFlag=true 左 padding (2,12.5)：同上");
+		Assert.isTrue(hitShape(skin, 32, 24), "shapeFlag=true 下边条 (32,24)：同上");
+		Assert.isFalse(hitShape(skin, 70, 12.5), "shapeFlag=true 界外 (70,12.5)：不得命中");
 	}
 
 	// 无 scale9Grid 符号不受补偿影响（issue #107 硬约束「修复不得改变无

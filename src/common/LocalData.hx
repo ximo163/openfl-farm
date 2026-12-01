@@ -100,6 +100,17 @@ class LocalData {
 	public static var stealTxt:String;
 	public static var stealFlag:Bool;
 
+	// LocalData.as:13/59/87/89（friendTxt/friendListFlag/limitedTimes/
+	// getFriendListDelay——好友列表开关文案位与拉取节流两件，
+	// friendListFlag 由 useflag 位串第 7/6 位解码（LocalData.as:131/135，
+	// 装配面在 mcloader 片）；issue #93 FriendLayer.refurbish 节流闸与
+	// PaginationFriend.shrinkage 拦窗文案读。limitedTimes 初值 3、
+	// getFriendListDelay 初值 3000 是原文行内初值逐字）
+	public static var friendTxt:String;
+	public static var friendListFlag:Bool;
+	public static var limitedTimes:Int = 3;
+	public static var getFriendListDelay:Int = 3000;
+
 	// LocalData.as:121-127/141-143（parameters 读写——读方向在 mode==qzone
 	// 或 xymode=="" 时有加工（LocalData.as:129），stub 直通存取，加工逻辑
 	// 随 mcloader 片充真身）

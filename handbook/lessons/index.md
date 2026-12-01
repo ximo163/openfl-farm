@@ -2223,3 +2223,31 @@
   setRightMenu，review 驳回点）。防：原文 replace 的模式是**字符串**
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
+
+## 2026-12 · #110（收获飘字归因诊断：Dynamic 裸读坐标的全族漏网）
+
+- **scan_dyn_writes 只扫写侧，Dynamic 裸读坐标要靠专门读侧排查**：
+  FarmLandsView 四条飘字开链（FLOAT_TYPE_HA :104、HEALTH :318、OPERATE
+  :403、收获 :513）全部 `this.m_items[idx].x/.y` 裸读 Dynamic 数组元素——
+  js 产物 openfl 属性是存取器对、无物理 x/y 字段，读回 undefined →
+  localToGlobal 吃 NaN 输入 → payload x/y 全 NaN → openfl set_x 的
+  NaN→0（Flash 同款转换）把飘字钉在舞台 (0,0)，60 帧内上飘出屏。原文
+  逐字一致（AS3 的 .x 走 getter 不出事）——「逐字照抄」在 Dynamic 裸读
+  上是**语义不等价**的：#9 的 supermarketMove 教训条目早写了这条，
+  但没有机器门去扫它，四条同族漏网存活到 #110。防：Dynamic 容器的
+  元素坐标读和写同规则——`(m_items[i] : DisplayObject).x` 或
+  As3.childOf 取出再处理；排查「某显示对象位置全错」先 grep 它的
+  坐标来源是不是裸读。
+- **NaN 链的证据辨认：JSON.stringify(NaN) 打印 "null"**：probe 里
+  payload x/y、xyWrites 全是 "null"——不是字段缺位是 NaN；openfl
+  `new Point(undefined, NaN)` 的 x 走 `x == null ? 0` 兜底归 0、y 保
+  NaN（`undefined == null` 为真、NaN 为假），transformPoint 里
+  `0 * NaN` 污染回 NaN——两个坐标最终都是 NaN，别被 Point 的 null
+  兜底骗成「x 其实是对的」。
+- **RSLManager.requestClass 的素材名必须有 Haxe shim 类，否则回调永
+  死不报错**：swf 符号类（Crop_2_Seed 等）没有对应 src/ 根 shim 时，
+  RSLManager.getClass（ApplicationDomain→Type.resolveClass）恒 null，
+  completeHandler 递归重入 requestClass 只加监听、RSLLoader.load 因
+  url 已在 `_urls` 直接 no-op——孤儿回调堆积、setCrop 永不触发、
+  苗图永远不渲染且**全程零异常**。防：新素材入库核 SymbolClass 的
+  dceAnchor 名单有没有对应 shim（缺了符号解析就是死的）。

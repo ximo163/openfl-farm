@@ -15,22 +15,22 @@ import mc.view.main.floating.FloatingBase;
  */
 @:keep
 class AddMoneyFloating extends FloatingBase {
-	// AddMoneyFloating.as:175-177
+	// AddMoneyFloating.as:13-15
 	private var preTime:Int = 0;
 	private var addAddAnimation:MovieClip;
 
-	// AddMoneyFloating.as:179-185（ctor——取素材+具名子件链写宽+挂树，
+	// AddMoneyFloating.as:17-23（ctor——取素材+具名子件链写宽+挂树，
 	// stub 期 ctor 空，素材链随 implement 充真身）
 	public function new() {
 		super();
 	}
 
-	// AddMoneyFloating.as:187-195
+	// AddMoneyFloating.as:25-33
 	override public function start():Void {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// AddMoneyFloating.as:197-200/:202-212（AS3 get/set data 对——
+	// AddMoneyFloating.as:35-38/:40-50（AS3 get/set data 对——
 	// getter 读具名子件链文本；setter int(param1)>=0 前缀 "+"）
 	public var data(get, set):String;
 
@@ -42,7 +42,7 @@ class AddMoneyFloating extends FloatingBase {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// AddMoneyFloating.as:214-222
+	// AddMoneyFloating.as:52-60
 	private function onEnterFrame(param1:Event):Void {
 		throw new openfl.errors.Error("not implemented");
 	}

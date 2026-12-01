@@ -656,27 +656,42 @@ class TestMain {
 		// VersionUtil 的构建号推导与右键菜单项装配；Friend 的用户名宽度
 		// 截断/yellow 化零/userlevel 分档/setMC 灰化；PaginationFriend 的
 		// 页码 setter 使能表/翻页四路闸与载荷/shrinkage 拦窗与翻面/show
-		// null 掷错/ctor 类闸；NumAnimation 的 20% 收敛与三态写入；
-		// NewIconTip 的四件载荷装配与 ViewEvent 派发。
+		// null 掷错/ctor 类闸/refurbish 的 showFriendPage 写回与 refresh
+		// 两键分流；FriendLayer 的 refurbish 节流闸（时间窗×计数闸与重置）/
+		// REFURBISH·REFURBISH2 分流/滚轮方向分支/shrinkage 展开首拉门闩/
+		// 翻页串门委托映射；NumAnimation 的 20% 收敛与三态写入；ExpBar
+		// 的 112*(percent*0.01) 宽度公式与黄条优先支；PropertyText 的
+		// goldValue 负数钳 0（**对现行实现即转绿**——#90 已越权报备充
+		// 真身，本用例是补钉防回归，见测试类头）；AddMoneyFloating 的
+		// 正负号前缀分支（int() 截断判定 quirks）；NewIconTip 的四件载荷
+		// 装配与 ViewEvent 派发。
 		// 不进纯逻辑测试的面：Master2/Pasture 启动链（addChild 序与单例
 		// 接线是 CI 场景对拍门禁的验收面，无参数拼装/公式/JSON 解析类钉
 		// 点）；TaskLayer/WindowLayer/窗口框架（窗编排与动画——CI 承接）；
-		// HeadToolBar/HeadBar/PersonInfo/ExpBar/Level/NameText/PropertyText/
-		// AddMoneyFloating（素材子件坐标与文本直通赋值）；MyIconBar/
-		// FriendInfo/LeftInfo/InformationIcon/REGiftWindow（ExternalInterface
-		// 外链与图标显隐直通）；HelpWindow（Loader 链与 stage 度量居中——
-		// 显示对象与素材度量门禁）；NewIconTipLayer（Timer 计数与素材剪辑
-		// 落位）；Master2_EMBED_FONT_A/VersionUtil_versionXml（数据资产类
-		// ——VersionUtil_versionXml 的字节内容经 VersionUtilTest 的派生串
-		// 间接钉住）；Friend 的 icon Loader 链/vip 位图装配与 PaginationFriend
-		// 的 show/add 瓦件装配/refurbish 事件名分流（素材与 LipiCanvas
-		// 容器链，CI 承接）。
+		// HeadToolBar/HeadBar/PersonInfo/Level/NameText（素材子件坐标与
+		// 文本直通赋值）；ExpBar 的 addBar 素材装配链与 exp/nextExp 直通
+		// 文本、AddMoneyFloating 的 start 帧驱动闸与 ctor 素材链（CI 时间
+		// 轴对拍承接）；MyIconBar/FriendInfo/LeftInfo/InformationIcon/
+		// REGiftWindow（ExternalInterface 外链与图标显隐直通）；HelpWindow
+		// （Loader 链与 stage 度量居中——显示对象与素材度量门禁）；
+		// NewIconTipLayer（Timer 计数与素材剪辑落位）；Master2_EMBED_FONT_A/
+		// VersionUtil_versionXml（数据资产类——VersionUtil_versionXml 的
+		// 字节内容经 VersionUtilTest 的派生串间接钉住）；Friend 的 icon
+		// Loader 链/vip 位图装配与 PaginationFriend 的 show/add 瓦件装配
+		// （素材与 LipiCanvas 容器链，CI 承接）；FriendLayer 的 effHandler
+		// 伸缩缓动（读 stage.stageWidth——无舞台无钉点）、createPagination
+		// Friend/onAddedToStage（素材装配与 stage 落位链）、friendChange
+		// （转发 show 瓦件装配链）。
 		runner.addCase(new McAPITest());
 		runner.addCase(new DebugTest());
 		runner.addCase(new VersionUtilTest());
 		runner.addCase(new mc.view.main.friend.FriendTest());
 		runner.addCase(new mc.view.main.friend.PaginationFriendTest());
+		runner.addCase(new mc.view.main.friend.FriendLayerTest());
 		runner.addCase(new mc.view.main.head.NumAnimationTest());
+		runner.addCase(new mc.view.main.head.ExpBarTest());
+		runner.addCase(new mc.view.main.head.PropertyTextTest());
+		runner.addCase(new mc.view.main.head.AddMoneyFloatingTest());
 		runner.addCase(new mc.view.newicontip.NewIconTipTest());
 		Report.create(runner);
 		runner.run();

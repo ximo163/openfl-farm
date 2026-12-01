@@ -34,7 +34,8 @@ class RecordingLoading extends DataLoading {
  * mc.view.main.friend.PaginationFriend 纯逻辑（issue #93 write-tests，
  * 对 stub 失败）：好友栏分页的 ctor 类闸/page·countPage setter 页码
  * 文本与翻页钮使能/next·back·nextEnd·backEnd 四路边界闸与事件载荷/
- * shrinkage 的 friendListFlag 拦窗支路与开合钮翻面。
+ * shrinkage 的 friendListFlag 拦窗支路与开合钮翻面/refurbish 的
+ * showFriendPage 写回与 refresh 两键事件名分流。
  *
  * 期望值出处：legacy/decompiled/Master2_v_142/scripts/mc/view/main/friend/PaginationFriend.as
  * —— ctor :120-144（param1 null 落 Friend；== Friend 进 10 件缓存 +
@@ -91,6 +92,7 @@ class PaginationFriendTest {
 	function teardown() {
 		env.releaseViewControl();
 		MData.getInstance().mainData.getFriendListLoading = false;
+		MData.getInstance().mainData.showFriendPage = 1;
 		LocalData.friendListFlag = true;
 	}
 
@@ -316,5 +318,58 @@ class PaginationFriendTest {
 		Assert.equals("show(参数) --> 参数错误!", msg);
 		// 两 setter 先行（:559-560 在 null 判 :562 之前）
 		Assert.equals("2 / 3", p.pageTextShow.text);
+	}
+
+	/** refurbish 事件捕获助手——eventsOf 不含 refurbish 两名，单独挂。 */
+	function refurbishEventsOf(p:PaginationFriend):Array<ViewEvent> {
+		var seen:Array<ViewEvent> = [];
+		p.addEventListener("refurbish", function(e:ViewEvent) seen.push(e));
+		p.addEventListener("refurbish2", function(e:ViewEvent) seen.push(e));
+		return seen;
+	}
+
+	// refurbish 的 refresh_btn 分流（PaginationFriend.as:222-235——首行
+	// 恒写 mainData.showFriendPage=1 :224；target.name=="refresh_btn"
+	// 派 ViewEvent(REFURBISH="refurbish") :226-228；loading.visible 写
+	// getFriendListLoading 值 :232。target 经 Reflect.setField 写
+	// Event.target + 具名 MovieClip——shrinkage 用例同手法）
+	public function test_refurbish_refresh_btn_dispatches_refurbish() {
+		var p = makePag();
+		var seen = refurbishEventsOf(p);
+		MData.getInstance().mainData.getFriendListLoading = true;
+		MData.getInstance().mainData.showFriendPage = 3;
+		var refreshBtn = new MovieClip();
+		refreshBtn.name = "refresh_btn";
+		var ev = new Event("mouseDown");
+		Reflect.setField(ev, "target", refreshBtn);
+		p.refurbish(ev);
+		// showFriendPage 恒写回 1（:224——无条件先行于分流）
+		Assert.equals(1, MData.getInstance().mainData.showFriendPage);
+		Assert.equals(1, seen.length);
+		Assert.equals("refurbish", seen[0].type);
+		var loading:RecordingLoading = cast p.loading;
+		Assert.equals(1, loading.visibleWrites.length);
+		Assert.isTrue(loading.visibleWrites[0]);
+	}
+
+	// refresh2_btn 分流（:229-231——target.name=="refresh2_btn" 派
+	// ViewEvent(REFURBISH2="refurbish2")；showFriendPage 写回同为先行）
+	public function test_refurbish_refresh2_btn_dispatches_refurbish2() {
+		var p = makePag();
+		var seen = refurbishEventsOf(p);
+		MData.getInstance().mainData.showFriendPage = 2;
+		var refresh2Btn = new MovieClip();
+		refresh2Btn.name = "refresh2_btn";
+		var ev = new Event("mouseDown");
+		Reflect.setField(ev, "target", refresh2Btn);
+		p.refurbish(ev);
+		Assert.equals(1, MData.getInstance().mainData.showFriendPage);
+		Assert.equals(1, seen.length);
+		Assert.equals("refurbish2", seen[0].type);
+		// loading.visible 写 getFriendListLoading（setup 置 false——写入
+		// 值随主数据位走，:232 直通赋值）
+		var loading:RecordingLoading = cast p.loading;
+		Assert.equals(1, loading.visibleWrites.length);
+		Assert.isFalse(loading.visibleWrites[0]);
 	}
 }

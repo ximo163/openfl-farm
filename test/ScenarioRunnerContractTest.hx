@@ -761,7 +761,7 @@ class ScenarioRunnerContractTest {
 			"accept 步类名 = WelcomeTaskWindow（WelcomeView.as:164-188 acceptNewTask → winCtrl.open）");
 		var path:Array<Dynamic> = cast Reflect.field(acceptAction, "path");
 		Assert.isTrue(path != null && path.length == 1 && Std.string(path[0]) == "_confirmButton",
-			"accept 步 path == [\"_confirmButton\"]（ConfirmWindow.as:132-141 init 建的确认钮，CLICK 挂 confirmButtonClick :146-157）");
+			"accept 步 path == [\"_confirmButton\"]（ConfirmWindow.as:126-134 init 建的确认钮，CLICK 挂 confirmButtonClick :146-157）");
 	}
 
 	// guide 期望请求逐键对表：enter 钉 user/run、close 钉 user/welcome、
@@ -791,15 +791,15 @@ class ScenarioRunnerContractTest {
 		if (closeReq != null) {
 			Assert.equals("user", Std.string(Reflect.field(closeReq, "mod")), "close 钉 user/mod");
 			Assert.equals("welcome", Std.string(Reflect.field(closeReq, "act")),
-				"close 钉 user&act=welcome（WelcomeView.as:56-75 onGuideFinished 发 CMD_WELCOME_END，ServerServices.as:128；user_welcome.php:4 echo '' 空响应）");
+				"close 钉 user&act=welcome（WelcomeView.as:56-75 onGuideFinished 发 CMD_WELCOME_END，ServerServices.as:123；user_welcome.php:4 echo '' 空响应）");
 		}
 		var accept = stepByName(steps, "accept");
 		var acceptReq = checkpointRequest(accept);
 		Assert.notNull(acceptReq, "accept 步声明了期望请求");
 		if (acceptReq != null) {
-			Assert.equals("task", Std.string(Reflect.field(acceptReq, "mod")), "accept 钉 task/mod（mync.php:109 'task_accept'）");
+			Assert.equals("task", Std.string(Reflect.field(acceptReq, "mod")), "accept 钉 task/mod（mync.php:76 'task_accept'）");
 			Assert.equals("accept", Std.string(Reflect.field(acceptReq, "act")),
-				"accept 钉 task&act=accept（WelcomeModel.as:123-126 acceptTask 发 CMD_ACCEPT_TASK，ServerServices.as:129）");
+				"accept 钉 task&act=accept（WelcomeModel.as:123-126 acceptTask 发 CMD_ACCEPT_TASK，ServerServices.as:124）");
 		}
 		// task 状态锚（期望值出处逐条）：
 		//  enter/close {taskId:0, taskFlag:2}——welcome=1 走 showNewGuide 末两行
@@ -827,7 +827,7 @@ class ScenarioRunnerContractTest {
 			Assert.equals(row.taskId, Reflect.field(task, "taskId"),
 				'${row.step} 步期望 taskId == ${row.taskId}（uid=1 快照 taskid=0；startNewTask 装 0，WelcomeController.as:22-23）');
 			Assert.equals(row.taskFlag, Reflect.field(task, "taskFlag"),
-				'${row.step} 步期望 taskFlag == ${row.taskFlag}（WelcomeModel.as:152 preSetTaskFlag=2 / :92-104 onAccepted=1）');
+				'${row.step} 步期望 taskFlag == ${row.taskFlag}（WelcomeModel.as:164-167 preSetTaskFlag=2 / :92-104 onAccepted=1）');
 		}
 	}
 
@@ -845,20 +845,20 @@ class ScenarioRunnerContractTest {
 			'mync-task-accept.json taskId == 0（task_accept.php:5-6 echo {"taskId":$$taskid}；uid=1 快照 initialized.sql:5718 taskid=0）');
 		var update:Dynamic = Json.parse(File.getContent(GUIDE_FIXTURE_UPDATE));
 		var updateTask:Dynamic = Reflect.field(update, "task");
-		Assert.notNull(updateTask, "task_update fixture 带 task 键（task_update.php:12-14 echo 形状）");
+		Assert.notNull(updateTask, "task_update fixture 带 task 键（task_update.php:15 echo 形状）");
 		if (updateTask != null) {
-			Assert.equals(0, Reflect.field(updateTask, "taskId"), "task_update task.taskId == 0（回显刚完成的旧 id，task_update.php:13）");
-			Assert.equals(2, Reflect.field(updateTask, "taskFlag"), "task_update task.taskFlag == 2（task_update.php:13 taskFlag:2 硬编码）");
+			Assert.equals(0, Reflect.field(updateTask, "taskId"), "task_update task.taskId == 0（回显刚完成的旧 id——echo 用未自增的 PHP 变量，DB 自增在 :9，task_update.php:15）");
+			Assert.equals(2, Reflect.field(updateTask, "taskFlag"), "task_update task.taskFlag == 2（task_update.php:10 $taskFlag = 2）");
 		}
 		var items:Array<Dynamic> = cast Reflect.field(update, "item");
-		Assert.notNull(items, "task_update fixture 带 item 键（task_update.php:7-11）");
+		Assert.notNull(items, "task_update fixture 带 item 键（task_update.php:15 echo 形状）");
 		if (items != null) {
-			Assert.equals(2, items.length, "task_update item 两条：经验 + 金币（task_update.php:7-8 upmoney=100/$money=0）");
+			Assert.equals(2, items.length, "task_update item 两条：eNum:100 经验 + eNum:$upmoney 金币（task_update.php:15 echo item 数组）");
 			if (items.length == 2) {
-				Assert.equals(7, Reflect.field(items[0], "eType"), "item[0].eType == 7 经验（task_update.php:7）");
-				Assert.equals(100, Reflect.field(items[0], "eNum"), "item[0].eNum == 100 经验（task_update.php:5 新手任务奖励 100 经验）");
-				Assert.equals(6, Reflect.field(items[1], "eType"), "item[1].eType == 6 金币（task_update.php:8）");
-				Assert.equals(0, Reflect.field(items[1], "eNum"), "item[1].eNum == 0（taskid=0 → upmoney 无金，task_update.php:6-8）");
+				Assert.equals(7, Reflect.field(items[0], "eType"), "item[0].eType == 7 经验（task_update.php:15 echo eType:7）");
+				Assert.equals(100, Reflect.field(items[0], "eNum"), "item[0].eNum == 100 经验（task_update.php:15 echo eNum:100，与 :9 exp+100 同源）");
+				Assert.equals(6, Reflect.field(items[1], "eType"), "item[1].eType == 6 金币（task_update.php:15 echo eType:6）");
+				Assert.equals(0, Reflect.field(items[1], "eNum"), "item[1].eNum == 0（taskid=0 → $upmoney=0，task_update.php:7 计算、:15 回显）");
 			}
 		}
 		var gift:Dynamic = Json.parse(File.getContent(GUIDE_FIXTURE_GIFT));

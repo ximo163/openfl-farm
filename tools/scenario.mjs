@@ -147,6 +147,16 @@ const BOOT_IDLE_STREAK = 24; // 就绪 + 网络静默连续轮数（引导 settl
 const REAL_IDLE_BEFORE_PUMP_MS = 200;
 const SETTLE_SHOT_FRAMES = 6; // 单张检查点前置泵帧（应答后的动画走到的定格点）
 const SETTLE_BURST_PRE = 1; // 连拍检查点前置泵帧（渲染应答里刚生成的动画首帧）
+// 捕获前排干网络（issue #108 协议修复）：boot 的静默协议只管到就绪为止；
+// 步骤点击触发的新请求链（欢迎窗关闭 → Feast/鱼 CGI/资产 zip）是真实异步，
+// 它们的完成处理器落在「捕获泵帧的虚拟时刻」上——落第几帧由真实时延掷硬币，
+// 双峰烤基线（#59 同款病，boot 外复发）。修法同构 boot：每次视觉捕获前按
+// 真实钟等到网络静默（inFlight=0 且 mutations 静默一扇窗）再泵——完成链全部
+// 钉进捕获前，泵上的画面状态重新成为泵计数的纯函数。排干只花真实时间、不进
+// 游戏钟，对记录内容零影响（影响的是跨跑一致性）。上限是防真死循环（游戏侧
+// 轮询永不静默）——排到上限还静不下来按步失败判红，不许烤不稳定基线。
+const DRAIN_IDLE_MS = 300; // 静默判定窗（mutations 不涨持续这么久才算静）
+const DRAIN_TIMEOUT_MS = 30000; // 排干上限（真实毫秒）
 
 // ---------------------------------------------------------------- 记录格式
 
@@ -539,6 +549,19 @@ async function drive(ctx) {
   }
   const stage = hd.stage;
 
+  // 排障心跳（SCENARIO_DEBUG=on）：真实 sleep 链每 5s 一行。死锁定界——
+  // 心跳也停 = 进程事件循环被同步死循环卡死（定界在 real-async 完成链里）；
+  // 心跳继续而步骤静默 = 等什么永远不来的异步。附网络/泵帧计数佐证在途态
+  if (process.env.SCENARIO_DEBUG) {
+    (async () => {
+      for (let hb = 1; hb <= 120; hb++) {
+        await sleep(5000);
+        const tail = (net.recent || []).slice(-12).join(" | ");
+        log(`HB ${hb} inFlight=${net.inFlight} muts=${net.mutations} pumped=${visual ? visual.stats().pumpedFrames : 0} recent=[${tail}]`);
+      }
+    })();
+  }
+
   const walk = (o, fn, depth) => {
     if (!o || depth > 60) return;
     fn(o);
@@ -776,6 +799,7 @@ async function drive(ctx) {
     };
     for (const exp of step.checkpoint.requests) {
       await waitFor(() => findFrom(cursor, exp) >= 0, REQ_TIMEOUT_MS);
+      if (process.env.SCENARIO_DEBUG) log(`DBG step ${step.name} 请求等待结束（命中 ${findFrom(cursor, exp)}）`);
       const idx = findFrom(cursor, exp);
       if (idx < 0) {
         errs.push(`未发出 ${exp.mod}/${exp.act}（期望参数 ${JSON.stringify(exp.params)}）`);
@@ -801,6 +825,7 @@ async function drive(ctx) {
     };
     if (wantFields.length && errs.length === 0) {
       const settled = await waitFor(() => matchState(wantState, snapshot()), STATE_TIMEOUT_MS);
+      if (process.env.SCENARIO_DEBUG) log(`DBG step ${step.name} 状态等待结束（settled=${settled}）`);
       if (!settled) errs.push(`期望状态未落地：${wantFields.join("/")}`);
     }
     const observed = wantFields.length ? snapshot() : {};
@@ -822,9 +847,37 @@ async function drive(ctx) {
     if (visual) {
       try {
         const spec = visual.specOf(step.checkpoint);
+        // 捕获前排干网络（协议常量 DRAIN_* 的出处见上）：net.mutations 覆盖
+        // 「发送+完成」两侧，一轮窗内发送又完成的请求也逃不掉；inFlight=0 是
+        // 必要条件不是充分条件（完成回调里同步再发新请求时 inFlight 可能恰好
+        // 经过 0）。两条件同时满足持续一扇窗才算静。
+        if (process.env.SCENARIO_DEBUG) log(`DBG visual begin ${step.name} spec=${spec.kind}@${spec.count}`);
+        const drainT0 = now();
+        let quietSince = -1;
+        let lastMuts = net.mutations;
+        let drained = false;
+        while (now() - drainT0 < DRAIN_TIMEOUT_MS) {
+          if (net.inFlight === 0 && net.mutations === lastMuts) {
+            if (quietSince < 0) quietSince = now();
+            if (now() - quietSince >= DRAIN_IDLE_MS) { drained = true; break; }
+          } else {
+            quietSince = -1;
+            lastMuts = net.mutations;
+          }
+          await sleep(25);
+        }
+        if (!drained) {
+          errs.push(`视觉捕获前排干网络超时（${DRAIN_TIMEOUT_MS / 1000}s 内未静默：inFlight=${net.inFlight} muts=${net.mutations}）——不许烤不稳定基线`);
+        } else if (process.env.SCENARIO_DEBUG) {
+          log(`DBG visual drained ${step.name}（${((now() - drainT0) / 1000).toFixed(1)}s）`);
+        }
+        // SCENARIO_DEBUG=on 时视觉三步（settle/shot|burst/hash）各打进出
+        // 探针行——「步骤末静默超时」类死锁靠最后一行定格在哪定界
         visual.settle(spec.kind === "burst" ? SETTLE_BURST_PRE : SETTLE_SHOT_FRAMES);
+        if (process.env.SCENARIO_DEBUG) log(`DBG visual settle done ${step.name}`);
         if (spec.kind === "screenshot") {
           const img = visual.shot();
+          if (process.env.SCENARIO_DEBUG) log(`DBG visual shot done ${step.name}`);
           dumpShot(img);
           visualSection = {
             kind: "screenshot", intervalMs: 0, count: 1,
@@ -834,6 +887,7 @@ async function drive(ctx) {
         } else {
           const per = visual.framesForMs(spec.intervalMs);
           const b = visual.burst(spec.count, per);
+          if (process.env.SCENARIO_DEBUG) log(`DBG visual burst done ${step.name}`);
           for (const f of b.frames) dumpShot(f);
           visualSection = {
             kind: "burst", intervalMs: spec.intervalMs, count: spec.count,
@@ -977,12 +1031,22 @@ async function cmdRun(args, selfCheckFlag) {
       baseline = null; // 旧基线坏了当没有：本次跑重立
     }
   }
+  // SCENARIO_PROF=<目录>（排障开关，不入交付语义）：子进程带 --cpu-prof 跑，
+  // 死锁/饿死的同步 CPU 栈靠采样说话——信号处理器在 jam 下同样饿死，只有
+  // 采样器（独立线程）看得到
+  const profArgs = process.env.SCENARIO_PROF
+    ? ["--cpu-prof", `--cpu-prof-dir=${process.env.SCENARIO_PROF}`]
+    : [];
   const child = spawn(process.execPath, [
+    ...profArgs,
     NODEBOOT,
     "--drive", fileURLToPath(import.meta.url),
     "--visual",
     "--settle", String(argOf(args, "--settle", 3)),
-    "--drive-timeout", String(argOf(args, "--drive-timeout", 240)),
+    // 预算默认 480s（#108 实证）：node 软件渲染下单场景全链 130-200s 是常态
+    // （哈希走 node crypto 快路后；慢路时代 240s 预算被墙钟方差撞线，伪死锁），
+    // 翻倍余量只影响真死循环的报案延迟，不影响判定语义
+    "--drive-timeout", String(argOf(args, "--drive-timeout", 480)),
     "--timeout", String(argOf(args, "--timeout", 60)),
   ], {
     stdio: "inherit",

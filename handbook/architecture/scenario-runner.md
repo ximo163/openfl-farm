@@ -17,7 +17,6 @@
 | `tools/scenario.mjs` | 运行器本体：`run`（驱动+判定+落盘）与 `diff` 两个子命令；同时作为 nodeboot `--drive` 的驱动模块（文件头注有完整格式契约与判定语义） |
 | `tools/scenarios/plant.json` | 种植场景（V3 fixture：进农场→种→浇→收），检查点期望值的 legacy 出处逐条写在 `desc` 字段 |
 | `tools/scenarios/plant.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
-| `tools/scenarios/guide.json` + `guide.record.json` | 引导关闭链场景（issue #108）：welcome=1 引导自弹→翻页 1→5→关闭（user&act=welcome + 领取任务窗弹出）→接受（task&act=accept）。fixtures：mync-user-welcome/mync-task-accept/mync-task-update/mync-Feast-getPackageList（echo 形状出处逐字抄在 guide.json desc） |
 | `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档（见下） |
 | `test/ScenarioRunnerContractTest.hx` | 数据契约门：三份交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
 
@@ -95,18 +94,7 @@ nodeboot 会 404 到永远不就绪）。
 ## 场景编写
 
 加场景 = 新增 `tools/scenarios/<name>.json`（action 词表：`waitForReady`、
-`clickLand`+前置 `setCursor`/`keyUp`/`clickTool`；issue #108 扩入
-`clickGuide`（help 引导翻页/关闭：kind `next` 点当前可见页 1-4 的
-nextButton、`close` 点 page5.closeButton2）与 `clickSymbol`（通用符号点击：
-按类名沿显示树找实例、沿 `path` 字段数组取目标派发合成 CLICK，窗口按钮
-用），见 scenario.mjs 头注）+
+`clickLand`+前置 `setCursor`/`keyUp`/`clickTool`，见 scenario.mjs 头注）+
 跑 `run` 自录基线。数值期望的出处规则不变（snapshot uid=1 / PHP echo 行 /
 spec/protocol.json），`test/ScenarioRunnerContractTest.hx` 只钉 plant 场景，
 新场景的门禁按需在 write-tests 阶段补。
-
-检查点状态契约（issue #108 扩）：除 `state.lands[place]` 外可声明
-`state.task`（WelcomeModel 的 `m_currentTaskID/m_currentTaskFlag`，引导/
-任务链的判定锚）；匹配是递归子集（declared 键逐层相等，未声明键不进记录、
-不判）。guide 场景的期望链出处逐条在其 `desc` 字段（help0316_fla 翻页帧
-脚本、page5_1 closeEvent 冒泡、WelcomeView.onGuideFinished、
-task_accept.php echo 形状）。

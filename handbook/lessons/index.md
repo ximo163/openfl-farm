@@ -2223,14 +2223,3 @@
   setRightMenu，review 驳回点）。防：原文 replace 的模式是**字符串**
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
-- **js 产物里 openfl accessor 没有裸属性通道，node 侧探针直读 `.visible` 恒
-  undefined**：`visible`/`enabled`/`text` 这类 Haxe `var x(get,set)` 编译成
-  `get_x()/set_x()` 方法 + `__x` 支撑字段，bundle 里没有 defineProperty
-  的同名 JS 属性——裸读得 undefined（`=== false` 永假）、裸写落影子字段
-  （游戏内渲染照样走真 setter，画面其实变了）。#108 第一版场景驱动的
-  visibleInTree 按裸属性写：五页全判「可见」、翻页四连全点回 page1，
-  由于 flip 步的检查点是空请求集+截图、步骤照样 PASS 假绿——「检查点
-  形状管不住驱动语义」时的掩盖形态。防：node 侧探针读 openfl accessor
-  一律 `get_x()` 方法或 `__x` 支撑字段（scenario.mjs 的 visOf 即此）；
-  Haxe 字段（`m_model`/`_controller`/`.parent` plain-field 一族）裸读没问题，
-  两类别混。

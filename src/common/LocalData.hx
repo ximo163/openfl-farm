@@ -21,6 +21,17 @@ class LocalData {
 	// LocalData.as:15
 	private static var _parameters:Dynamic;
 
+	// LocalData.as:23/53（cardMaterialConfig/animalConfig——Master2.
+	// loadCardXML/loadAnimalXML 的 XML 配置地址（issue #93 消费），
+	// 赋值源在 mcloader 启动链，static var 原文如此）
+	public static var cardMaterialConfig:String;
+	public static var animalConfig:String;
+
+	// LocalData.as:25（updateView——Pasture.init 把场景滤镜刷新闭包
+	// 挂进来（Pasture.as:177），消费方按宿主窗勾连调起；Function →
+	// Dynamic，static var 原文如此）
+	public static var updateView:Dynamic;
+
 	// LocalData.as:27/29/45/55（FRequest 的 lastRequest 四件，
 	// FRequest.as:56-59/:139-142）
 	public static var lastRequestHandle:Dynamic;
@@ -99,6 +110,17 @@ class LocalData {
 	// 分支读）
 	public static var stealTxt:String;
 	public static var stealFlag:Bool;
+
+	// LocalData.as:13/59/87/89（friendTxt/friendListFlag/limitedTimes/
+	// getFriendListDelay——好友列表开关文案位与拉取节流两件，
+	// friendListFlag 由 useflag 位串第 7/6 位解码（LocalData.as:131/135，
+	// 装配面在 mcloader 片）；issue #93 FriendLayer.refurbish 节流闸与
+	// PaginationFriend.shrinkage 拦窗文案读。limitedTimes 初值 3、
+	// getFriendListDelay 初值 3000 是原文行内初值逐字）
+	public static var friendTxt:String;
+	public static var friendListFlag:Bool;
+	public static var limitedTimes:Int = 3;
+	public static var getFriendListDelay:Int = 3000;
 
 	// LocalData.as:121-127/141-143（parameters 读写——读方向在 mode==qzone
 	// 或 xymode=="" 时有加工（LocalData.as:129），stub 直通存取，加工逻辑

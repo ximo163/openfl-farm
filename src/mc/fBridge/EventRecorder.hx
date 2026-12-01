@@ -40,6 +40,9 @@ class EventRecorder {
 	// （issue #88 命令层 MainCommand 应答上报点需要常量签名；static var /
 	// const 原样——原文如此）
 	public static var MC_ENTER:String = "19112";
+	// EventRecorder.as:56（issue #93 MyIconBar.getPostDataFn 的
+	// have_new_warnmsg 上报点消费；static var 原文如此）
+	public static var CHEAT_NC:String = "160223";
 	public static var MC_GET_EXP:String = "19113";
 	public static var MC_REPERTORY_ANIMAl:String = "19114";
 	public static var MC_ANIMAL:String = "19115";

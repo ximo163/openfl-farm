@@ -2149,3 +2149,77 @@
   DisplayObjectContainer.__update，与实现代码无关）。测试 fixture
   必须 `Reflect.setField(obj, "__transform", new Matrix())` 注入
   （ToolsPackTest 先例）；漏注入的测试修不了——不是实现侧问题。
+
+## 2026-12 · #93（牧场入口与主界面片）
+
+- **AS3 零参数监听签名在 cpp typer 下编不过，须补形参**：原版
+  `addEventListener(MouseEvent.MOUSE_OVER, onMouseOver)` 配
+  `function onMouseOver() : void`（无参）合法——AVM2 派发照传事件
+  对象、零参函数直接忽略。Haxe 函数类型严格：`() -> Void` 不能当
+  `MouseEvent -> Void` 用，eval/html5 的 EventDispatcher 调用点类型
+  宽松能混过，**cpp 全量 include 扫描当场红**（#93 Master2.
+  onMouseOver 一处）。修法：补 `param1:MouseEvent = null` 形参
+  （不用它），行为完全等价。防：翻译无参监听器一律补形参，别等扫描。
+- **int 字段/访问器收 Number 算术结果要 intOf——除法结果是 Number
+  这条最容易漏**：`expBar.percent = (exp-lo)/(hi-lo)*100`——percent
+  是 `int` 存储（ExpBar.as:18），AS3 赋值隐式截断；Haxe eval/html5
+  Dynamic 通道混过、cpp 编译红 `Float should be Int`（#93 FriendInfo/
+  PersonInfo 两处，scan_cpp_typer 当场抓）。属 #18「int 收 Number
+  要显式截断」一族，但触发面更宽：**任何向 int 类型属性/字段/形参
+  写含除法或浮点字面量的表达式**都算（Point.x→startX、localToGlobal
+  坐标、占比换算）。防：cpp 扫描的红别只修报错行——同文件同形态
+  一并核。
+- **签名面 stub 普查别只搜 "not implemented"**：#93 收尾复核发现
+  WindowLayer(478 行原文)/HeadBar/HeadToolBar/ScrollBar 四个签名面
+  stub 漏网——它们的头注释写「真身待译」但**代码里没有 throw
+  "not implemented"**，纯文本扫描零命中。普查口径：spec 类逐一对
+  src 文件比**行数比率**（hx 行数 < 原文 loc × 0.35 且原文 >40 行
+  即疑似 stub）+ 头注释「stub/待译/签名面」关键词双通道。防：模块
+  收尾的齐套核查用比率法，文本法只当辅助。
+- **eval 目标 ByteArray.writeUTFBytes/writeBytes 写不进数据（blit
+  路径全零）**：probe 实证——`writeUTFBytes("Hello")` 得 5 字节全零
+  （ASCII 也零），writeByte 逐字节写完好；html5/cpp 上两路语义相同
+  无此坑。Base64Encoder/MD5/LipiUtil/VersionUtil_versionXml 凡走
+  writeUTFBytes 的在 eval 单测里全部产出空字节序列——测试断言别
+  拿 writeUTFBytes 产物当期望值来源（Base64EncoderTest 头注释已记），
+  实现侧无法 shim（openfl 库内行为）。
+- **QQOutlets.call 五形参上限 vs 原文六参调用**：MyIconBar.
+  showYellowPackage 原文 ExternalInterface.call 传六参（method+
+  yellowstatus+yellowlevel 等），shim.QQOutlets.call 只收五 positional
+  参——独立部署 available 恒 false 整支不可达（死代码），直译时
+  六参调用编不过须按五参截写 + 注释记差异。宿主通道真接通时此面
+  要扩（目前没有需求）。
+- **`obj == "LOW"` 大写比较对 openfl stage.quality 恒假**：openfl
+  的 stage.quality 回小写串（"low"），原版 Flash 回大写。Master2/
+  Main 的 toggleQaulity 原文比 `== "LOW"`——Flash 里能切回，openfl
+  里恒 false 切不回。**照抄不修**（quirks 逐字），但排查「右键
+  画质切换没反应」时先想这条，别当移植 bug 修。
+- **AS3 `catch(e:Error)` 吞一切运行时错误，Haxe 侧只能 `catch (e:Dynamic)`**：
+  AVM2 的 TypeError/ReferenceError/RangeError 全是 Error 子类，原文
+  `catch(e:Error){}` 是「吞错继续」语义；Haxe/openfl 里 js TypeError、
+  haxe.Exception、null 字段访问抛出的值**都不继承 openfl.errors.Error**，
+  `catch (e:openfl.errors.Error)` 会漏捕——#93 review 实锤：Friend.
+  onHeadChange 的 `uplist[uin]` 缺键时原文吞 TypeError #1010 静默继续、
+  移植的异常逃逸 catch 打断 HEAD_UPDATE 派发链；set_user 的 VipL 素材
+  缺位（黄钻等级超素材范围正是原文 try/catch 的守护目标）同样抛穿
+  setter。防：`catch(e:Error)` 一律 `catch (e:Dynamic)`（48 处先例）；
+  `openfl.errors.Error` 专捕仅限「就是要只捕网络异常」的语境
+  （HttpOperationEx）。
+- **E4X 属性真值是「存在判」不是「串值真值」**：`xml.@attr` 在 if 里，
+  属性**在**（含 `open=""`/`open="0"`）即真、缺位为假（非空 XMLList
+  对象恒真、空 XMLList 为假）。手译时 `Xml.get` 缺位回 null、在回串
+  ——直接 `!= null` 判存在即原文语义；套 `As3.truthy` 反而错（空串/
+  "0" 属性原文建钮、truthy 不建）。同类坑：**多级下钻要逐字还原**——
+  `data.logic.restaurantEnterCfg.@open` 先下 `<logic>` 再查子件，根直查
+  在两种配置形态下行为都分叉（#93 HeadToolBar，review 驳回点）。
+- **flashVars 下发的 String 配置，裸 `!= null` 不是原文真值判断**：
+  `if(LocalData.cardMaterialConfig)`——空串为假、跳过加载；空串在
+  flashVars 通道可达（参数缺省/置空）。译成 `!= null` 会对空 URL 发起
+  加载（#93 Master2.loadCardXML/loadAnimalXML 两处）。防：AS3 裸真值
+  判断作用在 String 上一律 `As3.truthy`。
+- **AS3 `String.replace(字符串模式)` 只换首处，StringTools.replace 是全量**：
+  入参是公开的（调用方可传含多个占位的模板）时两边行为面不一致——
+  「默认参数只有一个占位所以等价」的论证不成立（#93 VersionUtil.
+  setRightMenu，review 驳回点）。防：原文 replace 的模式是**字符串**
+  一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
+  模式是 `/…/g` 正则时才用全量替换。

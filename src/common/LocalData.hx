@@ -21,6 +21,17 @@ class LocalData {
 	// LocalData.as:15
 	private static var _parameters:Dynamic;
 
+	// LocalData.as:23/53（cardMaterialConfig/animalConfig——Master2.
+	// loadCardXML/loadAnimalXML 的 XML 配置地址（issue #93 消费），
+	// 赋值源在 mcloader 启动链，static var 原文如此）
+	public static var cardMaterialConfig:String;
+	public static var animalConfig:String;
+
+	// LocalData.as:25（updateView——Pasture.init 把场景滤镜刷新闭包
+	// 挂进来（Pasture.as:177），消费方按宿主窗勾连调起；Function →
+	// Dynamic，static var 原文如此）
+	public static var updateView:Dynamic;
+
 	// LocalData.as:27/29/45/55（FRequest 的 lastRequest 四件，
 	// FRequest.as:56-59/:139-142）
 	public static var lastRequestHandle:Dynamic;

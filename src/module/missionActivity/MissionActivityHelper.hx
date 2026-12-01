@@ -11,6 +11,11 @@ package module.missionActivity;
  */
 @:keep
 class MissionActivityHelper {
+	// MissionActivityHelper.as:28（LEFT_PANE——MyIconBar ctor 把左下
+	// 图标条 Pane 写进来（issue #93 消费），addToPane 的真身入列通道；
+	// static var 原文如此）
+	public static var LEFT_PANE:cn.snowkit.containers.Pane;
+
 	// MissionActivityHelper.as:28-30
 	private static var instance:MissionActivityHelper;
 

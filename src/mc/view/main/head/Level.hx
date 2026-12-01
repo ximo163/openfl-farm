@@ -1,14 +1,15 @@
 package mc.view.main.head;
 
+import common.MaterialLib;
 import openfl.display.Sprite;
 import openfl.text.TextField;
+import openfl.text.TextFormat;
 
 /**
- * mc.view.main.head.Level —— Level.as 的签名面 stub（issue #93
- * write-tests；真身归本 issue「牧场主界面与入口接线」片）。等级牌：
+ * mc.view.main.head.Level —— Level.as 逐句对应（issue #93）。等级牌：
  * color setter 重建 "LevelBlue" 素材底并取具名子件 level_txt 挂
  * embedFontA 格式（无黄底分支——YELLOW 常量在但 addBg 只取 LevelBlue，
- * 原文形态），level setter 空闸后写 level_txt.text。
+ * 原文形态逐字），level setter 空闸后写 level_txt.text。
  * legacy/decompiled/Master2_v_142/scripts/mc/view/main/head/Level.as。
  */
 @:keep
@@ -19,43 +20,65 @@ class Level extends Sprite {
 
 	// Level.as:98-106
 	private var _bg:Sprite;
-	private var lib:Dynamic;
+	private var lib:MaterialLib;
 	private var levelTextField:TextField;
 	private var _level:Int = 0;
 	private var _color:String = "blue";
 
-	// Level.as:108-116（ctor——取 MaterialLib 单例 + param1 非空时走
-	// color setter；stub 期 ctor 空，素材链随 implement 充真身）
+	// Level.as:108-116
 	public function new(param1:String = "") {
 		super();
+		this.lib = MaterialLib.getInstance();
+		if (param1 != "") {
+			this.color = param1;
+		}
 	}
 
-	// Level.as:118-121/:146-150（AS3 get/set color 对——setter 存值后
-	// addBg 重建底）
+	// Level.as:118-121
 	public var color(get, set):String;
 
 	private function get_color():String {
-		throw new openfl.errors.Error("not implemented");
+		return this._color;
 	}
 
-	private function set_color(param1:String):String {
-		throw new openfl.errors.Error("not implemented");
-	}
-
-	// Level.as:123-139
+	// Level.as:123-139（addBg 重建链逐字——旧底非空先摘除并置 null，
+	// 再判 null 取新素材（双判是原文形态）；YELLOW 色不落对应素材是
+	// 原文死分支，照抄）
 	private function addBg():Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this._bg != null) {
+			removeChild(this._bg);
+			this._bg = null;
+		}
+		if (this._bg == null) {
+			this._bg = cast this.lib.getMaterial("LevelBlue");
+		}
+		addChildAt(this._bg, 0);
+		this.levelTextField = cast this._bg.getChildByName("level_txt");
+		this.levelTextField.defaultTextFormat = new TextFormat("embedFontA");
+		this.levelTextField.embedFonts = true;
+		this.levelTextField.text = Std.string(this._level);
 	}
 
-	// Level.as:141-144/:152-159（AS3 get/set level 对——setter 存值后
-	// levelTextField 空闸写文本）
+	// Level.as:141-144
 	public var level(get, set):Int;
 
 	private function get_level():Int {
-		throw new openfl.errors.Error("not implemented");
+		return this._level;
 	}
 
+	// Level.as:146-150
+	private function set_color(param1:String):String {
+		this._color = param1;
+		this.addBg();
+		return param1;
+	}
+
+	// Level.as:152-159（`if(this.levelTextField)` 空闸）
 	private function set_level(param1:Int):Int {
-		throw new openfl.errors.Error("not implemented");
+		this._level = param1;
+		if (this.levelTextField != null) {
+			this.levelTextField.text = Std.string(param1);
+		}
+		return param1;
 	}
 }

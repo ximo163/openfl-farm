@@ -59,6 +59,20 @@ class JSProxy {
 		return _loc2_;
 	}
 
+	// JSProxy.as:71-78 + :16（showLoginWindow：available 时
+	// ExternalInterface.call(SHOW_LOGIN_WINDOW="SwfAppLib.method.
+	// showLoginBox") 唤起宿主登录框，不可用回 false）。issue #93 为
+	// module.Master2.sessionTimeout 编译链补签名（后续模块依赖）。
+	// PORT-NOTE(qq-outlet)：同族——QQOutlets.available 恒 false（独立部署
+	// 无宿主），恒回 false，sessionTimeout 恒走 AlertWindow 支，与原版在
+	// 非 QZone 页面的兜底一致。
+	public static function showLoginWindow():Bool {
+		if (shim.QQOutlets.available) {
+			return shim.QQOutlets.call("SwfAppLib.method.showLoginBox") == true;
+		}
+		return false;
+	}
+
 	// JSProxy.as:326-333 + :40（showDNA：available 时先 addCallBack(
 	// "forDNA",param2) 注册 DNA 浮层的 JS 回调，再 ExternalInterface.call(
 	// "SwfAppLib.pay.showDna",url) 拉起 Q 币/Q 点支付二次确认浮层）。issue
@@ -118,6 +132,25 @@ class JSProxy {
 		if (shim.QQOutlets.available) {
 			shim.QQOutlets.addCallback("setHeadList", param3);
 			shim.QQOutlets.call("fusion2.util.getHeadList", param1, param2);
+		}
+	}
+
+	// JSProxy.as:80-89 + :48（isAppInstall：available 时 addCallBack(
+	// "setAppInstalled",param2) 注册、ExternalInterface.call(IS_APP_INSTALL
+	// ="SwfAppLib.method.isAppInstalled",param1) 查宿主内应用安装态；
+	// **不可用分支同步回调 param2(param1,false)**——原文 else 支逐字）。
+	// issue #93 为 mc.view.main.head.HeadToolBar.callJS 编译链补签名
+	// （后续模块依赖）。PORT-NOTE(qq-outlet)：同族——QQOutlets.available
+	// 恒 false（独立部署无宿主），恒走 else 支同步回调 (appid,false)，
+	// refreshRestaurantIcon 的已安装支因此恒不生效，与原版在非 QZone
+	// 页面的兜底一致。param2 是 AS3 Function → Dynamic 通道。
+	public static function isAppInstall(param1:Int, param2:Dynamic):Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.addCallback("setAppInstalled", param2);
+			shim.QQOutlets.call("SwfAppLib.method.isAppInstalled", param1);
+		} else {
+			var fn:Dynamic = param2;
+			fn(param1, false);
 		}
 	}
 }

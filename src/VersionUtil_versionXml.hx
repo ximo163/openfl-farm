@@ -26,7 +26,15 @@ class VersionUtil_versionXml extends ByteArrayData {
 
 	public function new() {
 		super();
-		this.writeUTFBytes(SOURCE);
+		// PORT-NOTE: openfl 9.5.2 的 writeUTFBytes/writeBytes 在 eval 目标
+		// 上实际写不进数据（blit 路径全零——probe 实证：writeByte 逐字节
+		// 写入再 readUTFBytes 读出完好，writeUTFBytes 整串写入读回全零/
+		// 堆垃圾）。字节内容逐字等价、长度一致，改走 writeByte 逐字节写；
+		// html5/cpp 目标上两路语义相同（writeUTFBytes 本身就是
+		// Bytes.ofString+writeBytes 的同字节写入）。
+		for (i in 0...SOURCE.length) {
+			this.writeByte(StringTools.fastCodeAt(SOURCE, i));
+		}
 		this.position = 0;
 	}
 }

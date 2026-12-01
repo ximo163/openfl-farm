@@ -2149,3 +2149,48 @@
   DisplayObjectContainer.__update，与实现代码无关）。测试 fixture
   必须 `Reflect.setField(obj, "__transform", new Matrix())` 注入
   （ToolsPackTest 先例）；漏注入的测试修不了——不是实现侧问题。
+
+## 2026-12 · #93（牧场入口与主界面片）
+
+- **AS3 零参数监听签名在 cpp typer 下编不过，须补形参**：原版
+  `addEventListener(MouseEvent.MOUSE_OVER, onMouseOver)` 配
+  `function onMouseOver() : void`（无参）合法——AVM2 派发照传事件
+  对象、零参函数直接忽略。Haxe 函数类型严格：`() -> Void` 不能当
+  `MouseEvent -> Void` 用，eval/html5 的 EventDispatcher 调用点类型
+  宽松能混过，**cpp 全量 include 扫描当场红**（#93 Master2.
+  onMouseOver 一处）。修法：补 `param1:MouseEvent = null` 形参
+  （不用它），行为完全等价。防：翻译无参监听器一律补形参，别等扫描。
+- **int 字段/访问器收 Number 算术结果要 intOf——除法结果是 Number
+  这条最容易漏**：`expBar.percent = (exp-lo)/(hi-lo)*100`——percent
+  是 `int` 存储（ExpBar.as:18），AS3 赋值隐式截断；Haxe eval/html5
+  Dynamic 通道混过、cpp 编译红 `Float should be Int`（#93 FriendInfo/
+  PersonInfo 两处，scan_cpp_typer 当场抓）。属 #18「int 收 Number
+  要显式截断」一族，但触发面更宽：**任何向 int 类型属性/字段/形参
+  写含除法或浮点字面量的表达式**都算（Point.x→startX、localToGlobal
+  坐标、占比换算）。防：cpp 扫描的红别只修报错行——同文件同形态
+  一并核。
+- **签名面 stub 普查别只搜 "not implemented"**：#93 收尾复核发现
+  WindowLayer(478 行原文)/HeadBar/HeadToolBar/ScrollBar 四个签名面
+  stub 漏网——它们的头注释写「真身待译」但**代码里没有 throw
+  "not implemented"**，纯文本扫描零命中。普查口径：spec 类逐一对
+  src 文件比**行数比率**（hx 行数 < 原文 loc × 0.35 且原文 >40 行
+  即疑似 stub）+ 头注释「stub/待译/签名面」关键词双通道。防：模块
+  收尾的齐套核查用比率法，文本法只当辅助。
+- **eval 目标 ByteArray.writeUTFBytes/writeBytes 写不进数据（blit
+  路径全零）**：probe 实证——`writeUTFBytes("Hello")` 得 5 字节全零
+  （ASCII 也零），writeByte 逐字节写完好；html5/cpp 上两路语义相同
+  无此坑。Base64Encoder/MD5/LipiUtil/VersionUtil_versionXml 凡走
+  writeUTFBytes 的在 eval 单测里全部产出空字节序列——测试断言别
+  拿 writeUTFBytes 产物当期望值来源（Base64EncoderTest 头注释已记），
+  实现侧无法 shim（openfl 库内行为）。
+- **QQOutlets.call 五形参上限 vs 原文六参调用**：MyIconBar.
+  showYellowPackage 原文 ExternalInterface.call 传六参（method+
+  yellowstatus+yellowlevel 等），shim.QQOutlets.call 只收五 positional
+  参——独立部署 available 恒 false 整支不可达（死代码），直译时
+  六参调用编不过须按五参截写 + 注释记差异。宿主通道真接通时此面
+  要扩（目前没有需求）。
+- **`obj == "LOW"` 大写比较对 openfl stage.quality 恒假**：openfl
+  的 stage.quality 回小写串（"low"），原版 Flash 回大写。Master2/
+  Main 的 toggleQaulity 原文比 `== "LOW"`——Flash 里能切回，openfl
+  里恒 false 切不回。**照抄不修**（quirks 逐字），但排查「右键
+  画质切换没反应」时先想这条，别当移植 bug 修。

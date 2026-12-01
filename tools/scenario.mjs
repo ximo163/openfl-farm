@@ -19,7 +19,9 @@
 //     曲线逐点），红则退 1 且**不覆盖旧基线**（新鲜记录落 <out>.fresh.json 供
 //     检视）；--update-record 跳过比对直接重写基线（首次/有意重建用）。
 //     排障：SCENARIO_DUMP_SHOTS=<目录> 时每张快照另存原始 RGBA（两次跑的
-//     dump 逐像素比出漂移坐标；gitignore 外的临时目录用完即删）。
+//     dump 逐像素比出漂移坐标；gitignore 外的临时目录用完即删）；
+//     SCENARIO_DEBUG=on 时 clickSymbol 前后打 enabled/_confirmFn 等探针行
+//     （「点了没反应」时定位断在 enabled 门/confirmFn 缺位/监听未挂）。
 //   node tools/scenario.mjs --self-check <scenario.json> [...]
 //     注入式自检（issue #59 完成标准 2）：正常跑（含视觉自回归判定）之外，
 //     驱动在首个 burst 检查点补一轮「冻住连拍」（不泵帧连拍 → 能量归零），
@@ -41,15 +43,27 @@
 //       "name": "...",
 //       // 操作步骤：执行器原语词表——waitForReady（等启动链就绪）| clickLand
 //       //（点地块；前置一步可选：setCursor 设光标 / keyUp 按键 / clickTool 点
-//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）
+//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickGuide
+//       //（issue #108：驱动 help 引导——kind "next" 点当前可见页 nextButton
+//       // 翻页（MainTimeline.frame1 的裸串事件链，page1_9.as:23-26），
+//       // kind "close" 点 page5.closeButton2 关闭（page5_1.as:26-29
+//       // bubbles=true closeEvent → WelcomeView.as:56-75 onGuideFinished））|
+//       // clickSymbol（按类名沿显示树找实例、沿字段路径点目标：
+//       // className + path 数组，task 窗口的「接受」钮即 _confirmButton）
 //       "action": { "type": "...", "place": <数>, "setCursor": { "name", "args" },
-//                   "keyUp": { "keyCode": <数> }, "clickTool": { "index": <数> } },
+//                   "keyUp": { "keyCode": <数> }, "clickTool": { "index": <数> },
+//                   "kind": "next|close",
+//                   "className": "...", "path": ["<字段>", ...] },
 //       "checkpoint": {
 //         // 期望发出的 mod 请求及参数（params 值一律字符串字面）
 //         "requests": [ { "mod": "...", "act": "...", "params": { "k": "v" } } ],
-//         // 期望的界面状态：地块号 → 模型字段（数值语义：
-//         // FarmLandModel.m_farmlandData[place] 的 _cId/_cropStatus/_humidity）
-//         "state": { "lands": { "<place>": { "cId|cropStatus|humidity": <数> } } },
+//         // 期望的界面状态：判定期望 ⊆ 实测递归深比（数值语义）。
+//         // lands：地块号 → FarmLandModel.m_farmlandData[place] 的
+//         // _cId/_cropStatus/_humidity；task（issue #108）：WelcomeModel 的
+//         // m_currentTaskID/m_currentTaskFlag（onGuideFinished → startNewTask
+//         // 装 {id:0,flag:2}、task_accept 应答 onAccepted 置 flag=1 的落点）
+//         "state": { "lands": { "<place>": { "cId|cropStatus|humidity": <数> } },
+//                    "task": { "taskId": <数>, "taskFlag": <数> } },
 //         // 视觉拍法（issue #59；未声明 = screenshot 单张）：交互瞬间的连拍
 //         // 声明 "burst": { "intervalMs": ≥1, "count": ≥2 }，或显式单张
 //         // "screenshot": true。解析/校验归 tools.SceneShotPlan（错值抛）。
@@ -66,8 +80,11 @@
 //       // --self-check 时的注入结论（正常跑不带）
 //       "selfCheck": { "step": "...", "pass": true, ... },
 //       "steps": [ { "name": "...", "pass": true, "failures": ["..."],
+//                    // 实测状态只记场景声明过的键（lands 逐声明地块、task 仅
+//                    // 声明过才出现）——未声明不落键，plant 基线形态不变
 //                    "state": { "lands": { "<place>": { "cId": <数>,
-//                              "cropStatus": <数>, "humidity": <数> } } },
+//                              "cropStatus": <数>, "humidity": <数> } },
+//                              "task": { "taskId": <数>, "taskFlag": <数> } } },
 //                    // 记录侧同形携带拍法 + 连拍帧指纹 + 能量曲线（帧数 =
 //                    // count、曲线点数 = count-1，对齐门 SceneShotDiff.
 //                    // recordMatches；screenshot 1 帧 0 点同一条规则）
@@ -165,13 +182,16 @@ function matchRequest(entry, expMod, expAct, expParams) {
   return true;
 }
 
-// 期望状态 ⊆ 实测状态（逐字段数值相等）
-function matchState(expectedLands, observedLands) {
-  for (const [place, fields] of Object.entries(expectedLands || {})) {
-    const obs = observedLands && observedLands[place];
-    if (!obs) return false;
-    for (const [f, v] of Object.entries(fields)) {
-      if (obs[f] !== v) return false;
+// 期望状态 ⊆ 实测状态：递归深比（嵌套对象逐键下钻，叶子值全等）。
+// 顶层 shape 见文件头契约——lands.<place>.<字段> 是数值叶子；task（#108）
+// 同形。扩展只加键不改既有键语义：声明多少判多少，未声明的键不参与。
+function matchState(expected, observed) {
+  for (const [k, v] of Object.entries(expected || {})) {
+    const obs = observed == null ? undefined : observed[k];
+    if (v != null && typeof v === "object") {
+      if (!matchState(v, obs)) return false;
+    } else if (obs !== v) {
+      return false;
     }
   }
   return true;
@@ -245,9 +265,9 @@ export function judgeRecord(scenario, record, opts) {
     const st = scenario.steps[i];
     if (got.name !== st.name) errs.push(`steps[${i}].name = ${got.name}，期望 ${st.name}`);
     if (got.pass !== true) errs.push(`step ${st.name} pass != true（${(got.failures || []).join("；")}）`);
-    const want = (st.checkpoint.state || {}).lands || {};
-    if (!matchState(want, (got.state || {}).lands)) {
-      errs.push(`step ${st.name} 实测状态不满足期望：want ${JSON.stringify(want)} got ${JSON.stringify((got.state || {}).lands)}`);
+    const want = st.checkpoint.state || {};
+    if (!matchState(want, got.state || {})) {
+      errs.push(`step ${st.name} 实测状态不满足期望：want ${JSON.stringify(want)} got ${JSON.stringify(got.state || {})}`);
     }
     if (opts && opts.visual) {
       const v = got.visual;
@@ -575,6 +595,45 @@ async function drive(ctx) {
     const f = model().m_farmlandData[place];
     return { cId: f._cId, cropStatus: f._cropStatus, humidity: f._humidity };
   };
+  // task 状态（issue #108）：WelcomeModel 的 m_currentTaskID/m_currentTaskFlag。
+  // 读取链与原版对应——WelcomeController.initialze 挂 MSG_STARTUP_DATA 后建
+  // WelcomeView（m_view）装进 model（WelcomeController.as:27-39/75-87）；
+  // WelcomeView 在模块容器里、随时沿显示树可达。Haxe private 字段在 js 产物
+  // 是普通属性（landsView.m_controller 同款先例）
+  const readTask = () => {
+    const view = findByClassName("module.task.welcome.WelcomeView")[0];
+    const m = view && view._controller && view._controller.m_model;
+    // 不可达返回 null（matchState 判红在 mismatch 里，比中途崩驱动更能保住记录）
+    if (!m) return null;
+    return { taskId: m.m_currentTaskID, taskFlag: m.m_currentTaskFlag };
+  };
+  // help 引导根（help0316_fla.MainTimeline = WelcomeView._helpLoader.content，
+  // LocalSwfLoader 装库后的库根时间轴，见 HelpGuideWiring.attach）。
+  // 首选类名直查（swf 库实例化按 formatClassName resolveClass 命中翻译类，
+  // tasks.md「help 库」节）；查不到回落结构探测（_helpLoader.content 字段链）
+  const findGuideRoot = () => {
+    const byName = findByClassName("help0316_fla.MainTimeline")[0];
+    if (byName) return byName;
+    const view = findByClassName("module.task.welcome.WelcomeView")[0];
+    const content = view && view._helpLoader && view._helpLoader.content;
+    return (content && content.page5 != null) ? content : null;
+  };
+  // 沿祖先链全 visible：合成点击不做命中测试（clickTool 同形态），
+  // 原版 UI 里点不到隐藏按钮——visible 门是「驱动该页」的忠实等价。
+  // openfl 的 visible 是 Haxe accessor（编译成 get_visible/set_visible 方法 +
+  // __visible 支撑字段），裸读 .visible 在 js 产物上恒 undefined——第一版按
+  // 裸属性写，五页全判「可见」、翻页四连全点回 page1（run1 实测）
+  const visOf = (o) => {
+    if (typeof o.get_visible === "function") return !!o.get_visible();
+    if (typeof o.__visible === "boolean") return o.__visible;
+    return o.visible !== false;
+  };
+  const visibleInTree = (o) => {
+    for (let p = o; p; p = p.parent) {
+      if (!visOf(p)) return false;
+    }
+    return true;
+  };
   const waitFor = async (pred, ms) => {
     const end = now() + ms;
     while (now() < end) {
@@ -611,6 +670,83 @@ async function drive(ctx) {
       if (!land) throw new Error(`找不到地块 ${a.place}（LandItemRender.index）`);
       clickLand(land);
     },
+    // issue #108：驱动 help 新手引导。开窗路径的 legacy 出处：
+    //  - 翻页：page1_9.as:23-26（nextButton CLICK → dispatchEvent
+    //    "nextButtonClick"）→ MainTimeline.as:48-71 nextClick 五页全隐后
+    //    按 currentTarget 显下一页；帧脚本的等价执行归 HelpGuideWiring.attach
+    //    （openfl 不执行 swf 内部 ABC，issue #65）。page5 无 nextButton
+    //    （五页只有 1-4 翻向下一页，下一页/上一页/关闭的 swf 布线见
+    //    help0316_fla 各类头注）
+    //  - 关闭：page5_1.as:26-29 closeButton2 CLICK → dispatchEvent(new Event(
+    //    "closeEvent", true))——bubbles=true 是全引导唯一冒泡点，沿页 →
+    //    content（库根时间轴）冒泡，WelcomeView.onLoadHelpCompleted 挂在
+    //    content 上的裸串 "closeEvent" 监听接到（WelcomeView.as:250-256），
+    //    onGuideFinished（:56-75）走 CMD_WELCOME_END + startNewTask +
+    //    showWindow → acceptNewTask → winCtrl.open 开窗链
+    // kind "next"：点当前可见页（1-4）的 nextButton；"close"：点 page5 的
+    // closeButton2。合成 CLICK 直派按钮本体（clickTool 同形态，不做命中
+    // 测试）；visible 门替代命中测试判「该点哪页」
+    clickGuide: async (a) => {
+      const root = findGuideRoot();
+      if (!root) throw new Error("help 引导不在显示树（showNewGuide 未播？welcome!=1）");
+      let target = null;
+      let label = "";
+      if (a.kind === "next") {
+        for (let i = 1; i <= 4; i++) {
+          const page = root["page" + i];
+          if (page && page.nextButton && visibleInTree(page)) {
+            target = page.nextButton;
+            label = `page${i}.nextButton`;
+            break;
+          }
+        }
+        if (!target) throw new Error("没有可见页可翻（page1-4 全隐或 nextButton 未接线）");
+      } else if (a.kind === "close") {
+        if (!root.page5) throw new Error("引导根没有 page5（五页子件未回填）");
+        if (!visibleInTree(root.page5)) throw new Error("page5 不可见——必须先翻页到末页再关");
+        target = root.page5.closeButton2;
+        label = "page5.closeButton2";
+        if (!target) throw new Error("page5.closeButton2 缺失（帧脚本未接线，HelpGuideWiring？）");
+      } else {
+        throw new Error(`clickGuide.kind=${a.kind} 不在词表（next|close）`);
+      }
+      target.dispatchEvent(new hd.MouseEvent("click"));
+      log(`step 点引导：${label}`);
+    },
+    // issue #108：通用符号点击——按类名沿显示树找实例、沿字段路径取目标后
+    // 派发合成 CLICK。开窗路径的 legacy 出处（领取任务窗的「接受」钮）：
+    // WelcomeTaskWindow.as:165-189 init 建 _confirmButton 挂 CLICK →
+    // confirmButtonClick（ConfirmWindow.as:146-157：enabled 门 → close →
+    // _confirmFn）→ WelcomeView.onAcceptTask（:306-309）→ WelcomeModel.
+    // acceptTask（:123-126）发 CMD_ACCEPT_TASK（ServerServices:129
+    // mod=task&act=accept）。路径是字段名数组（沿实例逐段直下），
+    // 合成事件形态同 clickTool
+    clickSymbol: async (a) => {
+      const roots = findByClassName(a.className);
+      if (!roots.length) throw new Error(`显示树里没有 ${a.className}（窗口未开/类名不符）`);
+      let target = roots[0];
+      const segs = a.path || [];
+      for (const seg of segs) {
+        target = target == null ? null : target[seg];
+        if (target == null) throw new Error(`${a.className}.${segs.join(".")} 在 ${seg} 处断链`);
+      }
+      if (typeof target.dispatchEvent !== "function") {
+        throw new Error(`${a.className}.${segs.join(".")} 不是 EventDispatcher（无法派发 CLICK）`);
+      }
+      // 排障探针（SCENARIO_DEBUG=on）：读 enabled/get_enabled、窗侧 _confirmFn、
+      // 监听者簿记——「点了没反应」时定位断在 enabled 门/confirmFn 缺位/监听未挂
+      if (process.env.SCENARIO_DEBUG) {
+        const en = typeof target.get_enabled === "function" ? target.get_enabled() : target._enabled;
+        log(`DBG pre-click enabled=${en} cls=${target.__class__ && target.__class__.__name__}`);
+        let w = roots[0];
+        log(`DBG win inited=${w._inited} confirmFn=${typeof w._confirmFn} data=${JSON.stringify(Object.keys(w.data || {}))}`);
+      }
+      target.dispatchEvent(new hd.MouseEvent("click"));
+      if (process.env.SCENARIO_DEBUG) {
+        log(`DBG post-click returned（dispatchEvent 未抛、未死循环）`);
+      }
+      log(`step 点符号：${a.className}.${segs.join(".")}`);
+    },
   };
 
   log(`场景 ${scenario.name}：${scenario.steps.map((s) => s.name).join("→")}`);
@@ -618,10 +754,11 @@ async function drive(ctx) {
   let cursor = 0; // 期望请求的步序游标（只进不退）
   for (const step of scenario.steps) {
     const errs = [];
+    const stepT0 = now();
     // 1. 执行操作步骤
     const fn = actions[step.action.type];
     if (!fn) {
-      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand）`);
+      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickGuide|clickSymbol）`);
     } else {
       try {
         await fn(step.action);
@@ -647,21 +784,27 @@ async function drive(ctx) {
         cursor = idx + 1;
       }
     }
-    // 3. 期望状态：等到落地（应答处理完）再快照；超时按实测快照判红
-    const wantLands = (step.checkpoint.state || {}).lands || {};
-    const wantFields = Object.entries(wantLands)
-      .flatMap(([p, fs]) => Object.keys(fs).map((f) => `${p}.${f}`));
+    // 3. 期望状态：等到落地（应答处理完）再快照；超时按实测快照判红。
+    //    实测只记场景声明过的键（lands 逐声明地块、task 仅声明过才落键）——
+    //    未声明不落键，plant 基线形态不变（文件头契约）
+    const wantState = step.checkpoint.state || {};
+    const wantLands = wantState.lands || {};
+    const wantTask = wantState.task || null;
+    const flatten = (o, prefix) => Object.entries(o || {}).flatMap(([k, v]) =>
+      v != null && typeof v === "object" ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`]);
+    const wantFields = flatten(wantState, "");
     const snapshot = () => {
-      const lands = {};
-      for (const p of Object.keys(wantLands)) lands[p] = readLand(p);
-      return lands;
+      const state = { lands: {} };
+      for (const p of Object.keys(wantLands)) state.lands[p] = readLand(p);
+      if (wantTask) state.task = readTask();
+      return state;
     };
     if (wantFields.length && errs.length === 0) {
-      const settled = await waitFor(() => matchState(wantLands, snapshot()), STATE_TIMEOUT_MS);
+      const settled = await waitFor(() => matchState(wantState, snapshot()), STATE_TIMEOUT_MS);
       if (!settled) errs.push(`期望状态未落地：${wantFields.join("/")}`);
     }
     const observed = wantFields.length ? snapshot() : {};
-    if (errs.length === 0 && wantFields.length && !matchState(wantLands, observed)) {
+    if (errs.length === 0 && wantFields.length && !matchState(wantState, observed)) {
       errs.push(`实测状态不满足期望：${JSON.stringify(observed)}`);
     }
     // 4. 视觉检查点（#59）：按声明的拍法采（screenshot 单张 / burst 连拍，
@@ -714,9 +857,12 @@ async function drive(ctx) {
     }
     steps.push({
       name: step.name, pass: errs.length === 0, failures: errs,
-      state: { lands: observed }, visual: visualSection,
+      // 无声明状态的步保持 {lands:{}} 旧形态（plant 基线零漂移）；
+      // 有声明的步按 snapshot 形态落（lands + 声明过的 task，#108）
+      state: wantFields.length ? observed : { lands: {} }, visual: visualSection,
     });
     log(`${errs.length === 0 ? "PASS" : "FAIL"} step ${step.name}` +
+      `（${((now() - stepT0) / 1000).toFixed(1)}s）` +
       (wantFields.length ? ` state=${JSON.stringify(observed)}` : "") +
       (errs.length ? ` —— ${errs.join("；")}` : ""));
   }

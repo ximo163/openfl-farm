@@ -11,12 +11,13 @@
 ## 职责与组成
 
 现状是**自回归基线**（基线＝openfl 首跑记录，证明「没变」不证明「和原版
-一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`（当前
-plant 一个：进场→种→浇→收）。
+一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`（plant：
+进场→种→浇→收；guide（issue #108）：引导翻页→关闭→领取任务窗→接受）。
 
-场景扩容的排队方向（issue #59 实现方向，窗口场景未随本 issue 落地、留作
-后续）：跟农场已合并的功能走——shop/warehouse/pool/decorate 窗口
-（#46-49）、引导 #52、升级 #53。每个新场景三件套缺一不可，缺哪件先补
+场景扩容的排队方向（issue #59 实现方向）：跟农场已合并的功能走——
+shop/warehouse/pool/decorate 窗口（#46-49）、升级 #53。（引导 #52 已随
+issue #108 落地：guide 场景 + clickGuide/clickSymbol 原语 + state.task
+状态契约。）每个新场景三件套缺一不可，缺哪件先补
 哪件：①`tools/nodeboot/fixtures/` 的应答数据（现状只有 farmlandstatus/
 user 一族，窗口类 mod 如 cgi_shop_list 没有应答会回落 user_run 整包、
 窗口渲染不可判）；②开窗的执行器原语（scenario.mjs `actions` 词表，开窗

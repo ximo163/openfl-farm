@@ -1,0 +1,266 @@
+{
+  "scenario": "guide",
+  "requests": [
+    {
+      "mod": "user",
+      "act": "run",
+      "params": {
+        "uIdx": "",
+        "uinY": ""
+      }
+    },
+    {
+      "mod": "user",
+      "act": "getNotice",
+      "params": {}
+    },
+    {
+      "mod": "Feast",
+      "act": "getPackageList",
+      "params": {
+        "uIdx": "1"
+      }
+    },
+    {
+      "mod": "user",
+      "act": "welcome",
+      "params": {
+        "uIdx": "1"
+      }
+    },
+    {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    },
+    {
+      "mod": "task",
+      "act": "accept",
+      "params": {
+        "uIdx": "1"
+      }
+    }
+  ],
+  "visual": {
+    "frameStepMs": 16.666666666666668,
+    "settleShot": 6,
+    "settleBurstPre": 1,
+    "bootIdleStreak": 24,
+    "realIdleBeforePumpMs": 200,
+    "pumpedFrames": 158,
+    "coverage": {
+      "png": 78,
+      "jpg": 54,
+      "decodeFail": [],
+      "fillTextCalls": 122,
+      "fallbackImageSources": 0
+    }
+  },
+  "steps": [
+    {
+      "name": "enter",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {},
+        "task": {
+          "taskId": 0,
+          "taskFlag": 2
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "0b6caacaad48d50694e56d3e34c8be05",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "flip1",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {}
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "8e118d1bdf2ee3c00f7bd41cd9cfeea2",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "flip2",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {}
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "59a048d2ea32f2306dc9018b5998c3fc",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "flip3",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {}
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "6c7c0d654e5e9eff254ca59f110af61f",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "flip4",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {}
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "8661351a5a40b3eec8e5de2f3fe78e76",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "close",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {},
+        "task": {
+          "taskId": 0,
+          "taskFlag": 2
+        }
+      },
+      "visual": {
+        "kind": "burst",
+        "intervalMs": 200,
+        "count": 8,
+        "frames": [
+          {
+            "hash": "aa17a881c4059aaac53f72183e1390f8",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "15091ef62bbbdd9a7101398705eb0f1c",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "1c28c7ca3ccad7caf4ccdcc9f121f358",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "d1cb21e84405c8ccbe7efd22c569bca6",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "dbade720a17ade9053b46b77dc943e47",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "5a5c1c13544db43e9e4c228135f53cc5",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "5a5c1c13544db43e9e4c228135f53cc5",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "d1cb21e84405c8ccbe7efd22c569bca6",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": [
+          98298,
+          171366,
+          898,
+          985,
+          985,
+          0,
+          1171
+        ]
+      }
+    },
+    {
+      "name": "accept",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {},
+        "task": {
+          "taskId": 0,
+          "taskFlag": 1
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "d1fb4dbb40512b4902828a9bb1f619e0",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    }
+  ]
+}

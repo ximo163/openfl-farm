@@ -174,7 +174,7 @@ class Friend extends Sprite {
 				vipData = cast Type.createInstance(vipDataClass, [16, 13]);
 				this.vip.addChild(new Bitmap(vipData));
 				addChild(this.vip);
-			} catch (e:openfl.errors.Error) {}
+			} catch (e:Dynamic) {}
 		}
 		return param1;
 	}
@@ -329,7 +329,7 @@ class Friend extends Sprite {
 				Reflect.setField(this.fiendData, "userName", Reflect.field(uplist, Std.string(Reflect.field(this._friendData, "uin"))));
 				this.friendData = this.fiendData;
 			}
-		} catch (e:openfl.errors.Error) {}
+		} catch (e:Dynamic) {}
 	}
 
 	// Friend.as:353-365
@@ -603,7 +603,7 @@ class Friend extends Sprite {
 			Reflect.setField(this.fiendData, "headPic",
 				As3.arrAt(cast Reflect.field(uplist, Std.string(Reflect.field(this._friendData, "uin"))), 0));
 			this.friendData = this.fiendData;
-		} catch (e:openfl.errors.Error) {}
+		} catch (e:Dynamic) {}
 	}
 
 	// Friend.as:657-677（filters 数组写 openfl (get,set) 属性——赋值处

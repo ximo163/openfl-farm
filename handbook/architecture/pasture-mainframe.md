@@ -96,14 +96,18 @@ qui ScrollBar 真身充填）。legacy 出处
   是 exp→nextExp→percent——两源异序各自逐字钉，不统一。rpValue getter
   读 `_fbValue`（元宝/农场币混名错位）两源同 quirks。
 - **HeadToolBar**：七素材钮（farm/MC/restaurant/mill/warehouse/shop/
-  decorate + NewIcon 角标）。**restaurant 按 INI restaurantEnterCfg.@open
-  条件建——部署配置里无此元素，餐厅钮生产永不建**（死配置）；mill 恒
+  decorate + NewIcon 角标）。**restaurant 按 INI data.logic.restaurantEnterCfg.@open
+  条件建——先下钻 `<logic>` 子元素再查属性（两级下钻，review 驳回点：
+  根直查是错的）、属性在（含空串）即真缺位为假——部署配置里无此元素，
+  餐厅钮生产永不建**（死配置）；mill 恒
   建但入树按 parameters.mill 门且入树支内 enforceMill。iconNO/iconNEW
   是时间轴具名子件 → As3.childOf 通道。死方法三件套（callJS/
   onLoaderComplete/refreshButtonIcon——无挂点/无调用点）逐字保留；
   checkForceOpen 读 limitSales 配置：限期内 NewIconTipController
   定点（826,58）+ cgi_fetch_strategy_rules bitpos=@id 回 bit_flag 真
-  开商店窗。
+  开商店窗。setPosition 横排累加器原文是 **int**（每次迭代 width
+  累加后截断重窄化，x 逐像素取整）——As3.intOf 保形，Float 累加是
+  布局级视觉偏差。
 - **ScrollBar**（qui，本片充真身——原 #9 签名面 stub）：方向参数化
   属性名四键（lenProp/posProp/stagePosProp/selfLenProp），**按名读写
   一律 Reflect.getProperty/setProperty**（ScrollThumb:14 先例——js 上

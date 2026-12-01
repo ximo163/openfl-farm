@@ -126,7 +126,7 @@ class FriendLayer extends Sprite {
 				}, 120);
 				return;
 			}
-		} catch (e:openfl.errors.Error) {}
+		} catch (e:Dynamic) {}
 		if (e.data == true) {
 			if (this.getFriend == false) {
 				Command.getInstance().mainCommand.getFriendList(false, true);

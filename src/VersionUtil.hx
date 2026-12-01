@@ -37,9 +37,10 @@ class VersionUtil {
 		var _loc6_:String = Std.string(_loc5_[0]).split("-").join("");
 		var _loc7_:Float = As3.floatOf(buildNode.get("count"));
 		var _loc8_:String = toUpperBase36(Std.int(_loc7_));
-		// PORT-NOTE: AS3 String.replace(字符串) 只替换首次出现；默认参数
-		// "Build @build" 仅含一个 @build，StringTools.replace 全量替换等价。
-		param2 = StringTools.replace(param2, "@build", _loc6_ + "." + _loc8_);
+		// AS3 String.replace(字符串模式) 只替换首次出现——StringTools.replace
+		// 是全量替换，param2 是公开入参（调用方可传含多个 @build 的模板），
+		// 必须走 As3.replaceFirst 保形
+		param2 = As3.replaceFirst(param2, "@build", _loc6_ + "." + _loc8_);
 		// `param1.contextMenu = param1.contextMenu || new ContextMenu()`：
 		// contextMenu 读不到就建新菜单挂回（对象真值即非 null）
 		var _loc9_:Dynamic = ClipProps.get(param1, "contextMenu");

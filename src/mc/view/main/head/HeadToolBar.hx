@@ -41,8 +41,10 @@ import shim.As3;
  * PORT-NOTE（时间轴具名子件）：buttonX.iconNO/iconNEW 是素材时间轴具名
  * 子件 → As3.childOf 取出强转 DisplayObject 再读写 visible（CLAUDE.md
  * Dynamic 写三分流之具名子件路）。
- * PORT-NOTE（E4X）：restaurantEnterCfg.@open 属性真值判断——属性在（含
- * 空串）即真、缺位为假（E4X XMLList truthiness 原样）。
+ * PORT-NOTE（E4X）：data.logic.restaurantEnterCfg.@open——先下钻 <logic>
+ * 子元素再查属性（两级下钻逐字）；属性在（含空串）即真、缺位为假
+ * （E4X 非空 XMLList 真值语义——Xml.get 缺位回 null、在回串（空串也是
+ * 串），按 null 判存在即原文 truthiness）。
  * PORT-NOTE（死代码逐字）：callJS/onLoaderComplete/refreshButtonIcon/
  * showRestaurantInfo(param1>=0 替换)/enterRestaurant——onLoaderComplete
  * 无 addEventListener 挂点、callJS 唯一调用点在死方法体内、
@@ -103,7 +105,11 @@ class HeadToolBar extends Sprite {
 		this.buttonMC.addEventListener(MouseEvent.ROLL_OUT, this.toolRollOut);
 		addChild(this.buttonMC);
 		ButtonMaker.addTarget(this.buttonMC);
-		if (As3.truthy(e4xAttrOfChild(e4xNorm(INI.getInstance().data), "restaurantEnterCfg", "open"))) {
+		// `INI.getInstance().data.logic.restaurantEnterCfg.@open`：先下钻
+		// <logic> 子元素再取 restaurantEnterCfg 的 open 属性；属性**在**（含
+		// 空串）即真、缺位为假（E4X 非空 XMLList 真值——Xml.get 对缺位回
+		// null、对在回串（空串也回 ""），直接判 null 即原文语义）
+		if (e4xAttrOfChild(e4xChildOf(e4xNorm(INI.getInstance().data), "logic"), "restaurantEnterCfg", "open") != null) {
 			this.buttonRestaurant = cast(Std.isOfType(MaterialLib.getInstance().getMaterial("ButtonRestaurant"), MovieClip) ? MaterialLib.getInstance().getMaterial("ButtonRestaurant") : null, MovieClip);
 			ButtonMaker.addTarget(this.buttonRestaurant);
 			this.buttonRestaurant.name = "restaurant";
@@ -171,14 +177,16 @@ class HeadToolBar extends Sprite {
 		var _loc7_:DisplayObject = null;
 		var _loc2_:Int = 15;
 		_loc3_ = param1;
-		var _loc4_:Float = 0;
+		var _loc4_:Int = 0;
 		var _loc5_:Int = this.numChildren;
 		var _loc6_:Int = 0;
 		while (_loc6_ < _loc5_) {
 			_loc7_ = this.getChildAt(_loc6_);
 			_loc7_.x = _loc4_;
 			_loc7_.y = _loc2_;
-			_loc4_ = _loc4_ + _loc7_.width + _loc3_;
+			// 原文 `_loc4_` 是 int——每次迭代 width（Number）累加后向 int
+			// 截断重窄化，x 坐标逐像素取整（As3.intOf 保形）
+			_loc4_ = As3.intOf(_loc4_ + _loc7_.width + _loc3_);
 			_loc6_++;
 		}
 		this.newIcon.x = this.buttonDecorate.x + 35;

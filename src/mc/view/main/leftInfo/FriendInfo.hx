@@ -265,7 +265,7 @@ class FriendInfo extends Sprite {
 				this.loader.unload();
 				this.loader.load(new URLRequest(url), new LoaderContext(true));
 			}
-		} catch (e:openfl.errors.Error) {}
+		} catch (e:Dynamic) {}
 	}
 
 	// FriendInfo.as:236-239

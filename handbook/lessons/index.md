@@ -2194,3 +2194,32 @@
   Main 的 toggleQaulity 原文比 `== "LOW"`——Flash 里能切回，openfl
   里恒 false 切不回。**照抄不修**（quirks 逐字），但排查「右键
   画质切换没反应」时先想这条，别当移植 bug 修。
+- **AS3 `catch(e:Error)` 吞一切运行时错误，Haxe 侧只能 `catch (e:Dynamic)`**：
+  AVM2 的 TypeError/ReferenceError/RangeError 全是 Error 子类，原文
+  `catch(e:Error){}` 是「吞错继续」语义；Haxe/openfl 里 js TypeError、
+  haxe.Exception、null 字段访问抛出的值**都不继承 openfl.errors.Error**，
+  `catch (e:openfl.errors.Error)` 会漏捕——#93 review 实锤：Friend.
+  onHeadChange 的 `uplist[uin]` 缺键时原文吞 TypeError #1010 静默继续、
+  移植的异常逃逸 catch 打断 HEAD_UPDATE 派发链；set_user 的 VipL 素材
+  缺位（黄钻等级超素材范围正是原文 try/catch 的守护目标）同样抛穿
+  setter。防：`catch(e:Error)` 一律 `catch (e:Dynamic)`（48 处先例）；
+  `openfl.errors.Error` 专捕仅限「就是要只捕网络异常」的语境
+  （HttpOperationEx）。
+- **E4X 属性真值是「存在判」不是「串值真值」**：`xml.@attr` 在 if 里，
+  属性**在**（含 `open=""`/`open="0"`）即真、缺位为假（非空 XMLList
+  对象恒真、空 XMLList 为假）。手译时 `Xml.get` 缺位回 null、在回串
+  ——直接 `!= null` 判存在即原文语义；套 `As3.truthy` 反而错（空串/
+  "0" 属性原文建钮、truthy 不建）。同类坑：**多级下钻要逐字还原**——
+  `data.logic.restaurantEnterCfg.@open` 先下 `<logic>` 再查子件，根直查
+  在两种配置形态下行为都分叉（#93 HeadToolBar，review 驳回点）。
+- **flashVars 下发的 String 配置，裸 `!= null` 不是原文真值判断**：
+  `if(LocalData.cardMaterialConfig)`——空串为假、跳过加载；空串在
+  flashVars 通道可达（参数缺省/置空）。译成 `!= null` 会对空 URL 发起
+  加载（#93 Master2.loadCardXML/loadAnimalXML 两处）。防：AS3 裸真值
+  判断作用在 String 上一律 `As3.truthy`。
+- **AS3 `String.replace(字符串模式)` 只换首处，StringTools.replace 是全量**：
+  入参是公开的（调用方可传含多个占位的模板）时两边行为面不一致——
+  「默认参数只有一个占位所以等价」的论证不成立（#93 VersionUtil.
+  setRightMenu，review 驳回点）。防：原文 replace 的模式是**字符串**
+  一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
+  模式是 `/…/g` 正则时才用全量替换。

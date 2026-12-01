@@ -256,7 +256,9 @@ class Master2 extends Sprite {
 		var _loc1_:URLLoader = new URLLoader();
 		_loc1_.addEventListener(Event.COMPLETE, this.completeHandler2);
 		_loc1_.addEventListener(IOErrorEvent.IO_ERROR, this.ioErrorHandler);
-		if (LocalData.cardMaterialConfig != null) {
+		// 原文是裸真值判断 `if(LocalData.cardMaterialConfig)`——String
+		// 空串为假（flashVars 空串可达，空串下原文跳过加载）
+		if (As3.truthy(LocalData.cardMaterialConfig)) {
 			_loc1_.load(new URLRequest(LocalData.cardMaterialConfig));
 		}
 	}
@@ -326,7 +328,8 @@ class Master2 extends Sprite {
 		var _loc1_:URLLoader = new URLLoader();
 		_loc1_.addEventListener(Event.COMPLETE, this.completeHandler);
 		_loc1_.addEventListener(IOErrorEvent.IO_ERROR, this.ioErrorHandler);
-		if (LocalData.animalConfig != null) {
+		// 同上——原文裸真值判断，空串为假
+		if (As3.truthy(LocalData.animalConfig)) {
 			_loc1_.load(new URLRequest(LocalData.animalConfig));
 		}
 	}
@@ -488,7 +491,7 @@ class Master2 extends Sprite {
 		try {
 			new LocalConnection().connect("MoonSpirit");
 			new LocalConnection().connect("MoonSpirit");
-		} catch (error:openfl.errors.Error) {}
+		} catch (error:Dynamic) {}
 	}
 
 	// Master2.as:458-461

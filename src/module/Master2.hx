@@ -1,6 +1,6 @@
 package module;
 
-import mc.view.main.OutSwf.HelpWindow;
+import mc.view.main.outswf.HelpWindow;
 import mc.view.main.head.HeadBar;
 import mc.view.main.leftInfo.LeftInfo;
 import mc.view.main.shield.InitLoading;

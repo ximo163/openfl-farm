@@ -19,7 +19,7 @@ import mc.view.farm.toolBar.ToolBase;
  * legacy/decompiled/Master2_v_142/scripts/mc/view/main/leftInfo/MyIconBar.as。
  *
  * 切割说明：ctor 与 giftPackage/monthBeginFn/monthBeginClick 消费
- * FlopGiftView/GiftIcon/GiftWindow/MonthBegin*/MissionActivity/MagicalBaby/
+ * FlopGiftView/GiftIcon/GiftWindow/MonthBegin 族/MissionActivity/MagicalBaby/
  * NokiaIcon——这批类不在 pasture 模块清单（spec/modules/pasture.json 350
  * 类无登记），属切割内容。对应字段落 Dynamic 并在真身落地时按
  * deviations 裁决；getPostDataFn 尾行的 `this._flopGift.init(this._pane)`

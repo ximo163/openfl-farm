@@ -1,4 +1,4 @@
-package mc.view.NewIconTip;
+package mc.view.newicontip;
 
 import openfl.display.DisplayObject;
 import openfl.geom.Point;
@@ -10,6 +10,10 @@ import openfl.geom.Point;
  * 进 NewIconTipModel.Data（注意原文键名 "tartget" 是 target 的拼写错误，
  * 逐字保留）。
  * legacy/decompiled/Master2_v_142/scripts/mc/view/NewIconTip/NewIconTipController.as。
+ * PORT-NOTE(命名)：原包 `mc.view.NewIconTip` 含大写开头包段，Haxe 把大写开头
+ * 的 dot-path 段解析成模块名——任一引用形态全编译红（lessons #9
+ * 「大写开头的包段」条、windowControl 同例）。包段整段小写，类名/
+ * 文件名不动。
  */
 @:keep
 class NewIconTipController {

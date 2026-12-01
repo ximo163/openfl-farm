@@ -649,6 +649,35 @@ class TestMain {
 		runner.addCase(new mc.view.main.window.tool.WhistleToolWindowTest());
 		runner.addCase(new mc.view.farm.DiySceneTest());
 		runner.addCase(new mc.view.farm.InsectSceneTest());
+		// issue #93（write-tests 阶段，对 stub 失败）：牧场主界面与入口
+		// 接线——McAPI 的 INI postUrl 三通道分流/getURL 野生物件 URL 拼装/
+		// mainData 三事件改名转发/reloadUserSeed 恒真；Debug 的 send 枢纽
+		// 连接串拼装/operation 路由/域许可与监听器闩/allowLog 闸；根包
+		// VersionUtil 的构建号推导与右键菜单项装配；Friend 的用户名宽度
+		// 截断/yellow 化零/userlevel 分档/setMC 灰化；PaginationFriend 的
+		// 页码 setter 使能表/翻页四路闸与载荷/shrinkage 拦窗与翻面/show
+		// null 掷错/ctor 类闸；NumAnimation 的 20% 收敛与三态写入；
+		// NewIconTip 的四件载荷装配与 ViewEvent 派发。
+		// 不进纯逻辑测试的面：Master2/Pasture 启动链（addChild 序与单例
+		// 接线是 CI 场景对拍门禁的验收面，无参数拼装/公式/JSON 解析类钉
+		// 点）；TaskLayer/WindowLayer/窗口框架（窗编排与动画——CI 承接）；
+		// HeadToolBar/HeadBar/PersonInfo/ExpBar/Level/NameText/PropertyText/
+		// AddMoneyFloating（素材子件坐标与文本直通赋值）；MyIconBar/
+		// FriendInfo/LeftInfo/InformationIcon/REGiftWindow（ExternalInterface
+		// 外链与图标显隐直通）；HelpWindow（Loader 链与 stage 度量居中——
+		// 显示对象与素材度量门禁）；NewIconTipLayer（Timer 计数与素材剪辑
+		// 落位）；Master2_EMBED_FONT_A/VersionUtil_versionXml（数据资产类
+		// ——VersionUtil_versionXml 的字节内容经 VersionUtilTest 的派生串
+		// 间接钉住）；Friend 的 icon Loader 链/vip 位图装配与 PaginationFriend
+		// 的 show/add 瓦件装配/refurbish 事件名分流（素材与 LipiCanvas
+		// 容器链，CI 承接）。
+		runner.addCase(new McAPITest());
+		runner.addCase(new DebugTest());
+		runner.addCase(new VersionUtilTest());
+		runner.addCase(new mc.view.main.friend.FriendTest());
+		runner.addCase(new mc.view.main.friend.PaginationFriendTest());
+		runner.addCase(new mc.view.main.head.NumAnimationTest());
+		runner.addCase(new mc.view.newicontip.NewIconTipTest());
 		Report.create(runner);
 		runner.run();
 	}

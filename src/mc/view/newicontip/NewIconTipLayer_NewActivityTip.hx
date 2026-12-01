@@ -1,4 +1,4 @@
-package mc.view.NewIconTip;
+package mc.view.newicontip;
 
 import openfl.display.DisplayObject;
 import openfl.display.MovieClip;
@@ -16,6 +16,10 @@ import openfl.display.MovieClip;
  * 待真身片按素材库裁决。三公开位保持字段声明——原文由框架绑定，
  * 翻译面按位初值 null 直译。
  * 素材类——无逻辑可掷，ctor 即真身。
+ * PORT-NOTE(命名)：原包 `mc.view.NewIconTip` 含大写开头包段，Haxe 把大写开头
+ * 的 dot-path 段解析成模块名——任一引用形态全编译红（lessons #9
+ * 「大写开头的包段」条、windowControl 同例）。包段整段小写，类名/
+ * 文件名不动。
  */
 @:keep
 class NewIconTipLayer_NewActivityTip extends MovieClip {

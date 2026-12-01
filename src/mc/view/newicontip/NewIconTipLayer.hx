@@ -1,4 +1,4 @@
-package mc.view.NewIconTip;
+package mc.view.newicontip;
 
 import openfl.display.DisplayObject;
 import openfl.display.MovieClip;
@@ -13,6 +13,10 @@ import openfl.events.TimerEvent;
  * 文本链、按 newPoint 落位，registTip 用 Dictionary 挂 Timer 回收
  * （带跟随目标 Timer(1000,6) 走 __tick 重定位，否则 Timer(5000,1)）。
  * legacy/decompiled/Master2_v_142/scripts/mc/view/NewIconTip/NewIconTipLayer.as。
+ * PORT-NOTE(命名)：原包 `mc.view.NewIconTip` 含大写开头包段，Haxe 把大写开头
+ * 的 dot-path 段解析成模块名——任一引用形态全编译红（lessons #9
+ * 「大写开头的包段」条、windowControl 同例）。包段整段小写，类名/
+ * 文件名不动。
  */
 @:keep
 class NewIconTipLayer extends Sprite {

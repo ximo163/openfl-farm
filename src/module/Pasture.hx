@@ -6,7 +6,7 @@ import mc.view.farm.BBScene;
 import mc.view.farm.DiyScene;
 import mc.view.farm.InsectScene;
 import mc.view.farm.MPScene;
-import mc.view.farm.Research.ResearchEvent;
+import mc.view.farm.research.ResearchEvent;
 import mc.view.farm.RollCollection;
 import mc.view.farm.ToolBar;
 import mc.view.farm.land.Pasturelands;

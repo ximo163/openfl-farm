@@ -92,7 +92,10 @@ class Debug {
 	}
 
 	// Debug.as:152-154
-	private static function ignore(param1:openfl.events.StatusEvent):Void {}
+	// PORT-NOTE: openfl 无 StatusEvent（仅 draft-api 存），监听参数落
+	// Event——STATUS 事件本体是 StatusEvent 子类，Event 形参兼容且
+	// 两私有处理器不读事件载荷，无信息损失
+	private static function ignore(param1:openfl.events.Event):Void {}
 
 	// Debug.as:156-159（log——#91 先落的最小面：独立部署无远程调试宿主，
 	// 落 trace 同通道；implement 充真身时按原文 send 链 + Boolean 返回
@@ -112,6 +115,6 @@ class Debug {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// Debug.as:175-178
-	private static function status(param1:openfl.events.StatusEvent):Void {}
+	// Debug.as:175-178（StatusEvent 形参注记见 ignore 处）
+	private static function status(param1:openfl.events.Event):Void {}
 }

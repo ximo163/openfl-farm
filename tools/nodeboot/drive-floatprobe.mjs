@@ -180,12 +180,6 @@ export default async function probe(ctx) {
     log(`start 进入：payload text=${JSON.stringify(data.text)} type=${JSON.stringify(data.type)}` +
       ` cId=${JSON.stringify(data.cId)} x=${JSON.stringify(data.x)} y=${JSON.stringify(data.y)}`);
     const self = this;
-    for (const prop of ["x", "y"]) {
-      const origSet = self[`set_${prop}`];
-      if (typeof origSet === "function" && !self.__fpWrapped) {
-        // 实例级覆写在 orig start 前装好（两属性同一实例只包一次）
-      }
-    }
     if (!self.__fpWrapped) {
       self.__fpWrapped = true;
       for (const prop of ["x", "y"]) {

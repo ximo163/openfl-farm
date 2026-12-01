@@ -55,17 +55,6 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 （**别写 `SCENARIO_PROBE=1`**——该值会被当探针帧数用，只探 1 帧），
 `SCENARIO_PROBE_DUMP=<目录>` 逐泵落方差区像素。
 
-场景外的驱动型排障探针（nodeboot `--drive --visual` 专用，与游戏同进程，
-改不了行为、纯读证据）：`tools/nodeboot/drive-floatprobe.mjs`（issue #110
-收获飘字归因——原型补丁计数 start/setContent/onTimer、FLOATING_OPEN 全量
-记账、逐泵打印 FloatingLayer 子件与全舞台金色像素扫描；文件头注有 Haxe js
-存取器读值口径：openfl 属性全是 `get_x()`/`set_x()` 存取器对，裸 `o.x` 恒
-undefined，probe 里读值必须走 acc() 那样的存取器优先通道）、
-`tools/nodeboot/drive-textcensus.mjs`（显示树 TextField 普查：文本/可见性/
-世界坐标，配 fillTextCalls 计数推渲染覆盖）。两者用法与引导协议常量（
-BOOT_POLL_MS/BOOT_IDLE_STREAK/REAL_IDLE_BEFORE_PUMP）都抄 scenario.mjs 同
-一份——别再发明第三套引导。
-
 ## 确定性协议（本页核心，动前必读）
 
 「两次运行字节相同」不是 node 的默认行为，是下面五层叠出来的。每层都有

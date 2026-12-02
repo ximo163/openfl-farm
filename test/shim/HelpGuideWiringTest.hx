@@ -6,6 +6,7 @@ import openfl.display.SimpleButton;
 import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.text.TextField;
+import openfl.text.TextFormat;
 import sys.io.File;
 import utest.Assert;
 
@@ -82,7 +83,13 @@ import utest.Assert;
  *   单位 twips，fixture help-fields.json 逐字段在账，容器扫描已证
  *   fontHeight/20 与 html 的 size 属性逐字段一致）。
  * - 修复时机与 range 补洞同轨（issue #128 修法节「attach 时刻 +
- *   ENTER_FRAME 一次性重放」），晚挂载重放面与 #77 盲区二同型。
+ *   ENTER_FRAME 一次性重放」，且「写入后把字段标 __layoutDirty 保证
+ *   重排」），晚挂载重放面与 #77 盲区二同型。attach 时点与 dirty
+ *   标位各有专门用例（review round 1 缺口一/二）：不派发帧直接断言
+ *   （test_metrics_written_at_attach_time_without_frame_dispatch——只在
+ *   重放写度量的实现过不去）与量测清脏后再验重排
+ *   （test_metrics_write_marks_layout_dirty_after_layout_consumed——
+ *   漏标 __layoutDirty 的实现过不去）。
  */
 @:access(openfl.text.TextField)
 @:access(openfl.text.TextFormat)
@@ -595,5 +602,92 @@ class HelpGuideWiringTest {
 			assertMetricsWritten(tfs[i], label);
 			assertFirstLineMetrics(tfs[i], cids[i], label);
 		}
+	}
+
+	/**
+	 * attach 时刻写入的独立钉板（review round 1 缺口一）：其余用例都在断言前
+	 * 派发了 ENTER_FRAME，只在一次性重放里写度量的实现照样全绿——本例建全树
+	 * （含 27 个按钮状态实例）→ attach → **不派发任何帧** → 直接断言①②，
+	 * 只有 attach 时刻的遍历通道能写出度量。这不是吹毛求疵：真实加载流里
+	 * LocalSwfLoader 把 attach 调到 Loader_onComplete 量测之前
+	 * （LocalSwfLoader.hx:112 attach → :114 Loader_onComplete(content)），openfl
+	 * 9.5.2 Loader_onComplete（Loader.hx:783-784）读 content.width/height
+	 * 递归量测、逐字段触发首次真实布局——只在重放写度量则量测期布局仍按
+	 * 兜底 ascent 排（16px 行高 19 而非 16），且写晚了没有任何运行期可观察
+	 * 信号（node 探针与 T2 门禁都在帧推进后断言/哈希，区分不出来）。
+	 * 出处：issue #128 修法节「时机与现有修复同轨：attach 时刻 + ENTER_FRAME
+	 * 一次性重放，都必须早于 openfl Loader_onComplete 的宽高量测（#77 已
+	 * 验证的时序约束）」。
+	 */
+	public function test_metrics_written_at_attach_time_without_frame_dispatch() {
+		var content = new MovieClip();
+		var instances = buildHelpTree(content);
+		HelpGuideWiring.attach(content);
+		// 本例的生命线：不派发 ENTER_FRAME——一次性重放一轮都不跑，首帧
+		// 后才写度量的实现在这里逐实例红
+		Assert.equals(59, instances.length,
+			"全树实例数回归锚（32 直挂 + 27 按钮状态；issue #77 账）");
+		for (i in 0...instances.length) {
+			var label = "cid " + treeCids[i] + "（attach 时刻，未派发任何帧；树上实例 " + i + "）";
+			assertMetricsWritten(instances[i], label);
+			assertFirstLineMetrics(instances[i], treeCids[i], label);
+		}
+	}
+
+	/**
+	 * 度量写入须标 __layoutDirty 的钉板（review round 1 缺口二）：其余用例的
+	 * 首次布局都发生在修复之后（htmlText/text 置位的脏尚未被消费），漏标
+	 * dirty 的实现照样全绿——本例把布局提前到修复之前消耗掉脏位，写入若不
+	 * 标脏，layoutGroups 留着兜底结果，首行公式断言即红。用 range 天然覆盖
+	 * 的裸文本字段（set_text 单 range 覆盖全文，openfl 9.5.2 TextField.hx
+	 * set_text :3152-3161）：补洞分支条件不命中、无连带置脏
+	 * （HelpGuideWiring.repairChild 只在真补洞时置脏），能标脏的只剩度量
+	 * 写入本身。字体/字号按 cid 3 标题字段（help/swf.xml:1220 宋体
+	 * fontHeight 320=16px），期望值经 assertFirstLineMetrics 走 fixture 同账。
+	 * 注：纯 text 字段 ranges[0].format 就是 __textFormat 本身（openfl set_text
+	 * :3159 同引用赋值），assertMetricsWritten 的两面在此合一——「逐 range
+	 * 各持一份」的面由全树/逐定义两例扛，本例只钉标脏时序。
+	 * 消费链：TextField.__updateLayout 由 __layoutDirty 门控（openfl 9.5.2
+	 * TextField.hx:2362 入口判、:2386 清位）。attach 后、首帧前的断言是
+	 * Loader_onComplete 量测窗（上一例时序出处）；随后派发首帧按 review
+	 * 处方「attach + 首帧」双时点再断言一轮——重放轮重复写（幂等）不得炸。
+	 * 出处：issue #128 修法节「写入后把字段标 __layoutDirty（与现有 range
+	 * 补洞同款），保证重排」。
+	 */
+	public function test_metrics_write_marks_layout_dirty_after_layout_consumed() {
+		var content = new MovieClip();
+		var title3:Dynamic = Reflect.field(Reflect.field(fixture(), "fields"), "3");
+		var sizePx:Int = Std.int((title3.fontHeight:Int) / 20);
+		var plain = new TextField();
+		// cid 3 标题同款字体字号（宋体 16px）的裸文本字段：纯 text 置位，
+		// 单 range 天然覆盖全文
+		plain.multiline = true;
+		plain.defaultTextFormat = new TextFormat("宋体", sizePx);
+		plain.text = "新手引导";
+		content.addChild(plain);
+		Assert.equals(textLength(plain), lastRangeEnd(plain),
+			"前提：裸文本字段 range 天然覆盖全文（补洞分支不命中、不连带置脏——"
+			+ "本例把标脏归因收窄到度量写入的前提）");
+		// 修复前的量测（Loader_onComplete 量测窗的形态）：消耗掉 text 置位
+		// 的脏位，布局按兜底排（宋体未注册，ascent=size，TextEngine.hx:1085）
+		plain.__updateLayout();
+		Assert.isFalse(plain.__layoutDirty,
+			"前提：量测后脏位已清（openfl 9.5.2 TextField.hx __updateLayout :2386 清位）");
+		var preGroups = plain.__textEngine.layoutGroups;
+		Assert.isTrue(preGroups != null && preGroups.length > 0, "前提：量测产出了布局组");
+		if (preGroups != null && preGroups.length > 0) {
+			Assert.floatEquals(sizePx, preGroups[0].ascent, 1e-4,
+				"前提：修复前量测按兜底 ascent==size 排（" + sizePx + "px 字段；TextEngine.hx:1085）");
+		}
+		HelpGuideWiring.attach(content);
+		// attach 后、首帧前（Loader_onComplete 量测窗）：写入即须标脏，
+		// 否则已量测的布局组不重排、首行仍兜底
+		assertMetricsWritten(plain, "已量测清脏的裸字段（attach 时刻，未派发任何帧）");
+		assertFirstLineMetrics(plain, 3, "已量测清脏的裸字段（attach 时刻，未派发任何帧）");
+		// 首帧重放轮同钉（review 处方「attach + 首帧」）：重放再写一次，
+		// 标脏语义对两轮写入一致
+		content.dispatchEvent(new Event(Event.ENTER_FRAME));
+		assertMetricsWritten(plain, "已量测清脏的裸字段（首帧重放后）");
+		assertFirstLineMetrics(plain, 3, "已量测清脏的裸字段（首帧重放后）");
 	}
 }

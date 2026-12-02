@@ -11,15 +11,17 @@
 ## 职责与组成
 
 现状是**自回归基线**（基线＝openfl 首跑记录，证明「没变」不证明「和原版
-一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`（当前
-plant 一个：进场→种→浇→收）。
+一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`（plant：
+进场→种→浇→收；guide（issue #108）：引导翻页→关闭→领取任务窗→接受）。
 
-场景扩容的排队方向（issue #59 实现方向，窗口场景未随本 issue 落地、留作
-后续）：跟农场已合并的功能走——shop/warehouse/pool/decorate 窗口
-（#46-49）、引导 #52、升级 #53。每个新场景三件套缺一不可，缺哪件先补
-哪件：①`tools/nodeboot/fixtures/` 的应答数据（现状只有 farmlandstatus/
-user 一族，窗口类 mod 如 cgi_shop_list 没有应答会回落 user_run 整包、
-窗口渲染不可判）；②开窗的执行器原语（scenario.mjs `actions` 词表，开窗
+场景扩容的排队方向（issue #59 实现方向）：跟农场已合并的功能走——
+shop/warehouse/pool/decorate 窗口（#46-49）、升级 #53。（引导 #52 已随
+issue #108 落地：guide 场景 + clickGuide/clickSymbol 原语 + state.task
+状态契约。）每个新场景三件套缺一不可，缺哪件先补
+哪件：①`tools/nodeboot/fixtures/` 的应答数据（#108 前只有 farmlandstatus/
+user 一族，#108 补了 task/Feast/user-welcome 四件；窗口类 mod 如
+cgi_shop_list 没有应答会回落 user_run 整包、窗口渲染不可判）；②开窗的
+执行器原语（scenario.mjs `actions` 词表，开窗
 路径的 legacy 出处写进动作注释）；③检查点期望值的 legacy 出处（请求
 参数/状态字段逐条标注，规矩同 plant）。加新场景只增判定不放水（issue #59
 边界）；新开异步链/新资产库可能动摇确定性协议，重建基线后连跑数次验稳
@@ -57,7 +59,7 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 
 ## 确定性协议（本页核心，动前必读）
 
-「两次运行字节相同」不是 node 的默认行为，是下面五层叠出来的。每层都有
+「两次运行字节相同」不是 node 的默认行为，是下面六层叠出来的。每层都有
 实测证据链，拆任何一层前先想清楚那层挡的是什么：
 
 1. **虚拟钟（冻结 + 泵进）**：游戏可见时刻 = 基点 + 已泵帧时长
@@ -88,10 +90,23 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
    退化为泵计数的纯函数。代价是引导真实时间多 ~9s，门禁可接受。
 5. **引导 settle 判据**：就绪 + `BOOT_IDLE_STREAK` 轮静默后才进场景步骤；
    泵出的新请求自动重置计数，不存在「边等应答边泵」。
+6. **视觉捕获前排干网络**（issue #108 扩；`DRAIN_IDLE_MS=300`、
+   `DRAIN_TIMEOUT_MS=30000`）：1-5 的静默协议只管到 boot 就绪——步骤点击
+   触发的新请求链（欢迎窗关闭 → Feast/鱼 CGI/资产 zip）是真实异步，完成
+   处理器落在「捕获泵帧的虚拟时刻」上，落第几帧由真实时延掷硬币，双峰
+   烤基线（第 4 层同款病在 boot 外复发，#108 实测）。修法同构 boot：
+   每次视觉捕获前按真实钟等网络静默（inFlight=0 且 mutations 静默满一扇
+   `DRAIN_IDLE_MS` 窗）再泵——完成链全部钉进捕获前，泵上的画面重新成为
+   泵计数的纯函数。排干只花真实时间、不进游戏钟，对记录内容零影响
+   （影响的是跨跑一致性）；游戏侧轮询永不静默的病态由 `DRAIN_TIMEOUT_MS`
+   上限兜底——排干超时按步判红，不许烤不稳定基线。
 
 改协议常量（`BOOT_POLL_MS`/`BOOT_IDLE_STREAK`/`REAL_IDLE_BEFORE_PUMP_MS`/
 `SETTLE_SHOT_FRAMES`/`SETTLE_BURST_PRE`）= 改基线：它们进记录的视觉环境
-指纹，两侧同构，漂了会先红在环境指纹而不是画面。
+指纹，两侧同构，漂了会先红在环境指纹而不是画面。**`DRAIN_*` 两常量不在
+指纹里**（排干不进游戏钟、不改记录内容，受影响的只有跨跑一致性）——调小
+它不会先红在环境指纹，而是直接以基线双峰/排干超时判红现形，改它同样
+必须重烤基线后连跑验稳。
 
 ## 判定语义
 

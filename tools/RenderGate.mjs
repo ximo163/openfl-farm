@@ -37,7 +37,11 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROBE_JS = path.join(REPO, 'export/render-gate/render-probe.js');
 const BASELINE = path.join(REPO, 'tools/render-baseline.json');
-const PROBE_TIMEOUT_MS = 120_000;
+// 超时是「抓挂死探针」的兜底，不是渲染耗时的预算：重资产（a6291_1 141 shape
+// 133 步 / farmui2_v_58 2106 拍点 300 步）在节流容器 CPU 上自然完成要
+// 165–175s（2026-12-02 #128 实测，内容比对本身全绿），120s 在这类机器上
+// 必出 ETIMEDOUT 假错误行。真挂死只是多等一会，不影响判定语义。
+const PROBE_TIMEOUT_MS = 300_000;
 
 const argv = process.argv.slice(2);
 const only = flagValue('--only');

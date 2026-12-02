@@ -12,7 +12,7 @@ import utest.Assert;
  * - 契约文本：tools/scenarios/plant.json:56（harvest 步 desc：应答触发
  *   FarmLandsView.onHarvestData openFloat → HarvestAnimation 收获飘字，
  *   苗图 + 金色 +16、ENTER_FRAME 缓升 easingY 0.2，「连拍 8 张×200ms
- *  （间隔泵 12 帧，framesForMs(200)=12）覆盖整段上浮，能量曲线>0 即
+ *  （间隔泵 5 帧，framesForMs(200)=5）覆盖整段上浮，能量曲线>0 即
  *   在动，冻住注入归零必须红」）+ 拍法声明 plant.json:67
  *   burst {"intervalMs": 200, "count": 8}；
  * - 动画帧语义：legacy/decompiled/main3_v_221/scripts/common/view/
@@ -61,7 +61,7 @@ class HarvestBurstCurveContractTest {
 	}
 
 	// 场景声明侧：harvest 步的连拍拍法逐字钉死（plant.json:67）——曲线
-	// 的形状语义（8 帧 7 点、200ms × 12 帧间隔）都从这两个数派生，拍法
+	// 的形状语义（8 帧 7 点、200ms × 5 帧间隔）都从这两个数派生，拍法
 	// 被改弱（count 变小/变单张）曲线判定就失去覆盖窗口
 	public function test_harvest_step_declares_burst_eight_shots_at_200ms() {
 		var scenario = loadJson(SCENARIO_PATH);
@@ -75,7 +75,7 @@ class HarvestBurstCurveContractTest {
 			return;
 		}
 		Assert.equals(200, Reflect.field(burst, "intervalMs"),
-			"intervalMs 200（plant.json:67；间隔泵 12 帧 framesForMs(200)=12，plant.json:56 desc）");
+			"intervalMs 200（plant.json:67；间隔泵 5 帧 framesForMs(200)=5，plant.json:56 desc）");
 		Assert.equals(8, Reflect.field(burst, "count"),
 			"count 8（plant.json:67；覆盖整段上浮——easingY 0.2 自 59 收敛到 0 以下约 23 帧自关，HarvestAnimation.as:55-64）");
 	}

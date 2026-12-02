@@ -21,6 +21,8 @@ import shim.As3;
  * get hostUin :130-137 取 _uinLogin、get hostId :441-448 取 _uId）。这里只提供
  * 同等的最小存取语义供单测钉状态；原版的 m_app 派发副作用（:328/:336）不在此
  * 列，完整翻译在后续片（spec/modules/farm-basic.json common.Session，521 loc）。
+ * updateHostAccount（:360-414）已于 issue #111 依原文补译（收获/附属飘字链的
+ * 宿主账户环），其余成员仍按最小存取语义。
  */
 class Session {
 	// Session.as:78-87
@@ -315,9 +317,73 @@ class Session {
 		}
 	}
 
-	// Session.as:360-（updateHostAccount(money,exp,...)：宿主账户数值同步；
-	// V3b 片翻译，stub 空实现——单测里钱/经验断言不经过它）
-	public function updateHostAccount(param1:Int = 0, param2:Int = 0, param3:Int = 0, param4:Int = 0):Void {}
+	// Session.as:360-414（updateHostAccount：宿主账户增量同步——money/exp/fb/
+	// moralExp 任一动了即累加并把负值夹回 0，exp 跨级另派 MSG_USER_LEVEL_UP，
+	// 收尾派 MSG_HOST_CHANGED——uitools 链 UIController.onHostDataChanged →
+	// UIToolsModel.updateHostInfo → PersonInfo.onAccountInfoChanged 的钱条
+	// NumAnimation / FLOAT_TYPE_MONEY / FLOAT_TYPE_EXP 附属飘字都由它起）
+	public function updateHostAccount(param1:Int = 0, param2:Int = 0, param3:Int = 0, param4:Int = 0):Void {
+		// PORT-NOTE(参数强制)：原版形参是 int，AS3 在方法边界把调用方传来的
+		// undefined/null 强制成 0——调用侧的 `_loc2_["money"]`（译侧
+		// Reflect.field 裸值，FarmLandModel.as:241/903/1556 等九处）在回包
+		// 缺键时正是 null。Haxe 的 Int 形参在 js 上让 null 原样穿透
+		//（`null != 0` 为真、`_money += null` 得 NaN），eval 又对 null 进
+		// Int 形参直接抛。入口按原版边界语义统一强制（调用侧 As3.intOf
+		// 包裹的同款语义，FarmLandController.hx:289 先例），覆盖全部裸值
+		// 调用点
+		param1 = As3.intOf(param1);
+		param2 = As3.intOf(param2);
+		param3 = As3.intOf(param3);
+		param4 = As3.intOf(param4);
+		var _loc6_:Int = 0;
+		var _loc7_:Int = 0;
+		var _loc5_:Bool = false;
+		if (param1 != 0) {
+			this.m_host._money += param1;
+			if (this.m_host._money < 0) {
+				this.m_host._money = 0;
+			}
+			_loc5_ = true;
+		}
+		if (param2 > 0) {
+			_loc6_ = this.m_host.level;
+			this.m_host._exp += param2;
+			_loc7_ = this.m_host.level;
+			if (_loc7_ - _loc6_ > 0) {
+				// PORT-NOTE(空判)：原版 m_app 派发无空判——生产链启动即注入
+				//（Main.as:252 对应的 Main.hx:252 Session.getInstance().app =
+				// theApp 先于任何回包处理，m_app 恒非空）；eval 单测无装配链
+				//（host 直排、不注 app，WaterModelTest onGrowFish exp:42 会
+				// 走到这里），空判只影响未装配环境
+				if (this.m_app != null) {
+					this.m_app.dispatchEvent(new CommonEvent(Consts.MSG_USER_LEVEL_UP, {"preLevel": _loc6_, "nowLevel": _loc7_}));
+				}
+			}
+			if (this.m_host._exp < 0) {
+				this.m_host._exp = 0;
+			}
+			_loc5_ = true;
+		}
+		if (param3 != 0) {
+			this.m_host._fb += param3;
+			if (this.m_host._fb < 0) {
+				this.m_host._fb = 0;
+			}
+			_loc5_ = true;
+		}
+		if (param4 != 0) {
+			this.m_host._moralExp += param4;
+			if (this.m_host._moralExp < 0) {
+				this.m_host._moralExp = 0;
+			}
+			_loc5_ = true;
+		}
+		if (_loc5_ == true) {
+			if (this.m_app != null) {
+				this.m_app.dispatchEvent(new CommonEvent(Consts.MSG_HOST_CHANGED, this.m_host));
+			}
+		}
+	}
 
 	// Session.as:416-（checkHealthMode：健康模式（未成年人防沉迷）窗口判定，
 	// V3b 片翻译，stub 恒 false = 不在健康模式）

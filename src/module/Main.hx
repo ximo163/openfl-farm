@@ -64,7 +64,7 @@ import shim.SymbolClass;
 // 合并配置，startGame 解析 FarmLite 传来的 _bootData 后 gameStart →
 // theApp.startup）。
 //
-// PORT-NOTE（本文件的三处平台胶水，均为 shim 注入、不改原调用形态）：
+// PORT-NOTE（本文件的四处平台胶水，均为 shim 注入、不改原调用形态）：
 // - 文档类与 main3 根时间轴的绑定：原版由 swf 的 SymbolClass[0] 完成，
 //   openfl 里用 SymbolClass.bindRoot 等价挂上（V2 stub 先例，保留）；
 //   Harness.markMainFirstFrame 是冒烟约定的 ready 注入点（保留，见
@@ -74,6 +74,10 @@ import shim.SymbolClass;
 //   时同路径）。
 // - flash.net.LocalConnection：shim/LocalConnection（gc 的 Flash Player 强制
 //   GC hack 在 openfl 上无等价通道，空操作）。
+// - 帧率：原版播放器帧率由根 swf（happyfarm3_v_149）文件头钉死为 24，
+//   openfl 不消费 swf 头也不消费 Project.xml 的 fps——FrameRateGlue 在第一
+//   个 ENTER_FRAME 把 stage.frameRate 钉回 24（详见 shim/FrameRateGlue.hx
+//   类头；帧驱动画的墙钟速度是画面保真项）。
 //
 // [SWF(width="500", height="375", backgroundColor="#869ca7", frameRate="24")]
 // （Main.as:56 的 swf 元数据，由 main3_v_221.swf 本体携带，非代码）
@@ -97,11 +101,12 @@ class Main extends MovieClip {
 	// Main.as:66
 	private var _beastapi:framework.api.beast.BeastAPI;
 
-	// Main.as:68-74（bindRoot/markMainFirstFrame 为 shim 注入，见类头）
+	// Main.as:68-74（bindRoot/markMainFirstFrame/applyAtFirstFrame 为 shim 注入，见类头）
 	public function new() {
 		super();
 		SymbolClass.bindRoot(this, "main3_v_221");
 		Harness.markMainFirstFrame(this);
+		shim.FrameRateGlue.applyAtFirstFrame(this);
 		var _loc1_:DebuggerWindow = new DebuggerWindow();
 		addChild(_loc1_);
 		addEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage, false, 0, true);

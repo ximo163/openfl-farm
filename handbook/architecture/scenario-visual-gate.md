@@ -91,7 +91,12 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 
 改协议常量（`BOOT_POLL_MS`/`BOOT_IDLE_STREAK`/`REAL_IDLE_BEFORE_PUMP_MS`/
 `SETTLE_SHOT_FRAMES`/`SETTLE_BURST_PRE`）= 改基线：它们进记录的视觉环境
-指纹，两侧同构，漂了会先红在环境指纹而不是画面。
+指纹，两侧同构，漂了会先红在环境指纹而不是画面。**运行帧率同权重**：
+`frameStepMs` 进指纹（stats() 采集），stage.frameRate 自 #111 起被
+shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费任何
+帧率来源、运行时实测 60——帧驱动动画快 2.5 倍，收获连拍中窗能量归零，
+#111 的归因与修复链条见 lessons「播放器帧率整链缺失」条）；改帧率 =
+全部视觉基线重录。
 
 ## 判定语义
 

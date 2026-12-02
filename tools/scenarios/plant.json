@@ -53,7 +53,7 @@
     },
     {
       "name": "harvest",
-      "desc": "收：点工具条「收获」（ToolBar TOOLS 表 TOOL_HAND=1）→ 点成熟地 0（harvest.php:23-26 守卫 b==6 且 m>=1，uid=1 仅 land0 b=6 m=16）。白萝卜 maturingTime=1 → 应答 b=7（harvest.php:50-53），echo :94-95 status.cropStatus=7 落地。视觉检查点连拍（#59）：应答触发 FarmLandsView.onHarvestData:523 openFloat（:505-511 选 FLOAT_TYPE_HA/HAP）→ HarvestAnimation（收获飘字：苗图 + 金色 +16、ENTER_FRAME 缓升 easingY 0.2，HarvestAnimation.hx:55-64 自 59 收敛到 0 以下自关）——帧驱动动画，虚拟泵每轮恰走一帧（运行时 stage.frameRate 实测报 60，见 ScenarioVisual.hx 类头），连拍 8 张×200ms（间隔泵 12 帧，framesForMs(200)=12）覆盖整段上浮，能量曲线>0 即「在动」，冻住注入归零必须红。",
+      "desc": "收：点工具条「收获」（ToolBar TOOLS 表 TOOL_HAND=1）→ 点成熟地 0（harvest.php:23-26 守卫 b==6 且 m>=1，uid=1 仅 land0 b=6 m=16）。白萝卜 maturingTime=1 → 应答 b=7（harvest.php:50-53），echo :94-95 status.cropStatus=7 落地。视觉检查点连拍（#59）：应答触发 FarmLandsView.onHarvestData:523 openFloat（:505-511 选 FLOAT_TYPE_HA/HAP）→ HarvestAnimation（收获飘字：苗图 + 金色 +16、ENTER_FRAME 缓升 easingY 0.2，HarvestAnimation.hx:55-64 自 59 收敛到 0 以下自关）——帧驱动动画，虚拟泵每轮恰走一帧（#111 起 stage.frameRate 被 FrameRateGlue 钉到原版根 swf 头值 24——openfl 不消费 swf 头/Project.xml fps，此前 lime framePeriod=-1 实测报 60、全画面动画比原版快 2.5 倍、本连拍在 60fps 下中窗能量归零无法成基线；见 ScenarioVisual.hx 类头），连拍 8 张×200ms（间隔泵 5 帧，framesForMs(200)=5）覆盖整段上浮，能量曲线>0 即「在动」，冻住注入归零必须红。",
       "action": { "type": "clickLand", "place": 0, "clickTool": { "index": 1 } },
       "checkpoint": {
         "requests": [

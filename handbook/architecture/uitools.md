@@ -138,7 +138,10 @@ openfl Dictionary 没有 `keys()`）。
 - floating/（← common/view/floating/）：`FloatControl` 注册表 + 11 个飘字
   类。收获/加钱/加经验/操作/健康/文字提示逐句翻译；基类 `FloatingBase`
   走 fid 计数 + msgCenter（IMsgCenter）派发。动画全帧驱动
-  （ENTER_FRAME/Timer），数字逐字照抄。宿主层 `FloatingLayer`
+  （ENTER_FRAME/Timer），数字逐字照抄。**帧率前提**：这些动画的墙钟
+  时长依赖舞台帧率 = 原版根 swf 头值 24（#111 起 shim.FrameRateGlue 在
+  Main 第一帧钉死；此前运行时实测 60、全部飘字快 2.5 倍——easingY 缓升
+  在原版 ≈1 秒，60Hz 下 0.4 秒就飞出屏）。宿主层 `FloatingLayer`
   （framework/layers，#7 闭包 stub → #9 按其头注接入真身：FLOATING_OPEN/
   CLOSE 监听 + `FloatControl.getClass` 反射实例化 start/addChild）；
   收获链 FarmLandsView.onHarvestData → openFloat(FLOAT_TYPE_HA) →

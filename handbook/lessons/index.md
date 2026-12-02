@@ -2223,3 +2223,24 @@
   setRightMenu，review 驳回点）。防：原文 replace 的模式是**字符串**
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
+
+## 2026-12 · #111（收获飘字回归：播放器帧率整链缺失）
+
+- **openfl 不消费任何帧率来源——swf 头、Project.xml fps 都到不了运行时**：
+  Flash 里播放器帧率由**根 swf 文件头**钉死（happyfarm3_v_149/main3_v_221
+  都是 24），load 进来的 swf 各自的头一律失效；openfl html5 的 Window 构造
+  不读 attributes.frameRate，lime 的 framePeriod 恒 -1（rAF 不限帧）——
+  产物在浏览器按 60Hz 跑，**一切帧驱动行为（ENTER_FRAME 缓动、MovieClip
+  逐帧、帧脚本计时）比原版快 2.5 倍**。这是全局画面保真偏差，不是某个类
+  的翻译错误：数值逐字照抄也救不了墙钟。修法是 shim（FrameRateGlue：
+  Main 第一个 ENTER_FRAME 把 stage.frameRate 钉 24——lime html5 的
+  framePeriod 节流实现本来就齐，缺的只是没人喂它）。**防**：帧驱动动画
+  「翻对了但看着不对」先查运行帧率，别先怀疑数值；任何改变 stage.frameRate
+  的动作 = 场景视觉基线全量重录（frameStepMs 进记录指纹，协议漂移即红）。
+- **收获连拍能量曲线的「中窗归零」暴露的是帧率不是链路**：60fps 下
+  HarvestAnimation 的 24 帧缓升 0.4 秒飞完，burst 间隔窗里第 24-36 泵
+  整段无运动源（fixture 无狗无鱼、作物单帧、扫光周期错相），曲线中点
+  恒 0——按「曲线逐点>0 才许落盘」的标准这版行为永远成不了基线。归因
+  链条要审到「该窗口内什么在动」这层：逐帧全画布差分 + 相交对象遍历 +
+  运动峰值时刻的 hitTest 定位（静态时刻 hitTest 会漏扫光这类间隙性运动），
+  先穷尽原版运动源（单帧素材排除摆动、周期剪辑对齐相位）再谈时序系统差。

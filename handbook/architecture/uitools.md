@@ -52,6 +52,10 @@ legacy 出处：`decompiled main3 module/uitools/`。
     + Reflect.hasField 门）。
   - `PersonInfo`（← PersonInfo.as）：头像/名字/金币/经验面板，数字滚动
     NumAnimation，点击档案区开 LevelAndExperience 窗（profile/ 5 类）。
+    金币/经验飘字带**首动守卫**（`_goldValue == 0`/`_exp != 0`，
+    PersonInfo.as:485/:519：判已显示值非差值，新账户首次变动只同步
+    显示、不开 AddMoneyFloating/AddExpFloating——收获链主飘字仍照常，
+    见 lessons #111）。
     **头像加载出口并 `QQOutlets.loadImage`（不发送）**：headPic 是宿主
     环境数据（mync user_run 下发，user_run.php:276 用快照 UC_API 前缀拼
     出、指向参考部署的局域网地址 legacy/snapshot/home-config.php:45），

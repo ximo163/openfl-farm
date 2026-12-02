@@ -2310,3 +2310,19 @@
   近零：8 分钟墙钟 6s CPU；吞吐慢则泵帧持续真渲染，CPU 时间可见地涨）。
   **防**：新容器首次跑场景前先 sync + 完整
   build 一次；「构建绿但场景挂死」先数 bin/lib 的 zip 数再查代码。
+- **收获「只有 +16 主飘字、没有 +15 经验飘字」是原版守卫不是漏挂（#111
+  visit 3 探针误诊点）**：断言「收获后 AddExpFloating 必挂树」按 fixture
+  账户跑必红，第一反应会是 FLOAT_TYPE_EXP 链路断了——实际是原版
+  PersonInfo 的两只首动守卫：金币 `_goldValue == 0`（PersonInfo.as:485：
+  差值≠0 但已显示值为 0 时只同步显示，连 NumAnimation 都不起）与经验
+  `this._exp != 0`（PersonInfo.as:519，判的也是**已显示值**不是差值：
+  显示 0 时差 15 照样吞，只走 :525 的显示同步）。nodeboot fixture 账户
+  （mync-user-run.json exp=0/money=0）的**首次**收获必然命中经验守卫；
+  且 harvest 应答本来就不带 money 键（farmlandstatus_harvest.php:95，
+  收获链金币差恒 0），所以新账户首次收获树上只有 HarvestAnimation 一枚
+  是**原版行为**。移植逐字照抄（PersonInfo.hx:471/:490-497）。**防**：
+  飘字「缺一枚」先查账户起始值和守卫、再查链路；探针要验附属飘字就先
+  制造第二次变动（session.updateHostAccount 再推一帧非零差）把守卫放行
+  ——AddExpFloating(240,17)/AddMoneyFloating(100,60)、AddAnimationEx
+  gotoAndPlay(2) 时间轴推进、5000ms getTimer 自关，全链在守卫放行后
+  逐项验证是好的（#111 visit 3 /tmp 探针实证）。

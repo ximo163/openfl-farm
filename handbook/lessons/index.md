@@ -2223,3 +2223,55 @@
   setRightMenu，review 驳回点）。防：原文 replace 的模式是**字符串**
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
+
+## 2026-12 · #128（help 引导文字垂直对齐：设备字体度量写入与 T2 管线盲区）
+
+- **T2/T3 门禁不经过 LocalSwfLoader，挂在 attachContent 上的库级接线对
+  门禁管道隐形——「修复后基线会翻转」的前提是错的**：#128 issue 按
+  「ascent 变化会翻转 help 全部拍点哈希」安排基线重建，实测一笔都不翻
+  ——RenderProbe 直 `lib.getMovieClip("")` 实例化（RenderProbe.hx:266）、
+  编译线无 `-cp src`（RenderGate.mjs），HelpGuideWiring（补洞/度量写入）
+  与翻译类实例化都不进 T2 管道，help 文本在 T2 里定格在补洞前破洞+
+  兜底 ascent 形态（T3 同理——步进语义在库内，补洞/接线是 shim 层）。
+  防：凡「修复只接在生产加载链」的改动，验收别拿门禁哈希翻转与否当
+  生效证据——先问门禁管道里有没有该接线；真实流验收归走真链的探针
+  （HelpRealFlowProbe 一族）。这个盲区要堵的话是独立工程（T2 探针接线
+  翻译类与库级 shim），不是顺手能做的事。
+- **写 TextFormat.__ascent/__descent 修设备字体布局的三个必踩点**：
+  ① HTML 解析的 textFormatRanges 逐 range 各持一份 TextFormat（<b>/color
+  切换各起一份），只写首 range 在多段正文上漏行——全改；②
+  defaultTextFormat 的 getter 只回克隆，写真身得碰内部 __textFormat
+  （@:access 私有通道）；③ 写完必须标 __layoutDirty——__updateLayout
+  由它门控（TextField.hx:2362），attach 前已量测过的字段不标就留着
+  兜底排版的布局组不重排（Loader_onComplete 量测窗之外的形态），且
+  「无洞的裸文本字段」上补洞分支不命中、标脏只剩度量写入这一条通道，
+  漏标在单测里几乎测不出来（text/htmlText 置位本身已带脏）。__cacheKey
+  只含 font/size/bold/italic（TextFormat.__toCacheKey），ascent 不在键里，
+  直写后不用刷缓存键。常量换算有仓内权威出处时优先引它（SimSun_
+  12pt_st 的 (x/20)/1024 换算 = swf 库 AnimateDynamicTextSymbol.hx:95
+  自己写内嵌字体的同款公式——别自造度量）。
+- **swf 文本框的水平链是「-2/+2 相消」不是「直写即落点」**：swf 库把
+  DefineEditText bounds Xmin(-40twips) 存 __offsetX(-2px) 进渲染变换
+  （TextField.hx:2634），而 openfl 与 Flash 同为 2px gutter——ink x 精确
+  等于 placeMatrix tx 是「placement 直写 + offset + gutter」三项核算的
+  结果，只看 __transform.tx 或只看渲染变换都会错认有 2px 位移。另外
+  TextField 的 `x` getter 已含 __offsetX（TextField.hx:3302），探针断言
+  放置点时要用 __transform.tx 而非 tf.x。探针实测（cid 3/cid 5）水平
+  ink 链 0.00px 容差内精确命中放置点——「用户感知到的水平偏移」更
+  可能来自浏览器回退字体与宋体的字宽差，不在布局数学里。
+- **scrollV 观察值判读要看量测时点**：issue 排障时曾在探针里读到
+  scrollV=2 疑为异常——实证是时序 artifact：htmlText 置位把 caret 放
+  文末空行（TextField.hx:2604），attach 前的 Loader_onComplete 量测随
+  caret 滚到末行；#97 的 caret 归 0 修复在 setSelection(0,0) 时把
+  scrollV 拉回 1（__updateScrollV 的 `lineIndex+1 < scrollV` 回落分支，
+  TextField.hx:2522）——帧推进后的读数全是 1。防：显示树状态读数先
+  问「读的时候在第几相位」，attach 前/后、帧前/后是不同世界。
+- **门禁探针超时按「挂死兜底」校，不按「快机器耗时」校**：T2 重资产
+  （a6291_1 / farmui2_v_58）在节流容器上单探针自然完成 165–175s，120s
+  超时会产出 ETIMEDOUT 假「错误」行——内容比对本身全绿也照红（错误行
+  不可豁免），且 baseline 有完整键 ≠ 本机能在时限内跑完（基线可能是
+  快机器采的）。判别真假：单跑该资产 `--only` 还给足时间（`--baseline`
+  直跑探针），完成且 pass=true 即纯环境性超时；此时校准常量（#128 把
+  T2 校到 300s，注释写明理由）不削弱判定语义——超时只抓挂死，内容
+  对错永远靠哈希比对。注意 2.5 分钟全量实测（2026-11-26）是资产清单
+  还短时的数字，清单翻倍后全量一轮要按 25–35 分钟预算（串行逐资产）。

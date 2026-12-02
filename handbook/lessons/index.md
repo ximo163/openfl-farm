@@ -2247,8 +2247,9 @@
   屏都在跑偏。当时类头的论证「不能更早——构造器里 stage 尚为 null」只对
   module.Main 成立（它在 Loader 里反射实例化、构造期未上树）；根文档类
   恰恰相反——openfl 生成的 DocumentClass 先 `current.addChild(this)` 再
-  `super()`，根构造器里 stage 可用（FarmLite.as:87 自己就裸用
-  `this.stage.loaderInfo`）。连带收益：一切「注册时读 stage.frameRate」的换算
+  `super()`（export 侧 ApplicationMain.hx 的 build 宏，可实证），根构造器里
+  stage 可用（FarmLite.as:66 构造器自己就裸用 `this.stage.loaderInfo`，
+  移植 FarmLite.hx:87）。连带收益：一切「注册时读 stage.frameRate」的换算
   也在 24 下读——FrameTimer.addTimer 在**注册时**读 `_stage.stage.frameRate`
   把 ms 换成帧数（FrameTimer.as:90-101），钉点在 main3 时它之前整个是个
   读错帧率的窗口。**防**：一切「播放器级」语义
@@ -2292,3 +2293,20 @@
   提额跑绿确认：`--drive-timeout 480`（CLI 既有开关，不进记录的环境指纹、
   不改协议）。**防**：超时先比对日志轮次是否还在涨，再决定查代码还是提额；
   别把吞吐超时当成回归信号重录基线。
+- **上上条的「(-6) 挂死」有第二个环境面元凶：新容器 assets/legacy 未同步
+  （#111 visit 2 attempt 2 实测），且「轮数还涨不涨」在日志里看不见**：
+  assets/legacy 是 gitignore 的生成树（CLAUDE.md 资产节），新容器 checkout
+  后它不存在、也没人替你跑 sync——**构建照样绿**（缺库只是一行 Warning
+  「Could not find library file: ...」，exit 0），但 export/html5/bin/lib/
+  落 0 个 zip；跑场景时 lime 两级路径全查不到、回落 HTTP 同款
+  404「load fail」、boot 死在 (-6)，与增量坏状态完全同形。分水岭一查即知：
+  `ls export/html5/bin/lib/ | wc -l`（应 131）为 0 再 `ls assets/legacy`——
+  不在就 `bash scripts/sync-legacy-assets.sh` 后**必须重跑 build**（zip 部署
+  在构建期发生，光同步 lib/ 仍是空），在才是上上条的 `rm -rf export/html5`。
+  另注：挂死/吞吐的分水岭「轮数不再涨」实际不可观测——心跳只打在泵帧轮上
+  （`rounds % 400` 在 pump 之后），inFlight>0 的 continue 分支整段跳过它，
+  本坑的挂死跑 8 分钟零心跳零网络动作行。可用判据换成可见事件：有无
+  「Main 于第 N 轮出现」行、网络动作行还冒不冒、进程 CPU（本坑实测
+  近零：8 分钟墙钟 6s CPU；吞吐慢则泵帧持续真渲染，CPU 时间可见地涨）。
+  **防**：新容器首次跑场景前先 sync + 完整
+  build 一次；「构建绿但场景挂死」先数 bin/lib 的 zip 数再查代码。

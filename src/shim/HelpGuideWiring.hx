@@ -12,6 +12,7 @@ import openfl.display.MovieClip;
 import openfl.display.SimpleButton;
 import openfl.events.Event;
 import openfl.text.TextField;
+import openfl.text.TextFormat;
 import openfl.text._internal.TextEngine;
 
 /**
@@ -48,6 +49,30 @@ import openfl.text._internal.TextEngine;
  *    格式（Flash 对文末空段的语义），修复后布局循环走到 endIndex 正常
  *    收尾。补一次即持久（range 是引擎状态，update 只读不再重建）。
  *    非分段 HTML 字段最后一段 range 本就覆盖全文，条件不命中、天然跳过。
+ *
+ * 3. 设备字体宋体的 ascent/descent 度量写入（issue #128，用户报告 #115——
+ *    标题/按钮文字「靠下」不居中）：help.swf 的 41 个 DefineEditText 全部
+ *    用设备字体宋体，font 标签 fontFlagsHasLayout="false"
+ *    （legacy/decompiled/help/swf.xml:1212 fontID 2），SWF 里没有
+ *    ascent/descent 数据；swf 库只在字体符号内嵌时写 format.__ascent
+ *    （AnimateDynamicTextSymbol.hx:95，设备字体不带字形进导出），运行时
+ *    __ascent 恒 null → openfl 9.5.2 TextEngine 的 ascent 解析链
+ *    （TextEngine.hx:1071-1085 与 :753-772、getFormatHeight :510 同构）落
+ *    兜底 ascent=size、descent=size*0.185（:1085/:772/:528）。原版 Flash
+ *    用设备字体自身度量排版——16px 标题首行基线 = 2+16=18px 而非原版的
+ *    2+16*0.8594≈15.75px，低 2.25px；14px 按钮字低 1.97px——正是用户
+ *    报告的「靠下」。常量出处（em 比，一套通吃全部字号档）：
+ *    legacy/decompiled/redUpBanner_v_2/swf.xml:2113（另 Fertilizer_v_7/
+ *    swf.xml:5788、redUpBannerNew_v_1 同源）内嵌 SimSun_12pt_st 的
+ *    fontAscent=17600/fontDescent=2880/fontLeading=0，按 swf 库自己的换算
+ *    (ascent/20)/1024（AnimateDynamicTextSymbol.hx:95）得 0.859375/0.140625
+ *    ——仓内三个 swf 内嵌同一套 SimSun 字形即制作链度量归一的权威出处。
+ *    写入对象：每个 textFormatRange 的 format 实例（HTML 解析逐 range 各持
+ *    一份 TextFormat，必须全改）+ defaultTextFormat 真身（__textFormat——
+ *    getter 只回克隆）。写入后标 __layoutDirty 保证重排（布局门控
+ *    TextField.hx:2362，漏标则已量测的布局组留着兜底结果）。时机与 range
+ *    补洞同轨（attach 时刻 + ENTER_FRAME 一次性重放，都赶在 Loader_
+ *    onComplete 量测之前/首帧渲染之前）；leading 宋体本就是 0 不动。
  *
  * 范围按 issue 边界只挂在 help 库（LocalSwfLoader.attachContent 里按
  * libraryId=="help" 调用），同族 swf 的同款 HTMLParser 缺口不在此扩散。
@@ -88,7 +113,19 @@ import openfl.text._internal.TextEngine;
 @:access(help0316_fla.Page4_5)
 @:access(help0316_fla.Page5_1)
 @:access(openfl.text.TextField)
+@:access(openfl.text.TextFormat)
 class HelpGuideWiring {
+	// 设备字体宋体的 ascent/descent em 比常量（issue #128，出处与依据见类头注 3）：
+	// legacy/decompiled/redUpBanner_v_2/swf.xml:2113（Fertilizer_v_7/swf.xml:5788
+	// 同源）SimSun_12pt_st fontAscent=17600/fontDescent=2880，按 swf 库换算
+	// (ascent/20)/1024（AnimateDynamicTextSymbol.hx:95——内嵌字体符号进导出时
+	// swf 库写 format.__ascent/__descent 的同款换算）。不在被测测试里引用本常量
+	// 而要求测试字面量写死（防循环论证），契约见 test/shim/HelpGuideWiringTest.hx。
+	// 常量集中/遍历独立按 issue「shim 写法要可复用」留口：推广到其他 swf 的同族
+	// 设备字体修复时按字体名分流到这里换常量，本 issue 范围只挂 help 库
+	static inline final SIMSUN_ASCENT_EM:Float = 0.859375;
+	static inline final SIMSUN_DESCENT_EM:Float = 0.140625;
+
 	// LocalSwfLoader.attachContent 在 COMPLETE 派发后同步调用（帧脚本等价
 	// 与文字修复都得赶在首帧渲染前）。content = 库根时间轴
 	public static function attach(content:MovieClip):Void {
@@ -243,6 +280,41 @@ class HelpGuideWiring {
 		}
 	}
 
+	// issue #128：把宋体 ascent/descent em 比常量写进该字段布局的全部消费面
+	//（why/出处见类头注 3）：每个 textFormatRange 的 format 实例 + defaultTextFormat
+	// 真身。重复跑幂等（常量是定值再写无叠加），attach 时刻 + 重放两轮同通道
+	private static function writeFontMetrics(tf:TextField):Void {
+		var engine:TextEngine = tf.__textEngine;
+		var ranges = engine.textFormatRanges;
+		if (ranges != null) {
+			// HTML 解析逐 range 各持一份 TextFormat（<b>/color 切换各起一份），
+			// 必须全改——TextEngine.setLineMetrics（TextEngine.hx:1071）消费的是
+			// 当行 formatRange.format；只写首 range 的残缺实现在多段正文上漏行
+			for (i in 0...ranges.length) {
+				var fmt:TextFormat = ranges[i].format;
+				if (fmt != null) {
+					fmt.__ascent = SIMSUN_ASCENT_EM;
+					fmt.__descent = SIMSUN_DESCENT_EM;
+				}
+			}
+		}
+		// defaultTextFormat 真身（__textFormat——getter 只回克隆，写克隆进
+		// 不了布局消费链）：INPUT 字段空文本分支（TextEngine.hx:753）与
+		// htmlText 重建 range 的 base format 都从这里出。裸 text 字段的
+		// ranges[0].format 与 __textFormat 同引用（set_text 直赋），幂等无叠加
+		var dtf:TextFormat = tf.__textFormat;
+		if (dtf != null) {
+			dtf.__ascent = SIMSUN_ASCENT_EM;
+			dtf.__descent = SIMSUN_DESCENT_EM;
+		}
+		// 无条件标脏（issue #128 修法节「写入后把字段标 __layoutDirty 保证重
+		// 排」）：__updateLayout 由 __layoutDirty 门控（TextField.hx:2362 入口
+		// 判、:2386 清位），attach 前已量测过的字段（Loader_onComplete 量测窗
+		// 之外的形态）不重排则布局组留着兜底结果。与 range 补洞的置脏独立——
+		// 裸文本无洞字段天然不命中补洞分支，标脏只剩本写这一条通道
+		tf.__layoutDirty = true;
+	}
+
 	// 树上每个 TextField：textFormatRanges（openfl.Vector，非 Array——裸
 	// 下标/裸 length 在 js 上是 undefined，cpp 上更没有裸通道，必须类型化
 	// 访问）最后一个 range 的 end 补到 text.length。HTMLParser 产物 range
@@ -254,8 +326,9 @@ class HelpGuideWiring {
 		}
 	}
 
-	// 盲区一的分流（见类头注 #77-1）：TextField 补洞；SimpleButton 不是容器
-	// 但状态子件真实例化真参与布局，四态（是容器就）继续走；普通容器递归。
+	// 盲区一的分流（见类头注 #77-1）：TextField 补洞 + 度量写入（#128）；
+	// SimpleButton 不是容器但状态子件真实例化真参与布局，四态（是容器就）
+	// 继续走；普通容器递归。
 	// 状态态的判空/判容器边界：默认构造的 SimpleButton upState 是裸
 	// DisplayObject（非容器，走不到递归）、over/down 是 null，都须无操作通过
 	private static function repairChild(child:DisplayObject):Void {
@@ -275,6 +348,10 @@ class HelpGuideWiring {
 					tf.__layoutDirty = true;
 				}
 			}
+			// issue #128：宋体度量写入（why/出处见类头注 3）——须先于下方
+			// setSelection：后者经 __updateScrollV→__updateLayout 可能是本字段
+			// 首次真实布局，落点必须已按宋体度量排（#77 教训同款时点序）
+			writeFontMetrics(tf);
 			// issue #97：htmlText 赋值把 caret 放到文末空行（TextField.hx:2604），
 			// 此后每次 __updateLayout 都 setSelection→__updateScrollV 把字段滚到
 			// caret 行（:2388/:2509），内容行被渲染跳过（CairoTextField.hx:264）。

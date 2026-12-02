@@ -42,10 +42,41 @@ import swf.exporters.animate.AnimateLibrary;
  *   探针」代替真实流的隐形原因。按 export/html5/haxe/release.hxml 的
  *   define 集编译后全链可跑。
  *
+ * #128 追加面（help 引导文字垂直对齐，#115 用户报告拆出）：设备字体宋体
+ * 无 layout 数据进导出（help/swf.xml:1212 fontFlagsHasLayout="false"），
+ * format.__ascent 恒 null → TextEngine 落兜底 ascent=size、descent=size*0.185
+ * （TextEngine.hx:1085/:772），原版 Flash 用设备字体自身度量——修复（
+ * HelpGuideWiring.writeFontMetrics）把仓内 SimSun_12pt_st 内嵌字体的换算
+ * 常量（redUpBanner_v_2/swf.xml:2113 fontAscent=17600/fontDescent=2880 经
+ * AnimateDynamicTextSymbol.hx:95 的 (x/20)/1024 得 0.859375/0.140625）写进
+ * 每个 range format + defaultTextFormat 真身。本探针追加三块断言：
+ *
+ * - 垂直：真实流逐实例断言首行 layoutGroup ascent/descent ==
+ *   format.size×0.859375/×0.140625（TextEngine.hx:1073/:1074 消费链；
+ *   format.size 自 html 的 size 属性而来，与 fixture fontHeight/20 逐字段
+ *   一致——容器扫描已证），容差 1e-4；baseline（offsetY+ascent）逐实例
+ *   落账供修复前后对照表。对照组（probe-only）的 baseline 即「修复前」行。
+ * - 水平实证（issue #128 验收 2 原文「钉死水平无系统性位移或暴露真问
+ *   题」）：标题 cid 3（page1 直挂，swf.xml sprite 21 PlaceObject2
+ *   translateX=3777twips=188.85px）与按钮标签 cid 5（nextButton 按钮 11
+ *   的 up 态，DefineButton2 11 BUTTONRECORD placeMatrix translateX=40twips
+ *   =2px）——断言时间轴直写链与 ink 落点链：tf.__transform.tx ==
+ *   placeMatrix tx（AnimateTimeline.hx:461 Transform.set_matrix 直写）且
+ *   tf.__transform.tx + tf.__offsetX + 首行 group.offsetX == placeMatrix tx
+ *   （bounds Xmin=-40twips→__offsetX=-2px 与 GUTTER(2)（TextEngine.hx:41）
+ *   相消，ink x 精确等于放置点），容差 0.01px。
+ * - scrollV 顺手核实（issue #128 不做的事条目末段）：逐实例 scrollV 落账
+ *   并入判定须 ==1——#97 的 caret 归 0 修复生效则全程 1；探针此前观察到
+ *   的 2 是量测时序 artifact（attach 前 Loader_onComplete 量测已随 htmlText
+ *   caret=文末滚过、attach 后 caret 归 0 拉回 1）还是真问题，在本探针的
+ *   帧推进后读数里见分晓。
+ *
  * 对照组（--probe-only）：跳过 LocalSwfLoader/HelpGuideWiring，直接
  * lib.getMovieClip 实例化后同帧推进同布局收尾——洞必须原形毕露（告警
  * 全发出、末 range 不达文末），证明探针的告警通道有牙（#75 假信心的
- * 教训：验证链本身必须先证明自己有牙）。
+ * 教训：验证链本身必须先证明自己有牙）。度量断言只对真实流判定；对照
+ * 组的 baseline/首行 ascent 照落账（修复前形态 = 兜底 ascent==size，供
+ * 修复前后对照）。
  *
  * 单行 JSON 出结果（TimelineProbe 同款 stdout 契约；库侧 console 全拦进
  * 缓冲随 JSON 出）。退出码 0 通过 / 1 红 / 2 基建错误。
@@ -209,17 +240,76 @@ class HelpRealFlowProbe {
 			if (numLines == 0) linesZero++;
 			var endAfter = lastRangeEnd(tf);
 			if (endAfter < len) uncoveredAfter++;
+			// issue #128 追加落账（见头注追加面）：首行 ascent/descent 与基线
+			// y（offsetY+ascent——CanvasTextField.hx:218-229 fillText 的基线位）、
+			// scrollV 顺手核实。首组 format.size 记像素字号供对账
+			var metric = firstLineMetrics(tf);
 			perInstance.push({
 				i: i,
 				len: len,
 				endBefore: endBefore,
 				endAfter: endAfter,
-				numLines: numLines
+				numLines: numLines,
+				preview: previewOf(tf),
+				size: metric.size,
+				firstAscent: metric.ascent,
+				firstDescent: metric.descent,
+				baselineY: metric.baseline,
+				scrollV: tf.scrollV
 			});
 		}
 		out.instances = perInstance;
 		out.uncoveredBeforeMeasure = uncoveredBeforeMeasure;
 		out.uncoveredAfterMeasure = uncoveredAfter;
+
+		// issue #128 垂直断言（真实流）：逐实例首行 ascent/descent == 像素字号
+		// ×em 比常量（0.859375/0.140625，出处见头注）。layoutGroup.format.size
+		// 与 fixture fontHeight/20 逐字段一致（容器扫描已证）——探针按组实读
+		// size 核算，不引 fixture（fixture 是 eval 单测侧的账，探针钉真实流）
+		var metricsBad:Array<Dynamic> = [];
+		if (!probeOnly) {
+			for (i in 0...fields.length) {
+				var tf = fields[i];
+				var metric = firstLineMetrics(tf);
+				if (metric.ok) {
+					var expectA = metric.size * 0.859375;
+					var expectD = metric.size * 0.140625;
+					if (Math.abs(metric.ascent - expectA) > 1e-4 || Math.abs(metric.descent - expectD) > 1e-4) {
+						metricsBad.push({
+							i: i, preview: previewOf(tf), size: metric.size,
+							ascent: metric.ascent, expectAscent: expectA,
+							descent: metric.descent, expectDescent: expectD
+						});
+					}
+				} else {
+					metricsBad.push({i: i, preview: previewOf(tf), reason: "无首行 layoutGroup"});
+				}
+			}
+			out.metricsBadCount = metricsBad.length;
+			if (metricsBad.length > 0) out.metricsBad = metricsBad;
+		}
+
+		// issue #128 scrollV 顺手核实（见头注）：真实流逐实例读数入判定
+		//（==1 才对——caret 已归 0 后，__updateScrollV 对任何字段都回落 1）；
+		// 对照组只落账不判（未修复字段 caret 在文末，滚动本就发生）
+		var scrollVBad:Array<Int> = [];
+		if (!probeOnly) {
+			for (i in 0...fields.length) {
+				if (fields[i].scrollV != 1) scrollVBad.push(i);
+			}
+			out.scrollVBadIndices = scrollVBad;
+		}
+
+		// issue #128 水平实证（真实流，issue 验收 2 原文）：标题 cid 3 与按钮
+		// 标签 cid 5——时间轴直写链（__transform.tx==placeMatrix tx）与 ink
+		// 落点链（__transform.tx+__offsetX+首行 offsetX==placeMatrix tx，即
+		// -2 offset 与 +2 gutter 相消后 ink x 精确等于放置点 tx），容差 0.01px。
+		// 出处在头注；定位经实例名/结构（page1 直挂唯一以「新手引导」开头的
+		// 文本字段；nextButton 的 up 态子件）
+		var horizontal:Dynamic = {checked: false};
+		if (!probeOnly) {
+			horizontal = checkHorizontal(content);
+		}
 
 		// 告警命中数（console.warn 拦截缓冲逐条扫）
 		var warnHits = 0;
@@ -238,11 +328,16 @@ class HelpRealFlowProbe {
 			// 主组判定（issue 验收原文两条）：全部实例末 range end ==
 			// text.length；console.warn 对 text bug 0 命中。外加帧相位真实性
 			// 钉板：一次性重放监听帧前在注册表、帧后自摘——证明真帧推进
-			// 走到了 ENTER_FRAME 广播驱动重放，不是摆样子的相位调用
+			// 走到了 ENTER_FRAME 广播驱动重放，不是摆样子的相位调用。
+			// issue #128 追加三闸：首行度量公式逐实例命中（metricsBad 空）、
+			// scrollV 全 1、水平实证 ink 链双钉通过
 			out.pass = warnHits == 0 && uncoveredAfter == 0 && fields.length > 0
-				&& registeredBefore == true && registeredAfter == false;
-			out.verdict = out.pass ? "真实流通过：41 字段定义的全部实例覆盖齐、告警 0 命中、ENTER_FRAME 广播驱动重放到达"
-				: "真实流红：修复未覆盖真实加载流";
+				&& registeredBefore == true && registeredAfter == false
+				&& metricsBad.length == 0 && scrollVBad.length == 0
+				&& horizontal.checked == true && horizontal.pass == true;
+			out.horizontal = horizontal;
+			out.verdict = out.pass ? "真实流通过：41 字段定义的全部实例覆盖齐、告警 0 命中、ENTER_FRAME 广播驱动重放到达、首行度量按宋体 em 比排、scrollV 全 1、水平 ink 链精确落放置点"
+				: "真实流红：修复未覆盖真实加载流（分项见 metricsBad/scrollVBadIndices/horizontal）";
 		}
 		return out.pass ? 0 : 1;
 	}
@@ -323,6 +418,135 @@ class HelpRealFlowProbe {
 	static function textLength(tf:TextField):Int {
 		var text = tf.__textEngine.text;
 		return text == null ? 0 : text.length;
+	}
+
+	// ---- issue #128 追加面（垂直度量/水平实证/scrollV）的辅助 ----
+
+	/** 文本前缀（\n 换可见符，单行 JSON 友好）。 */
+	@:access(openfl.text.TextField)
+	static function previewOf(tf:TextField):String {
+		var t = tf.__textEngine.text;
+		if (t == null) return "";
+		var p = t.substr(0, 6);
+		return StringTools.replace(p, "\n", "~");
+	}
+
+	/** 首行 layoutGroup 的度量落账（布局须已被调用方触发——numLines 读取）。
+	 * size 取组内 format.size（TextEngine.setLineMetrics 的消费对象本身）。 */
+	@:access(openfl.text.TextField)
+	static function firstLineMetrics(tf:TextField):Dynamic {
+		var groups = tf.__textEngine.layoutGroups;
+		if (groups == null || groups.length == 0) {
+			return {ok: false, size: 0.0, ascent: -1.0, descent: -1.0, baseline: -1.0};
+		}
+		var g = groups[0];
+		var size:Float = (g.format != null && g.format.size != null) ? g.format.size : 0.0;
+		return {ok: true, size: size, ascent: g.ascent, descent: g.descent, baseline: g.offsetY + g.ascent};
+	}
+
+	/** 容器直挂子件里第一个文本以 prefix 开头的 TextField。 */
+	static function findDirectTextField(container:DisplayObjectContainer, prefix:String):TextField {
+		for (i in 0...container.numChildren) {
+			var child = container.getChildAt(i);
+			if (Std.isOfType(child, TextField)) {
+				var tf:TextField = cast child;
+				var t = @:privateAccess tf.__textEngine.text;
+				if (t != null && t.substr(0, prefix.length) == prefix) return tf;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * issue #128 验收 2 的水平实证：标题 cid 3 与按钮标签 cid 5。
+	 * 期望值出处：legacy/decompiled/help/swf.xml——sprite 21（page1）的
+	 * PlaceObject2 characterId=3 matrix translateX=3777twips（/20=188.85px）；
+	 * DefineButton2Tag 11（nextButton）BUTTONRECORD buttonStateUp charId=5
+	 * placeMatrix translateX=40twips（/20=2px）。断言两链：
+	 * ① tf.__transform.tx == placeMatrix tx（AnimateTimeline.hx:461
+	 * Transform.set_matrix 直写 __setTransform——文本框原点精确落在放置点）；
+	 * ② ink x == placeMatrix tx：tf.__transform.tx + tf.__offsetX +
+	 * 首行 group.offsetX——swf 库把 DefineEditText bounds Xmin(-40twips)
+	 * 存进 __offsetX（AnimateDynamicTextSymbol.hx:57-58 → -2px）、
+	 * TextField.__updateTransforms（TextField.hx:2634）把它加进渲染变换，
+	 * 而 openfl 与 Flash 同为 2px gutter（TextEngine.hx:41、getBaseX :1042）
+	 * ——-2/+2 相消后 ink x 精确等于放置点 tx，「水平无系统性位移」钉死。
+	 * 容差 0.01px（issue 验收 2 原文）。
+	 */
+	@:access(openfl.display.DisplayObject)
+	@:access(openfl.text.TextField)
+	static function checkHorizontal(content:MovieClip):Dynamic {
+		var result:Dynamic = {checked: false, pass: false};
+		// page1：根时间轴 PlaceObject2 name="page1"（swf.xml:17609）
+		var page1Child = content.getChildByName("page1");
+		if (!Std.isOfType(page1Child, MovieClip)) {
+			result.error = "page1 未在根时间轴上找到或不是 MovieClip";
+			return result;
+		}
+		var page1:MovieClip = cast page1Child;
+		// 标题 cid3（page1 直挂唯一以「新手引导」开头的字段——cid 23 同文案
+		// 在 page2，不靠文案而靠 page1 直挂定位）
+		var title = findDirectTextField(page1, "新手引导");
+		// 按钮标签 cid5：nextButton（sprite 21 PlaceObject2 name="nextButton"）
+		// 的 up 态子件里以「下一页」开头的字段
+		var label:TextField = null;
+		var btnChild = page1.getChildByName("nextButton");
+		if (Std.isOfType(btnChild, SimpleButton)) {
+			var btn:SimpleButton = cast btnChild;
+			if (Std.isOfType(btn.upState, DisplayObjectContainer)) {
+				label = findDirectTextField(cast(btn.upState, DisplayObjectContainer), "下一页");
+			}
+		}
+		var checks:Array<Dynamic> = [];
+		if (title == null) {
+			checks.push({name: "cid3-title", found: false, pass: false});
+		} else {
+			checks.push(horizontalCheck(title, 188.85, "cid3-title"));
+		}
+		if (label == null) {
+			checks.push({name: "cid5-button-label", found: false, pass: false});
+		} else {
+			checks.push(horizontalCheck(label, 2.0, "cid5-button-label"));
+		}
+		var found = 0;
+		var pass = true;
+		for (c in (checks:Array<Dynamic>)) {
+			if (c.found != false) found++;
+			if (c.pass != true) pass = false;
+		}
+		result.checked = found == 2;
+		result.pass = result.checked && pass;
+		result.checks = checks;
+		return result;
+	}
+
+	/** 单字段的水平两链断言（期望值为 placeMatrix tx 像素，容差 0.01）。 */
+	@:access(openfl.display.DisplayObject)
+	@:access(openfl.text.TextField)
+	static function horizontalCheck(tf:TextField, expectTx:Float, name:String):Dynamic {
+		var groups = tf.__textEngine.layoutGroups;
+		var transformTx = tf.__transform.tx;
+		var offsetX = tf.__offsetX;
+		var out:Dynamic = {
+			name: name,
+			found: true,
+			pass: false,
+			transformTx: transformTx,
+			offsetX: offsetX,
+			expectPlaceTx: expectTx
+		};
+		if (groups == null || groups.length == 0) {
+			out.error = "无首行 layoutGroup（布局未产出）";
+			return out;
+		}
+		var groupX = groups[0].offsetX;
+		var inkX = transformTx + offsetX + groupX;
+		out.groupOffsetX = groupX;
+		out.inkX = inkX;
+		out.transformTxOk = Math.abs(transformTx - expectTx) <= 0.01;
+		out.inkXOk = Math.abs(inkX - expectTx) <= 0.01;
+		out.pass = out.transformTxOk && out.inkXOk;
+		return out;
 	}
 
 	/** 拦 console.log/info/warn/error 进全局缓冲（TimelineProbe 同款，

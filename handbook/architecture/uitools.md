@@ -140,8 +140,11 @@ openfl Dictionary 没有 `keys()`）。
   走 fid 计数 + msgCenter（IMsgCenter）派发。动画全帧驱动
   （ENTER_FRAME/Timer），数字逐字照抄。**帧率前提**：这些动画的墙钟
   时长依赖舞台帧率 = 原版根 swf 头值 24（#111 起 shim.FrameRateGlue 在
-  Main 第一帧钉死；此前运行时实测 60、全部飘字快 2.5 倍——easingY 缓升
-  在原版 ≈1 秒，60Hz 下 0.4 秒就飞出屏）。宿主层 `FloatingLayer`
+  **根文档类** src/Main.hx（FarmLite 宿主，happyfarm3_v_149 的头——
+  Flash 语义是根头从播放器第 0 帧管全程）的第一帧钉死；main3 是被 load
+  的 swf，等它上舞台预加载器整段已按错误帧率跑完；此前运行时实测 60、
+  全部飘字快 2.5 倍——easingY 缓升在原版 ≈1 秒，60Hz 下 0.4 秒就飞出屏
+  ）。宿主层 `FloatingLayer`
   （framework/layers，#7 闭包 stub → #9 按其头注接入真身：FLOATING_OPEN/
   CLOSE 监听 + `FloatControl.getClass` 反射实例化 start/addChild）；
   收获链 FarmLandsView.onHarvestData → openFloat(FLOAT_TYPE_HA) →

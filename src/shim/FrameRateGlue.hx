@@ -23,10 +23,25 @@ import openfl.events.Event;
  * application.__backend.framePeriod = 1000/fps，HTML5Application 的 rAF 回
  * 调按 framePeriod 对齐节流。所以补丁只需要一句 stage.frameRate = 24。
  *
- * 注入点选择：Main 的第一个 ENTER_FRAME（同 Harness.markMainFirstFrame 的
- * 既有先例）。不能更早——构造器里 stage 尚为 null；不能等 FarmApplication
- * 启动链——帧驱动行为从第一帧就开始计时。第一帧本身已在旧速率下流逝，
- * 影响是一帧的 ENTER_FRAME 间隔，对累计动画语义无可见偏差。
+ * 注入点：根文档类的第一个 ENTER_FRAME——唯一调用点 src/Main.hx（FarmLite
+ * 宿主，即本移植的播放器根）。Flash 语义是根 swf 头从**播放器第 0 帧**起管
+ * 全程，被 load 进来的 swf（main3/Master2/素材库）自己的头一律失效——钉点
+ * 必须挂在根上、早于一切被加载的模块。等 module.Main（main3）的第一个
+ * ENTER_FRAME 再钉会漏两个窗口：其一，预加载器整个阶段（lite 引导界面的
+ * 帧驱动时间轴 FarmLoading_Lite/Farmland_Lite，含 FarmLiteView 自己的
+ * 「+N」收获飘字——HarvestAnimation 同族）全按 60Hz 跑；其二，main3 起的
+ * 一切「注册时读 stage.frameRate」的换算在那之前都读到 60——FrameTimer.
+ * addTimer 就是注册时把 ms 换算成帧数的读者（FrameTimer.hx:110，
+ * FrameTimer.as:90-101）。根文档类的构造器里 stage 已可用
+ * （openfl 生成的 DocumentClass 先 current.addChild(this) 再 super()；
+ * FarmLite 原文 :87 构造器里就裸用 this.stage.loaderInfo）——旧论证
+ * 「不能更早——构造器里 stage 尚为 null」只对 module.Main 成立（它在
+ * Loader 里反射实例化、构造期未上树），对根不成立。监听 once 在根的第一
+ * 个 ENTER_FRAME 里置值，与「构造器里直接写 stage.frameRate」对帧调度等价：
+ * lime 的 rAF 回调先派发 onUpdate（ENTER_FRAME 在其中广播）再按 framePeriod
+ * 算下一帧（HTML5Application.handleApplicationEvent），所以第一帧之后的
+ * 节流口径两者完全一致；第一帧本身已在旧速率下流逝，影响是一帧的
+ * ENTER_FRAME 间隔，对累计动画语义无可见偏差。
  *
  * 为什么写成 shim 而不是改 Project.xml：fps 属性已经写了 24，是 openfl 不
  * 消费——工程文件没有可改之处；为什么不是 60（浏览器原生）：原版行为就是
@@ -37,8 +52,9 @@ class FrameRateGlue {
 	public static inline var ROOT_SWF_FPS:Float = 24;
 
 	/**
-	 * 在 main 的第一个 ENTER_FRAME 把舞台帧率钉到根 swf 头值。重复调用幂等
-	 * （监听 once 语义：第一个 ENTER_FRAME 后自摘除）。
+	 * 在根文档类的第一个 ENTER_FRAME 把舞台帧率钉到根 swf 头值（调用点
+	 * src/Main.hx，见类头）。重复调用幂等（监听 once 语义：第一个
+	 * ENTER_FRAME 后自摘除）。
 	 */
 	public static function applyAtFirstFrame(main:DisplayObject):Void {
 		var once:Event->Void = null;

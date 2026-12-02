@@ -2233,10 +2233,28 @@
   产物在浏览器按 60Hz 跑，**一切帧驱动行为（ENTER_FRAME 缓动、MovieClip
   逐帧、帧脚本计时）比原版快 2.5 倍**。这是全局画面保真偏差，不是某个类
   的翻译错误：数值逐字照抄也救不了墙钟。修法是 shim（FrameRateGlue：
-  Main 第一个 ENTER_FRAME 把 stage.frameRate 钉 24——lime html5 的
-  framePeriod 节流实现本来就齐，缺的只是没人喂它）。**防**：帧驱动动画
+  **根文档类** src/Main.hx（FarmLite 宿主）的第一个 ENTER_FRAME 把
+  stage.frameRate 钉 24——lime html5 的 framePeriod 节流实现本来就齐，
+  缺的只是没人喂它）。**防**：帧驱动动画
   「翻对了但看着不对」先查运行帧率，别先怀疑数值；任何改变 stage.frameRate
   的动作 = 场景视觉基线全量重录（frameStepMs 进记录指纹，协议漂移即红）。
+- **钉帧率的注入点必须是播放器根文档类，不能是被 load 的 main3**（#111
+  review 驳回点）：最初把 FrameRateGlue 挂在 module.Main（main3）的第一个
+  ENTER_FRAME——但 main3 是被 load 的 swf，Flash 里它的头本来就失效，等它
+  上舞台，预加载器整段（lite 引导界面的 FarmLoading_Lite/Farmland_Lite
+  时间轴，含 FarmLiteView 自己的「+N」收获飘字——与主飘字同族）已按 60Hz
+  跑完：原版 24fps 下 ≈458ms 的缓升在 60Hz 下 183ms 飞完，每个用户必经的
+  屏都在跑偏。当时类头的论证「不能更早——构造器里 stage 尚为 null」只对
+  module.Main 成立（它在 Loader 里反射实例化、构造期未上树）；根文档类
+  恰恰相反——openfl 生成的 DocumentClass 先 `current.addChild(this)` 再
+  `super()`，根构造器里 stage 可用（FarmLite.as:87 自己就裸用
+  `this.stage.loaderInfo`）。连带收益：一切「注册时读 stage.frameRate」的换算
+  也在 24 下读——FrameTimer.addTimer 在**注册时**读 `_stage.stage.frameRate`
+  把 ms 换成帧数（FrameTimer.as:90-101），钉点在 main3 时它之前整个是个
+  读错帧率的窗口。**防**：一切「播放器级」语义
+  （帧率、stage 尺寸、ExternalInterface）注入点先问「Flash 里这归根 swf
+  还是归被 load 的模块」，别跟着 harness 的 ready 注入点（markMainFirstFrame）
+  顺手同址——那是 main3 的时点不是播放器的。
 - **收获连拍能量曲线的「中窗归零」暴露的是帧率不是链路**：60fps 下
   HarvestAnimation 的 24 帧缓升 0.4 秒飞完，burst 间隔窗里第 24-36 泵
   整段无运动源（fixture 无狗无鱼、作物单帧、扫光周期错相），曲线中点
@@ -2265,3 +2283,12 @@
   再查代码；该坑只影响长寿命编排器容器（CI 每次新 runner、export/ 不
   存在，不会踩）。与 #91 的 serverTime 漂移家族无关——那是单测面、可
   连跑取交集；这是场景面、环境态，重跑多少次都不会自己好。
+- **drive 240s 超时也可能纯是墙钟吞吐，不是挂死**（#111 attempt 3 实测）：
+  T1 驱动全程在 node 软画布上真渲染（boot ≈600 轮 + 128 泵帧、步进 54 泵帧，
+  每泵全场景重绘），本容器实测 drive 墙钟 4.5–5.3 分钟、贴着默认 240s 看门狗
+  ——同机 8 跑里 6 绿 2 超时，超时的两跑引导轮次/泵帧数/请求序与绿跑逐条
+  一致（确定性没破，只是跑不完）。挂死与超时的分水岭：真挂死时
+  `[scenario]` 日志停在等待点且**轮数不再涨**；吞吐慢时轮数照常推进。
+  提额跑绿确认：`--drive-timeout 480`（CLI 既有开关，不进记录的环境指纹、
+  不改协议）。**防**：超时先比对日志轮次是否还在涨，再决定查代码还是提额；
+  别把吞吐超时当成回归信号重录基线。

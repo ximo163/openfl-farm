@@ -56,11 +56,12 @@ import tools.SceneShotTypes.ShotSpec;
  *   rAF 节流）、getFrameRate() 对 -1 恒报 60——html5 运行时 stage.frameRate
  *   报 60，帧驱动动画全比原版快 2.5 倍（收获飘字 24 帧缓升在原版 ≈1 秒、
  *   在 60Hz 下 0.4 秒就飞出屏，本模块的收获连拍中窗因此能量归零）。#111 起
- *   shim.FrameRateGlue 在 Main 第一个 ENTER_FRAME 把 stage.frameRate 钉到
- *   原版根 swf 头值 24（lime html5 的 framePeriod 节流实现本来就齐，缺的
- *   只是没人喂它）——泵步长 1000/24=41.67ms 既是「每泵恰一帧」的运行时
- *   真值、也是原版墙钟语义本身。改帧率 = 全量视觉基线重录，和换哈希算法
- *   同权重。
+ *   shim.FrameRateGlue 在**根文档类**（src/Main.hx，FarmLite 宿主——播放器
+ *   根，happyfarm3_v_149 的头从播放器第 0 帧管全程）的第一个 ENTER_FRAME 把
+ *   stage.frameRate 钉到原版根 swf 头值 24（lime html5 的 framePeriod 节流
+ *   实现本来就齐，缺的只是没人喂它）——泵步长 1000/24=41.67ms 既是「每泵
+ *   恰一帧」的运行时真值、也是原版墙钟语义本身。改帧率 = 全量视觉基线重录，
+ *   和换哈希算法同权重。
  * - **确定性锚点（缺一不可，拆前先读 handbook/architecture/scenario-visual-gate.md
  *   的证据链）**：其一，时钟冻结 + 网络静默才泵帧——交付只发生在驱动的 await
  *   里（泵是同步 JS，二者不交错），应答处理器恒跑在未前进的虚拟时刻上；实测

@@ -93,10 +93,33 @@ task_update 应答回显的是**刚完成的旧任务**且 taskFlag=2（待领�
   HelpGuideWiring.attach 调到 Loader_onComplete 之前；「attach 后第一
   个 ENTER_FRAME」一次性重放仍保留（帧相位 ENTER_FRAME 派发 → 时间轴
   推进 → render，重放落在首帧渲染前）兜帧内挂载形态，幂等无叠加。
-  node 真实流验收（issue #77 验收 4 第一条）归
-  `tools/HelpRealFlowProbe.hx`：走 LocalSwfLoader 真链 + Stage 帧相位
-  推进，断言全实例末 range end == text.length、console.warn 0 命中——
-  编译必须带 html5 构建的 define 集（裸 -js 的 Assets.loadLibrary 是
+  **#128 度量写入（同一遍历通道的第三件事）**：41 个字段全是设备字体
+  宋体（help/swf.xml:1212 fontFlagsHasLayout="false"），swf 库只在字体
+  符号内嵌时写 format.__ascent（AnimateDynamicTextSymbol.hx:95）→ 运行时
+  恒 null，openfl TextEngine 落兜底 ascent=size/descent=size*0.185
+  （TextEngine.hx:1085/:772 两处同构），原版 Flash 用设备字体自身度量
+  ——16px 标题基线低 2.25px、14px 按钮字低 1.97px（#115 用户报告的
+  「靠下」）。writeFontMetrics 把仓内权威出处常量写进每个 range format
+  + defaultTextFormat 真身（__textFormat——HTML 解析逐 range 各持一份
+  TextFormat 必须全改）并标 __layoutDirty：ascent=0.859375em、
+  descent=0.140625em，出处 legacy/decompiled/redUpBanner_v_2/swf.xml:2113
+  （Fertilizer_v_7/swf.xml:5788 同源）SimSun_12pt_st fontAscent=17600/
+  fontDescent=2880 按 swf 库自己的换算 (x/20)/1024；时机与补洞同轨
+  （attach + 首帧重放，都赶在 Loader_onComplete 量测之前）。水平无系统
+  性位移（node 探针实证，cid 3/cid 5 双钉）：swf 库把 bounds Xmin(-40
+  twips) 存 __offsetX(-2px)，与 openfl/Flash 同款的 2px gutter 相消，
+  ink x 精确等于 placeMatrix tx。scrollV 顺手核实归 1（#97 caret 归 0
+  修复生效），此前探针观察到的 2 是 attach 前量测时序 artifact。注意
+  **T2 渲染门禁拍不到这个修复**（RenderProbe 直 lib.getMovieClip 不
+  经 LocalSwfLoader，且编译线无 -cp src，库级接线与翻译类都不进 T2
+  管道——help 文本在 T2 里定格在补洞前的破洞+兜底形态，基线自洽）——
+  见 render-gate.md 盲区登记。
+  node 真实流验收（issue #77 验收 4 第一条；#128 扩展垂直/水平/scrollV
+  断言）归 `tools/HelpRealFlowProbe.hx`：走 LocalSwfLoader 真链 +
+  Stage 帧相位推进，断言全实例末 range end == text.length、
+  console.warn 0 命中、首行 ascent/descent == size×em 比常量、
+  scrollV 全 1、cid 3/cid 5 ink 链 == placeMatrix tx——编译必须带
+  html5 构建的 define 集（裸 -js 的 Assets.loadLibrary 是
   永不完成的空 Future，见 lessons #77 条）。
 - 冒烟必经：uid=1 fixture `"welcome":1` → StartupData._welcome==true →
   showNewGuide 在 CI web-smoke 一定执行，help 库缺声明就是 404 红叉。

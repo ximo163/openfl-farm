@@ -1,0 +1,49 @@
+# 自動診斷流水线（issue #376）：任務以 needs-human 結束時，編排器的 filer
+# （internal/activities/diagnose_file.go）自動立一個診斷 issue——`pipeline:diagnose`
+# 標籤把它路由到這裡，`diagnoses:<N>` 點名被阻塞的任務，`priority:0` 讓 watch 先接它。
+# 診斷 agent 只讀三路證據寫報告，最後一行 VERDICT 是機器可執行的裁定；流水線
+# passed 結束後 workflow 調 ApplyDiagnosis 執行：RERUN 重啟原任務 / FILE-FIX 在本倉
+# 立修復 issue 並讓原任務在它合併後自動重啟 / NEEDS-OWNER 把問題評論回原 issue。
+# 行為細節見 docs/guide/watch.md「自動診斷」。
+#
+# 沒有 suites、沒有 preflight：診斷的對象可能正是「base 壞了」（#334 形：main 的
+# 檢查紅了，任何 agent 都修不了）——診斷流水線自己不能死在同一道閘上。
+version: 1
+base: main
+agent_image: orchestrator-agent:latest
+
+stages:
+  - id: diagnose
+    kind: agent
+    model: strong
+    prompt: prompts/diagnose.md
+    # 全量日誌只讀掛載：被阻塞任務的日誌樹進容器 /task-logs（issue #376 的
+    # mount_logs 鍵）。掛載缺席（env 未配 / diagnoses: 標籤被摘 / 目錄被 retention
+    # 清了）時降級照跑，任務歷史記一行。
+    mount_logs: subject
+    max_turns: 160
+    timeout: 90m
+    # 診斷只寫報告台賬：證據在 /task-logs 與克隆裡，讀完寫一份 md。代碼一行不碰
+    # ——RERUN/FILE-FIX 的修復都走各自的流水線，診斷自己不修。
+    allowed_paths: ["docs/diagnosis/"]
+    ci: local   # PR 即報告的載體；審核是唯一的品質閘
+    attempts: 3
+    escalate: { after: 2, models: [strong2] }
+
+  - id: review-diagnosis
+    kind: review
+    model: judge
+    prompt: prompts/review-diagnosis.md
+    max_turns: 120
+    timeout: 60m
+    on_reject: diagnose
+    max_rejects: 3
+    escalate: { after: 2, models: [judge2] }
+
+  # 報告 PR 原樣自動合併：白名單只有 docs/diagnosis/，超界（診斷偷偷改了代碼）
+  # 停人工。合併後 workflow 的機器半執行裁定。
+  - id: merge
+    kind: merge
+    method: squash
+    allowed_paths: ["docs/diagnosis/"]
+    require_distinct_reviewer: false

@@ -12,7 +12,10 @@ protected:
   - harness/
   - ci/
   - .github/
-  - "*.md"
+  # 只保根目录 md（对齐默认流水线 2026-11-19 决定，诊断 issue-108 §五.1）：全树
+  # "*.md" 把 chore issue 明文要求的 handbook 同 commit 更新拦成死锁——attempt 1
+  # 带手册被预检拒、attempt 2 砍掉后 reviewer 又因缺它驳回，无任何可过审的 diff。
+  - "/*.md"
   - Project.xml
   - "*.hxml"
 generated:
@@ -54,7 +57,13 @@ stages:
     # 6-7 分钟纯串行浪费。CI 红时这轮审核作废（不算驳回），chore 的 CI 面
     # 小（src/+资产清单），绿面大。
     during_verify: true
-    max_turns: 100
+    # 200/60m（2026-12-02，诊断 issue-108 §五.2）：review 无显式 timeout 吃默认
+    # 30m，#108 场景验收审核 5/5 全撞（单轮实测 15-22m 模型延迟 + 最高 14.8m
+    # 工具等待，最后一轮离出口差 2-5 分钟），max_rejects 烧尽停 needs-human。
+    # 对齐默认流水线 review-tests 的 #88 口径（250/60m，190d220f）；chore 审核
+    # 面小，200 turns 给足。
+    max_turns: 200
+    timeout: 60m
     on_reject: implement
     max_rejects: 4
     escalate: { after: 2, models: [judge2] }
@@ -72,3 +81,7 @@ stages:
       - libraries.xml
       - test/
       - tools/
+      # handbook/ 同 commit 自动合并放行（诊断 issue-108 §五.1）：与默认流水线
+      # allowed_paths 和 CLAUDE.md「边实现边补」同向，chore 场景验收任务的完成
+      # 标准明文要求手册更新进同一个 diff。
+      - handbook/

@@ -6,6 +6,7 @@ import openfl.display.SimpleButton;
 import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.text.TextField;
+import openfl.text.TextFormat;
 import sys.io.File;
 import utest.Assert;
 
@@ -56,8 +57,42 @@ import utest.Assert;
  * FakeStage。node 真实流测试（LocalSwfLoader 加载真库、真帧推进、
  * console.warn 0 命中——issue 验收 1「不许再用探针手工触发 textWidth 代替
  * 真实流」）与真机复验按 issue 走 implement 阶段 + owner。
+ *
+ * issue #128 追加面（help 引导文字垂直对齐，#115 用户报告拆出）：help.swf
+ * 的 41 个 DefineEditText 全用设备字体宋体——font 标签
+ * fontFlagsHasLayout="false"（legacy/decompiled/help/swf.xml:1212 fontID 2），
+ * SWF 里没有 ascent/descent 数据；swf 库只在字体符号内嵌时才写
+ * format.__ascent（haxelib swf 3.4.0 AnimateDynamicTextSymbol.hx:95），设备
+ * 字体不带字形进导出，运行时 __ascent 恒 null → openfl 9.5.2 TextEngine
+ * ascent 解析链（TextEngine.hx:1071-1085 与 :753-772 同构）落兜底
+ * ascent=size、descent=size*0.185（:1085/:772），而原版 Flash 用设备字体
+ * 自身度量——16px 标题基线低 2.25px、14px 按钮字低 1.97px（issue #128
+ * 误差量化）。期望值出处：
+ * - 常量 ascent=0.859375em、descent=0.140625em：仓内同套 SimSun 字形且
+ *   带 layout 的 DefineFont3 标签（legacy/decompiled/redUpBanner_v_2/
+ *   swf.xml:2113、Fertilizer_v_7/swf.xml:5788，fontAscent=17600
+ *   fontDescent=2880 fontLeading=0）按 swf 库自己的换算
+ *   ((ascent/20)/1024)（AnimateDynamicTextSymbol.hx:95）得出，原版制作链
+ *   度量归一的仓内权威出处（issue #128 §根因 5）。
+ * - 布局断言面：每个 textFormatRange 的 format 与 defaultTextFormat 都须
+ *   写入（issue #128 修法节「HTML 解析逐 range 各持一份，必须全改」——
+ *   TextFormat.clone 只拷非 null 字段，这里读的是字段内部持有的
+ *   __textFormat 而非 getter 克隆）；触发布局后首行 layoutGroup ascent ==
+ *   fontHeight/20×0.859375（TextEngine.hx:1073 消费 __ascent、
+ *   alignBaseline :1301 归一 maxAscent 落 layoutGroup；fontHeight 是 swf
+ *   单位 twips，fixture help-fields.json 逐字段在账，容器扫描已证
+ *   fontHeight/20 与 html 的 size 属性逐字段一致）。
+ * - 修复时机与 range 补洞同轨（issue #128 修法节「attach 时刻 +
+ *   ENTER_FRAME 一次性重放」，且「写入后把字段标 __layoutDirty 保证
+ *   重排」），晚挂载重放面与 #77 盲区二同型。attach 时点与 dirty
+ *   标位各有专门用例（review round 1 缺口一/二）：不派发帧直接断言
+ *   （test_metrics_written_at_attach_time_without_frame_dispatch——只在
+ *   重放写度量的实现过不去）与量测清脏后再验重排
+ *   （test_metrics_write_marks_layout_dirty_after_layout_consumed——
+ *   漏标 __layoutDirty 的实现过不去）。
  */
 @:access(openfl.text.TextField)
+@:access(openfl.text.TextFormat)
 class HelpGuideWiringTest {
 	// legacy/decompiled/help/swf.xml 的提取产物（见类头注出处节）：41 字段
 	// HTML + 挂载账。fixture 相对仓库根（haxe test.hxml 的运行目录）解析，
@@ -72,7 +107,17 @@ class HelpGuideWiringTest {
 	// up/over/down 三态（hitTest 是纯 shape，单独处理见 buildHelpTree）
 	static final STATE_ORDER:Array<String> = ["up", "over", "down"];
 
+	// issue #128 期望值常量（出处见类头注追加面）：仓内 SimSun_12pt_st
+	// DefineFont3 fontAscent=17600/fontDescent=2880（redUpBanner_v_2/swf.xml:
+	// 2113）按 swf 库换算 (ascent/20)/1024 → 0.859375/0.140625。em 比常量在
+	// 测试里字面量写死而非从被测 shim 引用——否则循环论证
+	static final SIMSUN_ASCENT_EM:Float = 0.859375;
+	static final SIMSUN_DESCENT_EM:Float = 0.140625;
+
 	static var fixtureCache:Dynamic = null;
+
+	// buildHelpTree 最近一次调用产出的实例→cid 平行账（见该方法内注）
+	private var treeCids:Array<Int> = [];
 
 	public function new() {}
 
@@ -114,6 +159,61 @@ class HelpGuideWiringTest {
 		}
 	}
 
+	// ---- issue #128（垂直对齐，期望值出处见类头注追加面）的断言辅助
+
+	/**
+	 * 该字段每个 textFormatRange 的 format 与内部持有的 defaultTextFormat
+	 * （__textFormat——getter 只回克隆，断言真身才测到实现写没写）都须带上
+	 * 宋体度量常量。逐 range 断言的出处：issue #128 修法节原文「HTML 解析
+	 * 逐 range 各持一份，必须全改」。
+	 */
+	private function assertMetricsWritten(tf:TextField, label:String):Void {
+		var engine = tf.__textEngine;
+		var ranges = engine.textFormatRanges;
+		Assert.isTrue(ranges != null && ranges.length > 0, label + "：range 表非空（metrics 断言前提）");
+		if (ranges != null) {
+			for (i in 0...ranges.length) {
+				var fmt = ranges[i].format;
+				Assert.floatEquals(SIMSUN_ASCENT_EM, fmt.__ascent, 1e-9,
+					label + "：range[" + i + "] __ascent 须为宋体 em 比常量"
+					+ "（redUpBanner_v_2/swf.xml:2113 fontAscent=17600 按 swf 库"
+					+ " AnimateDynamicTextSymbol.hx:95 换算；洞源 help/swf.xml:1212 无 layout）");
+				Assert.floatEquals(SIMSUN_DESCENT_EM, fmt.__descent, 1e-9,
+					label + "：range[" + i + "] __descent 须为宋体 em 比常量（同出处 fontDescent=2880）");
+			}
+		}
+		var dtf = tf.__textFormat;
+		Assert.floatEquals(SIMSUN_ASCENT_EM, dtf.__ascent, 1e-9,
+			label + "：defaultTextFormat（内部 __textFormat 真身）__ascent 同常量（issue #128 修法节点名对象）");
+		Assert.floatEquals(SIMSUN_DESCENT_EM, dtf.__descent, 1e-9,
+			label + "：defaultTextFormat（内部 __textFormat 真身）__descent 同常量");
+	}
+
+	/**
+	 * 触发布局后首行 layoutGroup 的 ascent/descent 须按常量 em 比乘该字段
+	 * 字号（fixture fontHeight 是 swf 单位 twips——/20 即像素字号；容器扫描
+	 * 已证 41 字段 fontHeight/20 与 html 的 size 属性逐字段一致）。消费链：
+	 * TextEngine.hx:1073 ascent=size*__ascent（__ascent 显式值优先于字体
+	 * 实例与兜底分支）→ :1221 layoutGroup.ascent=ascent → alignBaseline
+	 * :1301 归一 maxAscent。容差 1e-4 按 issue #128 验收 1② 原文；eval 上
+	 * 算术精确到二进制（常量皆为 2 的幂分之整数），容差纯防御浮点路径差。
+	 */
+	private function assertFirstLineMetrics(tf:TextField, cid:Int, label:String):Void {
+		var spec:Dynamic = Reflect.field(Reflect.field(fixture(), "fields"), Std.string(cid));
+		var sizePx:Float = (spec.fontHeight:Int) / 20;
+		tf.__updateLayout();
+		var groups = tf.__textEngine.layoutGroups;
+		Assert.isTrue(groups != null && groups.length > 0, label + "：布局后须有 layoutGroup（首行断言前提）");
+		if (groups != null && groups.length > 0) {
+			var first = groups[0];
+			Assert.floatEquals(sizePx * SIMSUN_ASCENT_EM, first.ascent, 1e-4,
+				label + "：首行 ascent == fontHeight/20(" + sizePx + "px)×0.859375"
+				+ "（TextEngine.hx:1073 消费链；issue #128 验收 1②）");
+			Assert.floatEquals(sizePx * SIMSUN_DESCENT_EM, first.descent, 1e-4,
+				label + "：首行 descent == fontHeight/20×0.140625（同消费链同出处）");
+		}
+	}
+
 	/**
 	 * 按 fixture 挂载账把 help.swf 的字段树建进 content：content（根时间轴）
 	 * → 五页 sprite → 每页直挂字段 + 按钮实例（up/over/down 状态 sprite 里
@@ -127,6 +227,10 @@ class HelpGuideWiringTest {
 	private function buildHelpTree(content:MovieClip):Array<TextField> {
 		var fix = fixture();
 		var instances = new Array<TextField>();
+		// issue #128：实例创建序与 instances 逐位平行的 DefineEditText cid 账，
+		// 供按 fixture fontHeight 核算逐字段期望值（本次调用覆盖上次，全树
+		// 辅助一次只建一棵）
+		treeCids = new Array<Int>();
 		var pages:Dynamic = Reflect.field(fix, "pages");
 		var buttonStates:Dynamic = Reflect.field(fix, "button_states");
 		for (pageId in PAGE_ORDER) {
@@ -137,6 +241,7 @@ class HelpGuideWiringTest {
 				var tf = makeField(cid);
 				page.addChild(tf);
 				instances.push(tf);
+				treeCids.push(cid);
 			}
 			for (nested in (spec.nested:Array<Int>)) {
 				// 页内嵌套 sprite（page5 的 88）：无文字，walk 须穿透无害
@@ -153,6 +258,7 @@ class HelpGuideWiringTest {
 						var tf = makeField(stateCid);
 						holder.addChild(tf);
 						instances.push(tf);
+						treeCids.push(stateCid);
 					}
 					switch (state) {
 						case "up": btn.upState = holder;
@@ -369,5 +475,219 @@ class HelpGuideWiringTest {
 		HelpGuideWiring.attach(content);
 		content.dispatchEvent(new Event(Event.ENTER_FRAME));
 		assertCovered(tf, "按钮缺文字/缺态不影响同页字段修复");
+	}
+
+	// ---- issue #128（垂直对齐修复）：宋体度量写进布局的钉板。
+	// 字段树/挂载账与 #77 同一套（fixture 即 41 字段全集），断言面换成
+	// format.__ascent/__descent 与首行布局度量。
+
+	/**
+	 * 修复前提（对现行与修复后实现都绿——与 #77 fixture 前提例同款钉法）：
+	 * 未经修复的字段，range format 与 __textFormat 的 __ascent/__descent
+	 * 恒 null（设备字体宋体无 layout 数据进导出——help/swf.xml:1212
+	 * fontFlagsHasLayout="false" + swf 库 AnimateDynamicTextSymbol.hx:95
+	 * 只在字体符号内嵌时才写），布局落兜底首行 ascent == size、descent ==
+	 * size*0.185（TextEngine.hx:1085/772 同构两处；此处直查 fontInstance
+	 * 为 null，钉死 eval 上链条走不到 lime 字体实例分支）。cid 3 标题
+	 * 16px → 兜底 ascent 恰 16px，而原版 Flash 用宋体自身度量排
+	 * 16×0.8594≈13.75px——基线低 2.25px 即 issue #115 用户报告的「靠下」。
+	 * 出处：legacy/decompiled/help/swf.xml:1212/:1220（cid 3 标题字段）；
+	 * issue #128 §根因 1-4。
+	 */
+	public function test_fixture_unrepaired_fields_fall_back_to_size_ascent() {
+		var tf = makeField(3);
+		var ranges = tf.__textEngine.textFormatRanges;
+		Assert.isTrue(ranges != null && ranges.length > 0, "cid 3 range 表非空（前提）");
+		for (i in 0...ranges.length) {
+			Assert.isNull(ranges[i].format.__ascent,
+				"修复前 range[" + i + "] __ascent 恒 null（设备字体无 layout 数据，swf 库无从写起）");
+			Assert.isNull(ranges[i].format.__descent,
+				"修复前 range[" + i + "] __descent 恒 null（同上）");
+		}
+		Assert.isNull(tf.__textFormat.__ascent, "修复前 defaultTextFormat 真身 __ascent 恒 null");
+		Assert.isNull(openfl.text._internal.TextEngine.getFontInstance(ranges[0].format),
+			"eval 上 宋体未注册——getFontInstance 落 null，链条必走兜底分支（TextEngine.hx:1085）");
+		tf.__updateLayout();
+		var groups = tf.__textEngine.layoutGroups;
+		Assert.isTrue(groups != null && groups.length > 0, "修复前布局仍产出首行组（断言前提）");
+		if (groups != null && groups.length > 0) {
+			Assert.floatEquals(16.0, groups[0].ascent, 1e-4,
+				"修复前 16px 标题首行 ascent 落兜底 == size 本身（TextEngine.hx:1085），"
+				+ "比原版宋体度量 13.75px 高 2.25px——issue #115「靠下」的量化出处");
+			Assert.floatEquals(16.0 * 0.185, groups[0].descent, 1e-4,
+				"修复前 descent 落兜底 size*0.185（TextEngine.hx:1085 同链）");
+		}
+	}
+
+	/**
+	 * 全树逐实例钉板（issue #128 验收 1①② 的单测面）：按 fixture 建全树
+	 * （32 直挂 + 27 按钮状态实例，与 #77 同一断言面），attach + 首帧后对
+	 * 每个实例断言——①每个 textFormatRange format 与 defaultTextFormat 真身
+	 * 的 __ascent==0.859375、__descent==0.140625（出处 redUpBanner_v_2/
+	 * swf.xml:2113 经 swf 库换算）；②触发布局后首行 ascent/descent ==
+	 * fontHeight/20×常量（16px 标题→13.75、14px 按钮字→12.03、12px 注脚
+	 * →10.31——fixture fontHeight 在账，三档全在树上）。对现行实现红：
+	 * 实现还没写任何度量字段（__ascent 恒 null）。
+	 */
+	public function test_metrics_written_and_first_line_ascent_across_full_tree() {
+		var content = new MovieClip();
+		var instances = buildHelpTree(content);
+		HelpGuideWiring.attach(content);
+		content.dispatchEvent(new Event(Event.ENTER_FRAME));
+		Assert.equals(59, instances.length,
+			"全树实例数回归锚（32 直挂 + 27 按钮状态；issue #77 账）");
+		for (i in 0...instances.length) {
+			var label = "cid " + treeCids[i] + "（树上实例 " + i + "）";
+			assertMetricsWritten(instances[i], label);
+			assertFirstLineMetrics(instances[i], treeCids[i], label);
+		}
+	}
+
+	/**
+	 * 晚挂载重放面（issue #128 修法节「时机与现有修复同轨：attach 时刻 +
+	 * ENTER_FRAME 一次性重放」）：attach 先行、字段后挂（#77 盲区二的
+	 * 真机挂载时点），度量写入必须由同一个一次性重放补到，否则首帧渲染前
+	 * 的真实布局（Loader_onComplete 量测链，#77 已钉）已按兜底排完。
+	 * 用 cid 5（「下一页」按钮 up 态，14px——用户报告的按钮字代表字段，
+	 * 出处 help/swf.xml:1296 BUTTONRECORD 链）+ cid 3（16px 标题）双钉。
+	 * 对现行实现红（无度量写入逻辑）。
+	 */
+	public function test_metrics_repaired_by_replay_for_late_mounted_fields() {
+		var content = new MovieClip();
+		HelpGuideWiring.attach(content);
+		var page = new MovieClip();
+		content.addChild(page);
+		var title = makeField(3);
+		page.addChild(title);
+		// 按钮状态内的 14px 字段：晚挂载 + SimpleButton 下钻两盲区交汇面
+		var btn = new SimpleButton();
+		var holder = new Sprite();
+		var buttonLabel = makeField(5);
+		holder.addChild(buttonLabel);
+		btn.upState = holder;
+		page.addChild(btn);
+		content.dispatchEvent(new Event(Event.ENTER_FRAME));
+		assertMetricsWritten(title, "attach 后挂载的 cid 3 标题");
+		assertFirstLineMetrics(title, 3, "attach 后挂载的 cid 3 标题");
+		assertMetricsWritten(buttonLabel, "attach 后挂载的 cid 5 按钮标签（SimpleButton 状态内）");
+		assertFirstLineMetrics(buttonLabel, 5, "attach 后挂载的 cid 5 按钮标签");
+	}
+
+	/**
+	 * 41 个 DefineEditText 定义的逐字段钉板（不落树、不依赖 walk 路径）：
+	 * 每 cid 建裸字段放进 content，attach + 首帧后断言度量写入与首行公式。
+	 * 钉的是「逐 range 各持一份必须全改」——cid 16/31 等多段正文一个字段
+	 * 五六个 range（`<b>`/color 切换各起一份 format），只写首 range 的残缺
+	 * 实现在单行小文本上测不出来。对现行实现红。
+	 * 出处：fixture help-fields.json 即 swf.xml 41 条 DefineEditTextTag
+	 * initialText 全集（逐 cid 在账，含 12px 三档外的全部字号形态）。
+	 */
+	public function test_metrics_written_for_all_41_field_definitions() {
+		var content = new MovieClip();
+		var fields:Dynamic = Reflect.field(fixture(), "fields");
+		var tfs = new Array<TextField>();
+		var cids = new Array<Int>();
+		for (key in Reflect.fields(fields)) {
+			var cid = Std.parseInt(key);
+			var tf = makeField(cid);
+			content.addChild(tf);
+			tfs.push(tf);
+			cids.push(cid);
+		}
+		Assert.equals(41, tfs.length, "fixture 41 个 DefineEditText 定义全覆盖（issue #77/#128 同一字段账）");
+		HelpGuideWiring.attach(content);
+		content.dispatchEvent(new Event(Event.ENTER_FRAME));
+		for (i in 0...tfs.length) {
+			var label = "定义 cid " + cids[i];
+			assertMetricsWritten(tfs[i], label);
+			assertFirstLineMetrics(tfs[i], cids[i], label);
+		}
+	}
+
+	/**
+	 * attach 时刻写入的独立钉板（review round 1 缺口一）：其余用例都在断言前
+	 * 派发了 ENTER_FRAME，只在一次性重放里写度量的实现照样全绿——本例建全树
+	 * （含 27 个按钮状态实例）→ attach → **不派发任何帧** → 直接断言①②，
+	 * 只有 attach 时刻的遍历通道能写出度量。这不是吹毛求疵：真实加载流里
+	 * LocalSwfLoader 把 attach 调到 Loader_onComplete 量测之前
+	 * （LocalSwfLoader.hx:112 attach → :114 Loader_onComplete(content)），openfl
+	 * 9.5.2 Loader_onComplete（Loader.hx:783-784）读 content.width/height
+	 * 递归量测、逐字段触发首次真实布局——只在重放写度量则量测期布局仍按
+	 * 兜底 ascent 排（16px 行高 19 而非 16），且写晚了没有任何运行期可观察
+	 * 信号（node 探针与 T2 门禁都在帧推进后断言/哈希，区分不出来）。
+	 * 出处：issue #128 修法节「时机与现有修复同轨：attach 时刻 + ENTER_FRAME
+	 * 一次性重放，都必须早于 openfl Loader_onComplete 的宽高量测（#77 已
+	 * 验证的时序约束）」。
+	 */
+	public function test_metrics_written_at_attach_time_without_frame_dispatch() {
+		var content = new MovieClip();
+		var instances = buildHelpTree(content);
+		HelpGuideWiring.attach(content);
+		// 本例的生命线：不派发 ENTER_FRAME——一次性重放一轮都不跑，首帧
+		// 后才写度量的实现在这里逐实例红
+		Assert.equals(59, instances.length,
+			"全树实例数回归锚（32 直挂 + 27 按钮状态；issue #77 账）");
+		for (i in 0...instances.length) {
+			var label = "cid " + treeCids[i] + "（attach 时刻，未派发任何帧；树上实例 " + i + "）";
+			assertMetricsWritten(instances[i], label);
+			assertFirstLineMetrics(instances[i], treeCids[i], label);
+		}
+	}
+
+	/**
+	 * 度量写入须标 __layoutDirty 的钉板（review round 1 缺口二）：其余用例的
+	 * 首次布局都发生在修复之后（htmlText/text 置位的脏尚未被消费），漏标
+	 * dirty 的实现照样全绿——本例把布局提前到修复之前消耗掉脏位，写入若不
+	 * 标脏，layoutGroups 留着兜底结果，首行公式断言即红。用 range 天然覆盖
+	 * 的裸文本字段（set_text 单 range 覆盖全文，openfl 9.5.2 TextField.hx
+	 * set_text :3152-3161）：补洞分支条件不命中、无连带置脏
+	 * （HelpGuideWiring.repairChild 只在真补洞时置脏），能标脏的只剩度量
+	 * 写入本身。字体/字号按 cid 3 标题字段（help/swf.xml:1220 宋体
+	 * fontHeight 320=16px），期望值经 assertFirstLineMetrics 走 fixture 同账。
+	 * 注：纯 text 字段 ranges[0].format 就是 __textFormat 本身（openfl set_text
+	 * :3159 同引用赋值），assertMetricsWritten 的两面在此合一——「逐 range
+	 * 各持一份」的面由全树/逐定义两例扛，本例只钉标脏时序。
+	 * 消费链：TextField.__updateLayout 由 __layoutDirty 门控（openfl 9.5.2
+	 * TextField.hx:2362 入口判、:2386 清位）。attach 后、首帧前的断言是
+	 * Loader_onComplete 量测窗（上一例时序出处）；随后派发首帧按 review
+	 * 处方「attach + 首帧」双时点再断言一轮——重放轮重复写（幂等）不得炸。
+	 * 出处：issue #128 修法节「写入后把字段标 __layoutDirty（与现有 range
+	 * 补洞同款），保证重排」。
+	 */
+	public function test_metrics_write_marks_layout_dirty_after_layout_consumed() {
+		var content = new MovieClip();
+		var title3:Dynamic = Reflect.field(Reflect.field(fixture(), "fields"), "3");
+		var sizePx:Int = Std.int((title3.fontHeight:Int) / 20);
+		var plain = new TextField();
+		// cid 3 标题同款字体字号（宋体 16px）的裸文本字段：纯 text 置位，
+		// 单 range 天然覆盖全文
+		plain.multiline = true;
+		plain.defaultTextFormat = new TextFormat("宋体", sizePx);
+		plain.text = "新手引导";
+		content.addChild(plain);
+		Assert.equals(textLength(plain), lastRangeEnd(plain),
+			"前提：裸文本字段 range 天然覆盖全文（补洞分支不命中、不连带置脏——"
+			+ "本例把标脏归因收窄到度量写入的前提）");
+		// 修复前的量测（Loader_onComplete 量测窗的形态）：消耗掉 text 置位
+		// 的脏位，布局按兜底排（宋体未注册，ascent=size，TextEngine.hx:1085）
+		plain.__updateLayout();
+		Assert.isFalse(plain.__layoutDirty,
+			"前提：量测后脏位已清（openfl 9.5.2 TextField.hx __updateLayout :2386 清位）");
+		var preGroups = plain.__textEngine.layoutGroups;
+		Assert.isTrue(preGroups != null && preGroups.length > 0, "前提：量测产出了布局组");
+		if (preGroups != null && preGroups.length > 0) {
+			Assert.floatEquals(sizePx, preGroups[0].ascent, 1e-4,
+				"前提：修复前量测按兜底 ascent==size 排（" + sizePx + "px 字段；TextEngine.hx:1085）");
+		}
+		HelpGuideWiring.attach(content);
+		// attach 后、首帧前（Loader_onComplete 量测窗）：写入即须标脏，
+		// 否则已量测的布局组不重排、首行仍兜底
+		assertMetricsWritten(plain, "已量测清脏的裸字段（attach 时刻，未派发任何帧）");
+		assertFirstLineMetrics(plain, 3, "已量测清脏的裸字段（attach 时刻，未派发任何帧）");
+		// 首帧重放轮同钉（review 处方「attach + 首帧」）：重放再写一次，
+		// 标脏语义对两轮写入一致
+		content.dispatchEvent(new Event(Event.ENTER_FRAME));
+		assertMetricsWritten(plain, "已量测清脏的裸字段（首帧重放后）");
+		assertFirstLineMetrics(plain, 3, "已量测清脏的裸字段（首帧重放后）");
 	}
 }

@@ -108,6 +108,15 @@ source=self，报告头会提示这一立场。
   缩放后仍空，注入不红造成自检假阴——`getBounds` 先筛。
 - 基线两侧序列化（probe 的 BaselineFile.stringify / gate 的 writeBaseline）
   必须逐字节同构，否则二次重建自产生假 diff。
+- **T2 拍不到 LocalSwfLoader 库级接线的修复**（#128 实证，2026-12-02）：
+  RenderProbe 直接 `lib.getMovieClip("")` 实例化、不经 LocalSwfLoader，
+  且探针编译线（RenderGate.mjs 里）无 `-cp src`——挂在
+  LocalSwfLoader.attachContent 上的库级 shim（HelpGuideWiring 的补洞/
+  度量写入）与翻译类实例化都不进 T2 管道，help 文本在 T2 里定格在
+  补洞前破洞+兜底 ascent 的形态（基线自洽、前后不动）。凡「修复只在
+  生产加载链上接线」的资产，T2 哈希翻转与否都不再是该修复生效与否的
+  证据——别被「基线不翻转」误导成「修复没生效」，也别指望 T2 拦住
+  这类修复的跑偏；真实流验收归 tools/HelpRealFlowProbe.hx 一类探针。
 
 ## CI 接线与裁决流（issue #94）
 
@@ -173,7 +182,12 @@ job 里就位、html5 产物本地在位；`format` 探针编译线要——web-
 
 注意 web-build 的 `timeout-minutes: 20` 要给双闸全量对拍留余量（一轮
 自检+全量+判定实测约 2.5 分钟，2026-11-26 容器实测；资产清单长大会涨），
-不够就调。红＝web-build 红，无需新增
+不够就调。**探针超时（RenderGate/TimelineGate 的 PROBE_TIMEOUT_MS）是
+抓挂死的兜底、不是渲染耗时预算**：重资产（a6291_1 141 shape 133 步 /
+farmui2_v_58 2106 拍点 300 步）在节流容器 CPU 上自然完成要 165–175s
+（2026-12-02 #128 实测，两资产内容比对本身全绿），120s 曾在这类机器上
+必出 ETIMEDOUT 假错误行——T2 已按此校到 300s（RenderGate.mjs 常量处有
+同注）；T3 未命中过，命中同法。红＝web-build 红，无需新增
 check 名；`required_checks` 不动。收口两处注释为事实陈述：
 `pipeline.yaml:15`（「T2 后加 visual-diff」的许诺——A 案没有独立
 visual-diff check，画面门禁在 web-build 内）与 `:19`（required_checks

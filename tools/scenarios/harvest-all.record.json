@@ -1,0 +1,161 @@
+{
+  "scenario": "harvest-all",
+  "requests": [
+    {
+      "mod": "user",
+      "act": "run",
+      "params": {
+        "uIdx": "",
+        "uinY": ""
+      }
+    },
+    {
+      "mod": "user",
+      "act": "getNotice",
+      "params": {}
+    },
+    {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    },
+    {
+      "mod": "farmlandstatus",
+      "act": "harvest",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1",
+        "place": "0,3",
+        "tName": "admin",
+        "fName": "admin"
+      }
+    }
+  ],
+  "visual": {
+    "frameStepMs": 41.666666666666664,
+    "settleShot": 6,
+    "settleBurstPre": 1,
+    "bootIdleStreak": 24,
+    "realIdleBeforePumpMs": 200,
+    "pumpedFrames": 116,
+    "coverage": {
+      "png": 78,
+      "jpg": 54,
+      "decodeFail": [],
+      "fillTextCalls": 42,
+      "fallbackImageSources": 0
+    }
+  },
+  "steps": [
+    {
+      "name": "enter",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "0": {
+            "cId": 2,
+            "cropStatus": 6,
+            "humidity": 1
+          },
+          "3": {
+            "cId": 2,
+            "cropStatus": 6,
+            "humidity": 1
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "7ce3f9eff6c8c0c2529e3c10e838153c",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "harvestAll",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "0": {
+            "cId": 2,
+            "cropStatus": 7,
+            "humidity": 1
+          },
+          "3": {
+            "cId": 2,
+            "cropStatus": 7,
+            "humidity": 1
+          }
+        }
+      },
+      "visual": {
+        "kind": "burst",
+        "intervalMs": 200,
+        "count": 8,
+        "frames": [
+          {
+            "hash": "2b97af29f0ff62317a4eb26b24747eaf",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "8e74c74ff4532e321d114cc23d6fb90f",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "747dc042ba9cc21c59e30bb7a89b210e",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "6091e4294f762fe7dae85adb2079e51f",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "5cf6f62d1909f420723425bbdb29b47e",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "a3bbecea47383b810e338a7b0c5f54ff",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "85b7733cfd481afa7a4c52e075c7380d",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "2fe7783db6f4cf09ebae4a33967eee2d",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": [
+          4599,
+          9646,
+          5860,
+          4256,
+          3258,
+          2473,
+          442
+        ]
+      }
+    }
+  ]
+}

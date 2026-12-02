@@ -53,7 +53,7 @@ legacy 出处：`decompiled main3 module/uitools/`。
   - `PersonInfo`（← PersonInfo.as）：头像/名字/金币/经验面板，数字滚动
     NumAnimation，点击档案区开 LevelAndExperience 窗（profile/ 5 类）。
     金币/经验飘字带**首动守卫**（`_goldValue == 0`/`_exp != 0`，
-    PersonInfo.as:485/:519：判已显示值非差值，新账户首次变动只同步
+    PersonInfo.as:489/:516：判已显示值非差值，新账户首次变动只同步
     显示、不开 AddMoneyFloating/AddExpFloating——收获链主飘字仍照常，
     见 lessons #111）。
     **头像加载出口并 `QQOutlets.loadImage`（不发送）**：headPic 是宿主

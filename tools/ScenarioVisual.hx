@@ -147,6 +147,7 @@ class ScenarioVisual {
 			recordMatches: recordMatches,
 			specOf: specOf,
 			framesForMs: framesForMs,
+			curveRegion: curveRegion,
 			pumpProbe: pumpProbe,
 			probeHash: probeHash,
 			stats: stats,
@@ -386,6 +387,14 @@ class ScenarioVisual {
 	/** checkpoint 的视觉声明 → 拍法（声明错原样上抛，驱动按步失败处理）。 */
 	static function specOf(checkpoint:Dynamic):Dynamic {
 		return SceneShotPlan.specOfCheckpoint(checkpoint);
+	}
+
+	/** 区域能量曲线（// issue #112，MotionEnergy.curveRegion 的驱动侧出口）：
+	 * 全帧 curve 之外只计矩形内的相邻帧 diff——顶栏附属飘字（x100,y60/
+	 * x240,y17，PersonInfo.as:506/:518）的机器钉，区域内没有地块动效。
+	 * 声明错（null/宽高/坐标/越界）原样上抛，驱动按步失败处理。 */
+	static function curveRegion(frames:Dynamic, region:Dynamic):Array<Int> {
+		return MotionEnergy.curveRegion(toFrames(frames), region);
 	}
 
 	/** intervalMs → 泵帧数（四舍五入；帧率换算，两侧同构地取整）。 */

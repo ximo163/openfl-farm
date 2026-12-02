@@ -16,7 +16,8 @@
 |---|---|
 | `tools/scenario.mjs` | 运行器本体：`run`（驱动+判定+落盘）与 `diff` 两个子命令；同时作为 nodeboot `--drive` 的驱动模块（文件头注有完整格式契约与判定语义） |
 | `tools/scenarios/plant.json` | 种植场景（V3 fixture：进农场→种→浇→收），检查点期望值的 legacy 出处逐条写在 `desc` 字段 |
-| `tools/scenarios/plant.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
+| `tools/scenarios/harvest-all.json` | 一键收获场景（#112：进农场→一键摘取，多数组应答 + Timer(400) 节拍链），`userRunFixture` 场景级初始态覆盖的第一例 |
+| `tools/scenarios/plant.record.json`、`harvest-all.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
 | `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档（见下） |
 | `test/ScenarioRunnerContractTest.hx` | 数据契约门：三份交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
 
@@ -79,6 +80,20 @@ nodeboot 会 404 到永远不就绪）。
    harvest 全灭）。查找序：`mync-<mod>-<act>-<place>.json` →
    `mync-<mod>-<act>.json` → user_run 整包。新场景操作不同地块时补对应
    `-<place>.json` fixture（形状抄同 mod PHP 的 echo 行）。
+   **多地操作（harvest 逗号列表等）单键一文件**：place="0,3" 就找
+   `mync-farmlandstatus-harvest-0,3.json`（文件名里带逗号，#112 的一键
+   收获即此形态——PHP 多数组回包 `['.implode(',',echo_str).']'`，fixture
+   直接落成顶层 JSON 数组，`NetHelper` 原样透出）。
+3. **`userRunFixture` 场景级初始态覆盖**（#112）：场景声明顶层写
+   `userRunFixture: "<文件名>"`（相对 `tools/nodeboot/fixtures/`），runner
+   以 env 透传给 nodeboot，user/run 应答改用该文件而不是共享的
+   `mync-user-run.json`。用途：uid=1 快照没有而场景必需的初始形态（如
+   一键收获要两块同时成熟的地）按「最小偏离」补一块镜像地，共享快照
+   不动。**坑**：`mync-user-run.json` 文件名本身命中 `mync-<mod>-<act>.json`
+   模式（mod=user/act=run），不设覆盖时 act 分档分支会先把它端出去、
+   fallback 路径永不执行——nodeboot 的 mod=user/act=run 因此在覆盖模式下
+   必须显式优先（这个拦截要是被删，场景会静默退回单地快照、harvest-all
+   类场景的状态检查永远过不了）。
 
 ## 人工配套清单（harness 受保护，不归 agent）
 
@@ -97,4 +112,13 @@ nodeboot 会 404 到永远不就绪）。
 `clickLand`+前置 `setCursor`/`keyUp`/`clickTool`，见 scenario.mjs 头注）+
 跑 `run` 自录基线。数值期望的出处规则不变（snapshot uid=1 / PHP echo 行 /
 spec/protocol.json），`test/ScenarioRunnerContractTest.hx` 只钉 plant 场景，
-新场景的门禁按需在 write-tests 阶段补。
+harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112），新场景
+的门禁按需在 write-tests 阶段补。
+
+**定时器驱动链场景的步骤流水线**（#112 起，全部场景统一）：步内顺序 =
+动作 → 等请求 → 应答处理屏障（真实静默不泵帧）→ 视觉检查点 → 状态检查
+（逐轮泵帧重试）。冻结钟下 Timer 节拍只随泵帧前进，状态先行会死锁或把
+连拍窗的动画能量提前耗光——原理与证据链见
+[scenario-visual-gate.md 的「定时器链与步骤流水线」节](scenario-visual-gate.md)。
+编写侧无额外负担（声明格式不变），但**别指望状态检查点能替代连拍**证明
+动画在动：cropStatus 落地是节拍终点不是过程。

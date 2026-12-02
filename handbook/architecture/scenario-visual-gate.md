@@ -11,8 +11,20 @@
 ## 职责与组成
 
 现状是**自回归基线**（基线＝openfl 首跑记录，证明「没变」不证明「和原版
-一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`（当前
-plant 一个：进场→种→浇→收）。
+一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`。
+
+当前场景清单：
+- `plant`（#17/#59/#111/#112）：进场→种→浇→收。收获步连拍带 **region
+  区域能量**（// issue #112：x80-420/y10-80 顶栏附属飘字位，声明
+  `burst.region` 半开矩形，记录同形带 region 回声 + regionCurve）；
+- `harvest-all`（// issue #112）：进农场→一键摘取。**定时器驱动链场景
+  的第一例**——多数组应答进 FarmLandModel harvestAll() 的 400ms 节拍
+  Timer（第二块地起的 cropStatus 落地靠虚拟钟推进，冻结钟下只有泵帧
+  才前进），走「视觉先行 + 状态后查」流水线（见下「定时器链与步骤流水线」）。
+  boot 初始态走 `userRunFixture` 场景级覆盖（uid=1 快照只有 land0 一块
+  成熟地，一键收获的多地形态只能由初始态提供；land3 按「最小偏离」镜像
+  land0 成熟态行，共享的 mync-user-run.json 不动——plant 的单地形态是
+  它的判定前提）。
 
 场景扩容的排队方向（issue #59 实现方向，窗口场景未随本 issue 落地、留作
 后续）：跟农场已合并的功能走——shop/warehouse/pool/decorate 窗口
@@ -32,7 +44,7 @@ user 一族，窗口类 mod 如 cgi_shop_list 没有应答会回落 user_run 整
 | `tools/nodeboot/nodeboot.mjs` | node 起动器：虚拟 XHR 服务器 + **FIFO 释放队列**（见「确定性协议」）+ 真实 `Date.now` 引用透传给驱动 |
 | `tools/scenarios/plant.json` | 场景声明 = 判定输入：steps + `checkpoint.visual`（`screenshot` 单张 / `burst {intervalMs, count}` 连拍） |
 | `tools/scenarios/plant.record.json` | 基线记录 = 判定输出，**入库**：请求序列 + 每步视觉节（帧哈希数组 + 能量曲线）+ 视觉环境指纹。重建 `run --update-record`，序列化两侧同构（离线 `diff` 复验同语义） |
-| `tools/tools/SceneShotPlan.hx`、`SceneShotDiff.hx`、`MotionEnergy.hx` | 纯逻辑契约（test/tools 契约测试钉死）：拍法解析、逐帧/曲线对拍、相邻帧像素变化计数 |
+| `tools/tools/SceneShotPlan.hx`、`SceneShotDiff.hx`、`MotionEnergy.hx` | 纯逻辑契约（test/tools 契约测试钉死）：拍法解析（含 burst.region 半开矩形子键，#112）、逐帧/曲线对拍、相邻帧像素变化计数（全帧 `curve` 与区域内 `curveRegion` 两口径） |
 | `test/tools/*Test.hx` | 契约门（write-tests 钉死，只读） |
 
 截图通道直接复用 #57 结论（node 里唯一的本地图通道 = SoftCanvas 软画布，
@@ -113,12 +125,40 @@ shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费�
 #111 的归因与修复链条见 lessons「播放器帧率整链缺失」条）；改帧率 =
 全部视觉基线重录。
 
+## 定时器链与步骤流水线（#112 定形）
+
+冻结钟下「状态检查先行」对定时器驱动链是死局，#112 攻关实测后步骤内顺序
+定形为：**动作 → 等请求交付 → 应答处理屏障（真实静默，不泵帧）→ 视觉
+检查点（连拍的泵帧推进虚拟钟）→ 状态检查（逐轮泵帧重试）**。两条证据链：
+
+1. **定时器链靠泵帧才前进**：harvest-all 的第二块地 cropStatus 落地在
+   FarmLandModel 的 `Timer(400)` 节拍里（原版逐字），冻结钟下无人泵帧它
+   永不到点。状态先行意味着「等 cropStatus 落地才继续」——但落地要靠泵，
+   而判定协议只允许检查点/状态等待段泵帧，于是要么死锁要么在状态等待里
+   把首块地的 958ms 飘字全程耗光，轮到连拍时画面已无能量。视觉先行让
+   连拍的 7 次间隔泵帧天然覆盖定时器链（400ms 节拍 ≈ 10 泵）。
+2. **应答处理屏障独立成段**：FIFO 语义下 `inFlight==0` 只保证应答已交付、
+   处理器已同步跑完，但处理器里**新生成的后续请求/资产加载**（如飘字
+   触发的 Crop 素材库加载）还在真实 tick 上收尾。视觉开拍前必须等到
+   网络重新静默且满足 `REAL_IDLE_BEFORE_PUMP_MS` 静默窗（纯真实等待、
+   不泵帧，超时进 err 而非放行），否则连拍首帧落在收尾半途，同一输入
+   两种像素——这层与协议第 4 条同源，只是从引导期推广到了步骤内。
+
+对纯同步链（plant 的种/浇/收）这次重排**不改变任何像素**：那些链在应答
+处理器里同步完成全部状态与显示变更，泵帧前画面已是终态，先后顺序无差
+（#112 已用 plant 全量对拍实证帧哈希逐字节不变）。新增场景若走异步链
+（窗口加载、跨模块初始化），流水线顺序自动正确，不用再加特殊处理。
+
 ## 判定语义
 
 - 场景声明（plant.json）= 判定输入；基线记录（plant.record.json）= 判定
   输出，**两侧同构**——run 时逐步重放，screenshot 比单帧哈希、burst 比逐帧
   哈希数组 + 能量曲线（相邻帧像素变化计数，`MotionEnergy`），任何一帧或
   一个点分叉整步红；帧数/曲线点数与声明不对齐也红（`recordMatches` 对齐门）。
+  burst 声明 `region`（#112 起）时加两条：region 四键**回声**逐字一致
+  （声明改了区域基线必须重录，缺的键算漂移不豁免）、`regionCurve`（区域内
+  相邻帧能量）逐点比对——用途是把「画面某个角落必须有动效」从人眼审查
+  降级为机器断言，plant 用它钉顶栏附属飘字位（x80-420/y10-80）。
 - 整份判红还包括：请求序列（操作计数/白名单）、视觉环境指纹（协议常量 +
   `stats()` 采集计数：泵帧数、帧时长、PNG/JPEG 解码覆盖、fillText 调用数）。
   解码覆盖计数掉了（比如 JPEG 兜底口径变了）会红在环境指纹，不用等画面猜。

@@ -101,7 +101,13 @@ async function renderXmls() {
   return bodies;
 }
 
-const myncBody = await readFile(join(HERE, "fixtures/mync-user-run.json"), "utf8");
+// boot 初始态应答（mync user/run 与「无精确 fixture 回落」共用的整包）：
+// 缺省 fixtures/mync-user-run.json（uid=1 快照）。场景需要偏离快照的初始
+// 态时（issue #112 的一键收获要多块成熟地，快照只有 land0 成熟）由驱动经
+// MYNC_USER_RUN_FIXTURE 传 fixtures/ 下的文件名——场景级覆盖，不改共享
+// fixture（plant 的单地形态是它的判定前提，同盘两份并存）。
+const userRunFixtureName = process.env.MYNC_USER_RUN_FIXTURE || "mync-user-run.json";
+const myncBody = await readFile(join(HERE, "fixtures", userRunFixtureName), "utf8");
 const xmlBodies = await renderXmls();
 
 // ---------------------------------------------------------------- 静态+php 服务
@@ -138,9 +144,15 @@ const server = createServer(async (req, res) => {
           const place = new URLSearchParams(postBody).get("place");
           const placeFile = mod && act && place != null ? join(HERE, "fixtures", `mync-${mod}-${act}-${place}.json`) : null;
           const actFile = mod && act ? join(HERE, "fixtures", `mync-${mod}-${act}.json`) : null;
-          body = placeFile && existsSync(placeFile) ? await readFile(placeFile, "utf8")
-            : actFile && existsSync(actFile) ? await readFile(actFile, "utf8")
-              : myncBody;
+          // 初始态覆盖（// issue #112）：MYNC_USER_RUN_FIXTURE 非空时 user/run
+          // 的应答必须是覆盖 fixture——默认形态下 actFile 恰好命中
+          // fixtures/mync-user-run.json（mod=user/act=run 与文件命名同形），
+          // 不拦截的话覆盖只在「无 act 文件的回落」生效、boot 初始态根本进不来
+          const userRunOverride = process.env.MYNC_USER_RUN_FIXTURE ? true : false;
+          body = userRunOverride && mod === "user" && act === "run" ? myncBody
+            : placeFile && existsSync(placeFile) ? await readFile(placeFile, "utf8")
+              : actFile && existsSync(actFile) ? await readFile(actFile, "utf8")
+                : myncBody;
         } else {
           body = myncBody;
         }

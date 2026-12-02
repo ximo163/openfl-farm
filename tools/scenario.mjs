@@ -31,13 +31,18 @@
 //
 // 双重身份：run 时本文件作为 nodeboot --drive 的驱动模块被动态 import（argv[1]
 // 是 nodeboot.mjs，下面的 CLI 块不执行），export default(ctx) 在游戏进程里跑
-// 「执行操作→等请求→等状态→泵帧→拍视觉快照」，把记录写进 RECORD_OUT 再交回
+// 「执行操作→等请求→应答处理屏障→拍视觉快照（连拍泵帧）→等状态」，把记录写进 RECORD_OUT 再交回
 // 退出码。
 //
 // 格式契约（场景声明 = 判定输入，基线记录 = 判定输出，两侧同构；键名路径与
 // test/ScenarioRunnerContractTest.hx / test/tools/SceneShot*Test.hx 钉死的一致，
 // 改格式两边要一起动）：
-//   scenario = { "name": "...", "steps": [ {
+//   scenario = { "name": "...",
+//       // 可选：boot 初始态覆盖（// issue #112）——nodeboot fixtures/ 下的
+//       // user_run 变体文件名；uid=1 快照初始态不满足场景前提时用（一键
+//       // 收获需要多块成熟地），共享 fixture 不动
+//       "userRunFixture": "mync-user-run-<variant>.json",
+//       "steps": [ {
 //       "name": "...",
 //       // 操作步骤：执行器原语词表——waitForReady（等启动链就绪）| clickLand
 //       //（点地块；前置一步可选：setCursor 设光标 / keyUp 按键 / clickTool 点
@@ -49,11 +54,16 @@
 //         "requests": [ { "mod": "...", "act": "...", "params": { "k": "v" } } ],
 //         // 期望的界面状态：地块号 → 模型字段（数值语义：
 //         // FarmLandModel.m_farmlandData[place] 的 _cId/_cropStatus/_humidity）
+//         // 定时器驱动链（一键收获的 400ms 节拍）在等待窗口内按「网络静默才
+//         // 泵」协议逐轮至多泵 1 帧推进虚拟钟——同步落地链一帧不泵
 //         "state": { "lands": { "<place>": { "cId|cropStatus|humidity": <数> } } },
 //         // 视觉拍法（issue #59；未声明 = screenshot 单张）：交互瞬间的连拍
 //         // 声明 "burst": { "intervalMs": ≥1, "count": ≥2 }，或显式单张
 //         // "screenshot": true。解析/校验归 tools.SceneShotPlan（错值抛）。
-//         "screenshot": true | "burst": { "intervalMs": 200, "count": 8 } } } ] }
+//         // burst 可选子键 region（// issue #112）= {x, y, width, height}
+//         // 半开矩形：全帧曲线之外再录区域内能量曲线（regionCurve）
+//         "screenshot": true | "burst": { "intervalMs": 200, "count": 8,
+//             "region": { "x": 80, "y": 10, "width": 340, "height": 70 } } } } ] }
 //   record   = { "scenario": "...",
 //       // 拦截到的全部 mync mod 请求按发送顺序；启动期 user/getNotice、
 //       // farmlandstatus/getoutput 等额外请求照录、判定不计红
@@ -70,12 +80,18 @@
 //                              "cropStatus": <数>, "humidity": <数> } } },
 //                    // 记录侧同形携带拍法 + 连拍帧指纹 + 能量曲线（帧数 =
 //                    // count、曲线点数 = count-1，对齐门 SceneShotDiff.
-//                    // recordMatches；screenshot 1 帧 0 点同一条规则）
+//                    // recordMatches；screenshot 1 帧 0 点同一条规则）。
+//                    // 声明了 region 的连拍（// issue #112）再带 region 回声
+//                    //（逐字）+ regionCurve（区域内能量曲线，长度同为
+//                    // count-1——附属飘字的机器钉）
 //                    "visual": { "kind": "screenshot"|"burst", "intervalMs": <数>,
 //                                "count": <数>,
 //                                "frames": [ { "hash": "<md5>", "width": <数>,
 //                                              "height": <数> } ],
-//                                "curve": [<数>, ...] } } ] }
+//                                "curve": [<数>, ...],
+//                                "region": { "x": <数>, "y": <数>, "width": <数>,
+//                                            "height": <数> },
+//                                "regionCurve": [<数>, ...] } } ] }
 //
 // 判定语义（离线复验与驱动内判定同款，ScenarioRunnerContractTest 交叉复验）：
 //   - 每步期望请求在记录 requests 里按步序出现（子序列，游标只进不退），期望
@@ -365,6 +381,40 @@ function compareVisualBaseline(baseline, fresh) {
         }
       }
     }
+    // 区域能量拍法（// issue #112）：region 回声与 regionCurve 同曲线一条
+    // 规则进自回归——回声漂移 = 拍法声明变了（重录基线的权重），曲线逐点
+    // 分叉 = 附属飘字在区域内的运动变了
+    const ar = av.region || null;
+    const br = bv.region || null;
+    if ((ar == null) !== (br == null)) {
+      errs.push(`steps[${i}].visual.region 回声缺失漂移（旧 ${ar ? "有" : "无"}、新 ${br ? "有" : "无"}）`);
+      stepErr = true;
+    } else if (ar && br) {
+      const rd = firstDiff(ar, br, "region");
+      if (rd) {
+        errs.push(`steps[${i}].visual.region 回声漂移：${rd}`);
+        stepErr = true;
+      }
+    }
+    const arc = av.regionCurve || null;
+    const brc = bv.regionCurve || null;
+    if ((arc == null) !== (brc == null)) {
+      errs.push(`steps[${i}].visual.regionCurve 缺失漂移（旧 ${arc ? "有" : "无"}、新 ${brc ? "有" : "无"}）`);
+      stepErr = true;
+    } else if (arc && brc) {
+      if (arc.length !== brc.length) {
+        errs.push(`steps[${i}].visual.regionCurve 点数 ${arc.length} → ${brc.length}`);
+        stepErr = true;
+      } else {
+        for (let k = 0; k < arc.length; k++) {
+          if (arc[k] !== brc[k]) {
+            errs.push(`steps[${i}].visual.regionCurve 第 ${k + 1} 点分叉（${arc[k]} → ${brc[k]}）`);
+            stepErr = true;
+            break;
+          }
+        }
+      }
+    }
     report.push({ step: newSteps[i].name, kind: bv.kind, frames: bv.frames.length, curve: bc, ok: !stepErr });
   }
   if (oldSteps.length !== newSteps.length) {
@@ -647,7 +697,21 @@ async function drive(ctx) {
         cursor = idx + 1;
       }
     }
-    // 3. 期望状态：等到落地（应答处理完）再快照；超时按实测快照判红
+    // 3. 应答处理屏障（// issue #112 顺序重排：视觉检查点先行，状态检查后移）。
+    //    定时器驱动链（一键收获的多数组应答进 FarmLandModel harvestAll() 的
+    //    400ms 节拍 Timer——onHarvestAllTimer 首地同步、第二块地起的 cropStatus
+    //    落地靠虚拟钟推进，FarmLandModel.as:1245/:1864-1900）在冻结钟下只有
+    //    泵帧才前进，而连拍本身就是「泵帧 + 拍摄」：先拍后查状态，节拍在连拍
+    //    窗内自然推进，连拍窗同时覆盖两地飘字的完整上浮（旧顺序「先等状态」
+    //    要么死锁、要么把首地飘字耗尽在等状态的泵帧里，连拍只剩节拍后半）。
+    //    同步落地链（种/浇/单收：应答处理器当帧落地）在屏障时点上状态已就位，
+    //    先拍后查不改变任何数值、屏障期间一帧不泵——连拍起点的虚拟时刻与旧
+    //    顺序逐字一致，既有基线不受这段重排影响。
+    //    屏障替代旧顺序里状态等待的隐式副作用（应答处理器已跑完才开拍）：
+    //    net.inFlight==0（FIFO 释放语义下 inFlight 归零 = 应答已交付且处理器
+    //    已同步跑完，nodeboot.mjs drainPending）+ 最后一次网络动作满
+    //    REAL_IDLE_BEFORE_PUMP_MS 静默窗（应答触发的素材加载等真实异步收尾
+    //    恒落在屏障内，不进连拍窗——与引导协议同一层，scenario.mjs 头注）
     const wantLands = (step.checkpoint.state || {}).lands || {};
     const wantFields = Object.entries(wantLands)
       .flatMap(([p, fs]) => Object.keys(fs).map((f) => `${p}.${f}`));
@@ -656,13 +720,22 @@ async function drive(ctx) {
       for (const p of Object.keys(wantLands)) lands[p] = readLand(p);
       return lands;
     };
-    if (wantFields.length && errs.length === 0) {
-      const settled = await waitFor(() => matchState(wantLands, snapshot()), STATE_TIMEOUT_MS);
-      if (!settled) errs.push(`期望状态未落地：${wantFields.join("/")}`);
-    }
-    const observed = wantFields.length ? snapshot() : {};
-    if (errs.length === 0 && wantFields.length && !matchState(wantLands, observed)) {
-      errs.push(`实测状态不满足期望：${JSON.stringify(observed)}`);
+    if (visual && errs.length === 0) {
+      const bend = now() + STATE_TIMEOUT_MS;
+      let quietSince = -1; // 网络静默窗起算点（真实毫秒；-1 = 窗口未开）
+      let lastMuts = net.mutations;
+      let quiet = false;
+      while (!quiet && now() < bend) {
+        if (net.mutations !== lastMuts) {
+          lastMuts = net.mutations;
+          quietSince = -1; // 任何网络动作重置静默窗（与引导协议同一条）
+        } else if (net.inFlight === 0) {
+          if (quietSince < 0) quietSince = now();
+          if (now() - quietSince >= REAL_IDLE_BEFORE_PUMP_MS) quiet = true;
+        }
+        if (!quiet) await sleep(50);
+      }
+      if (!quiet) errs.push("应答处理屏障超时（网络未静默：应答处理器未跑完或有请求挂着）");
     }
     // 4. 视觉检查点（#59）：按声明的拍法采（screenshot 单张 / burst 连拍，
     //    拍法解析错按步失败处理）。记录只带指纹与曲线；帧像素留在进程内只
@@ -697,6 +770,19 @@ async function drive(ctx) {
             frames: b.frames.map((f) => ({ hash: visual.hash(f), width: f.width, height: f.height })),
             curve: b.curve,
           };
+          // 区域能量拍法（// issue #112）：声明了 region 的连拍在全帧曲线之外
+          // 再录区域内曲线——顶栏附属飘字（x100,y60/x240,y17，PersonInfo.as:506/
+          // :518）的机器钉，全帧曲线被地块/场景动效淹没不可分离。记录侧同形
+          // 携带 region 回声（拍法如实携带，两侧同构）+ regionCurve（长度 =
+          // count-1，与全帧 curve 同一条对齐规则）。解析/越界错由 specOf/
+          // curveRegion 上抛，按步失败处理
+          if (spec.region) {
+            visualSection.region = {
+              x: spec.region.x, y: spec.region.y,
+              width: spec.region.width, height: spec.region.height,
+            };
+            visualSection.regionCurve = visual.curveRegion(b.frames, spec.region);
+          }
           // 对齐门（SceneShotDiff.recordMatches，与离线复验同语义）：拍多少张
           // 就该记多少张、曲线点数恰为张数-1
           if (!visual.recordMatches(spec, b.frames.length, b.curve.length)) {
@@ -711,6 +797,35 @@ async function drive(ctx) {
       } catch (e) {
         errs.push(`视觉检查点失败：${e && e.message}`);
       }
+    }
+    // 5. 期望状态：视觉检查点之后再查（连拍的泵帧已带节拍链走完应走的
+    //    虚拟时长，一键收获第二块地此刻已落地）。仍未落地时按「网络静默才
+    //    泵」逐帧推进（比连拍窗更长的定时器链——本轮至多 1 帧、闸门与屏障
+    //    同款；泵数由链需要的虚拟时长决定而非墙钟，循环出口确定。同步链
+    //    首轮即中、一帧不泵）；超时按实测快照判红
+    if (wantFields.length && errs.length === 0) {
+      const end = now() + STATE_TIMEOUT_MS;
+      let quietSince = -1;
+      let lastMuts = net.mutations;
+      let settled = matchState(wantLands, snapshot());
+      while (!settled && now() < end) {
+        if (net.mutations !== lastMuts) {
+          lastMuts = net.mutations;
+          quietSince = -1;
+        } else if (net.inFlight === 0) {
+          if (quietSince < 0) quietSince = now();
+          if (visual && now() - quietSince >= REAL_IDLE_BEFORE_PUMP_MS) {
+            visual.pump(1);
+          }
+        }
+        await sleep(100);
+        settled = matchState(wantLands, snapshot());
+      }
+      if (!settled) errs.push(`期望状态未落地：${wantFields.join("/")}`);
+    }
+    const observed = wantFields.length ? snapshot() : {};
+    if (errs.length === 0 && wantFields.length && !matchState(wantLands, observed)) {
+      errs.push(`实测状态不满足期望：${JSON.stringify(observed)}`);
     }
     steps.push({
       name: step.name, pass: errs.length === 0, failures: errs,
@@ -845,6 +960,12 @@ async function cmdRun(args, selfCheckFlag) {
       SCENARIO_PATH: scenarioPath,
       RECORD_OUT: freshPath,
       SCENARIO_SELFCHECK: selfCheck ? "1" : "",
+      // boot 初始态覆盖（// issue #112 场景扩容机制）：场景声明
+      // userRunFixture 时 nodeboot 用它当 mync user/run 应答与整包回落
+      // ——uid=1 快照的初始态不满足场景前提时（一键收获要多块成熟地），
+      // 偏离按「最小改动」做进场景专属 fixture，共享的 mync-user-run.json
+      // 不动（plant 的单地形态是它的判定前提）
+      MYNC_USER_RUN_FIXTURE: scenario.userRunFixture || "",
     },
   });
   const code = await new Promise((r) => child.on("exit", (c) => r(c ?? 1)));

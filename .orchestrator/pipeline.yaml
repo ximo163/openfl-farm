@@ -146,6 +146,11 @@ stages:
     # 200：#3 的 review-impl 实测 105/120 调用（87% 水位）审 6.8k 行 diff，
     # #7 起的模块 diff 更大，120 必撞 error_max_turns。
     max_turns: 200
+    # 60m（2026-12-02，对齐 review-tests 的 #88 口径，诊断 issue-108 §五.3）：
+    # review-impl 此前无显式 timeout 吃默认 30m——大 diff（#107/#111 实测
+    # ~415-450k chars 上下文）judge 在 30m 内出不了 verdict，escalate 到
+    # judge2 之前每轮白烧 30m。
+    timeout: 60m
     on_reject: implement
     on_reject_tests: write-tests
     max_rejects: 5

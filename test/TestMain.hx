@@ -693,6 +693,18 @@ class TestMain {
 		runner.addCase(new mc.view.main.head.PropertyTextTest());
 		runner.addCase(new mc.view.main.head.AddMoneyFloatingTest());
 		runner.addCase(new mc.view.newicontip.NewIconTipTest());
+		// issue #111（write-tests 阶段，对现行实现失败）：收获/附属飘字
+		// 修复的先红测试——onHarvestData 的飘字 payload 构造（三态类型分派
+		// HAC/HAP/HA + 落点坐标取地块全局位 + 五键逐字面，#110 探针归因
+		// 的坐标变换断点：m_items 经 Array<Dynamic> 裸读 x/y 不触发 openfl
+		// 访问器，js 上 NaN 落点 (0,0)；按原版语义断言，修正落地前保持
+		// 红——FarmLandModelTest isAllGoldLand 先例）；FloatingLayer 注册表
+		// 反射实例化→挂树链（#110 归因点（a）的持绿护网钉）；收获步连拍
+		// 能量曲线每点 > 0 的场景判定层（plant.json:56 契约 +
+		// HarvestAnimation.as:55-64，对现行基线即绿的回归护网）
+		runner.addCase(new module.mainScene.farmLand.FarmLandsViewHarvestFloatTest());
+		runner.addCase(new framework.layers.FloatingLayerTest());
+		runner.addCase(new HarvestBurstCurveContractTest());
 		Report.create(runner);
 		runner.run();
 	}

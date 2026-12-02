@@ -2224,6 +2224,109 @@
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
 
+## 2026-12 · #111（收获飘字回归：播放器帧率整链缺失）
+
+- **openfl 不消费任何帧率来源——swf 头、Project.xml fps 都到不了运行时**：
+  Flash 里播放器帧率由**根 swf 文件头**钉死（happyfarm3_v_149/main3_v_221
+  都是 24），load 进来的 swf 各自的头一律失效；openfl html5 的 Window 构造
+  不读 attributes.frameRate，lime 的 framePeriod 恒 -1（rAF 不限帧）——
+  产物在浏览器按 60Hz 跑，**一切帧驱动行为（ENTER_FRAME 缓动、MovieClip
+  逐帧、帧脚本计时）比原版快 2.5 倍**。这是全局画面保真偏差，不是某个类
+  的翻译错误：数值逐字照抄也救不了墙钟。修法是 shim（FrameRateGlue：
+  **根文档类** src/Main.hx（FarmLite 宿主）的第一个 ENTER_FRAME 把
+  stage.frameRate 钉 24——lime html5 的 framePeriod 节流实现本来就齐，
+  缺的只是没人喂它）。**防**：帧驱动动画
+  「翻对了但看着不对」先查运行帧率，别先怀疑数值；任何改变 stage.frameRate
+  的动作 = 场景视觉基线全量重录（frameStepMs 进记录指纹，协议漂移即红）。
+- **钉帧率的注入点必须是播放器根文档类，不能是被 load 的 main3**（#111
+  review 驳回点）：最初把 FrameRateGlue 挂在 module.Main（main3）的第一个
+  ENTER_FRAME——但 main3 是被 load 的 swf，Flash 里它的头本来就失效，等它
+  上舞台，预加载器整段（lite 引导界面的 FarmLoading_Lite/Farmland_Lite
+  时间轴，含 FarmLiteView 自己的「+N」收获飘字——与主飘字同族）已按 60Hz
+  跑完：原版 24fps 下 ≈458ms 的缓升在 60Hz 下 183ms 飞完，每个用户必经的
+  屏都在跑偏。当时类头的论证「不能更早——构造器里 stage 尚为 null」只对
+  module.Main 成立（它在 Loader 里反射实例化、构造期未上树）；根文档类
+  恰恰相反——openfl 生成的 DocumentClass 先 `current.addChild(this)` 再
+  `super()`（export 侧 ApplicationMain.hx 的 build 宏，可实证），根构造器里
+  stage 可用（FarmLite.as:66 构造器自己就裸用 `this.stage.loaderInfo`，
+  移植 FarmLite.hx:87）。连带收益：一切「注册时读 stage.frameRate」的换算
+  也在 24 下读——FrameTimer.addTimer 在**注册时**读 `_stage.stage.frameRate`
+  把 ms 换成帧数（FrameTimer.as:90-101），钉点在 main3 时它之前整个是个
+  读错帧率的窗口。**防**：一切「播放器级」语义
+  （帧率、stage 尺寸、ExternalInterface）注入点先问「Flash 里这归根 swf
+  还是归被 load 的模块」，别跟着 harness 的 ready 注入点（markMainFirstFrame）
+  顺手同址——那是 main3 的时点不是播放器的。
+- **收获连拍能量曲线的「中窗归零」暴露的是帧率不是链路**：60fps 下
+  HarvestAnimation 的 24 帧缓升 0.4 秒飞完，burst 间隔窗里第 24-36 泵
+  整段无运动源（fixture 无狗无鱼、作物单帧、扫光周期错相），曲线中点
+  恒 0——按「曲线逐点>0 才许落盘」的标准这版行为永远成不了基线。归因
+  链条要审到「该窗口内什么在动」这层：逐帧全画布差分 + 相交对象遍历 +
+  运动峰值时刻的 hitTest 定位（静态时刻 hitTest 会漏扫光这类间隙性运动），
+  先穷尽原版运动源（单帧素材排除摆动、周期剪辑对齐相位）再谈时序系统差。
+- **scenario 引导 240s 卡死的环境面元凶：export/ 增量状态坏一次，库部署整段
+  被跳过（attempt 2 实证）**：同一棵树 attempt 1 录得了基线、attempt 2 连红
+  三次，特征三件套：`ready=undefined` 且 muts 恒 8（boot 的 6 个网络动作 +
+  user_run 收发后再无新请求）；日志见 `[nodeboot] 404：/lite_ui_v_0?383312`
+  （根级、无 .swf 后缀、`?<构建 cache.version>` 查询——lime
+  `Assets.loadLibrary` 在 bundlePaths/libraryPaths 都查不到时回落 HTTP 清单
+  路径的请求指纹）与 `[CmdLoadFile]load fail,url:module/ui/lite_ui_v_0.swf`
+  （LoaderEvent.ERROR → FarmLite.onFilesLoadFailed → boot 死在预加载器
+  「(-6)」，Main 永不构造、`__openflFarmReady` 永不置位，引导循环不可能
+  退出）。根因在构建产物不在代码：正常 html5 构建每库在
+  `export/html5/bin/lib/` 落一个 `<id>.zip`（131 个，与 libraries.xml 的
+  `<library>` 行同数）并在生成的 ManifestResources 里逐库登记
+  bundlePaths；坏状态是 lib/ 空且 JS 里 grep 不到
+  `bundlePaths.h["lite_ui_v_0"]`——JS 重编了、库处理/部署整段被增量逻辑跳过
+  （坏状态的 .files 标记为空；哪一步缓存判定跳掉的未深挖）。修法：
+  `rm -rf export/html5` 重跑 `haxelib run openfl build Project.xml html5`；
+  清干净后增量构建保持正确（坏的是一次性既有状态，不是增量机制本身）。
+  **防**：scenario drive 超时先 `ls export/html5/bin/lib/ | wc -l`（应 131）
+  再查代码；该坑只影响长寿命编排器容器（CI 每次新 runner、export/ 不
+  存在，不会踩）。与 #91 的 serverTime 漂移家族无关——那是单测面、可
+  连跑取交集；这是场景面、环境态，重跑多少次都不会自己好。
+- **drive 240s 超时也可能纯是墙钟吞吐，不是挂死**（#111 attempt 3 实测）：
+  T1 驱动全程在 node 软画布上真渲染（boot ≈600 轮 + 128 泵帧、步进 54 泵帧，
+  每泵全场景重绘），本容器实测 drive 墙钟 4.5–5.3 分钟、贴着默认 240s 看门狗
+  ——同机 8 跑里 6 绿 2 超时，超时的两跑引导轮次/泵帧数/请求序与绿跑逐条
+  一致（确定性没破，只是跑不完）。挂死与超时的分水岭：真挂死时
+  `[scenario]` 日志停在等待点且**轮数不再涨**；吞吐慢时轮数照常推进。
+  提额跑绿确认：`--drive-timeout 480`（CLI 既有开关，不进记录的环境指纹、
+  不改协议）。**防**：超时先比对日志轮次是否还在涨，再决定查代码还是提额；
+  别把吞吐超时当成回归信号重录基线。
+- **上上条的「(-6) 挂死」有第二个环境面元凶：新容器 assets/legacy 未同步
+  （#111 visit 2 attempt 2 实测），且「轮数还涨不涨」在日志里看不见**：
+  assets/legacy 是 gitignore 的生成树（CLAUDE.md 资产节），新容器 checkout
+  后它不存在、也没人替你跑 sync——**构建照样绿**（缺库只是一行 Warning
+  「Could not find library file: ...」，exit 0），但 export/html5/bin/lib/
+  落 0 个 zip；跑场景时 lime 两级路径全查不到、回落 HTTP 同款
+  404「load fail」、boot 死在 (-6)，与增量坏状态完全同形。分水岭一查即知：
+  `ls export/html5/bin/lib/ | wc -l`（应 131）为 0 再 `ls assets/legacy`——
+  不在就 `bash scripts/sync-legacy-assets.sh` 后**必须重跑 build**（zip 部署
+  在构建期发生，光同步 lib/ 仍是空），在才是上上条的 `rm -rf export/html5`。
+  另注：挂死/吞吐的分水岭「轮数不再涨」实际不可观测——心跳只打在泵帧轮上
+  （`rounds % 400` 在 pump 之后），inFlight>0 的 continue 分支整段跳过它，
+  本坑的挂死跑 8 分钟零心跳零网络动作行。可用判据换成可见事件：有无
+  「Main 于第 N 轮出现」行、网络动作行还冒不冒、进程 CPU（本坑实测
+  近零：8 分钟墙钟 6s CPU；吞吐慢则泵帧持续真渲染，CPU 时间可见地涨）。
+  **防**：新容器首次跑场景前先 sync + 完整
+  build 一次；「构建绿但场景挂死」先数 bin/lib 的 zip 数再查代码。
+- **收获「只有 +16 主飘字、没有 +15 经验飘字」是原版守卫不是漏挂（#111
+  visit 3 探针误诊点）**：断言「收获后 AddExpFloating 必挂树」按 fixture
+  账户跑必红，第一反应会是 FLOAT_TYPE_EXP 链路断了——实际是原版
+  PersonInfo 的两只首动守卫：金币 `_goldValue == 0`（PersonInfo.as:485：
+  差值≠0 但已显示值为 0 时只同步显示，连 NumAnimation 都不起）与经验
+  `this._exp != 0`（PersonInfo.as:519，判的也是**已显示值**不是差值：
+  显示 0 时差 15 照样吞，只走 :525 的显示同步）。nodeboot fixture 账户
+  （mync-user-run.json exp=0/money=0）的**首次**收获必然命中经验守卫；
+  且 harvest 应答本来就不带 money 键（farmlandstatus_harvest.php:95，
+  收获链金币差恒 0），所以新账户首次收获树上只有 HarvestAnimation 一枚
+  是**原版行为**。移植逐字照抄（PersonInfo.hx:471/:490-497）。**防**：
+  飘字「缺一枚」先查账户起始值和守卫、再查链路；探针要验附属飘字就先
+  制造第二次变动（session.updateHostAccount 再推一帧非零差）把守卫放行
+  ——AddExpFloating(240,17)/AddMoneyFloating(100,60)、AddAnimationEx
+  gotoAndPlay(2) 时间轴推进、5000ms getTimer 自关，全链在守卫放行后
+  逐项验证是好的（#111 visit 3 /tmp 探针实证）。
+
 ## 2026-12 · #128（help 引导文字垂直对齐：设备字体度量写入与 T2 管线盲区）
 
 - **T2/T3 门禁不经过 LocalSwfLoader，挂在 attachContent 上的库级接线对
@@ -2275,3 +2378,36 @@
   T2 校到 300s，注释写明理由）不削弱判定语义——超时只抓挂死，内容
   对错永远靠哈希比对。注意 2.5 分钟全量实测（2026-11-26）是资产清单
   还短时的数字，清单翻倍后全量一轮要按 25–35 分钟预算（串行逐资产）。
+
+## 2026-12 · #111（merge 进 main 后场景全红：上游渲染改动过期 T1 基线）
+
+- **「merge main 后 T1 plant 场景整段红」未必是自己翻车了——可能是上游
+  的渲染改动把入库基线过期了**：#111 implement visit 4 合并 main 后场景
+  全 11 张快照哈希分叉（连 enter 首拍都红），第一反应是合并冲掉了
+  FrameRateGlue 整链——归因三步：①**先比非像素元数据**：本次
+  plant.record.json vs 新鲜记录，requests 序列逐条相同、四步 pass/state
+  全同、frameStepMs/pumpedFrames/视觉环境指纹逐键一致、fillTextCalls 数
+  相同——纯像素层分叉，时序与逻辑没动；②**对账 merge 引入的 src/ 差
+  分**：唯一命中渲染面的是 main #128 的 HelpGuideWiring 设备字体度量
+  写入（`__ascent/__descent` 写 TextFormat——help 文本整体上移约 2px
+  的**有意修正**）；③**确定性复跑排除时序抖动**：连跑两次曲线逐位复现
+  新值（[6123,…,668,…] 在三个独立进程里一字不差）——静态像素偏移的
+  特征就是曲线恒正而哈希全翻。**根因是流程面**：T1 plant 场景门禁不在
+  CI workflows（`.github/workflows/` 无 scenario 条目），`--update-record`
+  重建与入库基线的复跑都靠 issue 流水线人工节点推动——#128 合并后无人
+  重录，main 的基线从那时起就无法被 main 自身复现（其记录还是 #59 时代
+  的 pre-frame-rate 版），下一个 merge main 的分支吃下红场。**防**：
+  merge 后场景红先跑三步归因再动代码，别上来怀疑自己的翻译；确认是上游
+  渲染改动就按协议重建基线（`--update-record` 落盘前提是收获曲线逐点
+  >0）+ 连跑两次验稳；改动显示输出的 issue 在验收时要自己问「这会翻 T1
+  基线吗」，翻过就重录入库——门禁靠流水线自觉时，漏一步就污染 main。
+- **T1 像素复核的可用技法（#111 完成标准「工具侧实证」的复用件）**：
+  node 软画布把设备字体文本渲染成**纯色实心盒**（T2 同款语义在场景上
+  的复用），收获飘字的 Verdana/16px/16737792=0xFF6600/white GlowFilter
+  在帧里是可精确颜色匹配的实心矩形——`SCENARIO_DUMP_SHOTS` 落 RGBA 后
+  按 0xFF6600±容差扫描即可逐帧定位文本盒。本次实证：连拍帧 0→3 橙盒
+  顶部从 y=126 升到 y=22（104px/600ms），框内字样「+16」起始点正是
+  收获的白萝卜地块上方，帧 4 起归零（`_currentValue` 约第 23 泵帧穿过
+  0 自关，与 HarvestAnimation.as:55-64 easingY 公式推算的寿命一致）。
+  注意 bbox 里混着静态橙件（panel 内 UI 元素 30px 恒在）——质心/框高
+  读数要先分离静止分量（看帧间差分、不看绝对扫描）。

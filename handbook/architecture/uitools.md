@@ -52,6 +52,10 @@ legacy 出处：`decompiled main3 module/uitools/`。
     + Reflect.hasField 门）。
   - `PersonInfo`（← PersonInfo.as）：头像/名字/金币/经验面板，数字滚动
     NumAnimation，点击档案区开 LevelAndExperience 窗（profile/ 5 类）。
+    金币/经验飘字带**首动守卫**（`_goldValue == 0`/`_exp != 0`，
+    PersonInfo.as:485/:519：判已显示值非差值，新账户首次变动只同步
+    显示、不开 AddMoneyFloating/AddExpFloating——收获链主飘字仍照常，
+    见 lessons #111）。
     **头像加载出口并 `QQOutlets.loadImage`（不发送）**：headPic 是宿主
     环境数据（mync user_run 下发，user_run.php:276 用快照 UC_API 前缀拼
     出、指向参考部署的局域网地址 legacy/snapshot/home-config.php:45），
@@ -138,7 +142,13 @@ openfl Dictionary 没有 `keys()`）。
 - floating/（← common/view/floating/）：`FloatControl` 注册表 + 11 个飘字
   类。收获/加钱/加经验/操作/健康/文字提示逐句翻译；基类 `FloatingBase`
   走 fid 计数 + msgCenter（IMsgCenter）派发。动画全帧驱动
-  （ENTER_FRAME/Timer），数字逐字照抄。宿主层 `FloatingLayer`
+  （ENTER_FRAME/Timer），数字逐字照抄。**帧率前提**：这些动画的墙钟
+  时长依赖舞台帧率 = 原版根 swf 头值 24（#111 起 shim.FrameRateGlue 在
+  **根文档类** src/Main.hx（FarmLite 宿主，happyfarm3_v_149 的头——
+  Flash 语义是根头从播放器第 0 帧管全程）的第一帧钉死；main3 是被 load
+  的 swf，等它上舞台预加载器整段已按错误帧率跑完；此前运行时实测 60、
+  全部飘字快 2.5 倍——easingY 缓升在原版 ≈1 秒，60Hz 下 0.4 秒就飞出屏
+  ）。宿主层 `FloatingLayer`
   （framework/layers，#7 闭包 stub → #9 按其头注接入真身：FLOATING_OPEN/
   CLOSE 监听 + `FloatControl.getClass` 反射实例化 start/addChild）；
   收获链 FarmLandsView.onHarvestData → openFloat(FLOAT_TYPE_HA) →

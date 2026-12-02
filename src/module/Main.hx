@@ -75,6 +75,12 @@ import shim.SymbolClass;
 // - flash.net.LocalConnection：shim/LocalConnection（gc 的 Flash Player 强制
 //   GC hack 在 openfl 上无等价通道，空操作）。
 //
+// 帧率不在这里钉：原版播放器帧率由根 swf（happyfarm3_v_149）文件头从播放
+// 器第 0 帧起管全程，main3 是被 load 的 swf、自己的头在 Flash 里本来就
+// 失效——等它上舞台，预加载器整段（lite 引导界面的帧驱动时间轴）已按错误
+// 帧率跑完。钉点在根文档类 src/Main.hx（FrameRateGlue.applyAtFirstFrame，
+// #111），论证见 shim/FrameRateGlue.hx 类头。
+//
 // [SWF(width="500", height="375", backgroundColor="#869ca7", frameRate="24")]
 // （Main.as:56 的 swf 元数据，由 main3_v_221.swf 本体携带，非代码）
 //

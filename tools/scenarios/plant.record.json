@@ -15,6 +15,14 @@
       "params": {}
     },
     {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    },
+    {
       "mod": "farmlandstatus",
       "act": "planting",
       "params": {
@@ -38,14 +46,6 @@
       }
     },
     {
-      "mod": "cgi_fish_index",
-      "act": "",
-      "params": {
-        "uIdx": "1",
-        "ownerId": "1"
-      }
-    },
-    {
       "mod": "farmlandstatus",
       "act": "harvest",
       "params": {
@@ -58,17 +58,17 @@
     }
   ],
   "visual": {
-    "frameStepMs": 16.666666666666668,
+    "frameStepMs": 41.666666666666664,
     "settleShot": 6,
     "settleBurstPre": 1,
     "bootIdleStreak": 24,
     "realIdleBeforePumpMs": 200,
-    "pumpedFrames": 140,
+    "pumpedFrames": 128,
     "coverage": {
       "png": 78,
       "jpg": 54,
       "decodeFail": [],
-      "fillTextCalls": 75,
+      "fillTextCalls": 48,
       "fallbackImageSources": 0
     }
   },
@@ -97,7 +97,7 @@
         "count": 1,
         "frames": [
           {
-            "hash": "cfccad5331082d164a2f60139cfa1eae",
+            "hash": "f8c6a8fb4971bd94aeda5b1a1889df4b",
             "width": 860,
             "height": 500
           }
@@ -124,7 +124,7 @@
         "count": 1,
         "frames": [
           {
-            "hash": "204c3f774eb8f32edca5e8bfe71f54ee",
+            "hash": "d43d38ea8e5350616fda08d511ae6a55",
             "width": 860,
             "height": 500
           }
@@ -151,7 +151,7 @@
         "count": 1,
         "frames": [
           {
-            "hash": "4f7927426e29f3e62124425308f7db12",
+            "hash": "82be48b9a43a77c39b4f71e2c12103fa",
             "width": 860,
             "height": 500
           }
@@ -178,54 +178,54 @@
         "count": 8,
         "frames": [
           {
-            "hash": "fd16abe2822b3ab538b90408750ca01b",
+            "hash": "8c63f751727b362e2572903ca0682e1a",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "ac26b5ff03dcd9d23751978733b954f2",
+            "hash": "ee24a950790e8edb71880c80ac20889a",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "db3a3645e502c034e73daa1988aa51aa",
+            "hash": "7f3895758a5e0fa29ee0c4076ae3311a",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "bc08bb1ffd0fe9f1e226b5f187016af2",
+            "hash": "ed4c6ceaa0823daf079290d58ecd570b",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "582d32f00b73a2ebb73d4af99b8f5544",
+            "hash": "d79106d2871f9520d8118f40d56df64d",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "db3a3645e502c034e73daa1988aa51aa",
+            "hash": "0012c4cdfb2dd6f1d3038f413bd49ae3",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "28abcc9009912341a45e949c9982161e",
+            "hash": "de76676c9d410bd52d0d488829f4256c",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "c771a3ce125191fcbaf722e972757275",
+            "hash": "9e9f335b1f4cb60520ab6a2a21971aa6",
             "width": 860,
             "height": 500
           }
         ],
         "curve": [
-          3773,
-          1722,
-          218,
-          271,
-          271,
-          449,
-          2371
+          6123,
+          4020,
+          3271,
+          1996,
+          668,
+          2100,
+          1922
         ]
       }
     }

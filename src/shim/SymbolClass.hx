@@ -100,7 +100,7 @@ class SymbolClass {
 				com.qzone.ui.JPLandS, com.qzone.ui.JPLandS2, com.qzone.ui.JPLandG, com.qzone.ui.JPLandG2,
 				com.qzone.ui.Wasteland,
 				CursorFishNet, CursorFishNetAll,
-				Crop_1_0, Crop_1_6, Crop_2_1, Crop_2_2, Crop_2_3,
+				Crop_1_0, Crop_1_6, Crop_2_1, Crop_2_2, Crop_2_3, Crop_2_Seed,
 				Insect, Weed, Reclaim, CanPickIcon,
 				ItemLoading,
 				PackBarBg,

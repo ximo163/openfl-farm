@@ -35,6 +35,13 @@ import shim.As3;
  * PORT-NOTE(动态取键)：AS3 `obj["k"] != undefined` → Reflect.hasField(...) &&
  * Reflect.field(...) != null（JSON 只能产生缺键或 null，两边语义重合）；
  * `as int`（JSON 数值）→ As3.intOf；`as Boolean` → Std.isOfType(…, Bool)。
+ * PORT-NOTE(动态元素读 openfl 属性，issue #111)：AS3 `m_items[i].x/.y/.width`
+ * 的动态属性查找会走实例的存取器；Haxe `Array<Dynamic>` 裸读在 js/eval 只见
+ * 物理字段（openfl 的 x/y/width 是库内 get/set、无物理字段）→ undefined/null，
+ * 飘字落点全部翻成 NaN（#110 探针：FLOATING_OPEN x/y=null）。统一译成
+ * `cast(this.m_items[i], DisplayObject).x` 强类型读（元素恒为 LandItemRender，
+ * createLandTiles 是唯一写点）——AS3 原语义的等价通道，四处飘字落点
+ *（onOperateFailed/onAddHealth/openLandFloatTip/onHarvestData）同一条规则。
  */
 @:keep
 class FarmLandsView extends Sprite {
@@ -101,8 +108,8 @@ class FarmLandsView extends Sprite {
 		if (_loc3_ < 0 || _loc3_ >= this.m_items.length) {
 			return;
 		}
-		var _loc4_:Float = this.m_items[_loc3_].x;
-		var _loc5_:Float = this.m_items[_loc3_].y + ITEM_TIP_OFFSET;
+		var _loc4_:Float = cast(this.m_items[_loc3_], DisplayObject).x;
+		var _loc5_:Float = cast(this.m_items[_loc3_], DisplayObject).y + ITEM_TIP_OFFSET;
 		var _loc6_:Point = localToGlobal(new Point(_loc4_, _loc5_));
 		var _loc7_:String = "- " + Math.abs(_loc2_);
 		var _loc8_:Dynamic = {"text": _loc7_, "type": "4", "cId": 1, "x": _loc6_.x, "y": _loc6_.y};
@@ -315,8 +322,8 @@ class FarmLandsView extends Sprite {
 		if (_loc2_ < 0) {
 			return;
 		}
-		var _loc3_:Float = this.m_items[_loc2_].x;
-		var _loc4_:Float = this.m_items[_loc2_].y + ITEM_TIP_OFFSET;
+		var _loc3_:Float = cast(this.m_items[_loc2_], DisplayObject).x;
+		var _loc4_:Float = cast(this.m_items[_loc2_], DisplayObject).y + ITEM_TIP_OFFSET;
 		var _loc5_:Point = localToGlobal(new Point(_loc3_, _loc4_));
 		var _loc6_:Dynamic = {"x": _loc5_.x, "y": _loc5_.y};
 		this.m_controller.openFloat(Consts.FLOAT_TYPE_HEALTH, _loc6_);
@@ -400,8 +407,8 @@ class FarmLandsView extends Sprite {
 		if (param1 == "" || param2 < 0 || param2 >= this.m_items.length) {
 			return;
 		}
-		var _loc4_:Float = this.m_items[param2].x + this.m_items[param2].width * 0.5;
-		var _loc5_:Float = this.m_items[param2].y + ITEM_TIP_OFFSET;
+		var _loc4_:Float = cast(this.m_items[param2], DisplayObject).x + cast(this.m_items[param2], DisplayObject).width * 0.5;
+		var _loc5_:Float = cast(this.m_items[param2], DisplayObject).y + ITEM_TIP_OFFSET;
 		var _loc6_:Point = localToGlobal(new Point(_loc4_, _loc5_));
 		var _loc7_:Bool = Session.getInstance().me;
 		var _loc8_:Dynamic = {"text": param1, "me": _loc7_, "x": _loc6_.x, "y": _loc6_.y, "yAdjust": param3};
@@ -510,8 +517,8 @@ class FarmLandsView extends Sprite {
 		} else {
 			_loc7_ = Consts.FLOAT_TYPE_HA;
 		}
-		var _loc9_:Float = this.m_items[_loc3_].x;
-		var _loc10_:Float = this.m_items[_loc3_].y + ITEM_TIP_OFFSET;
+		var _loc9_:Float = cast(this.m_items[_loc3_], DisplayObject).x;
+		var _loc10_:Float = cast(this.m_items[_loc3_], DisplayObject).y + ITEM_TIP_OFFSET;
 		var _loc11_:Point = localToGlobal(new Point(_loc9_, _loc10_));
 		var _loc12_:Dynamic = {
 			"text": Reflect.field(_loc2_, "text"),

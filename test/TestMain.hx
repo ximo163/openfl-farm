@@ -705,6 +705,20 @@ class TestMain {
 		runner.addCase(new module.mainScene.farmLand.FarmLandsViewHarvestFloatTest());
 		runner.addCase(new framework.layers.FloatingLayerTest());
 		runner.addCase(new HarvestBurstCurveContractTest());
+		// issue #112（write-tests 阶段，除注明外对现状失败）：收获附属动画
+		// 场景扩容——金币/经验飘字与一键收获连拍。PersonInfo.onAccountInfoChanged
+		// 差值→openFloat 分派钉（附属飘字 payload 三键逐字，PersonInfo.as:506/
+		// :518——回归护网对现行实现即绿）；plant 收获步的区域能量契约（issue
+		// 给定 x80-420/y10-80 区「连拍前两张必须有能量」的机器钉——region
+		// 声明/回声/regionCurve 都不存在，红）；一键收获场景扩容三件套
+		//（harvest-all 场景/fixtures/基线都不存在，红）；区域能量曲线与
+		// region 解析的两个工具契约（curveRegion 是 stub、SceneShotPlan 不
+		// 解析 region 键——合法形态钉红，null-region 缺省钉对现行实现即绿）。
+		runner.addCase(new module.uitools.widgets.PersonInfoAccountFloatTest());
+		runner.addCase(new HarvestRegionEnergyContractTest());
+		runner.addCase(new HarvestAllScenarioContractTest());
+		runner.addCase(new tools.MotionEnergyRegionTest());
+		runner.addCase(new tools.SceneShotPlanRegionTest());
 		Report.create(runner);
 		runner.run();
 	}

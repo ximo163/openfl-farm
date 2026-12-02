@@ -33,9 +33,26 @@ import tools.RenderTypes.ShotDiff;
  * 的默认单张，// issue #59——既有场景不加键也在视觉门里，加 burst 键
  * 算加严）。 */
 typedef ShotSpec = {
-	kind:String,
-	intervalMs:Int,
-	count:Int,
+	var kind:String;
+	var intervalMs:Int;
+	var count:Int;
+	/** 区域能量拍法（// issue #112 区域声明的解析载体；write-tests 阶段的
+	 * 最小签名面，implement 在 SceneShotPlan 里填充解析）：burst 声明带
+	 * 可选 region 键时非 null——全帧曲线之外再计该矩形内的能量曲线
+	 *（记录 regionCurve，顶栏附属飘字的可判定信号，x100,y60/x240,y17
+	 * 出处 PersonInfo.as:506/:518）；未声明 region 恒 null——既有连拍
+	 * 判定一字不动（两侧同构，缺省值不进声明也不进记录）。 */
+	@:optional var region:Null<Region>;
+};
+
+/** 画面矩形（能量曲线的区域口径，// issue #112）：x/y 为左上角舞台像素
+ * 坐标、width/height ≥ 1；像素计数边界左闭右开 [x, x+width)×[y, y+height)
+ *（canvas 像素行优先寻址的半开区间惯例，与 ShotImage 尺寸语义一致）。 */
+typedef Region = {
+	x:Int,
+	y:Int,
+	width:Int,
+	height:Int,
 };
 
 /** 场景级逐步拍法（SceneShotPlan.specsOfScenario 的输出）：step 为场景

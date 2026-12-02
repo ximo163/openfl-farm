@@ -41,4 +41,20 @@ class MotionEnergy {
 		}
 		return out;
 	}
+
+	/** 区域能量曲线（// issue #112，write-tests 阶段为 stub，契约由
+	 * test/tools/MotionEnergyRegionTest.hx 钉死，implement 原地填充）：
+	 * 与 curve 同一条计数语义（曲线点 i = frames[i] 与 frames[i+1] 的
+	 * 容差像素 diff 计数、长度 = 帧数 - 1），但只计矩形 region 内的
+	 * 像素（[x, x+width)×[y, y+height) 左闭右开，SceneShotTypes.Region）
+	 * ——顶栏附属飘字（x100,y60/x240,y17，PersonInfo.as:506/:518）的
+	 * 可判定信号：全帧曲线被地块/场景动效淹没，区域内「连拍前两张必有
+	 * 能量」才是附属飘字在动的机器钉。region null/宽高 < 1/坐标为负/
+	 * 越出帧边界抛消息含 区域 的 haxe.Exception（声明错先炸，不静默
+	 * 当全帧；形状校验先于帧序列短路，越界随首对帧尺寸判——帧不来无
+	 * 从判界。四键整数性归解析层 SceneShotPlan，Region 类型输入不在
+	 * 本层重复）。 */
+	static public function curveRegion(frames:Array<ShotImage>, region:tools.SceneShotTypes.Region, ?tol:Tolerance):Array<Int> {
+		throw new haxe.Exception("not implemented");
+	}
 }

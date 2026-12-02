@@ -55,6 +55,21 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 （**别写 `SCENARIO_PROBE=1`**——该值会被当探针帧数用，只探 1 帧），
 `SCENARIO_PROBE_DUMP=<目录>` 逐泵落方差区像素。
 
+跑前环境前提：`ls export/html5/bin/lib/ | wc -l` 应与 libraries.xml 的
+`<library>` 行数一致（当前 131）。lib/ 空说明 export/ 增量状态坏过
+（库部署被跳过），此时必卡在引导 240s 超时（`/lite_ui_v_0?<cache.version>`
+404 → onFilesLoadFailed → `__openflFarmReady` 永不置位），重跑多少次都不会
+自己好——先 `rm -rf export/html5` 重建再跑。取证链见 lessons #111
+「export 增量状态坏一次」条。
+
+240s 超时另有一个**一过性**形态（#111 attempt 2 观测 1/3 次，机制未定位，
+重跑即绿）：lib/ 正常、引导正常、前面步骤全 PASS，某步的请求「已借连接
+（http connection N）但 mock 服务端始终没收到」——runner 停在等应答直到
+watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判别特征：
+该 run 已落盘的逐帧 dump 与基线字节一致（状态没分叉，纯交付挂起）。
+先原样重跑一次再排查；重跑仍红才往下挖。与上面 export 态不同：那是环境
+态必红，这是瞬时态自愈。
+
 ## 确定性协议（本页核心，动前必读）
 
 「两次运行字节相同」不是 node 的默认行为，是下面五层叠出来的。每层都有

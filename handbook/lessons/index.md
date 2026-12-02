@@ -2244,3 +2244,24 @@
   链条要审到「该窗口内什么在动」这层：逐帧全画布差分 + 相交对象遍历 +
   运动峰值时刻的 hitTest 定位（静态时刻 hitTest 会漏扫光这类间隙性运动），
   先穷尽原版运动源（单帧素材排除摆动、周期剪辑对齐相位）再谈时序系统差。
+- **scenario 引导 240s 卡死的环境面元凶：export/ 增量状态坏一次，库部署整段
+  被跳过（attempt 2 实证）**：同一棵树 attempt 1 录得了基线、attempt 2 连红
+  三次，特征三件套：`ready=undefined` 且 muts 恒 8（boot 的 6 个网络动作 +
+  user_run 收发后再无新请求）；日志见 `[nodeboot] 404：/lite_ui_v_0?383312`
+  （根级、无 .swf 后缀、`?<构建 cache.version>` 查询——lime
+  `Assets.loadLibrary` 在 bundlePaths/libraryPaths 都查不到时回落 HTTP 清单
+  路径的请求指纹）与 `[CmdLoadFile]load fail,url:module/ui/lite_ui_v_0.swf`
+  （LoaderEvent.ERROR → FarmLite.onFilesLoadFailed → boot 死在预加载器
+  「(-6)」，Main 永不构造、`__openflFarmReady` 永不置位，引导循环不可能
+  退出）。根因在构建产物不在代码：正常 html5 构建每库在
+  `export/html5/bin/lib/` 落一个 `<id>.zip`（131 个，与 libraries.xml 的
+  `<library>` 行同数）并在生成的 ManifestResources 里逐库登记
+  bundlePaths；坏状态是 lib/ 空且 JS 里 grep 不到
+  `bundlePaths.h["lite_ui_v_0"]`——JS 重编了、库处理/部署整段被增量逻辑跳过
+  （坏状态的 .files 标记为空；哪一步缓存判定跳掉的未深挖）。修法：
+  `rm -rf export/html5` 重跑 `haxelib run openfl build Project.xml html5`；
+  清干净后增量构建保持正确（坏的是一次性既有状态，不是增量机制本身）。
+  **防**：scenario drive 超时先 `ls export/html5/bin/lib/ | wc -l`（应 131）
+  再查代码；该坑只影响长寿命编排器容器（CI 每次新 runner、export/ 不
+  存在，不会踩）。与 #91 的 serverTime 漂移家族无关——那是单测面、可
+  连跑取交集；这是场景面、环境态，重跑多少次都不会自己好。

@@ -13,35 +13,36 @@ import utest.Assert;
  * issue #112 点名的三件套：
  * ① fixtures 补一键收获应答——legacy/deploy/QFarmFlash/source/core/
  *   source/nc/mod/farmlandstatus_harvest.php 的多数组回包形态
- *   （$echo_str[] 逐地拼接 :93，count>1 时 `echo '['.implode(',',…).']'`
- *   :118-119 → JSON 数组，单地时裸对象 :119）；
+ *   （$echo_str[] 逐地拼接 :95，count>1 时 `echo '['.implode(',',…).']'`
+ *   :111-112 → JSON 数组，单地时裸对象 :113）；
  * ② 执行器原语复用 clickTool——TOOLS 表下标 2 一键摘取 OneClickHand
  *   （legacy/decompiled/main3_v_221/scripts/module/uitools/widgets/
- *   ToolBar.as:56 TOOL_ONECLICK=2、:60 TOOLS[2]="OneClickHand"、
+ *   ToolBar.as:34 TOOL_ONECLICK=2、:60 TOOLS[2]="OneClickHand"、
  *   :58 TOOLS_TIP[2]="一键摘取(T)"；点击链 ToolBar.as:333 →
  *   CURSOR_STYLE_ONEHAND；地块点击 FarmLandController.as:246-247
  *   case CURSOR_STYLE_ONEHAND → m_model.operate_harvestAll(index)）；
  * ③ 检查点期望值逐条标出处（assert 消息内联）。
  *
  * 行为出处（400ms 节拍连收链）：
- * - operate_harvestAll：FarmLandModel.as:173-216——getHarvestPlaces()
- *   （:745-766：_step==5 且 _left>0 的成熟地，while 循环升序）join(",")
- *   进 place（:202 buildCommonPostParams(_loc2_.join(","))），
+ * - operate_harvestAll：FarmLandModel.as:173-231——getHarvestPlaces()
+ *   （:745-769：_step==5 且 _left>0 的成熟地，while 循环升序）join(",")
+ *   进 place（:203 buildCommonPostParams(_loc2_.join(","))），
  *   CMD_OPERATE_HARVEST → mod=farmlandstatus&act=harvest（与单收同一
  *   endpoint，spec/protocol.json farmlandstatus_harvest.params.place
  *   "type": "string（逗号分隔的 int 地块索引列表）"）；
- * - 多数组应答进节拍链：FarmLandModel.as:1223-1256 harvestAll()——
+ * - 多数组应答进节拍链：FarmLandModel.as:1223-1260 harvestAll()——
  *   param1 is Array && length>1 → harvestAnimationPlaying=true（:1236
- *   锁交互）+ changeHarvestAllSequence（:437-457 按 seq 表
- *   [0,3,6,9,12,15,1,4,…] 视觉序重排）+ 立即 harvest() 首地 +
- *   Timer(400) 逐地（:1245）；onHarvestAllTimer :1864-1898 shift()
- *   逐地 harvest()、数组空停表 + harvestAnimationPlaying=false（:1893）；
- * - 每地 harvest()（:854-940）：copyFrom(status) → cropStatus 落地
- *   （PHP echo cropStatus=7，farmlandstatus_harvest.php:50-53
- *   j+1==maturingTime（白萝卜=1，cropstype.php:5）→ b=7，echo :93-95
- *   status.cropStatus）+ harvest>0 时 EVENT_HARVEST_DATA → 地块飘字
- *   （FarmLandsViewHarvestFloatTest 已钉的单收链在节拍上逐地重演——
- *   「多点飘字齐升」）。
+ *   锁交互）+ changeHarvestAllSequence（:437-455，seq 表字面 :453
+ *   [0,3,6,9,12,15,1,4,…] 视觉序重排）+ 立即 onHarvestAllTimer(null)
+ *   首地（:1242）+ Timer(400) 逐地（:1245）；onHarvestAllTimer
+ *   :1864-1900 shift() 逐地 harvest()、数组空停表 +
+ *   harvestAnimationPlaying=false（:1897）；
+ * - 每地 harvest()（:852-942）：copyFrom(status)（:872）→ cropStatus
+ *   落地（PHP echo cropStatus=7，farmlandstatus_harvest.php:52-53
+ *   j+1==maturingTime（白萝卜=1，cropstype.php:5）→ b=7，echo :95
+ *   status.cropStatus）+ harvest>0 时 EVENT_HARVEST_DATA（:874-882）→
+ *   地块飘字（FarmLandsViewHarvestFloatTest 已钉的单收链在节拍上逐地
+ *   重演——「多点飘字齐升」）。
  *
  * 契约格式：scenario/record 两侧同构沿用 tools/scenario.mjs 头注与
  * test/ScenarioRunnerContractTest.hx（判定语义不改，只加场景）；
@@ -127,13 +128,13 @@ class HarvestAllScenarioContractTest {
 			return;
 		}
 		Assert.equals(2, Reflect.field(clickTool, "index"),
-			"clickTool.index=2：TOOLS 表下标 2 一键摘取 OneClickHand（ToolBar.as:56 TOOL_ONECLICK=2、:60 TOOLS[2]；点击链 ToolBar.as:333 → CURSOR_STYLE_ONEHAND → FarmLandController.as:246-247 operate_harvestAll）");
+			"clickTool.index=2：TOOLS 表下标 2 一键摘取 OneClickHand（ToolBar.as:34 TOOL_ONECLICK=2、:60 TOOLS[2]；点击链 ToolBar.as:333 → CURSOR_STYLE_ONEHAND → FarmLandController.as:246-247 operate_harvestAll）");
 	}
 
 	// 检查点请求：恰好一条 farmlandstatus/harvest、place 是逗号分隔多地
 	// "0,3"——与单收同一 endpoint（spec/protocol.json place type「逗号
 	// 分隔的 int 地块索引列表」），多地形态由 getHarvestPlaces join(",")
-	// 生成（FarmLandModel.as:202）
+	// 生成（FarmLandModel.as:203）
 	public function test_harvestall_checkpoint_declares_single_multi_place_harvest_request() {
 		var scenario = loadJson(SCENARIO_PATH, "一键收获场景");
 		if (scenario == null) {
@@ -150,7 +151,7 @@ class HarvestAllScenarioContractTest {
 			return;
 		}
 		Assert.equals(1, reqs.length,
-			'一键收获恰好一条请求（operate_harvestAll 单次发送多地列表，FarmLandModel.as:201-203；不是逐地各发），got ${reqs.length}');
+			'一键收获恰好一条请求（operate_harvestAll 单次发送多地列表，FarmLandModel.as:203-207 拼装即发送；不是逐地各发），got ${reqs.length}');
 		if (reqs.length != 1) {
 			return;
 		}
@@ -161,7 +162,7 @@ class HarvestAllScenarioContractTest {
 			"act=harvest（与单收同一 endpoint——spec/protocol.json farmlandstatus_harvest.dispatch_query mod=farmlandstatus&act=harvest）");
 		var params:Dynamic = Reflect.field(req, "params");
 		Assert.equals("0,3", Std.string(Reflect.field(params, "place")),
-			'place="0,3" 逗号分隔两地（farmlandstatus_harvest.php:22 explode(",",place)；FarmLandModel.as:202 join(",")——getHarvestPlaces :745-766 while 升序扫出 land0/land3）；字符串字面（POST body wire 真值）');
+			'place="0,3" 逗号分隔两地（farmlandstatus_harvest.php:22 explode(",",place)；FarmLandModel.as:203 join(",")——getHarvestPlaces :745-769 while 升序扫出 land0/land3）；字符串字面（POST body wire 真值）');
 		// 参数值一律字符串字面（plant 场景同款形状门，ScenarioRunnerContractTest）
 		for (k in Reflect.fields(params)) {
 			Assert.isTrue(Std.isOfType(Reflect.field(params, k), String),
@@ -170,9 +171,9 @@ class HarvestAllScenarioContractTest {
 	}
 
 	// 检查点状态：enter 步两块成熟地就位（fixture 偏离快照的最小改动面）、
-	// harvestAll 步两块都落 cropStatus=7（PHP echo :94-95 status.cropStatus，
-	// 白萝卜 maturingTime=1 → b=7，farmlandstatus_harvest.php:50-53 +
-	// cropstype.php:5；copyFrom 落地 FarmLandModel.as:865-869）
+	// harvestAll 步两块都落 cropStatus=7（PHP echo :95 status.cropStatus，
+	// 白萝卜 maturingTime=1 → b=7，farmlandstatus_harvest.php:52-53 +
+	// cropstype.php:5；copyFrom 落地 FarmLandModel.as:872）
 	public function test_scenario_state_expectations_cover_both_mature_lands() {
 		var scenario = loadJson(SCENARIO_PATH, "一键收获场景");
 		if (scenario == null) {
@@ -202,14 +203,14 @@ class HarvestAllScenarioContractTest {
 				land: "0",
 				field: "cropStatus",
 				v: 7,
-				src: "farmlandstatus_harvest.php:50-53 j+1==maturingTime（白萝卜=1，cropstype.php:5）→ b=7；echo :93-95 status.cropStatus → copyFrom 落地（FarmLandModel.as:865-869）"
+				src: "farmlandstatus_harvest.php:52-53 j+1==maturingTime（白萝卜=1，cropstype.php:5）→ b=7；echo :95 status.cropStatus → copyFrom 落地（FarmLandModel.as:872）"
 			},
 			{
 				step: "harvestAll",
 				land: "3",
 				field: "cropStatus",
 				v: 7,
-				src: "同 land0——400ms 节拍逐地 harvest()（FarmLandModel.as:1864-1898 onHarvestAllTimer shift() 逐地），第二块地在节拍末同样落地"
+				src: "同 land0——400ms 节拍逐地 harvest()（FarmLandModel.as:1864-1900 onHarvestAllTimer shift() 逐地），第二块地在节拍末同样落地"
 			}
 		];
 		for (row in rows) {
@@ -295,7 +296,7 @@ class HarvestAllScenarioContractTest {
 			Assert.equals(2, Reflect.field(row, "a"),
 				'land${land} a=2 白萝卜（cropstype.php:5 cId=2——与快照同作物，不引入快照之外形态）');
 			Assert.equals(6, Reflect.field(row, "b"),
-				'land${land} b=6 成熟（farmlandstatus_harvest.php:23-26 守卫 b==6 且 m>=1；land0 initialized.sql:5718 原值，land3 镜像，// issue #112）');
+				'land${land} b=6 成熟（farmlandstatus_harvest.php:27 守卫 b==6 且 m>=1；land0 initialized.sql:5718 原值，land3 镜像，// issue #112）');
 			Assert.equals(16, Reflect.field(row, "m"),
 				'land${land} m=16 满产（cropstype.php:5 "output"=>16；快照 land0 m=16 原值，land3 镜像——getHarvestPlaces 的 _left>0 门由此过，FarmLandModel.as:758-761）');
 		}
@@ -303,20 +304,20 @@ class HarvestAllScenarioContractTest {
 
 	// 一键收获应答 fixture：PHP 多数组回包形态——JSON 数组长度 2（多块
 	// 时 echo '['.implode(',',echo_str).']'，farmlandstatus_harvest.php
-	// :118-119；单地时裸对象 :119——多数组形态是本场景的核心输入），
-	// 逐地键值按 echo 行 :93-95 逐字钉
+	// :111-112；单地时裸对象 :113——多数组形态是本场景的核心输入），
+	// 逐地键值按 echo 行 :95 逐字钉
 	public function test_harvest_fixture_is_php_multi_echo_array_shape() {
 		var fixture:Dynamic = loadJson(HARVEST_FIXTURE_PATH, "一键收获应答 fixture");
 		if (fixture == null) {
 			return;
 		}
 		Assert.isTrue(Std.isOfType(fixture, Array),
-			"fixture 是 JSON 数组（farmlandstatus_harvest.php:118-119 count(echo_str)>1 → '['.implode(',',…).']'；单地裸对象 :119——多数组形态是一键收获的核心输入）");
+			"fixture 是 JSON 数组（farmlandstatus_harvest.php:111-112 count(echo_str)>1 → '['.implode(',',…).']'；单地裸对象 :113——多数组形态是一键收获的核心输入）");
 		if (!Std.isOfType(fixture, Array)) {
 			return;
 		}
 		var arr:Array<Dynamic> = cast fixture;
-		Assert.equals(2, arr.length, "两地两元素（place=\"0,3\" 逐地拼接 echo_str[]，:24 foreach）");
+		Assert.equals(2, arr.length, "两地两元素（place=\"0,3\" 逐地拼接 echo_str[]，:25 foreach）");
 		if (arr.length != 2) {
 			return;
 		}
@@ -324,26 +325,26 @@ class HarvestAllScenarioContractTest {
 		for (i in 0...2) {
 			var el:Dynamic = arr[i];
 			var idx = expected[i].index;
-			// echo 元素序 = 请求 place 串序（:24 foreach($$place as $$id) 按
+			// echo 元素序 = 请求 place 串序（:25 foreach($$place as $$id) 按
 			// explode 顺序逐地拼接）——客户端的 seq 表视觉序重排
-			//（changeHarvestAllSequence :437-457）是客户端行为，不改 wire 序
-			Assert.equals(1, Reflect.field(el, "code"), '元素 ${i} code=1（:93 成功路径；code=0 在 :28 die 单品失败形态）');
+			//（changeHarvestAllSequence :437-455，seq 字面 :453）是客户端行为，不改 wire 序
+			Assert.equals(1, Reflect.field(el, "code"), '元素 ${i} code=1（:95 echo 行成功路径；code=0 在 :28 die 单品失败形态）');
 			Assert.equals(idx, Reflect.field(el, "farmlandIndex"),
-				'元素 ${i} farmlandIndex=${idx}（:93 "farmlandIndex":$$id 回显请求地块号）');
+				'元素 ${i} farmlandIndex=${idx}（:95 "farmlandIndex":$$id 回显请求地块号）');
 			Assert.equals(15, Reflect.field(el, "exp"),
-				'元素 ${i} exp=15（:93 cropstype[cId].cropExp，白萝卜 15，cropstype.php:5 "cropExp"=>15）');
+				'元素 ${i} exp=15（:95 echo 行 exp=$$cropstype[cId].cropExp，白萝卜 15，cropstype.php:5 "cropExp"=>15）');
 			Assert.equals(16, Reflect.field(el, "harvest"),
 				'元素 ${i} harvest=16（:36 harvest=m 剩余产量；fixture 满产 m=16，cropstype.php:5 output=16）');
-			Assert.equals(4, Reflect.field(el, "poptype"), '元素 ${i} poptype=4（:93 echo 行字面）');
-			Assert.isTrue(Reflect.hasField(el, "levelUp"), '元素 ${i} 有 levelUp 键（:93 "levelUp":$$levelup_arr）');
+			Assert.equals(4, Reflect.field(el, "poptype"), '元素 ${i} poptype=4（:95 echo 行字面）');
+			Assert.isTrue(Reflect.hasField(el, "levelUp"), '元素 ${i} 有 levelUp 键（:95 "levelUp":$$levelup_arr）');
 			var status:Dynamic = Reflect.field(el, "status");
-			Assert.notNull(status, '元素 ${i} 有 status 对象（:93-95 echo 行）');
+			Assert.notNull(status, '元素 ${i} 有 status 对象（:95 echo 行）');
 			if (status == null) {
 				continue;
 			}
-			Assert.equals(2, Reflect.field(status, "cId"), '元素 ${i} status.cId=2（:94 "cId":$$status[$$id]["a"]，白萝卜未变）');
+			Assert.equals(2, Reflect.field(status, "cId"), '元素 ${i} status.cId=2（:95 "cId":$$status[$$id]["a"]，白萝卜未变）');
 			Assert.equals(7, Reflect.field(status, "cropStatus"),
-				'元素 ${i} status.cropStatus=7（:94 echo "cropStatus"——:50-53 j+1==maturingTime（白萝卜=1，cropstype.php:5）→ b=7）');
+				'元素 ${i} status.cropStatus=7（:95 echo "cropStatus"——:52-53 j+1==maturingTime（白萝卜=1，cropstype.php:5）→ b=7）');
 		}
 	}
 
@@ -379,7 +380,7 @@ class HarvestAllScenarioContractTest {
 				continue;
 			}
 			Assert.equals(7, Reflect.field(landObj, "cropStatus"),
-				'harvestAll 步 lands.${land}.cropStatus == 7（节拍逐地 harvest() 的 copyFrom 落地，FarmLandModel.as:865-869 + farmlandstatus_harvest.php:50-53）');
+				'harvestAll 步 lands.${land}.cropStatus == 7（节拍逐地 harvest() 的 copyFrom 落地，FarmLandModel.as:872 + farmlandstatus_harvest.php:52-53）');
 		}
 	}
 
@@ -409,9 +410,9 @@ class HarvestAllScenarioContractTest {
 			}
 		}
 		Assert.equals(1, harvestCount,
-			'farmlandstatus/harvest 整份记录恰好 1 次（operate_harvestAll 单次发送多地列表，FarmLandModel.as:201-203——逐地各发即驱动链错），got ${harvestCount}');
+			'farmlandstatus/harvest 整份记录恰好 1 次（operate_harvestAll 单次发送多地列表，FarmLandModel.as:203-207——逐地各发即驱动链错），got ${harvestCount}');
 		Assert.equals(1, hits,
-			'place="0,3" 的多地 harvest 恰好 1 次（farmlandstatus_harvest.php:22 explode 形态；getHarvestPlaces 扫出 land0/land3 join 升序，FarmLandModel.as:745-766/:202）');
+			'place="0,3" 的多地 harvest 恰好 1 次（farmlandstatus_harvest.php:22 explode 形态；getHarvestPlaces 扫出 land0/land3 join 升序，FarmLandModel.as:745-769/:203）');
 	}
 
 	// 连拍基线形状（同 plant 的对齐门：帧数 = count、曲线点数 = count-1，

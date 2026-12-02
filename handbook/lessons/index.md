@@ -2313,9 +2313,9 @@
 - **收获「只有 +16 主飘字、没有 +15 经验飘字」是原版守卫不是漏挂（#111
   visit 3 探针误诊点）**：断言「收获后 AddExpFloating 必挂树」按 fixture
   账户跑必红，第一反应会是 FLOAT_TYPE_EXP 链路断了——实际是原版
-  PersonInfo 的两只首动守卫：金币 `_goldValue == 0`（PersonInfo.as:485：
+  PersonInfo 的两只首动守卫：金币 `_goldValue == 0`（PersonInfo.as:489：
   差值≠0 但已显示值为 0 时只同步显示，连 NumAnimation 都不起）与经验
-  `this._exp != 0`（PersonInfo.as:519，判的也是**已显示值**不是差值：
+  `this._exp != 0`（PersonInfo.as:516，判的也是**已显示值**不是差值：
   显示 0 时差 15 照样吞，只走 :525 的显示同步）。nodeboot fixture 账户
   （mync-user-run.json exp=0/money=0）的**首次**收获必然命中经验守卫；
   且 harvest 应答本来就不带 money 键（farmlandstatus_harvest.php:95，

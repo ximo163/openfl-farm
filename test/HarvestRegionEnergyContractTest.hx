@@ -9,7 +9,8 @@ import utest.Assert;
  * 收获单收场景（plant）的区域能量契约门（issue #112，write-tests 阶段
  * ——plant.json 的 region 声明与 plant.record.json 的 regionCurve 都
  * 还不存在，本文件**预期失败**）：顶栏附属飘字（金币/经验，
- * PersonInfo.as:506 的 x100,y60 与 :518 的 x240,y17）的可判定信号。
+ * PersonInfo.as:506-510 的 x100,y60 与 :518-522 的 x240,y17）的可判定
+ * 信号。
  *
  * issue #112 原文（「单收飘字补强」节）：「连拍前两张在 x80-420/y10-80
  * 区（附属飘字位）必须有能量」——这句话写进 plant.json 收获步 desc
@@ -27,17 +28,26 @@ import utest.Assert;
  * 只能来自顶栏附属飘字）。
  *
  * 坐标出处（逐字，不再派生——issue 给定区即契约）：
- * - FLOAT_TYPE_MONEY payload x:100 y:60（PersonInfo.as:506）——
- *   (100,60) ∈ [80,420)×[10,80)；
- * - FLOAT_TYPE_EXP payload x:240 y:17（PersonInfo.as:518）——
- *   (240,17) ∈ [80,420)×[10,80)。
- * 收获应答不带 money 键（farmlandstatus_harvest.php:93-95 echo 行无
+ * - FLOAT_TYPE_MONEY payload x:100 y:60（PersonInfo.as:506-510 的
+ *   openFloat 调用）——(100,60) ∈ [80,420)×[10,80)；
+ * - FLOAT_TYPE_EXP payload x:240 y:17（PersonInfo.as:518-522 的
+ *   openFloat 调用）——(240,17) ∈ [80,420)×[10,80)。
+ * 收获应答不带 money 键（farmlandstatus_harvest.php:95 echo 行无
  * money——对比 water echo farmlandstatus_water.php:65 "money":2），
- * plant 场景里金币附属飘字不点（无差值）；经验 +15（cropstype.php:5
- * 白萝卜 cropExp=15）在浇水首动播种（water +2 经验首动守卫压住，
- * PersonInfo.as:515 的 _exp != 0 条件）之后 → 收获帧 _exp=2≠0 →
- * FLOAT_TYPE_EXP 开飘，(240,17) 落在区域内——区域内首点能量正是这枚
- * 附属飘字的机器钉（推断链逐环出处见 PersonInfoAccountFloatTest 类头）。
+ * plant 场景里金币附属飘字不点（无差值）。经验侧逐环：uid=1 初始
+ * exp=0（fixture mync-user-run.json）→ 种植应答 exp=2
+ *（farmlandstatus_planting.php:79）是账户首次经验变动，面板 _exp=0
+ *（ctor 初值 PersonInfo.as:71）被 :516 的 _exp != 0 守卫压住不开飘
+ *（尾段 :525 同步为 2）；浇水应答 exp=2（farmlandstatus_water.php:65，
+ * 2→4）时 _exp=2 过守卫——浇水步自己开一枚 AddExpFloating；收获应答
+ * exp=15（farmlandstatus_harvest.php:95 echo cropExp，白萝卜
+ * cropstype.php:5 cropExp=15，4→19）时 _exp=4≠0 → FLOAT_TYPE_EXP
+ * 开飘，(240,17) 落在区域内——区域内首点能量正是这枚附属飘字的机器钉
+ *（客户端链环：FarmLandModel.as:1188-1217 种植应答 parseInt(exp) →
+ * :1217 updateHostAccount；浇水 :241 同款；Session.as:377 累加 → :412
+ * MSG_HOST_CHANGED → UIController.hx:446 挂听 → updateHostInfo →
+ * EVENT_PLAYER_ACCOUNT_CHANGED——write-tests 对 legacy 链的推断，
+ * 逐环出处如上）。
  *
  * 契约格式沿用 tools/scenario.mjs 头注与 test/ScenarioRunnerContractTest.hx
  * /test/HarvestBurstCurveContractTest.hx（判定语义不改，只加区域维度）。
@@ -97,7 +107,7 @@ class HarvestRegionEnergyContractTest {
 			return;
 		}
 		Assert.equals(80, Reflect.field(region, "x"),
-			"region.x=80（issue #112 给定区 x80-420 左端；FLOAT_TYPE_MONEY x:100（PersonInfo.as:506）与 FLOAT_TYPE_EXP x:240（:518）都落在其中）");
+			"region.x=80（issue #112 给定区 x80-420 左端；FLOAT_TYPE_MONEY x:100（PersonInfo.as:507）与 FLOAT_TYPE_EXP x:240（:519）都落在其中）");
 		Assert.equals(10, Reflect.field(region, "y"),
 			"region.y=10（issue #112 给定区 y10-80 上端——顶栏附属飘字位）");
 		Assert.equals(340, Reflect.field(region, "width"),
@@ -205,6 +215,6 @@ class HarvestRegionEnergyContractTest {
 		var first:Float = rc[0];
 		Assert.isTrue(first > 0,
 			'连拍前两张在 x80-420/y10-80 区必须有能量（issue #112 原文逐字——区域内能量是 FLOAT_TYPE_EXP 附属飘字在动'
-			+ '（x:240,y:17，PersonInfo.as:518）的机器钉；实际 regionCurve[0] = $first，归零即附属飘字冻住/丢帧的回归形态）');
+			+ '（x:240,y:17，PersonInfo.as:518-522 的 openFloat 调用）的机器钉；实际 regionCurve[0] = $first，归零即附属飘字冻住/丢帧的回归形态）');
 	}
 }

@@ -14,10 +14,10 @@ import utest.Assert;
  *
  * 期望值出处：
  * - region 是 burst 键内的可选子键 {x, y, width, height}：// issue #112
- *   （顶栏附属飘字 x100,y60/x240,y17（PersonInfo.as:506/:518）的可判定
- *   信号——全帧曲线被地块/场景动效淹没，区域内能量曲线才是机器钉；
- *   issue 给定判定区 x80-420/y10-80 的半开像素口径即 x:80,y:10,
- *   width:340,height:70）。
+ *   （顶栏附属飘字 x100,y60/x240,y17（PersonInfo.as:506-510/:518-522
+ *   的 openFloat 调用）的可判定信号——全帧曲线被地块/场景动效淹没，
+ *   区域内能量曲线才是机器钉；issue 给定判定区 x80-420/y10-80 的半开
+ *   像素口径即 x:80,y:10,width:340,height:70）。
  * - 「未声明 region → spec.region 恒 null，既有判定一字不动」：
  *   tools/tools/SceneShotTypes.hx ShotSpec.region 头注（两侧同构，缺省
  *   值不进声明也不进记录——issue #59 边界「只能加严不能删改既有判定」

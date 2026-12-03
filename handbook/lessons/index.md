@@ -2497,3 +2497,24 @@
   Arial bold 16px 文本，5000ms getTimer 寿命横跨收获连拍全程）首次进
   画面，fillTextCalls +12。**翻译片的「最小 stub」清单就是画面完整性
   的负面清单**：对拍发现少了什么，先查它穿过的链路有没有 stub。
+
+## 2026-12 · #125（write-tests：eval 探针探出的两条容器替身坑）
+
+- **eval 上未带初始化器的 `Int`/`Float` 字段是 `null`（不是 NaN/0），
+  ctor 里直接算就炸 `Invalid operation: null - null`**：`ScrollBase` 构造器
+  `new Rectangle(0, 0, this._width - this._scrollW - …)`（ScrollBase.hx:49）
+  撞上 `_scrollW`/`borderSizeH` 无初值——整条 Container/Canvas/Box/HBox
+  链**任何真构造在 eval 都炸**（UIComponent 的 `_width/_height` 有赋值
+  路径但 ScrollBase ctor 在读它之前先读了自己的 null 字段）。js/cpp
+  目标字段默认 NaN/0 所以运行期不炸，eval 独有。防：要替身的容器类按
+  ToolBarTest 先例 `Type.createEmptyInstance` 绕 ctor + 字段归位；别在
+  write-tests 阶段顺手修 main 既有缺陷（记这、归属仓库既有 eval 语义坑，
+  cpp typer 扫描管不着 eval）。
+- **`DisplayObject` 的 `x/y`/`width`/`height` 存取器能在子类覆写且经
+  基类引用正常虚分派**（探针实证）：`Type.createEmptyInstance` 出来的
+  openfl 对象 `x = v` 直接 `field access on null`（`__transform` 没建），
+  容器替身要接住 `setSize` 的坐标写入就必须覆写存取器自存——覆写签名
+  `private override function set_x(v:Float):Float` 全链有效（FakeTabBar
+  的 selectedIndex 同机制）。另：`visible` 裸写不炸（普通字段）、
+  `Type.createEmptyInstance` 后**字段初始化器不跑**（`elements = []` 是
+  null，要手动归位，FarmLiteTest 先例同款）。

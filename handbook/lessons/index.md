@@ -2607,14 +2607,29 @@
   getter 求值 → 原型方法返函数本体 → 缺位/null 落 null）。防：
   **`obj["name"]` 读值链别裸 Reflect.field**——先问接收者是不是类实例、
   name 会不会是存取器；是就 propOf（数据对象不受影响可不动）。同型审计
-  结论（#138 全仓扫尾）：display/control 鸭型链只有 PopUpLayer 一处真断
-  （disableAnimation），ToolTipLayer 的 toolTip 读值本就 Reflect.getProperty
+  结论（#138 全仓扫尾，复审更正一处误判）：display/control 鸭型链真断点是
+  **两处**——PopUpLayer 的 disableAnimation，以及 Pane 的
+  visibleHeight/visibleWidth 读值链（Pane.as:96-97/103-104/238/249 的
+  `_loc3_["visibleHeight"/"visibleWidth"]`，移植侧 _orderChilds/
+  _setChildsXY 里六处读值，现行 Pane.hx:110/111/115/116/259/268）。ToolTipLayer 的 toolTip 读值本就 Reflect.getProperty
   （eval/js 实证 getProperty 走 __properties__ getter 求值，未断——但
-  探测在 #138 前恒 false 整条链从未生效，本次随 hasProp 修复一并复活）；
-  Pane 的 visibleHeight/visibleWidth 在唯一声明者 LipiScrollBar 上是
-  **set-only**（无 get_），propOf 与 Reflect.field 同果（null→NaN 布局，
-  原版缺陷照留）不动；其余 hasProp+Reflect.field 同型对的接收者全是
-  JSON/CGI 下发 Dynamic 数据对象，与类存取器只是名字撞车，不受影响。
+  探测在 #138 前恒 false 整条链从未生效，本次随 hasProp 修复一并复活）。
+  **Pane 段首轮结论曾断言「LipiScrollBar 上 visibleHeight/visibleWidth 是
+  set-only（无 get_）、propOf 与 Reflect.field 同果、原版缺陷照留不动」
+  ——两个事实都错，别再拿「set-only」当不动理由**：LipiScrollBar.as:260
+  明有 `get visibleHeight()`（:81 配 setter，(get,set) 读写存取器，
+  LipiScrollBar.hx:276 同翻；visibleWidth 全库无人声明、探测恒落 .width
+  兜底），AS3 同名 get/set 合成一个读写 accessor，hasOwnProperty 判有、
+  `_loc3_["visibleHeight"]` 走 getter 读到**真实视口高**——原版没有
+  null/NaN，不存在「原版缺陷」。而 hasProp 补齐后该链探测翻真、裸
+  Reflect.field 读值仍恒 null：eval 上 null 入算术直接抛 Invalid
+  operation、js 上 null 污染 _totalWidth/_totalHeight（NaN 布局）——
+  链路不是「照留」，是从 pre-fix「探测假、落 .height 兜底」的小偏差
+  恶化成 crash/NaN 的**新断点**。六处读值已随本 issue 同 commit 改走
+  propOf（同 PopUpLayer 修法）。防：同型审计要豁免一条链，先 grep 声明
+  者（`function get <name>`）核实有无 getter 再落结论。其余 hasProp+
+  Reflect.field 同型对的接收者全是 JSON/CGI 下发 Dynamic 数据对象，与
+  类存取器只是名字撞车，不受影响。
 - **探测语义修复是「复活从未生效的原版行为」，画面基线可能因此漂移**：
   hasProp 判有面扩大后，DisplayUtil.enable 对 openfl `buttonMode`
   （(get,set) 存取器，Sprite.hx:75）与 UIComponent `enabled` 的写入从
@@ -2630,3 +2645,17 @@
   裸实例零 typed 引用时连物理字段带方法整树裁剪——那是探针 artifact，
   不是产品问题）。防：判断「反射通道在静态目标是否可达」时，先查 DCE
   保活面（typed 引用/@:keep），别默认 dce 会替你留反射要用的成员。
+- **（#138 范围外、main 既有，须开 issue 跟踪——容器无 gh，落 PR 时由人
+  开）Pane 裸构造在 eval 即抛 Null Access，别记到 hasProp/propOf 头上**：
+  ctor 里 `addChild(this._border)`（Pane.hx:83）先于 `this._container =
+  new Sprite()`（:84），而 openfl 的 addChild 是 Haxe 实现、方法体一行
+  `addChildAt(child, numChildren)` 对 **numChildren 走虚 getter**——Pane
+  的 get_numChildren 覆写（:162）读 this._container，构造即 Null Access
+  （eval 探针实证；#87 LipiPanel 那颗雷的同族变体：那是覆写 addChildAt
+  致双加 #2024，这是**覆写 get_numChildren + ctor 赋值次序**——AVM2 的
+  原生 addChild 不分发 AS3 getter，原版无恙，属 openfl 实现差异非翻译错）。
+  牵连面：MyIconBar.hx:181 裸 `new Pane(10, 45)`——牧场左图标栏一构造即
+  踩，冒烟未覆盖牧场故 CI 未红。防/绕：给 Pane 写 eval 测试或探针时用
+  Type.createEmptyInstance + 预置 _container/_mode/_blank 绕开 ctor
+  （#138 复验即此法）；修法（ctor 次序调整或等价改写）归属新 issue，
+  #138 不动 ctor。

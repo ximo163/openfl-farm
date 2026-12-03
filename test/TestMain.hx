@@ -801,6 +801,19 @@ class TestMain {
 		// 重进看到最新状态」的机器证据）
 		runner.addCase(new shim.RefreshButtonTest());
 		runner.addCase(new RefreshScenarioContractTest());
+		// issue #144（write-tests 阶段，对现行实现失败）：[仓库弹窗左上闪现
+		// 修复与场景验 1/2] 弹窗「先左上角闪再居中」——As3.hasProp 对
+		// haxe js 的 __properties__ 存取器表盲判。表项判真矩阵（合成对象
+		// get_/set_ 半边各自在册、类载体、缺位判假、坏表值/空表不判有不
+		// 崩）、null 值真字段两侧判真（表感知只补不吞）、纯数据对象/原型
+		// 方法/#138 闭包通路回归护网。表形状 = html5 bundle 实测
+		//（export/html5/bin/OpenflFarm.js openfl.display.DisplayObject 原型
+		// 字串值表 + $extend 合并）；探针实证现行 hasProp 在本 bundle 对
+		// openfl x/y 已判真（#138 闭包关），「恒 false」是 #138 前旧态——
+		// 真正余红面是登记面只在表、闭包不可见的形状（dce full 裁剪，#138
+		// lesson）。开窗快照对拍（修复前后 nodeboot 探针）归 implement 阶段
+		// 验收证据，不进单测
+		runner.addCase(new shim.As3HasPropAccessorTableTest());
 		Report.create(runner);
 		runner.run();
 	}

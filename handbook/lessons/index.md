@@ -2497,3 +2497,51 @@
   Arial bold 16px 文本，5000ms getTimer 寿命横跨收获连拍全程）首次进
   画面，fillTextCalls +12。**翻译片的「最小 stub」清单就是画面完整性
   的负面清单**：对拍发现少了什么，先查它穿过的链路有没有 stub。
+
+## 2026-12 · #125（write-tests：eval 探针探出的两条容器替身坑）
+
+- **eval 上未带初始化器的 `Int`/`Float` 字段是 `null`（不是 NaN/0），
+  ctor 里直接算就炸 `Invalid operation: null - null`**：`ScrollBase` 构造器
+  `new Rectangle(0, 0, this._width - this._scrollW - …)`（ScrollBase.hx:49）
+  撞上 `_scrollW`/`borderSizeH` 无初值——整条 Container/Canvas/Box/HBox
+  链**任何真构造在 eval 都炸**（UIComponent 的 `_width/_height` 有赋值
+  路径但 ScrollBase ctor 在读它之前先读了自己的 null 字段）。js/cpp
+  目标字段默认 NaN/0 所以运行期不炸，eval 独有。防：要替身的容器类按
+  ToolBarTest 先例 `Type.createEmptyInstance` 绕 ctor + 字段归位；别在
+  write-tests 阶段顺手修 main 既有缺陷（记这、归属仓库既有 eval 语义坑，
+  cpp typer 扫描管不着 eval）。
+- **`DisplayObject` 的 `x/y`/`width`/`height` 存取器能在子类覆写且经
+  基类引用正常虚分派**（探针实证）：`Type.createEmptyInstance` 出来的
+  openfl 对象 `x = v` 直接 `field access on null`（`__transform` 没建），
+  容器替身要接住 `setSize` 的坐标写入就必须覆写存取器自存——覆写签名
+  `private override function set_x(v:Float):Float` 全链有效（FakeTabBar
+  的 selectedIndex 同机制）。另：`visible` 裸写不炸（普通字段）、
+  `Type.createEmptyInstance` 后**字段初始化器不跑**（`elements = []` 是
+  null，要手动归位，FarmLiteTest 先例同款）。
+
+## 2026-12 · #125（implement：nodeboot 驱动链的坑）
+
+- **assets/legacy 未同步时 nodeboot 静默挂死、连异常都没有**：清单入库的
+  库（lite_ui_v_0/main3_v_221/…132 个）构建期找不到文件只打 `Could not
+  find library file` 警告（构建照样 exit 0、lib/ 空跑），运行时
+  `lite_ui` 加载失败 → FarmLite.onFilesLoadFailed 直落死路（boot 永不
+  前进，net 全静默）——`haxelib run openfl build`「绿」不等于资产在。
+  防：容器里跑 nodeboot/驱动前先 `bash scripts/sync-legacy-assets.sh`
+  （流水线在 agent 运行后自动执行，但本分支新加的条目/全新容器不保证
+  已拷）；诊断挂死用 nodeboot 的 `NODEBOOT_DEBUG=1`（就绪超时打
+  net.recent/在途序列——全静默 vs 卡在某个请求一眼可辨）。
+- **nodeboot 驱动断言 mync act 必须带边界**：`act=getPackage` 是
+  `act=getPackageList` 的前缀子串，`url.includes("act=getPackage")`
+  把 list 请求误判成 package 请求。防：`new RegExp("[?&]act="+act+"([&]|$)")`
+  （drive-giftchain.mjs 先例）。
+- **Haxe `var x(get,set)` 在 js 产物里没有同名裸属性，只有
+  `get_x()`/`set_x()` 方法**：驱动/探针从 node 侧读 `win.title`、
+  `tf.htmlText`、page.visible 恒 undefined，误以为「对象没这东西」；
+  default/null 属性和 public/private 普通字段才是裸 prop（chain9 的
+  `it.get_index()` 先例与 `c.parent` 并存即此）。防：读属性两形并容
+  `typeof o["get_"+n]==="function" ? o["get_"+n]() : o[n]`。
+- **openfl eval 上 for-each 迭代 null 数组抛 "Null Access"**（AS3 的
+  for each 对 undefined 不迭代）：翻译 `for each (x in arr)` 且 arr 可能
+  为 null 时必须加 `if (arr != null)` 门（GiftWindow.giftItemList，
+  PORT-NOTE）；同理 for-in 的接收者是原始类型时 eval 的 Reflect.fields
+  会吐 length 等伪键，要按 isForInTarget 过滤。

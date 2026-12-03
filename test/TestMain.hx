@@ -735,6 +735,16 @@ class TestMain {
 		// 与 Renewal/VipIcon/Fertilizer/Crop_7_Seed 四符号垫片按 issue 走
 		// implement 阶段
 		runner.addCase(new common.view.window.GiftItemTest());
+		// issue #125（write-tests 阶段，对骨架/缺位失败）：新手礼包窗真身——
+		// GiftWindow ctor 常量、setData 逐键映射（direction/vipText/title/
+		// levelup/item/vipItem/confirmHandler 与缺键 else 支）、adjustLayout
+		// big/非 big 尺寸分支（height=330 写入序列钉——终值被尾调 setSize
+		// 冲掉）、confirmButtonClick 关窗/回调/清空三断言、新手数据形状
+		//（feast_getpackagelist.php taskid==0）两条 item 进 giftList 端到端；
+		// nodeboot 驱动三件套契约（drive-giftchain.mjs + 两个 Feast fixture
+		// 都不存在——存在性/驱动断言面/fixture 逐字形状）
+		runner.addCase(new common.view.window.GiftWindowTest());
+		runner.addCase(new GiftChainDriverContractTest());
 		Report.create(runner);
 		runner.run();
 	}

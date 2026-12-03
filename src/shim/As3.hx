@@ -50,6 +50,21 @@ class As3 {
 		return Reflect.field(o, name) != null;
 	}
 
+	/**
+	 * AS3 的 `obj["name"]` 读值（// issue #138）。为什么存在：Haxe 的
+	 * (get,never)/(get,set) 存取器属性在 js/eval 上没有名为 name 的物理
+	 * 字段（原型链上只有 get_x），`Reflect.field` 读值恒 null——
+	 * PopUpLayer 探测后再读 `param1["disableAnimation"]`
+	 * （PopUpLayer.as:63/:111）这类链字面照译后永远取不到存取器真值，
+	 * 窗口恒走错动画分支（关窗闪烁回归）。语义与 AS3 方括号读值对齐：
+	 * 物理字段直读；原型链上有 get_<name> 则调 getter 求值；原型方法返
+	 * 函数本体；缺位/null 对象返 null。write-tests 阶段 stub：签名与契约
+	 * 已定，implement 原地填充（矩阵见 test/shim/As3PropTest.hx）。
+	 */
+	public static function propOf(o:Dynamic, name:String):Dynamic {
+		throw new openfl.errors.Error("not implemented");
+	}
+
 
 	/**
 	 * AS3 的 `x == "字面量"`（String 常量一侧）：另一侧是 Number 时按

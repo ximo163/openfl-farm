@@ -1,6 +1,7 @@
 package shim;
 
 import com.qzone.qui.controls.Button;
+import com.qzone.qui.styles.Style;
 import openfl.text.TextField;
 import utest.Assert;
 
@@ -253,6 +254,20 @@ class DeviceFontMetricsTest {
 	// ascent/descent/offsetY/基线须收敛到原版公式值。皮肤几何不在此重复
 	// 断言（#107 域）
 	public function test_button_label_geometry_converges():Void {
+		// 测试卫生（夹具重置，非修复面、非翻译行为变更）：Style.getButtonFormat()
+		// 是懒建共享单例（Style.as:196-203 / src/com/qzone/qui/styles/Style.hx:135-141），
+		// 忠实翻译的 winButton 构造器会把 param10 缺省 null 写进它的 font
+		// （legacy/decompiled/main3_v_221/scripts/common/view/window/AddButtonWindow.as:126-137
+		// 原版同款，src 侧逐字照抄不可改）——全量套件中 AddButtonWindowTest 先注册
+		// 先跑（test_addButton_creates_button_into_cache 两次 addButton 均缺省
+		// param10），跑到本测试时单例 font 已是 null，按钮格式经 defaultTextFormat
+		// 拷贝落 openfl 默认 "Times New Roman"（表外名），与 test_apply_unknown_face_no_op
+		// 的裸字段不可区分、无实现可两全。本测试的判据钉的是「未污染首建按钮」
+		// 的原版几何（font=Verdana，Style.fontFace 初值出处 Style.as:80/Style.hx:80，
+		// issue #137 现象面即新手引导链的首建 WelcomeTaskWindow 按钮）——毒化是
+		// 套件顺序 artifact，不是被测对象。置 null 强制下次 getButtonFormat() 按
+		// 初值懒建（不动其他字段的残留写入：color/size/bold 一并回初值）
+		@:privateAccess Style.buttonTextFormat = null;
 		var button = new Button();
 		// 忠实原序（探针实证逆序强放得到 8px 宽伪影）：
 		// width/height setter 在 stage==null 时入队 setSize，text 的

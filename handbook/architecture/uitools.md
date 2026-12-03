@@ -135,8 +135,11 @@ openfl Dictionary 没有 `keys()`）。
 - **AS3 密封类 hasOwnProperty ≠ Reflect.hasField**（#18）：js/eval 上
   hasField 只看实例物理字段，原型方法（TitleWindow.keyEnter）和 get/set
   存取器属性（UIComponent.toolTip）都查不到——译成 `As3.hasProp`
-  （存取器半边在 #138 才补齐：物理字段 || 原型链非空 || get_/set_ 闭包
-  在原型链，见 shim/As3.hx 头注）。**`obj["name"]` 读值译成 `As3.propOf`**
+  （存取器半边 #138 用 get_/set_ 闭包关、#144 再补 `__properties__`
+  登记表关才补齐：物理字段 || 原型链非空 || get_/set_ 闭包 ||
+  `__properties__["get_"/"set_"+name]` 在册，表必须经 Reflect.field 通道
+  取——js bundle 实证表挂原型层，hasField 查不到；见 shim/As3.hx 头注）。
+  **`obj["name"]` 读值译成 `As3.propOf`**
   （#138 新助手，不能裸 Reflect.field——存取器没有名为 name 的物理字段，
   读值恒 null；PopUpLayer 的 disableAnimation 双失守即此，lessons
   「Haxe 存取器对 Reflect 不可见」条）。探测不触发 getter、读值才求值，

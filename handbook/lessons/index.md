@@ -452,7 +452,11 @@
   按名调它）和 get/set 存取器属性（UIComponent.toolTip，ToolTipLayer 靠它
   显提示）都查不到——照字面译 hasField 会把这两条行为链静默断掉（编译绿、
   门禁也未必立刻红）。防：`x.hasOwnProperty("名")` 译成 `As3.hasProp`
-  （hasField || field != null，走原型链与属性 getter），见 shim/As3.hx 头注。
+  （hasField || field != null **沿原型链**——原型方法由此关可见；但它
+  **不走属性存取器**：js/eval 没有 JS 存取器语义，(get,set) 属性没有
+  名为 name 的物理字段、裸 `o[name]` 读写都不认，存取器半边 #138 才用
+  get_/set_ 闭包关、#144 再补 `__properties__` 登记表关补齐，见
+  shim/As3.hx 头注）。
 - **swf 符号「大写包段.小写类段」的注册键要 @:native**：`Update.bigPanel`
   这类符号名不能照原路径声明——Haxe 点路径把大写开头段解析为模块名
   （monthend-package-lowercase deviations 同因，import 直接 Type not
@@ -2729,3 +2733,49 @@
   后启动的实例 `EADDRINUSE` 直接 exit 1（#143 implement 实测：harvest-all
   后台重录时并行跑 nodeboot 裸检即踩）。scenario run 之间、run 与裸
   nodeboot 检查之间一律串行；判 nodeboot 退出码先看是不是撞口再查内容。
+
+## 2026-12 · #144（implement：hasProp 补 __properties__ 表关——存取器登记面才是反射存在性判定的 canonical 通道）
+
+- **html5/js 没有 JS 存取器语义：裸 `o[field]` 对 Haxe 存取器读恒
+  undefined、裸 `o[field] = v` 写落影子字段**——js 生成器把 (get,never)/
+  (get,set) 属性登记成原型上的 `__properties__: {get_x:"get_x"}` **方法名
+  字串表**，std 的 `Reflect.getProperty/setProperty` 只认这张表（js/_std/
+  Reflect.hx 原文：`o.__properties__ && (tmp = o.__properties__["get_"+field])
+  ? o[tmp]() : o[field]`——表项按 JS 真值判，空串/0/false 与缺位同义，
+  hasProp 表关的 truthy 门与之同款）。#138 的 get_/set_ 闭包关在真实类上
+  成立是生成器/DCE 的副产品：**登记面本身只在表里**，dce full 裁无 typed
+  引用的闭包时表项同裁（同生死），但「表在册、闭包不可见」的形状一出现
+  （dce 变化、接口原型），存在性判定只剩表关兜底——#144 给 hasProp 补
+  第四关：`__properties__["get_"+name]/["set_"+name]` 任一真值在册判有。
+  **表必须经 `Reflect.field` 通道取、不能用 hasField**：本仓 html5 bundle
+  实证表挂原型层（`hasField(o,"__properties__")==false`、`field(...)` 非空）
+  ——js 的 field 就是裸 `o[field]`，沿原型链可达；eval 合成不出「原型层、
+  非自有」的字段，这条只能靠 bundle 实证钉（test/shim/
+  As3HasPropAccessorTableTest.hx 头注钉住）。表值坏（字串/null/缺）不判有
+  也不崩：`Reflect.field(字串, 键)` 双目标实证恒 null，别把表查写成
+  「有 __properties__ 键就判有」。
+- **issue 的根因叙述可能是修复链前段的旧态，动手前先在现行 bundle 上复核
+  **：#144 原文说 hasProp 对 openfl 存取器「恒 false」——那是 #138 闭包关
+  落地前的状态；本仓 html5 bundle 上 openfl 真实类的 get_/set_ 闭包全存活，
+  `hasProp(sprite,"x")` 早已 true，仓库弹窗**修前探针就已 PASS**（位图
+  (180,84)→(180,54)、无 (0,y) 帧，#144 验收探针 drive-warehouse-open.mjs
+  pre-fix 跑过）。全 bundle 扫「表在册而闭包不可见」的形状只有接口原型
+  （IAllianceActivityContext/IAllianceAppHelper 的 appId/appHelper 等）——
+  不是 hasProp 接收者，故 #144 在本 bundle 上**零产品行为变化**（表关与
+  闭包关判定重合），修的是 trait 语义完备与 dce 前瞻。判定面审计：387 处
+  hasProp 调用里 copyProperties 的 x/y 键（TweenEffect.hx:35、TileList.hx:129）
+  接收者是显示对象（闭包关已真）、其余绝大多数是 JSON/CGI 纯数据对象
+  （物理字段关），无判定翻转的调用点。
+- **nodeboot 探针三坑（写「按名查显示对象」的探针必读）**：①裸 `o.name`
+  对 Haxe js 存取器恒 undefined（本根因同族）——按名查一律走 acc() 通道
+  （`get_name()` 优先、物理字段兜底）；「导航按钮 name=='warehouse' 按名
+  查不到」疑点即此：acc() 通道下恰好 1 个 ButtonWarehouse，别把「裸读不到」
+  误判成「按钮没挂上」。②ModuleWarehouse 是 loadLater 懒加载：首次点击只
+  触发模块下载，窗口在 onModuleLoadSuccess 补发 _loadEvent 里才开——开窗
+  逐帧对拍要做两跳（先等窗、关掉、再同步点击捕捉 TweenLite.from 的帧 0
+  起点）。③无 act 的 CGI mod（`mod=cgi_farm_getusercrop`）fixture 文件名是
+  `mync-<mod>.json`（nodeboot.mjs 的 mod 级回退，本次补）——不补则落
+  user_run 整包回退，WarehouseCropsParser 把 crops 读成 null、
+  `[].concat(null)` 得 [null] 崩在读 _id，呈现「开窗即崩」的假象，与被测
+  链路无关。fixture 内容按真 PHP 模板从 snapshot 生成（uid=1 的 fruit 在
+  legacy/snapshot/initialized.sql 是 NULL → crop:[]）。

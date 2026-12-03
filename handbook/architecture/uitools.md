@@ -197,6 +197,22 @@ openfl Dictionary 没有 `keys()`）。
   PluginManager.getPluginByID → IPluginProxy 接口（#9 新翻，src/com/qzone/
   farm/api/interfaces/，IFarmAPI 仍属插件接口片未翻，PluginManager.api
   恒 null 走 Dynamic）。
+- window/`GiftItem`（← common/view/window/GiftItem.as，#124）：新手礼包/
+  免费礼物的条目瓦件。big/small 两态 label 布局（big 定宽 120×30@0,115、
+  small autoSize CENTER@-15,65）+ `MaterialProxy`(BIG/SMALL，y=-3)；
+  `set data` 走 update() 两支：有 eType 键走 eType/eParam/eNum（feast_
+  getpackagelist.php 新手礼包形态），无则走 type/id/num 同形支——标签
+  `名 + "×" + (eType==ITEM_TYPE_DECORATE ? "1" : eNum)`，名查
+  `GetCropID.getNameByIDType`；WEAPON 缩放门只读 `data["eType"]`（type
+  支缺该键不缩）。**条目数据是 PHP 应答的 JSON 数字面**（eType/eNum 落
+  Int）：原版靠 AS3 隐式强转进 String/Int 形参、靠 `==` 数字↔串互比判
+  ITEM_TYPE_* 常量，翻译面是显式 `Std.string`/`As3.intOf`/`As3.eqString`
+  三件套（MyBagModel/ShopModel 先例）。素材侧四枚 shim 同 commit 入库：
+  `Renewal`（DefineButton2 → bindButton）、`VipIcon`（位图 → bindBitmap，
+  ctor 宽高缺省 13/10 按原版签名）、`Fertilizer`（Fertilizer_v_7 化肥
+  道具图，MaterialProxy TOOL 路由）、`Crop_7_Seed`（番茄苗图，SEED 路
+  由，assets 清单 V3c 同族新行）。窗体真身 GiftWindow（大写类、含续费/
+  黄钻位）是后续 issue——Renewal/VipIcon 的消费点在它。
 - ROLL_OVER/MOUSE_OVER 监听**照译**；悬停→长按合成属 shim 输入适配层，
   等 spec/interaction-map.json 落地（#9 挂起，见 lessons）。
 

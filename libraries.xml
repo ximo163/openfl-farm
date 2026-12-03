@@ -97,6 +97,13 @@
          assets/legacy-assets.txt 同 commit 增删 -->
     <library path="assets/legacy/source/core/module/ui/allcrops/Crop_2_Seed.swf" id="Crop_2_Seed" />
 
+    <!-- 新手礼包条目（issue #124）：番茄（nc_data.php:6026 crop id 7）苗图
+         库 Crop_7_Seed.swf，GiftItem 的 MaterialProxy SEED 路由
+         requestClass(getSeedName("7")="Crop_7_Seed") 按需拉起（与
+         Crop_2_Seed 同族：纯资产 + qzone.ui.Crop IDE stub）。不 preload：
+         原版为运行期网络加载。与 assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/ui/allcrops/Crop_7_Seed.swf" id="Crop_7_Seed" />
+
     <!-- 升级弹窗（issue #18）：LevelUpModel.getPanelURL（Settings getSecondUrl
          "levelUpUI"）指向 module/mc/levelup/levelUpUI_v_1.swf；LevelUpWindow
          在 Update.bigPanel 反射不到时经 RSLLoader 按该 URL 拉起，Update.*

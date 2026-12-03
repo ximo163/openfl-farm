@@ -17,7 +17,8 @@
 | `tools/scenario.mjs` | 运行器本体：`run`（驱动+判定+落盘）与 `diff` 两个子命令；同时作为 nodeboot `--drive` 的驱动模块（文件头注有完整格式契约与判定语义） |
 | `tools/scenarios/plant.json` | 种植场景（V3 fixture：进农场→种→浇→收），检查点期望值的 legacy 出处逐条写在 `desc` 字段 |
 | `tools/scenarios/harvest-all.json` | 一键收获场景（#112：进农场→一键摘取，多数组应答 + Timer(400) 节拍链），`userRunFixture` 场景级初始态覆盖的第一例 |
-| `tools/scenarios/plant.record.json`、`harvest-all.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
+| `tools/scenarios/refresh.json` | 农场刷新场景（#143：进农场→land4 种→clickRefresh 点刷新悬浮按钮），`clickRefresh` 执行器原语的第一例；机制细节见 [refresh-button.md](refresh-button.md) |
+| `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
 | `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档（见下） |
 | `test/ScenarioRunnerContractTest.hx` | 数据契约门：三份交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
 
@@ -109,7 +110,8 @@ nodeboot 会 404 到永远不就绪）。
 ## 场景编写
 
 加场景 = 新增 `tools/scenarios/<name>.json`（action 词表：`waitForReady`、
-`clickLand`+前置 `setCursor`/`keyUp`/`clickTool`，见 scenario.mjs 头注）+
+`clickLand`+前置 `setCursor`/`keyUp`/`clickTool`、`clickRefresh`（#143 刷新
+悬浮按钮），见 scenario.mjs 头注）+
 跑 `run` 自录基线。数值期望的出处规则不变（snapshot uid=1 / PHP echo 行 /
 spec/protocol.json），`test/ScenarioRunnerContractTest.hx` 只钉 plant 场景，
 harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112），新场景

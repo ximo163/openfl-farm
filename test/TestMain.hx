@@ -782,6 +782,25 @@ class TestMain {
 		// 在 eval 上 getFontInstance 恒 null 与被测单元脱钩，不钉；
 		// 探针像素终值归 implement 的 nodeboot 量测（issue 验收口径）
 		runner.addCase(new module.EmbedFontAMetricsTest());
+		// issue #143（write-tests 阶段，对 stub/缺位失败）：[农场刷新按钮
+		// 1/1] port 层有意偏差的悬浮刷新按钮（原版无此 UI，#120 查证）+
+		// refresh 场景对拍。纯决策面：shim.RefreshButton 两条 dispatch 分支
+		//（在家 MSG_SWITCH_USER+null 走 m_backToHost 全量重载链——冷启动直发
+		// reload 会被 null-player 分支静默丢，故必须带 null 载荷；好友农场
+		// +{"__reload__":true} 原地重进，载荷字面 UserChangingBar.as:80、拦截
+		// 判式 FarmApplication.hx:731）与重载在飞闸（MSG_USER_SWITCH_FLAG
+		// showLoading true→false 开合、缺位落 false 同 UserChangingBar.hx:80-86
+		// 读法；:827 派发、:619/:580/:445/:428 收口）——onRefreshClicked/
+		// onUserSwitchFlag 是 throw stub，红。显示面（符号/挂载/锚定/install
+		// hook）归 implement + CI 场景，不进单测。refresh 场景数据契约
+		//（refresh.json/refresh.record.json 都不存在、执行器新原语
+		// clickRefresh 源串断言，红）：enter 同 plant → land4 种白萝卜 →
+		// clickRefresh 后恰一条 user/run 重载请求（ownerId="0"+flag="1"，
+		// FarmApplication.hx:819-831）+ land4 cId==0（本地种植被服务器态
+		// 覆盖）/ land0 cropStatus==6（nodeboot 重发共享快照——「不退出
+		// 重进看到最新状态」的机器证据）
+		runner.addCase(new shim.RefreshButtonTest());
+		runner.addCase(new RefreshScenarioContractTest());
 		Report.create(runner);
 		runner.run();
 	}

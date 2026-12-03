@@ -727,6 +727,14 @@ class TestMain {
 		// 契约断言按 issue 点名落进 ScenarioRunnerContractTest.hx（已有注册行，
 		// 新增三个测试方法随它进 Runner）
 		runner.addCase(new tools.VisualFingerprintKeysTest());
+		// issue #124（write-tests 阶段，对 stub 失败）：新手礼包条目瓦件——
+		// GiftItem ctor 两态 label 装配（big/small 坐标/尺寸/autoSize 与
+		// TextFormat 逐字）、update() eType 支与 type·id·num 支标签装配
+		//（名×数量、DECORATE 恒 ×1）、WEAPON 缩放 0.85 门只读 eType、
+		// setContent 边界参数（AS3 形参强转语义）。窗体真身（GiftWindow）
+		// 与 Renewal/VipIcon/Fertilizer/Crop_7_Seed 四符号垫片按 issue 走
+		// implement 阶段
+		runner.addCase(new common.view.window.GiftItemTest());
 		Report.create(runner);
 		runner.run();
 	}

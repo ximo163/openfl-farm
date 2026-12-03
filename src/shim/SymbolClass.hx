@@ -270,7 +270,14 @@ class SymbolClass {
 				TipBg, FarmInfoPlus,
 				// #43 引导片：GameGuide ctor 经 Utils.getMaterial("Arrow") 反射
 				// 构造的引导箭头（farmui2_v_58，零外部引用）
-				Arrow
+				Arrow,
+				// #124 新手礼包片：礼包窗素材符号（Renewal 续约按钮/VipIcon
+				// 黄钻徽标位图——GiftWindow.init 经 getMaterial/getClass 反射
+				// 构造，宿主 farmui_full_v_40；Fertilizer 化肥道具图——
+				// MaterialProxy TOOL 路由 requestClass，宿主 Fertilizer_v_7；
+				// Crop_7_Seed 番茄苗图——MaterialProxy SEED 路由，宿主同名
+				// 作物分档库）——全反射构造，零外部引用，必须锚进来
+				Renewal, VipIcon, Fertilizer, Crop_7_Seed
 			];
 		}
 #end

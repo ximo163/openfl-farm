@@ -137,6 +137,50 @@ openfl Dictionary 没有 `keys()`）。
   存取器属性（UIComponent.toolTip）都查不到——译成 `As3.hasProp`
   （hasField || field != null，见 shim/As3.hx 头注）。
 
+### 设备字体度量补偿（`src/shim/DeviceFontMetrics.hx`，issue #137）
+
+qui 控件文本全部用设备字体 Verdana（`Style.fontFace`），原版 Flash 按
+字体自身度量排版；openfl TextEngine 的 ascent 解析三分支（显式
+`format.__ascent` > 字体实例 ascender/upem > 兜底 ascent=size）在两条
+平台上都偏离原版：Android 上 `DeviceFonts` 别名实例经 lime `__copyFrom`
+把系统 CJK 字体（NotoSansSC，1.16em 量级）的 ascender/descender 原样带
+给「Verdana」请求，基线低约 1.85px@12px（用户报告的按钮文字「靠下」）；
+eval/html5 未注册字体走兜底（偏差 0.07px 量级，肉眼不可辨）。修复通道
+两条，同一张度量表（仓内 swf 的 DefineFont3 fontAscent/fontDescent 按
+swf 库换算 (x/20)/1024，逐名出处与交叉验证见
+`test/shim/DeviceFontMetricsTest.hx` 类头注，表外名字返回 null——不发明
+度量）：
+
+1. **别名通道**（Android 生产接线，`DeviceFonts.aliasOf`）：注册别名时
+   按请求名覆盖 ascender/descender = Math.round(em 比 × src upem)，
+   sfnt 惯例 descender 取负。`#if android` 内不可单测（eval 编译期裁剪），
+   换算纯逻辑（`aliasAscender/aliasDescender`）进 eval 测试。
+2. **格式通道**（`applyToTextField`，#128 writeFontMetrics 的按名泛化）：
+   写进每个 textFormatRange 的 format + defaultTextFormat 真身
+   （`__textFormat`——getter 只回克隆）后标 `__layoutDirty`；逐 range
+   按各自 font 名查表，表外不动、全表外返回 false 且不标脏。运行时
+   接线面目前只有测试级消费（翻译类不改，qui Label/Button 没有 shim
+   挂钩点）；#115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的
+   泛化参照、不替它接线（issue 边界）。
+
+**qui Style 单例毒化（测试与全量套件隔离的天坑，#137 implement 实证）**：
+`Style.getButtonFormat()` 返回**共享懒建单例**（原版 Style.as 同款），
+而原版 `winButton` 构造器（AddButtonWindow.as 内部类，翻译
+`src/common/view/window/AddButtonWindow.hx`）逐字段改写
+`textDefaultFormat`——`textDefaultFormat.font = param10` 在 param10
+缺省（null）时把单例 font 写成 null，**全游戏共享**。之后任何
+`new Button()` 拿到的 textDefaultFormat 都是毒化单例：openfl 的
+`defaultTextFormat` setter 是 `__merge`（跳过 null 字段），合并后字体
+名落 openfl 平台默认 "Times New Roman" 而不是 Verdana——按名查度量表
+一律 miss。真实游戏流程里任务窗（WelcomeTaskWindow/ConfirmWindow 用
+裸 `new Button()`）先于任何 winButton 出现，毒化是测试套件顺序
+（AddButtonWindowTest 先于 DeviceFontMetricsTest）独有 artifact；Flash
+侧毒化后 null font 落系统默认字体度量同样是原版行为，本 shim 不修。
+**凡是「建裸 Button 验字体/排版」的测试，先重置毒化现场**
+（`@:access` 置 `Style.buttonTextFormat = null` 强制懒建重建，或对
+`getButtonFormat().font` 重播种 "Verdana"），否则断言的不是被测单元
+而是套件执行顺序。教训见 lessons #137 条。
+
 ## 通用视图（`src/common/view/`）
 
 - floating/（← common/view/floating/）：`FloatControl` 注册表 + 11 个飘字

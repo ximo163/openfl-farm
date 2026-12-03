@@ -2545,3 +2545,25 @@
   为 null 时必须加 `if (arr != null)` 门（GiftWindow.giftItemList，
   PORT-NOTE）；同理 for-in 的接收者是原始类型时 eval 的 Reflect.fields
   会吐 length 等伪键，要按 isForInTarget 过滤。
+
+## 2026-12 · #137（implement：qui Style 单例毒化 × 测试套件隔离）
+
+- **`Style.getButtonFormat()` 是共享懒建单例，原版 winButton 构造器把它
+  逐字段改写（含 `font = param10` 缺省 null）——一个窗的构造就毒化全局
+  所有后续 `new Button()`**：机制三连环——(1) Button 构造器
+  `textDefaultFormat = Style.getButtonFormat()` 赋的是引用不是拷贝
+  （Button.as:39 原版同款）；(2) winButton（AddButtonWindow.as 内部类）
+  ctor 直接改 `textDefaultFormat.font/color/size/bold`——改的就是单例
+  本体；(3) param10 缺省 null 时 font 被写成 null，openfl
+  `set_defaultTextFormat` 的 `__merge` 跳过 null 字段 → 后续按钮合并后
+  字体名落 openfl 平台默认 "Times New Roman"，按名查表的一切逻辑
+  （#137 度量补偿）全 miss。Flash 语义下毒化同样发生（null font 落系统
+  默认字体）——是原版行为不是移植偏差，不修。**发现路径**：单测隔离跑
+  全绿、全量套件红（DeviceFontMetricsTest 的几何断言拿到 Times New Roman
+  而非 Verdana），用 utest onTestComplete 复刻 TestMain 全序 + 逐用例
+  diff `Style.getButtonFormat().font` 一条探针定位到毒化用例
+  （AddButtonWindowTest.test_addButton_creates_button_into_cache）。防：
+  **「建裸 Button/Label 验字体排版」的测试不享有干净全局态**——先重置
+  毒化现场（`@:access` 置 `Style.buttonTextFormat = null` 强制懒建重建），
+  别假定套件里单例还是初始值；同理一切拿 `Style.get*Format()` 单例做
+  前提的断言都要先想「前面哪个用例可能已经把它改掉了」。

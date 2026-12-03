@@ -1,6 +1,6 @@
 {
   "name": "plant",
-  "desc": "V3 种植场景（issue #17）：进农场→种→浇→收。数据取 legacy/snapshot uid=1（land4 空地播种、land2 唯一干旱地浇水、land0 唯一成熟白萝卜收获）；期望请求与 mync.php $mod_list 的 mod 定义一致，参数值按 uid=1 快照可推（出处在 test/ScenarioRunnerContractTest.hx 逐条标注）。场景声明是判定输入、基线记录是判定输出，两侧同构（tools/scenario.mjs 头注的格式契约）。issue #59 加视觉检查点：每步单张截图、收获步连拍（爆金币动画的运动能量曲线）。",
+  "desc": "V3 种植场景（issue #17）：进农场→种→浇→收。数据取 legacy/snapshot uid=1（land4 空地播种、land2 唯一干旱地浇水、land0 唯一成熟白萝卜收获）；期望请求与 mync.php $mod_list 的 mod 定义一致，参数值按 uid=1 快照可推（出处在 test/ScenarioRunnerContractTest.hx 逐条标注）。场景声明是判定输入、基线记录是判定输出，两侧同构（tools/scenario.mjs 头注的格式契约）。issue #59 加视觉检查点：每步单张截图、收获步连拍（爆金币动画的运动能量曲线）。基线重采（// issue #113，2026-12-03）：前置判据 harvest 连拍曲线逐点 >0（[6123,4020,3271,1996,668,2100,1922]）满足后连跑两轮 --update-record + verify 验稳，重采输出与既有基线逐字节一致（本场景渲染面无未登记变化），自检注入必红有牙。",
   "steps": [
     {
       "name": "enter",

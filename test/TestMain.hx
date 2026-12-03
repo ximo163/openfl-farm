@@ -719,6 +719,14 @@ class TestMain {
 		runner.addCase(new HarvestAllScenarioContractTest());
 		runner.addCase(new tools.MotionEnergyRegionTest());
 		runner.addCase(new tools.SceneShotPlanRegionTest());
+		// issue #113（write-tests 阶段，对 stub/缺位失败）：T1 门禁卫生收口——
+		// 视觉环境指纹「键漂移静默」防呆。键集判式纯逻辑（tools.VisualFingerprintKeys：
+		// scenario.mjs 声明常量的最小提取 + 集合语义键集差集）归
+		// tools.VisualFingerprintKeysTest；仓内活体一致性（scenario.mjs 声明
+		// 常量↔CANONICAL 登记账↔全场景 *.record.json 基线键集三方互锁）的
+		// 契约断言按 issue 点名落进 ScenarioRunnerContractTest.hx（已有注册行，
+		// 新增三个测试方法随它进 Runner）
+		runner.addCase(new tools.VisualFingerprintKeysTest());
 		Report.create(runner);
 		runner.run();
 	}

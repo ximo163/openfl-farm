@@ -69,8 +69,11 @@
 //       // farmlandstatus/getoutput 等额外请求照录、判定不计红
 //       "requests": [ { "mod": "...", "act": "...", "params": { "k": "v" } } ],
 //       // 视觉采集的环境指纹（协议漂移即红）：帧时长/泵帧数/采集常量（含泵前置
-//       // 静默窗——它直接决定确定性，见 REAL_IDLE_BEFORE_PUMP_MS）/覆盖计数
-//       "visual": { "frameStepMs": 16.66…, "settleShot": 6, "settleBurstPre": 1,
+//       // 静默窗——它直接决定确定性，见 REAL_IDLE_BEFORE_PUMP_MS）/覆盖计数。
+//       // 键集固定 = VISUAL_FINGERPRINT_KEYS / VISUAL_FINGERPRINT_COVERAGE_KEYS
+//       // 两条声明常量（// issue #113：声明即 visualMeta 构造的驱动源，三方
+//       // 互锁的契约门见文件常量处注释与 test/ScenarioRunnerContractTest.hx）
+//       "visual": { "frameStepMs": 41.66…, "settleShot": 6, "settleBurstPre": 1,
 //                   "bootIdleStreak": 24, "realIdleBeforePumpMs": 200,
 //                   "pumpedFrames": <数>, "coverage": {...} },
 //       // --self-check 时的注入结论（正常跑不带）
@@ -146,6 +149,18 @@ const BOOT_IDLE_STREAK = 24; // 就绪 + 网络静默连续轮数（引导 settl
 const REAL_IDLE_BEFORE_PUMP_MS = 200;
 const SETTLE_SHOT_FRAMES = 6; // 单张检查点前置泵帧（应答后的动画走到的定格点）
 const SETTLE_BURST_PRE = 1; // 连拍检查点前置泵帧（渲染应答里刚生成的动画首帧）
+
+// 视觉环境指纹键集的**机器可读声明**（// issue #113「键漂移静默」防呆）：
+// 这两条常量是下面 visualMeta 构造的**驱动源**——写进记录 visual 段的键
+// 逐一从这两张表按声明序取出，杜绝「声明一套采集另一套」。utest 不能跑
+// node，test/ScenarioRunnerContractTest.hx 用 tools.VisualFingerprintKeys.
+// extractDeclaredKeys 从本文件源码提取这两个声明，与 CANONICAL_* 登记账
+//（tools/tools/VisualFingerprintKeys.hx）及全场景 *.record.json 基线键集
+// 三方互锁——增删指纹键的合法路径只有「登记账/声明/基线重采同一改动」，
+// 任何单方漂移都红在契约门。形态契约（提取判式按此最小解析）：数组内只有
+// 双引号字符串字面/逗号/空白，元素无注释、无表达式、无嵌套。
+const VISUAL_FINGERPRINT_KEYS = ["frameStepMs", "settleShot", "settleBurstPre", "bootIdleStreak", "realIdleBeforePumpMs", "pumpedFrames", "coverage"];
+const VISUAL_FINGERPRINT_COVERAGE_KEYS = ["png", "jpg", "decodeFail", "fillTextCalls", "fallbackImageSources"];
 
 // ---------------------------------------------------------------- 记录格式
 
@@ -858,21 +873,29 @@ async function drive(ctx) {
   // 视觉环境指纹（#59）：泵帧数/帧时长/采集常量/解码覆盖计数——协议或通道
   // 漂移（帧率改了、解码少了、settle 常量动了）都会在这里先红，不用等画面
   // 对不上再猜。两侧同构：字段就是驱动用的这组常量与 stats() 计数。
+  // 键集由 VISUAL_FINGERPRINT_KEYS / VISUAL_FINGERPRINT_COVERAGE_KEYS 两条
+  // 声明常量驱动（// issue #113：声明即采集源——键的增删必须改声明 +
+  // CANONICAL 登记账 + 全量重采基线三方同步，否则契约门红）
   let visualMeta = null;
   if (visual) {
     const st = visual.stats();
-    visualMeta = {
+    const coverageAll = {
+      png: st.png, jpg: st.jpg, decodeFail: st.decodeFail,
+      fillTextCalls: st.fillTextCalls, fallbackImageSources: st.fallbackImageSources,
+    };
+    const coverage = {};
+    for (const k of VISUAL_FINGERPRINT_COVERAGE_KEYS) coverage[k] = coverageAll[k];
+    const metaAll = {
       frameStepMs: st.frameStepMs,
       settleShot: SETTLE_SHOT_FRAMES,
       settleBurstPre: SETTLE_BURST_PRE,
       bootIdleStreak: BOOT_IDLE_STREAK,
       realIdleBeforePumpMs: REAL_IDLE_BEFORE_PUMP_MS,
       pumpedFrames: st.pumpedFrames,
-      coverage: {
-        png: st.png, jpg: st.jpg, decodeFail: st.decodeFail,
-        fillTextCalls: st.fillTextCalls, fallbackImageSources: st.fallbackImageSources,
-      },
+      coverage,
     };
+    visualMeta = {};
+    for (const k of VISUAL_FINGERPRINT_KEYS) visualMeta[k] = metaAll[k];
   }
   // 自检注入结论判红（门禁失牙 = 红修，不许绿着过）
   if (selfCheckResult) {
@@ -889,6 +912,11 @@ async function drive(ctx) {
 
   const record = { scenario: scenario.name, requests };
   if (visualMeta) record.visual = visualMeta;
+  // fillText 逐字记录（// issue #113 漂移定性；env 门控 SCENARIO_LOG_TEXT=1，
+  // 见 SoftCanvasContext.fillTextLog）——TEXTLOG 行给排障 grep/diff，不进记录
+  if (visual && visual.textLog && process.env.SCENARIO_LOG_TEXT === "1") {
+    for (const line of visual.textLog()) log(`TEXTLOG ${line}`);
+  }
   if (selfCheckResult) record.selfCheck = selfCheckResult;
   record.steps = steps;
   writeFileSync(outPath, JSON.stringify(record, null, 2) + "\n");

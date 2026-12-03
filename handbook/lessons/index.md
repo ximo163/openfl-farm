@@ -2567,3 +2567,24 @@
   毒化现场（`@:access` 置 `Style.buttonTextFormat = null` 强制懒建重建），
   别假定套件里单例还是初始值；同理一切拿 `Style.get*Format()` 单例做
   前提的断言都要先想「前面哪个用例可能已经把它改掉了」。
+- **`tools/scan_cpp_typer.sh` 不 type `#if android` 分支**（#137 implement
+  实证）：扫描起点是 html5 的 debug.hxml，html5 目标自带 `-D html5` 而没有
+  `-D android`，`#if android` 块（DeviceFonts 的字体注册接线、一切
+  android-only 代码）在 eval/html5/单测/扫描**任何一条链上都没被 typer
+  看过**——null-Int 这类错要到 android CI 才现形（#37/#60 同款悲剧的
+  变体）。容器内补救 recipe：`scan_cpp_typer.sh` 跑通后，把
+  `tools.CppTyperScan plan` 产出的扫描 hxml 复制一份、末尾追加
+  `-D android` 再手动 `haxe` 跑一遍（-cpp 输出目录换新），判据同原扫描
+  （尾巴 `Error: Library hxcpp is not installed` 前无任何 error 即绿）；
+  注意 lime/openfl 的 android 分支依赖 `lime.system.System.fontsDirectory`
+  等 API 在 cpp 目标存在（lime 8.3.2 实证全在），编不过的不是库而是自己
+  的代码。**凡是动 `#if android` 块的 issue，收工前本 recipe 与原扫描都要
+  跑**。cpp null-Int 的 typer 精确边界（Haxe 4.3.6 容器实证）：红的是
+  **null 字面量直接进 Int 位**（`var i:Int = null`、`f(null)`、Int 变量
+  `== null`、数组元素赋 null——报 "On static platforms, null can't be
+  used as basic type Int"）；而 **`Null<Int>` 变量赋给 Int 位置 typer 免
+  cast 全收，连不判 null 都收**——即这类写法编译层永远绿、危险全在真机
+  运行时（容器无 hxcpp 后端，运行时后果不可验证； DeviceFonts 别名通道
+  的判 null 是语义需要不是 typer 要求）。所以别为「过 typer」写 cast
+  或假判空，反过来也别以为「typer 绿＝null 安全」——扫这条扫描只能抓
+  字面量那一族。

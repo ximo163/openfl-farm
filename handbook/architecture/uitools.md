@@ -163,6 +163,24 @@ swf 库换算 (x/20)/1024，逐名出处与交叉验证见
    挂钩点）；#115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的
    泛化参照、不替它接线（issue 边界）。
 
+**定量归因证据链（#137 implement visit 2 完成，供 PR 与后续复查引用）**：
+- 字体二进制实测：`tools/parse_font_hhea.php` 解析 NotoSansSC（DeviceFonts
+  首选候选 NotoSansSC-Regular.otf 同族，google/fonts 仓
+  `NotoSansSC[wght].ttf` 实测）upem=1000/hheaAscender=1160/descender=-288
+  → ascentEm=**1.16 逐位证实**（issue 首选假设的「未验证数值归因」落定），
+  12px 基线 15.92 vs 原版公式 14.0703125 → **低 1.8497px**；对照
+  DejaVuSans ascentEm=0.928（基线反方向偏高）证 1.16 是 CJK 字面特征、
+  不是字体普遍值。Android 修复后残差：round(1.005859375×1000)=1006
+  → 基线 14.072，偏差 +0.002px（量化不可辨）。
+- 皮肤几何排除（#107 域确认）：`tools/Scale9RenderProbe.hx` node 重跑
+  （#107 已合修复后）ButtonOrange @ 64×25 实链渲染 extent 恰好铺满
+  64×25（maxX=63/maxY=24，顶行满 alpha、无垂直偏置）——皮肤视觉中心
+  即几何中心，残余文字偏移不归皮肤、归因坐实为字体度量。
+- qui 行盒垂直定位核对（纯算术，非实测）：Flash 行盒中心 y≈10.72 vs
+  按钮中心 12.5 ——原版本身偏上 1.78px，文字观感「居中」是因为 Flash
+  Verdana 的 CJK 回退字形视觉重心不在行盒中心；此算术只能做方向佐证，
+  真机观感对齐属容器不可验证残差（CI 画面比对门禁兜底）。
+
 **qui Style 单例毒化（测试与全量套件隔离的天坑，#137 implement 实证）**：
 `Style.getButtonFormat()` 返回**共享懒建单例**（原版 Style.as 同款），
 而原版 `winButton` 构造器（AddButtonWindow.as 内部类，翻译

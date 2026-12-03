@@ -90,6 +90,22 @@ class DeviceFonts {
 		if (fontPath != null) {
 			@:privateAccess alias.__fontPath = fontPath;
 		}
+		// issue #137 度量覆盖（别名通道，why/出处见 shim.DeviceFontMetrics 类头注）：
+		// __copyFrom 把 src CJK face 的 ascender/descender（1.16em 量级）原样带
+		// 过来，TextEngine 分支（b）按它排版时基线比原版 Verdana 度量低约
+		// 1.85px@12px——qui 按钮文字「靠下」的症状源。请求名在仓内
+		// DefineFont3 权威表里时按原版 em 比 × src upem 覆盖；表外（Times
+		// New Roman 等无出处名）与路径别名（name==real.fontName，兜底通道）
+		// 维持 src 原度量——不发明度量。ascender/descender 是 Int，外层显式
+		// 类型注解让 cpp 目标接受 Null<Int> 的解引用（判 null 后赋值）
+		var asc:Null<Int> = DeviceFontMetrics.aliasAscender(name, real.unitsPerEM);
+		if (asc != null) {
+			alias.ascender = asc;
+		}
+		var desc:Null<Int> = DeviceFontMetrics.aliasDescender(name, real.unitsPerEM);
+		if (desc != null) {
+			alias.descender = desc;
+		}
 		return alias;
 	}
 	#end

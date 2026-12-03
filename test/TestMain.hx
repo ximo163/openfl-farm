@@ -745,6 +745,16 @@ class TestMain {
 		// 都不存在——存在性/驱动断言面/fixture 逐字形状）
 		runner.addCase(new common.view.window.GiftWindowTest());
 		runner.addCase(new GiftChainDriverContractTest());
+		// issue #137（write-tests 阶段，对 stub 失败）：任务弹窗三症 2/3——
+		// 任务窗按钮文字不垂直居中。shim.DeviceFontMetrics 的度量表
+		//（flashMetrics 逐名查 swf DefineFont3 权威 em 比、表外 null）、
+		// 别名通道换算（aliasAscender/aliasDescender 的 em×upem 量化入
+		// Int）、格式通道写入面（applyToTextField 逐 range 按名查表 +
+		// defaultTextFormat 真身 + __layoutDirty 标脏 + 全表外 no-op）、
+		// qui 按钮标签几何收敛（首行 layoutGroup 基线 == 原版公式值
+		// 14.0703125——GUTTER 2 + 12×1.005859375，判据出处
+		// farmui_full_v_40/swf.xml:33695 Verdana fontAscent=20600）
+		runner.addCase(new shim.DeviceFontMetricsTest());
 		Report.create(runner);
 		runner.run();
 	}

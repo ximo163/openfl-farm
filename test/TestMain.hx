@@ -767,6 +767,21 @@ class TestMain {
 		// 同步路径），对照窗口证明补间分支仍然可达（防把动画路径修死）
 		runner.addCase(new shim.As3PropTest());
 		runner.addCase(new com.qzone.qui.managers.PopUpLayerTest());
+		// issue #140（write-tests 阶段，对现行桩字体失败）：[背包种子加载
+		// 与播种 2/3] 背包种子数量角标位置偏差——embedFontA 桩字体的
+		// lime Font 度量字段（ascender/descender/unitsPerEM）ctor 初始化
+		// 全 0，TextEngine.setLineMetrics 分支 b（TextEngine.hx:1075
+		// unitsPerEM!=0）永不可达、12px 落兜底 ascent=size（基线 14 vs
+		// 原版 12.86328125，偏下 1.13671875px——「角标文字下缘贴着瓦片
+		// 底边」方向）。期望值出处 main3_v_221/swf.xml:92142 DefineFont3
+		// fontAscent=18540/fontDescent=4340，em 比换算 (x/20)/1024
+		//（haxelib swf AnimateDynamicTextSymbol.hx:95 同款、#137 表同值
+		// 交叉验证）。钉字体资产度量本身（upem>0 分支可达前提 + ascender/
+		// upem 与 |descender|/upem 比值 == 原版 em 比 + descender 负值
+		// sfnt 惯例）与 12px 消费链纯算术（分支 b 公式镜像）——布局几何
+		// 在 eval 上 getFontInstance 恒 null 与被测单元脱钩，不钉；
+		// 探针像素终值归 implement 的 nodeboot 量测（issue 验收口径）
+		runner.addCase(new module.EmbedFontAMetricsTest());
 		Report.create(runner);
 		runner.run();
 	}

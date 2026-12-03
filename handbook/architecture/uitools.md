@@ -168,6 +168,20 @@ swf 库换算 (x/20)/1024，逐名出处与交叉验证见
    挂钩点）；#115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的
    泛化参照、不替它接线（issue 边界）。
 
+**嵌入字体桩的第三路（#140，`src/module/Main_EMBED_FONT_A.hx`）**：
+设备字体走别名/格式通道，嵌入字体 embedFontA 不用本表——它是注册进
+`Font.__fontByName` 的 Font 子类实例，html5 上 TextEngine 分支 b 直接按
+**字体实例自身**的 ascender/descender/unitsPerEM 排版；桩字体这些字段
+是 lime ctor 的 0 值，分支 b 不可达、12px 文本落兜底 ascent=size（背包
+数量角标「贴瓦片底边」的根因）。修复即补实例度量（DefineFont3
+fontAscent=18540/fontDescent=4340 → unitsPerEM=1024/ascender=927/
+descender=-217，出处与消费链见该文件 PORT-NOTE；同族牧场
+`Master2_EMBED_FONT_A` 未动——#140 范围限背包）。判定契约在
+`test/module/EmbedFontAMetricsTest.hx`（钉 em 比不钉 upem 具体值）。
+注意修嵌入字体度量是**全局渲染面变化**：embedFonts=true 的全部消费点
+（head Level 18px/PropertyText 14px/FriendItemRender、背包/仓库瓦片角标）
+基线一起上移 size×0.0947265625，T1 场景基线要按 #111/#113 流程重录。
+
 **定量归因证据链（#137 implement visit 2 完成，供 PR 与后续复查引用）**：
 - 字体二进制实测：`tools/parse_font_hhea.php` 解析 NotoSansSC（DeviceFonts
   首选候选 NotoSansSC-Regular.otf 同族，google/fonts 仓

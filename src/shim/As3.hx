@@ -42,10 +42,19 @@ class As3 {
 	 * 原型链上只有 get_<name>/set_<name> 闭包（eval 探针实证：
 	 * hasField=false、field=null、field("get_x")=#closure 沿继承链可见），
 	 * issue #138 前这条实现漏了存取器半边——WelcomeTaskWindow.disableAnimation
-	 * 探测恒 false，弹窗开关恒走错动画分支（关窗闪烁）。三关补齐 trait 语义：
+	 * 探测恒 false，弹窗开关恒走错动画分支（关窗闪烁）。四关补齐 trait 语义：
 	 * 物理字段判有（值为 null 也真，AS3 hasOwnProperty 不看值）→ 原型链字段
-	 * 非 null 判有（方法/动态属性）→ get_/set_ 闭包在原型链上判有（存取器）。
-	 * 探测是纯 trait 查询，**不触发 getter 求值**（AVM2 语义，读值归 propOf）。
+	 * 非 null 判有（方法/动态属性）→ get_/set_ 闭包在原型链上判有（存取器
+	 * 的生成器形态）→ `__properties__` 表在册判有（存取器的登记形态，#144
+	 * 补：haxe js 生成器把存取器登记进 `__properties__: {get_x:"get_x"}`
+	 * 方法名字串表、挂原型上——js std 的 Reflect.getProperty/setProperty 只
+	 * 认这张表（裸 o[field] 不认，原型无 JS 存取器），本仓 html5 bundle 实证
+	 * 表挂在原型层（hasField 查不到、field 查得到），所以表必须经
+	 * Reflect.field 通道取；表项与 get_/set_ 方法在 dce full 下同生死
+	 * （#138 lesson），真实类上两形并存判重合，闭包被裁而表在册的形状只有
+	 * 表关兜底。表项真值按 getProperty 同款真值判（空串/0/false 的表项
+	 * getProperty 不走存取器，与缺位同义）。探测是纯 trait 查询，
+	 * **不触发 getter 求值**（AVM2 语义，读值归 propOf）。
 	 */
 	public static function hasProp(o:Dynamic, name:String):Bool {
 		if (o == null) {
@@ -60,7 +69,20 @@ class As3 {
 		if (Reflect.isFunction(Reflect.field(o, "get_" + name))) {
 			return true;
 		}
-		return Reflect.isFunction(Reflect.field(o, "set_" + name));
+		if (Reflect.isFunction(Reflect.field(o, "set_" + name))) {
+			return true;
+		}
+		// 表值非真表（字串/null/缺）时 Reflect.field(它, 键) 恒 null，天然判无
+		var props:Dynamic = Reflect.field(o, "__properties__");
+		if (props != null) {
+			if (truthy(Reflect.field(props, "get_" + name))) {
+				return true;
+			}
+			if (truthy(Reflect.field(props, "set_" + name))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

@@ -2518,3 +2518,30 @@
   的 selectedIndex 同机制）。另：`visible` 裸写不炸（普通字段）、
   `Type.createEmptyInstance` 后**字段初始化器不跑**（`elements = []` 是
   null，要手动归位，FarmLiteTest 先例同款）。
+
+## 2026-12 · #125（implement：nodeboot 驱动链的坑）
+
+- **assets/legacy 未同步时 nodeboot 静默挂死、连异常都没有**：清单入库的
+  库（lite_ui_v_0/main3_v_221/…132 个）构建期找不到文件只打 `Could not
+  find library file` 警告（构建照样 exit 0、lib/ 空跑），运行时
+  `lite_ui` 加载失败 → FarmLite.onFilesLoadFailed 直落死路（boot 永不
+  前进，net 全静默）——`haxelib run openfl build`「绿」不等于资产在。
+  防：容器里跑 nodeboot/驱动前先 `bash scripts/sync-legacy-assets.sh`
+  （流水线在 agent 运行后自动执行，但本分支新加的条目/全新容器不保证
+  已拷）；诊断挂死用 nodeboot 的 `NODEBOOT_DEBUG=1`（就绪超时打
+  net.recent/在途序列——全静默 vs 卡在某个请求一眼可辨）。
+- **nodeboot 驱动断言 mync act 必须带边界**：`act=getPackage` 是
+  `act=getPackageList` 的前缀子串，`url.includes("act=getPackage")`
+  把 list 请求误判成 package 请求。防：`new RegExp("[?&]act="+act+"([&]|$)")`
+  （drive-giftchain.mjs 先例）。
+- **Haxe `var x(get,set)` 在 js 产物里没有同名裸属性，只有
+  `get_x()`/`set_x()` 方法**：驱动/探针从 node 侧读 `win.title`、
+  `tf.htmlText`、page.visible 恒 undefined，误以为「对象没这东西」；
+  default/null 属性和 public/private 普通字段才是裸 prop（chain9 的
+  `it.get_index()` 先例与 `c.parent` 并存即此）。防：读属性两形并容
+  `typeof o["get_"+n]==="function" ? o["get_"+n]() : o[n]`。
+- **openfl eval 上 for-each 迭代 null 数组抛 "Null Access"**（AS3 的
+  for each 对 undefined 不迭代）：翻译 `for each (x in arr)` 且 arr 可能
+  为 null 时必须加 `if (arr != null)` 门（GiftWindow.giftItemList，
+  PORT-NOTE）；同理 for-in 的接收者是原始类型时 eval 的 Reflect.fields
+  会吐 length 等伪键，要按 isForInTarget 过滤。

@@ -123,17 +123,25 @@ task_update 应答回显的是**刚完成的旧任务**且 taskFlag=2（待领�
   永不完成的空 Future，见 lessons #77 条）。
 - 冒烟必经：uid=1 fixture `"welcome":1` → StartupData._welcome==true →
   showNewGuide 在 CI web-smoke 一定执行，help 库缺声明就是 404 红叉。
+- **引导关闭→礼包弹窗链**（#125 起全链贯通，端到端钉在
+  `tools/nodeboot/drive-giftchain.mjs`）：page5 closeButton2 的
+  `closeEvent`（bubbles=true，见上）→ onGuideFinished 派发
+  `Consts.MSG_ACCEPT_NEW_GIFT` → UIController.onAcceptNewGift →
+  UIToolsModel.loadEveryDayGift → mync `mod=Feast&act=getPackageList`
+  → ShortcutBar.onEverydayGiftLoaded 补 big=false + confirmHandler 后
+  openWindow(WINDOW_NAME_GIFT) → **GiftWindow 真身**（#125 翻译，见
+  [farmscene.md](farmscene.md) qui 窗口链节）弹出；点 confirmButton
+  → close() + confirmHandler → acceptGifts →
+  `mod=Feast&act=getPackage`。注意 onDayGiftAcceptedByServer 只归集
+  奖励（concat item/vipItem + Cookies packagetime + Session.addReward）
+  **不重开窗**——重开窗的是升级链 onLevelUpGiftAccepted，别混。
 
 ## 约定与坑
 
-- **ConfirmWindow 还是 stub**：farm-basic 的类，本模块只补了子类要碰的
-  protected 面（按钮/文案字段 + 空 confirmButtonClick/cancelButtonClick），
-  窗口真实布局/行为归 farm-basic 的全量翻译；届时删掉 stub 注记即可，
-  子类不受影响（两窗只用字段 + 覆写 init/setSize/setData）。
-- **`WindowControl.open` 仍是 no-op stub**（#7 闭包 stub，
-  `src/common/view/window/WindowControl.hx:29`）：窗口「打开」在移植版里还
-  只是设 data，不真正弹层——画面比对覆盖到窗口模块时要先转正它（窗口
-  stub 链的约定见 [farmscene.md](farmscene.md) 的「qui 窗口 stub 链」节）。
+- ~~ConfirmWindow/WindowControl 还是 stub~~：**两条均已过时**——
+  ConfirmWindow 与 WindowControl #41 起全真（逐句翻译，见
+  [farmscene.md](farmscene.md) qui 窗口链节），窗口真实布局/弹层/关闭
+  都是真行为（#125 端到端驱动实证弹窗离树全链）。
 - **AS3 private 同名异型遮蔽**：WelcomeTaskWindow 的 `_mode:int` 撞
   BaseWindow `_mode:Boolean`——AS3 private 不进子类作用域、是两个独立槽，
   Haxe 同名异型重定义直接红。改名 `m_mode` + `PORT-NOTE(shadow)` 拆槽，

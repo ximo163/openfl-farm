@@ -407,6 +407,10 @@ function finish(code) {
 
 const watchdog = realSetTimeout(() => {
   console.log(`[nodeboot] ${timeoutSec}s 到点仍未就绪（__openflFarmReady=${globalThis.__openflFarmReady}）`);
+  if (process.env.NODEBOOT_DEBUG) {
+    console.log(`[nodeboot][debug] net.inFlight=${net.inFlight} mutations=${net.mutations} inFlightSeqs=[${net.inFlightSeqs}] pending=[${net.pending.map((p) => p.seq)}]`);
+    console.log(`[nodeboot][debug] net.recent（尾 20）：\n  ` + net.recent.slice(-20).join("\n  "));
+  }
   finish(1);
 }, timeoutSec * 1000);
 watchdog.unref?.();

@@ -74,7 +74,95 @@ class VisualFingerprintKeys {
 	 * 字面拼进匹配模式（调用方传的是标识符常量名，本类只做最小提取）。
 	 * 首个匹配生效（重复声明属畸形输入，不为其设语义）。 */
 	public static function extractDeclaredKeys(source:String, constName:String):Null<Array<String>> {
-		throw new haxe.Exception("not implemented");
+		if (source == null || constName == null || constName.length == 0) {
+			return null;
+		}
+		var pos = 0;
+		while (pos < source.length) {
+			// 定位 `const`（词界：前一个字符不能是标识符字符，后一个必须是空白）
+			var at = source.indexOf("const", pos);
+			if (at < 0) {
+				return null;
+			}
+			pos = at + 5;
+			if (at > 0 && isIdentChar(source.charCodeAt(at - 1))) {
+				continue; // 名字里的子串（如 myconst）不是 const 关键字
+			}
+			if (pos >= source.length || !isWhitespace(source.charCodeAt(pos))) {
+				continue;
+			}
+			pos = skipWhitespace(source, pos);
+			// 名字逐字匹配；名字后必须是空白或 `=`（VISUAL_FINGERPRINT_KEYS_EXTRA
+			// 这类更长标识符的前缀误配防护：`_` 是标识符字符，不算命中）
+			var foundName = true;
+			for (i in 0...constName.length) {
+				if (pos + i >= source.length || source.charAt(pos + i) != constName.charAt(i)) {
+					foundName = false;
+					break;
+				}
+			}
+			var end = pos + constName.length;
+			if (!foundName) {
+				continue;
+			}
+			if (end < source.length) {
+				var tail = source.charCodeAt(end);
+				if (!isWhitespace(tail) && tail != "=".code) {
+					continue; // 名字后紧跟标识符字符（更长名字的前缀误配）
+				}
+			} else {
+				continue; // 文件在名字处戛然而止，等号都没影
+			}
+			pos = skipWhitespace(source, end);
+			if (pos >= source.length || source.charAt(pos) != "=") {
+				continue; // 同名声明但不是 `=` 赋值形态——不是本契约的声明
+			}
+			pos = skipWhitespace(source, pos + 1);
+			if (pos >= source.length || source.charAt(pos) != "[") {
+				continue; // 赋的不是数组字面
+			}
+			// 首个 `]` 截止：摘取闭包内全部双引号字符串字面（按声明序，不去重）。
+			// 契约只允许字符串/逗号/空白，但提取判式对多余内容不设语义——遇到
+			// 非引号字符照跳过，键名按契约不含 `]`，串内转义不属于契约输入
+			var keys:Array<String> = [];
+			pos++;
+			while (pos < source.length) {
+				var ch = source.charAt(pos);
+				if (ch == "]") {
+					break;
+				}
+				if (ch == "\"") {
+					var close = source.indexOf("\"", pos + 1);
+					if (close < 0) {
+						break; // 串未闭合（畸形输入）：截止已摘到的
+					}
+					keys.push(source.substring(pos + 1, close));
+					pos = close + 1;
+				} else {
+					pos++;
+				}
+			}
+			return keys; // 声明在（含 0 键空数组/未闭合 `]` 的截断形态）：非 null
+		}
+		return null;
+	}
+
+	static inline function isWhitespace(code:Int):Bool {
+		return code == " ".code || code == "\t".code || code == "\n".code || code == "\r".code;
+	}
+
+	static inline function isIdentChar(code:Int):Bool {
+		return (code >= "a".code && code <= "z".code)
+			|| (code >= "A".code && code <= "Z".code)
+			|| (code >= "0".code && code <= "9".code)
+			|| code == "_".code || code == "$".code;
+	}
+
+	static function skipWhitespace(source:String, pos:Int):Int {
+		while (pos < source.length && isWhitespace(source.charCodeAt(pos))) {
+			pos++;
+		}
+		return pos;
 	}
 
 	/** 键集差集（集合语义：顺序无关、重复无关）。expected 里没出现在
@@ -82,7 +170,29 @@ class VisualFingerprintKeys {
 	 * extra（记录里有、采集/登记里没有 = 烤进了不再采集的键）。两组键各
 	 * 自去重后按字典序返回——报告可 diff 对拍（ModulePathScan 同款立场）。 */
 	public static function keysetDiff(expected:Array<String>, actual:Array<String>):KeysetGap {
-		throw new haxe.Exception("not implemented");
+		var inActual = new Map<String, Bool>();
+		for (k in actual) {
+			inActual.set(k, true);
+		}
+		var inExpected = new Map<String, Bool>();
+		for (k in expected) {
+			inExpected.set(k, true);
+		}
+		var missing:Array<String> = [];
+		for (k in inExpected.keys()) {
+			if (!inActual.exists(k)) {
+				missing.push(k);
+			}
+		}
+		var extra:Array<String> = [];
+		for (k in inActual.keys()) {
+			if (!inExpected.exists(k)) {
+				extra.push(k);
+			}
+		}
+		missing.sort(Reflect.compare);
+		extra.sort(Reflect.compare);
+		return {missing: missing, extra: extra};
 	}
 }
 

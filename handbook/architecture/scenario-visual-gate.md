@@ -65,7 +65,12 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 攻关专用：`SCENARIO_PROBE=on` 引导期逐泵打 `BPROBE` 行（区域指纹 + 定时器/
 随机/网络计数），`SCENARIO_PROBE_FRAMES=<n>` 引导后逐帧探 `PROBE` 序列
 （**别写 `SCENARIO_PROBE=1`**——该值会被当探针帧数用，只探 1 帧），
-`SCENARIO_PROBE_DUMP=<目录>` 逐泵落方差区像素。
+`SCENARIO_PROBE_DUMP=<目录>` 逐泵落方差区像素；文本面定性专用
+`SCENARIO_LOG_TEXT=1`（// issue #113）：每次 fillText 打 `TEXTLOG 字符串|x|y|font`
+行——fillTextCalls 只有计数答不了「哪条文字消失/新增」，字符串级对拍才是
+文本漂移的定性锚点（两组 run 的 TEXTLOG diff 直接给出消失串的归属场景）。
+scenario 同时只允许跑**一个**（nodeboot mock 服务器钉死 127.0.0.1:8123，
+并行即 EADDRINUSE）。
 
 跑前环境前提：`ls export/html5/bin/lib/ | wc -l` 应与 libraries.xml 的
 `<library>` 行数一致（当前 131）。lib/ 空说明 export/ 增量状态坏过
@@ -165,6 +170,40 @@ shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费�
 - **自检注入**（完成标准要求的「冻住动画必须红」）：`--self-check` 对首个
   burst 检查点再拍一组冻住版（不泵帧），断言基线曲线有动画能量、注入版曲线
   归零且帧哈希应红——门禁有牙的证明，绿着过视为门禁失牙直接判红。
+
+## 基线过期判据（// issue #113：不许直接 --update-record 了事）
+
+T1 没有豁免表（豁免只 T3 有），「基线过期」必须**先定性、后重采**。红了的
+定性窗口判据（命中任一即进入定性流程，不许跳过重采）：
+
+- **单张（screenshot）检查点的指纹漂移超过 1 步**：静态画面的多步同翻
+  意味着渲染面发生了结构性变化（布局/资产/文本通道），不是时序抖动；
+  漂移只有 1 步且能当场对上「刚合并的那个改动画面的 PR」时，可归因后
+  重采。
+- **视觉环境指纹的 `fillTextCalls` 计数变化**（或 coverage 任何计数变
+  化）：文本/解码通道的调用量变了 = 有文字消失、新增或渲染路径改变。
+  计数本身答不了「哪条文字」，定性用 `SCENARIO_LOG_TEXT=1` 的 TEXTLOG
+  逐字对拍（两跑 diff 消失串/新增串），再按串的归属（工具条/引导窗/
+  加载屏）对账到具体改动。
+- **帧指纹漂移但曲线逐点复现、requests/state/指纹逐键全同**：纯像素层
+  分叉的特征（lessons #111「merge 后场景全红」条归因三步）——仍要按
+  上两条把像素变化归因到具体已合并改动，不许「反正是绿的就重录」。
+
+定性结论只有两种去向：**预期内的渲染面演进**（漂移逐条对上已合并的、
+有意为之的正确改动——如 #128 help 度量修复、#111 帧率钉 24）→ 按
+`--update-record` 重采（收获步曲线必须逐点 >0 才允许落盘，否则把回归
+烤进新基线），重采来源与归因结论写进 PR 说明；**未登记的跑偏**（有
+漂移对不上任何有意改动）→ 按 CLAUDE.md 当场开独立修复 issue，修复
+落地前本场景基线不许重采（重采 = 把回归烤进基线，门禁从此失明）。
+
+键集形状另有机器门：scenario.mjs 的采集键集声明常量
+（`VISUAL_FINGERPRINT_KEYS`/`VISUAL_FINGERPRINT_COVERAGE_KEYS`）↔
+`tools.VisualFingerprintKeys` 的 CANONICAL 登记账 ↔ 全场景
+`*.record.json` 基线的 visual 键集三方互锁（契约断言在
+test/ScenarioRunnerContractTest.hx，判式纯逻辑 tools/VisualFingerprintKeys.hx
+与其契约测试）。**增删指纹键的合法路径只有三方同一改动 + 全量重采
+基线**——`--update-record` 跳过新旧比对直接重写基线，没有这门互锁时
+键漂移会被静默烤进新基线（被丢的监控维度无人察觉）。
 
 ## 换源口（真 Flash 参考就位后）
 

@@ -1,6 +1,6 @@
 {
   "name": "harvest-all",
-  "desc": "一键收获场景（issue #112）：进农场→一键摘取。operate_harvestAll 把全部成熟地 join(\",\") 单发多地列表（FarmLandModel.as:203，spec/protocol.json place「逗号分隔的 int 地块索引列表」），多数组应答进 400ms 节拍逐地连收（FarmLandModel.as:1223-1260 harvestAll()：harvestAnimationPlaying 锁 + 立即首地 + Timer(400) 逐地，onHarvestAllTimer :1864-1900 shift() 摘完停表解锁）——多点飘字齐升的连拍覆盖（#59 视觉检查点 + #111 帧率修复后的运动能量曲线判定）。初始态走场景专属 fixture（userRunFixture）：uid=1 快照只有 land0 一块成熟地（initialized.sql:5718 land1-3 b=1 未熟），land3 按「最小偏离」镜像 land0 成熟态行；其余键与快照逐字一致。",
+  "desc": "一键收获场景（issue #112）：进农场→一键摘取。operate_harvestAll 把全部成熟地 join(\",\") 单发多地列表（FarmLandModel.as:203，spec/protocol.json place「逗号分隔的 int 地块索引列表」），多数组应答进 400ms 节拍逐地连收（FarmLandModel.as:1223-1260 harvestAll()：harvestAnimationPlaying 锁 + 立即首地 + Timer(400) 逐地，onHarvestAllTimer :1864-1900 shift() 摘完停表解锁）——多点飘字齐升的连拍覆盖（#59 视觉检查点 + #111 帧率修复后的运动能量曲线判定）。初始态走场景专属 fixture（userRunFixture）：uid=1 快照只有 land0 一块成熟地（initialized.sql:5718 land1-3 b=1 未熟），land3 按「最小偏离」镜像 land0 成熟态行；其余键与快照逐字一致。基线重采（// issue #113，2026-12-03）：前置判据 harvestAll 连拍曲线逐点 >0（[4599,9646,5860,4256,3258,2473,442]）满足后连跑两轮 --update-record + verify 验稳，重采输出与既有基线逐字节一致，自检注入必红有牙。",
   "userRunFixture": "mync-user-run-harvestall.json",
   "steps": [
     {

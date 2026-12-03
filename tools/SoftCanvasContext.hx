@@ -70,6 +70,24 @@ class SoftCanvasContext {
 	public static var fallbackImageSources:Int = 0;
 	public static var fillTextCalls:Int = 0;
 
+	/** fillText 漂移定性的逐字记录（// issue #113）：env 门控
+	 * SCENARIO_LOG_TEXT=1 时每次 fillText 记下「字符串|x|y|font」一行。
+	 * fillTextCalls 只有计数——计数变了能报警、答不了「哪条文字消失/新增」，
+	 * 定性需要字符串级的对拍面（两次运行各取一份 diff，消失串的归属场景
+	 * 一眼定位到工具条/对话框/加载屏）。门控读取挂在 js 的 process.env：
+	 * eval/node 可用、浏览器端恒空（零开销，非 node 目标 null 安全）。 */
+	public static var fillTextLog:Array<String> = null;
+
+	public static function textLogEnabled():Bool {
+		if (fillTextLog != null) return true;
+		var env:Dynamic = untyped __js__("(typeof process !== 'undefined' && process.env) ? process.env.SCENARIO_LOG_TEXT : null");
+		if (env == "1") {
+			fillTextLog = [];
+			return true;
+		}
+		return false;
+	}
+
 	/** 帧缓冲（预乘 RGBA），宽高只经 resize 变。 */
 	var data:Bytes;
 	public var width(default, null):Int;
@@ -1114,6 +1132,9 @@ class SoftCanvasContext {
 
 	public function fillText(text:String, x:Float, y:Float):Void {
 		fillTextCalls++;
+		if (fillTextLog != null || textLogEnabled()) {
+			fillTextLog.push('${text}|${x}|${y}|${font}');
+		}
 		var size = parseFont().size;
 		var asc = size * 0.8;
 		var cx = x;

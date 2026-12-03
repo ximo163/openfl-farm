@@ -151,7 +151,14 @@ class ScenarioVisual {
 			pumpProbe: pumpProbe,
 			probeHash: probeHash,
 			stats: stats,
+			textLog: textLog,
 		});
+	}
+
+	// fillText 逐字记录（// issue #113 漂移定性钩子；env 门控 SCENARIO_LOG_TEXT，
+	// 未开门恒空数组——见 SoftCanvasContext.fillTextLog 处注释）
+	static function textLog():Array<String> {
+		return SoftCanvasContext.fillTextLog == null ? [] : SoftCanvasContext.fillTextLog;
 	}
 
 	// ---------------------------------------------------------------- 时钟

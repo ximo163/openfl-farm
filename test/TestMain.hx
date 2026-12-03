@@ -767,6 +767,14 @@ class TestMain {
 		// 同步路径），对照窗口证明补间分支仍然可达（防把动画路径修死）
 		runner.addCase(new shim.As3PropTest());
 		runner.addCase(new com.qzone.qui.managers.PopUpLayerTest());
+		// issue #139（write-tests 阶段，对缺位失败）：种子物料链全族一致性门——
+		// 部署包 allcrops 的 Crop_<id>_Seed.swf 762 个逐个断言：src/ 同名符号
+		// shim 类 + 同库名 SymbolClass.bind、libraries.xml 非 preload 声明、
+		// legacy-assets.txt 行、SymbolClass.dceAnchor 类引用。shim 缺席时
+		// MaterialProxy 的 requestClass 只认的编译期类表恒 miss（RSLLoader.
+		// _urls 去重吞掉二次加载，回调永不来）：背包种子瓦「加载中」卡死 +
+		// 点击被 PackItem 守卫吞掉、播种链起不来
+		runner.addCase(new SeedMaterialLibrariesTest());
 		Report.create(runner);
 		runner.run();
 	}

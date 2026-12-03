@@ -755,6 +755,18 @@ class TestMain {
 		// 14.0703125——GUTTER 2 + 12×1.005859375，判据出处
 		// farmui_full_v_40/swf.xml:33695 Verdana fontAscent=20600）
 		runner.addCase(new shim.DeviceFontMetricsTest());
+		// issue #138（write-tests 阶段，对现行实现失败）：任务弹窗三症 3/3——
+		// 关窗闪烁：Haxe 存取器对反射不可见致 disableAnimation 探测失效。
+		// As3.hasProp 的 trait 矩阵（(get,never)/(get,set)/@:isVar/物理字段/
+		// null 值字段/原型方法/缺位/null 对象/匿名对象/openfl 库内 (get,set)
+		// 与探测零副作用）与 propOf 读值矩阵（getter 逐次求值、(get,set) 读经
+		// getter 不触 setter、物理字段直读、null 值字段读 null、缺位/null
+		// 对象读 null、原型方法返函数本体）；PopUpLayer 开关窗双分支——
+		// disableAnimation 窗口 addPopUp/CLOSE 全程零补间（effect.In/Out 与
+		// tweenerClass.from/to 计数全零）+ CLOSE 同帧离树（removedEffectEnd
+		// 同步路径），对照窗口证明补间分支仍然可达（防把动画路径修死）
+		runner.addCase(new shim.As3PropTest());
+		runner.addCase(new com.qzone.qui.managers.PopUpLayerTest());
 		Report.create(runner);
 		runner.run();
 	}

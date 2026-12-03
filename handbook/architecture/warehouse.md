@@ -36,7 +36,13 @@ WarehouseController`，字符串一字不差）→ `Type.createInstance` + `.mod
   removeMyFlower/collectNotLockedIDs。mod 走 CommandDefs 中央映射。
 - bag 侧（`module/warehouse/bag/`）：`MyBagController`（MSG_SHOW_PACK
   开关、DATA_BAG_* 标脏、EVENT_INITIALZED 回填）、`MyBagView`（底部
-  背包条，PackageTab 页签 + PackClose 关闭钮）、`MyBagModel`、`PackItem`。
+  背包条，PackageTab 页签 + PackClose 关闭钮）、`MyBagModel`、`PackItem`
+  （瓦片右下角数量角标 embedFontA 12px embedFonts——角标垂直位置由
+  注册字体的度量决定（#140：定位数学 `x=60-width/y=63-height` 两侧相同，
+  偏差根因是桩字体零度量落 TextEngine 兜底 ascent=size；修复在
+  `src/module/Main_EMBED_FONT_A.hx` 的度量补全，探针
+  `tools/nodeboot/drive-bagbadge.mjs` + fixture
+  `mync-repertory-getUserSeed.json`，勿在 PackItem 加坐标魔数）。
 - 六页（`module/warehouse/house/widgets/`，BasePage/TileList 形态）：
   `PlantsPage`（蔬果/鲜花两视图切换 + 赠送花束 + 合计的财神爷/仙皇加成
   ——FAIRY_MONEY=92003 是 #36 补进 Consts 的，Consts.as:586）、

@@ -2659,3 +2659,66 @@
   Type.createEmptyInstance + 预置 _container/_mode/_blank 绕开 ctor
   （#138 复验即此法）；修法（ctor 次序调整或等价改写）归属新 issue，
   #138 不动 ctor。
+
+## 2026-12 · #140（implement：桩字体零度量让 TextEngine 字体分支不可达——嵌入字体垂直归因）
+
+- **`Main_EMBED_FONT_A` 这类「保类形态不注字形」的字体桩，lime Font ctor
+  把 ascender/descender/unitsPerEM 全初始化为 0——openfl
+  `TextEngine.setLineMetrics` 的字体分支（`font.unitsPerEM != 0`，
+  TextEngine.hx:1075）运行期永不可达，一切按它排版的 12px 文本都落兜底
+  ascent=size，首行基线 GUTTER(2)+size 比原版嵌入字体低
+  size×(1−0.9052734375)**：#140 背包数量角标「文字下缘贴瓦片底边」即
+  此——PackItem.setAmount 的定位数学（`_label.y = 63 - _label.height`）
+  两侧逐字相同、Label 逻辑高恒 20，x/y 落点不动，**差异全在字形在
+  TextField 内部的基线**：12px 下兜底基线 2+12=14，原版按嵌入字体自身
+  ascent 排版是 2+12×0.9052734375=12.86328125，字形整体偏下
+  1.13671875px。归因探针两路旁证（`tools/nodeboot/drive-bagbadge.mjs`，
+  fixture `mync-repertory-getUserSeed.json` 按repertory_getuserseed.php:12
+  白萝卜真值）：布局引擎侧读 `__textEngine.layoutGroups[0]` 的
+  ascent/descent，渲染通道侧 `SCENARIO_LOG_TEXT=1` 抄
+  `SoftCanvasContext.fillTextLog` 的基线 y——两侧同值（修前
+  `16|2|14|…`、修后 `16|2|12.86328125|…`）才算钉死。防：**「桩字体」
+  的度量缺口是系统性排版偏差源**，凡 embedFonts=true 的文本垂直位置
+  对不上原版，先查注册字体实例的 unitsPerEM 是不是 0，再谈坐标。
+- **度量补全的值从原版资产逐字来，不是魔数**：main3 swf 的
+  DefineFont3Tag（main3_v_221/swf.xml:92142）fontAscent=18540、
+  fontDescent=4340、fontLeading=3070；em 比换算 `(x/20)/1024`（haxelib
+  swf 3.4.0 AnimateDynamicTextSymbol.hx:95 写 `format.__ascent` 的同款
+  公式，#137 DeviceFontMetrics 全表同源）→ ascentEm=927/1024、
+  descentEm=217/1024。在 `Main_EMBED_FONT_A.hx` ctor 里写
+  `unitsPerEM=1024; ascender=927; descender=-217`（sfnt 惯例 descender
+  取负，消费侧有 Math.abs）即让分支 b 可达且按原版度量排版。容器里
+  真字形抽取走不通：haxelib format 3.7.0 只有 SWF 读取器、没有 TTF
+  写出器（DefineFont 的字形是 SWF shape record，转 ttf 需要完整 glyf
+  生成器）——度量补全是「资产数据忠实补全」路线，测试契约（
+  test/module/EmbedFontAMetricsTest.hx）钉比值不钉 upem 具体值（真字形
+  路线下 ttf upem 常为 2048），两路线同判据。fontLeading=3070 **不消费**
+  ——Flash 对 leading=null 的嵌入文本是否用它无仓内行为证据，不发明。
+- **修嵌入字体度量 = 全场 boot 可见文本一起动，T1 基线必然翻**：embedFontA
+  的消费面不止背包角标（head 的 Level 18px、PropertyText 14px、
+  FriendItemRender 等都 embedFonts=true），度量补全后它们的基线统一上移
+  size×0.0947265625（18px 上移 1.705px、14px 上移 1.326px、12px 上移
+  1.137px）——这是原版排版的复活不是回归，但 plant.record.json 的帧
+  哈希按 #111/#113 同款流程重录（`--update-record` + 连跑两轮验稳），PR
+  说明里写明漂移方向与出处。**凡动字体度量/注册面的 issue 收工前都要
+  问一遍「T1 基线翻没翻」**。
+- **nodeboot 一次驱动探针的 drive-timeout 要按引导真实耗时给足**：
+  visual 模式引导要过 132 个资产库的假 HTTP 交付（真实耗时在驱动的
+  await 里，游戏时间冻结），boot 到 ready 约 2~3 分钟；`--drive-timeout
+  180` 不够探针走完引导段（门禁 60s 超时红），plant 场景 CI 用 240——
+  一次性探针先给 400 量级，别把「超时」误读成「链路坏了」。同坑相邻
+  两条：**240s 预算对偶发偏慢的 boot 也可能不够**（verify 出一轮
+  drive 超时 ≠ 回归，先看日志尾部是不是「step 半途被砍」再判）；
+  **后台链别再套 `&`**——Bash 工具 run_in_background 已管后台化，
+  脚本内部再 `cmd &` 时外层 shell 退出即收割，node 子进程成孤儿继续
+  占住 8123 端口，后续一切 nodeboot/scenario 启动即
+  `EADDRINUSE: 127.0.0.1:8123`、呈现形态是「驱动没写记录/记录不可读」
+  的假崩（#140 一轮 verify 与一轮探针同因此红）。端口假死的处置：
+  `ps aux | grep nodeboot` 找残留 PID 杀掉再跑。
+- **nodeboot 没有鼠标，mouseX 恒 0**：`MyBagView.adjustPosition`
+  （ADDED_TO_STAGE）按 `stage.mouseX - width/2` 居中背包条——nodeboot
+  里整排落在 860 宽画布左侧屏外，截图证据件全废。openfl Stage 的
+  mouseX 是只读存取器但背存 `__mouseX` 可写，点击派发前直写
+  `stage.__mouseX/__mouseY` 即等价「用户在那个位置点的按钮」——按钮
+  处理器不读鼠标坐标，只影响 adjustPosition 的落点（探针
+  drive-bagbadge.mjs 头注有完整推导）。

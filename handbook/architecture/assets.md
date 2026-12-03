@@ -12,6 +12,12 @@
   清单时构建打 Warning「Could not find library file」继续出产物（#8 实测，
   并非 CLAUDE.md 说的直接红），运行期库为空。`Project.xml` 本体由人管，
   只通过 include 合并 libraries.xml。
+  **入库当轮还要补采 T2 渲染基线**：`node tools/RenderGate.mjs
+  --update-baseline --only <新资产子串>` 并入库
+  `tools/render-baseline.json` 的 diff——漏跑 = CI web-build 红在「缺
+  基线」（#89、#124 两次 attempt 1 都踩过，lessons 有专条；拍点/基线
+  语义见 [render-gate.md](render-gate.md)「全清单现状」节）。收工前
+  `bash tools/ci-gates.sh` 本地全量过一遍直接预告 CI 红绿。
 - **场景窗口请求的 module swf 逐项入库**：翻译把加载链接通后，凡是启动/
   场景窗口内会 `Loader.load` 的 module swf 都必须入库（uid=1 快照数据实际
   触发的集合），缺一个 = html5 运行期对未声明库 404 → CI web-smoke

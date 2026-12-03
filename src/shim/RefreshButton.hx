@@ -1,7 +1,13 @@
 package shim;
 
+import common.Consts;
+import common.Session;
 import events.CommonEvent;
 import interfaces.IMsgCenter;
+import module.FarmApplication;
+import openfl.display.MovieClip;
+import openfl.display.Sprite;
+import openfl.events.Event;
 import openfl.events.MouseEvent;
 
 /**
@@ -40,15 +46,20 @@ import openfl.events.MouseEvent;
  *    派发点 FarmApplication.hx:827，收口 :619/:580/:445/:428）忽略点击，
  *    防连点刷请求。
  *
- * write-tests 阶段 stub：只立单测消费面（m_app/m_reloadInFlight 字段 +
- * onRefreshClicked/onUserSwitchFlag 处理器签名，对 stub 抛 not implemented
- * 失败）。显示面按 // issue #143 实现阶段补：farmui_full_v_40:
- * List_Refresh_btn 符号实例化、name="__refresh__"（执行器/探针定位键）、
- * 经 farmView.getLayerByName 挂 Consts.LAYER_TOPMOST、Event.RESIZE 重锚
- * （右下、底部工具条上方，ToolBar.adjustPosition 同款模式）、install()
- * 幂等挂载 hook（FarmApplication.startup 末尾 // PORT-UI: issue #120）。
+ * 显示面（本类即显示对象，持 List_Refresh_btn 符号实例）：
+ *  - 挂到 Consts.LAYER_TOPMOST（UserChangingBar 同层，遮罩之下点击被在飞
+ *    闸兜住）；name = "__refresh__"（tools/scenario.mjs clickRefresh 执行
+ *    器与探针的定位键）。
+ *  - 位置锚定右下、底部工具条上方：x = stageWidth - width - 38（issue
+ *    参考值 12 + 好友列表收起态条宽 24 + 2px 缓冲——参考值原样会压进
+ *    收起态条带 13px，adjustPosition 里有探针实测注）、
+ *    y = stageHeight - height - 72（860×500 视口不压好友列表面板收起态与
+ *    ToolBar，按截图微调须保持这两条）；ADDED_TO_STAGE 首锚 + 听
+ *    Event.RESIZE 重锚（ToolBar.adjustPosition/FriendsView.onResized 同款
+ *    模式）+ afterAttach 重锚补按需加载窗口（库拉起前 width==0 锚偏右下，
+ *    见 adjustPosition 注）。
  */
-class RefreshButton {
+class RefreshButton extends Sprite {
 	// 派发总线：install(app) 注入的 FarmApplication（UserChangingBar.m_app
 	// 同款约定，module/load/UserChangingBar.hx:32）
 	private var m_app:IMsgCenter;
@@ -60,18 +71,102 @@ class RefreshButton {
 	// true 到 false 之间 onRefreshClicked 早退忽略点击。
 	private var m_reloadInFlight:Bool;
 
+	// install 幂等闸（重复调不挂第二个）
+	private static var m_installed:Bool = false;
+
 	public function new(param1:IMsgCenter) {
-		throw new openfl.errors.Error("not implemented");
+		super();
+		this.m_app = param1;
+		this.m_reloadInFlight = false;
+		this.name = "__refresh__";
+		var view:List_Refresh_btn = new List_Refresh_btn();
+		this.addChild(view);
+		// 符号时间轴挂上后重锚一次（adjustPosition 的 width==0 异步窗口注）；
+		// 已挂好的同步路径 afterAttach 立即执行，锚定幂等收敛
+		SymbolClass.afterAttach(view, function(mc:MovieClip):Void {
+			this.adjustPosition();
+		});
+		addEventListener(MouseEvent.CLICK, this.onRefreshClicked);
+		addEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage);
+	}
+
+	/**
+	 * 挂载 hook：FarmApplication.startup 末尾一行调（// PORT-UI: issue #120，
+	 * 模块注册之后、setTimeout 族之前——farmView 此时已建，LAYER_TOPMOST 的
+	 * GameGuide 挂载同处先例）。幂等：重复调不挂第二个。
+	 */
+	public static function install(app:FarmApplication):Void {
+		if (m_installed == true) {
+			return;
+		}
+		if (app == null || app.farmView == null) {
+			return;
+		}
+		var layer = app.farmView.getLayerByName(Consts.LAYER_TOPMOST);
+		if (layer == null) {
+			return;
+		}
+		m_installed = true;
+		layer.addChild(new RefreshButton(app));
 	}
 
 	// 点击分支（// issue #143）：在飞 → 忽略；Session.me==true →
 	// MSG_SWITCH_USER+null；否则 → MSG_SWITCH_USER+{"__reload__": true}
 	private function onRefreshClicked(param1:MouseEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.m_reloadInFlight == true) {
+			return;
+		}
+		if (Session.getInstance().me == true) {
+			this.m_app.dispatchEvent(new CommonEvent(Consts.MSG_SWITCH_USER, null));
+		} else {
+			this.m_app.dispatchEvent(new CommonEvent(Consts.MSG_SWITCH_USER, {"__reload__": true}));
+		}
 	}
 
-	// 在飞闸喂给方：听 MSG_USER_SWITCH_FLAG，读 showLoading 更新闸
+	// 在飞闸喂给方：听 MSG_USER_SWITCH_FLAG，读 showLoading 更新闸（Bool 才
+	// 收、缺位落 false，UserChangingBar.hx:80-86 同款读法）
 	private function onUserSwitchFlag(param1:CommonEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (param1 == null || param1.data == null) {
+			return;
+		}
+		var v:Dynamic = Reflect.field(param1.data, "showLoading");
+		if (Std.isOfType(v, Bool)) {
+			this.m_reloadInFlight = cast v;
+		} else {
+			this.m_reloadInFlight = false;
+		}
 	}
+
+	// 上树后：首锚 + RESIZE 重锚（stage 监听，按钮常驻不摘——UserChangingBar
+	// 同层同寿命）+ 经 m_app 接在飞频道
+	private function onAddedToStage(param1:Event):Void {
+		removeEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage);
+		this.adjustPosition();
+		stage.addEventListener(Event.RESIZE, this.onStageResized);
+		this.m_app.addEventListener(Consts.MSG_USER_SWITCH_FLAG, this.onUserSwitchFlag);
+	}
+
+	private function onStageResized(param1:Event):Void {
+		this.adjustPosition();
+	}
+
+	// 右下、底部工具条上方（ToolBar.adjustPosition 同款锚定模式）。width 在
+	// 库按需拉起的异步窗口里是 0（子件时间轴未挂）——实例位偏出右下，由
+	// afterAttach 的重锚补回（install 路径库已随启动链在 Assets 里，同步绑
+	// 定不走这支，但补挂幂等无害）
+	private function adjustPosition():Void {
+		if (stage == null) {
+			return;
+		}
+		// 右缘总退 38px = issue 参考值 12 + 好友列表收起态条宽 24 + 2px 缓冲：
+		// 收起态 FriendsView 条带贴舞台右缘（hideRight=24 布局常量，module/
+		// friend/FriendsView 收起链；nodeboot 860×500 实测条带占 x∈[835,860]），
+		// 参考值 12 的锚位 x=824 会压进条带 13px（探针实测），违反 issue 的
+		// 「不许压好友列表面板」。y 向（[404,428] 落条带 y[79,481] 内）躲不开，
+		// 只能横向让；24 是固定像素不是比例，1024 宽视口条带宽度不变、同式
+		// 成立。ToolBar x∈[199,710] 横向本就无冲突。
+		this.x = stage.stageWidth - this.width - 12 - 24 - 2;
+		this.y = stage.stageHeight - this.height - 72;
+	}
+
 }

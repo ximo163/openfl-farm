@@ -277,7 +277,10 @@ class SymbolClass {
 				// MaterialProxy TOOL 路由 requestClass，宿主 Fertilizer_v_7；
 				// Crop_7_Seed 番茄苗图——MaterialProxy SEED 路由，宿主同名
 				// 作物分档库）——全反射构造，零外部引用，必须锚进来
-				Renewal, VipIcon, Fertilizer, Crop_7_Seed
+				Renewal, VipIcon, Fertilizer, Crop_7_Seed,
+				// #143 农场刷新按钮（port 层偏差，issue #120）：shim.RefreshButton
+				// 直构 List_Refresh_btn（编译期可达），锚只为与上组同表可查
+				List_Refresh_btn
 			];
 		}
 #end

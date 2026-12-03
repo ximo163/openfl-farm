@@ -46,7 +46,9 @@
 //       "name": "...",
 //       // 操作步骤：执行器原语词表——waitForReady（等启动链就绪）| clickLand
 //       //（点地块；前置一步可选：setCursor 设光标 / keyUp 按键 / clickTool 点
-//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）
+//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickRefresh
+//       //（点农场刷新悬浮按钮：LAYER_TOPMOST 里 name=="__refresh__" 的孩子，
+//       // shim.RefreshButton，// issue #143）
 //       "action": { "type": "...", "place": <数>, "setCursor": { "name", "args" },
 //                   "keyUp": { "keyCode": <数> }, "clickTool": { "index": <数> } },
 //       "checkpoint": {
@@ -676,6 +678,28 @@ async function drive(ctx) {
       if (!land) throw new Error(`找不到地块 ${a.place}（LandItemRender.index）`);
       clickLand(land);
     },
+    // clickRefresh（// issue #143）：直点刷新悬浮按钮本体——shim.RefreshButton
+    // 自挂 CLICK 监听（ToolBar 工具按钮直点同款模式），经 drive 句柄导航到
+    // LAYER_TOPMOST（Consts.LAYER_TOPMOST 的层名是原版字面 "Top Most Layer"，
+    // FarmStage.hx:233）找 name=="__refresh__" 的孩子。name 不能用裸读
+    //（openfl 的 name 是 get/set 存取器，js 产物对裸 JS 无物理字段、
+    // 裸读恒 undefined——get_name()/getChildByName 方法名在 bundle 里保留，
+    // 与 landOf 的 it.get_index() 同款读取通道）
+    clickRefresh: async (a) => {
+      let layer = null;
+      walk(stage, (o) => {
+        if (!layer && typeof o.get_name === "function" && o.get_name() === "Top Most Layer") layer = o;
+      }, 0);
+      if (!layer) {
+        throw new Error("显示树里没有 Top Most Layer 层（FarmStage 未建层？）");
+      }
+      const target = typeof layer.getChildByName === "function" ? layer.getChildByName("__refresh__") : null;
+      if (!target) {
+        throw new Error("LAYER_TOPMOST 下没有 name=__refresh__ 的刷新按钮（shim.RefreshButton.install 未挂上？）");
+      }
+      target.dispatchEvent(new hd.MouseEvent("click"));
+      log(`step 点刷新按钮：__refresh__`);
+    },
   };
 
   log(`场景 ${scenario.name}：${scenario.steps.map((s) => s.name).join("→")}`);
@@ -686,7 +710,7 @@ async function drive(ctx) {
     // 1. 执行操作步骤
     const fn = actions[step.action.type];
     if (!fn) {
-      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand）`);
+      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickRefresh）`);
     } else {
       try {
         await fn(step.action);

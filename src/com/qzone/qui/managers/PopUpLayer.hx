@@ -20,8 +20,10 @@ import shim.As3;
  * PORT-NOTE:
  * - `this._targets[name]`（Object 按名键）→ Reflect.field/setField/deleteField。
  * - `this["root"].tabChildren` → root 是 DisplayObject，cast 到容器后写。
- * - `param1["disableAnimation"] == true` 等 hasOwnProperty 检查 → As3.hasProp
- *   （Reflect.hasField 查不到原型方法/存取器属性）。
+ * - `param1["disableAnimation"] == true` 的探测/读值两关 → As3.hasProp +
+ *   As3.propOf（#138：Haxe 存取器无物理字段，hasProp 已补 get_/set_ 语义；
+ *   Reflect.field 读值对存取器恒 null，读值必须走 propOf 过 getter——
+ *   WelcomeTaskWindow.as:218-221 的 (get,never)=true 原版直走原地瞬删）。
  * - EffectManager 第 4 参是 `...rest`：单参调用收成 [param1]。
  */
 @:keep
@@ -72,7 +74,7 @@ class PopUpLayer extends Sprite {
 			if (_loc3_ == false) {
 				cast(this.root, DisplayObjectContainer).tabChildren = true;
 			}
-			if (As3.hasProp(param1, "disableAnimation") == true && Reflect.field(param1, "disableAnimation") == true) {
+			if (As3.hasProp(param1, "disableAnimation") == true && As3.propOf(param1, "disableAnimation") == true) {
 				this.removedEffectEnd(param1);
 			} else {
 				EffectManager.Out(this, param1, this.removedEffectEnd, [param1]);
@@ -114,7 +116,7 @@ class PopUpLayer extends Sprite {
 		});
 		this._items.push(Reflect.field(this._targets, param1.name));
 		this.addChild(param1);
-		if (As3.hasProp(param1, "disableAnimation") == true && Reflect.field(param1, "disableAnimation") == true) {
+		if (As3.hasProp(param1, "disableAnimation") == true && As3.propOf(param1, "disableAnimation") == true) {
 			this.addedEffectEnd(param1);
 		} else {
 			EffectManager.In(this, param1, this.addedEffectEnd, [param1]);

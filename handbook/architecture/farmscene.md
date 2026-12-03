@@ -215,7 +215,12 @@ PopUpManager/PopUpLayer（弹窗宿主层、模态遮罩、Enter 派发 keyEnter
 ToolTipManager/ToolTipLayer（stage MOUSE_OVER 捕获 + flowMouse/钳位）#18
 已全真；EffectManager/DragManager 的真身在 #44 落地（进出场动画走
 TweenLite、TitleWindow 拖拽自此有行为；[param] 数组形态就是它们的 rest
-参数约定）。
+参数约定）。#138 修复 PopUpLayer 的 disableAnimation 双失守（探测
+hasProp 与读值 propOf 两半）：Haxe 存取器对 Reflect 不可见
+（lessons 同名条），WelcomeTaskWindow/MessageView/ContentWindow 这类
+`disableAnimation (get,never)=true` 的窗口自此恢复原版语义——开关窗
+原地瞬删/直入树，不走 Move 快照补间；翻译窗口类遇到
+`param1["<名>"]` 读值一律 propOf 不是裸 Reflect.field。
 
 **spec 外的形态 stub 也要逐字保真**（#8 implement 驳回轮的教训）：构造器
 签名、默认参数值、成对出现的成员都要照原文——即使本片没有任何调用方也不

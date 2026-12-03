@@ -2588,3 +2588,45 @@
   的判 null 是语义需要不是 typer 要求）。所以别为「过 typer」写 cast
   或假判空，反过来也别以为「typer 绿＝null 安全」——扫这条扫描只能抓
   字面量那一族。
+
+## 2026-12 · #138（implement：Haxe 存取器对 Reflect 不可见——#18 hasProp 头注承诺与实现不符的更正）
+
+- **Haxe `(get,never)/(get,set)` 存取器在 js/eval 上没有名为 x 的物理字段，
+  `Reflect.hasField`/`Reflect.field` 双 null——#18 的 `As3.hasProp` 头注写
+  「走原型链与属性 getter」但实现只有 `hasField || field != null`，存取器
+  半边从未兑现**：eval/js 双目标探针实证（#138 write-tests 固化进
+  test/shim/As3PropTest.hx）：存取器在原型链上只留下 `get_<name>/set_<name>`
+  闭包（`Reflect.field(o,"get_x")` 沿继承链可见、`isFunction` 为真、
+  `callMethod` 可调），而 `Reflect.field(o,"x")` 恒 null。于是凡
+  「`hasOwnProperty` 探测 + `obj["x"]` 方括号读值」的 AS3 双段链字面照译后
+  **探测与读值双失守**：PopUpLayer.as:63/:111 的 disableAnimation 链
+  （WelcomeTaskWindow.as:218-221 (get,never)=true）原版原地瞬删、移植后
+  恒走 EffectManager 快照补间＝关窗闪烁（任务弹窗三症之三）。修复两半：
+  hasProp 补第三关（get_/set_ 闭包在原型链即判有，**探测本身不触发 getter
+  求值**——AVM2 的 trait 语义）；读值新增 `As3.propOf`（物理字段直读 →
+  getter 求值 → 原型方法返函数本体 → 缺位/null 落 null）。防：
+  **`obj["name"]` 读值链别裸 Reflect.field**——先问接收者是不是类实例、
+  name 会不会是存取器；是就 propOf（数据对象不受影响可不动）。同型审计
+  结论（#138 全仓扫尾）：display/control 鸭型链只有 PopUpLayer 一处真断
+  （disableAnimation），ToolTipLayer 的 toolTip 读值本就 Reflect.getProperty
+  （eval/js 实证 getProperty 走 __properties__ getter 求值，未断——但
+  探测在 #138 前恒 false 整条链从未生效，本次随 hasProp 修复一并复活）；
+  Pane 的 visibleHeight/visibleWidth 在唯一声明者 LipiScrollBar 上是
+  **set-only**（无 get_），propOf 与 Reflect.field 同果（null→NaN 布局，
+  原版缺陷照留）不动；其余 hasProp+Reflect.field 同型对的接收者全是
+  JSON/CGI 下发 Dynamic 数据对象，与类存取器只是名字撞车，不受影响。
+- **探测语义修复是「复活从未生效的原版行为」，画面基线可能因此漂移**：
+  hasProp 判有面扩大后，DisplayUtil.enable 对 openfl `buttonMode`
+  （(get,set) 存取器，Sprite.hx:75）与 UIComponent `enabled` 的写入从
+  「静默跳过」变成真正落笔——这不是新行为是原版行为回归，但 T1 自回归
+  基线记的是「坏行为的画面」。凡 hasProp 语义面扩大的修复，收工要按
+  #111 同款流程重录受影响的场景基线（`run --update-record`），并在 PR
+  说明里写明「基线漂移来自原版行为复活不是回归」。
+- **`Reflect.field` 在 js 产物里就是裸 `o[field]`（容器实证 OpenflFarm.js
+  反查）**——原型链遍历靠 JS 自身语义，get_/set_ 方法物理存在于各
+  prototype（Haxe js 生成器同时产 `__properties__` 映射表给
+  Reflect.getProperty/setProperty 用，propOf 不依赖它）；dce full 下
+  getter 只要有任何一处 typed 访问或类 @:keep 就存活（探针实证：
+  裸实例零 typed 引用时连物理字段带方法整树裁剪——那是探针 artifact，
+  不是产品问题）。防：判断「反射通道在静态目标是否可达」时，先查 DCE
+  保活面（typed 引用/@:keep），别默认 dce 会替你留反射要用的成员。

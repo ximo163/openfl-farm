@@ -37,8 +37,15 @@ class As3 {
 	 * AS3 密封类实例的 hasOwnProperty（含 trait：方法与 get/set 属性）。
 	 * Haxe 的 Reflect.hasField 只看实例自有字段，原型上的方法
 	 * （TitleWindow.keyEnter）和存取器属性（UIComponent.toolTip）都查不到，
-	 * js/eval 上会漏——Reflect.field 沿原型链且走属性 getter，兜底补全。
-	 * 值为 null 的真字段两侧都判真（AS3 hasOwnProperty 不看值）。
+	 * js/eval 上会漏——Reflect.field 沿原型链可见原型方法（#18 的兜底），
+	 * 但 (get,never)/(get,set) 存取器在 js/eval 上没有名为 name 的物理字段，
+	 * 原型链上只有 get_<name>/set_<name> 闭包（eval 探针实证：
+	 * hasField=false、field=null、field("get_x")=#closure 沿继承链可见），
+	 * issue #138 前这条实现漏了存取器半边——WelcomeTaskWindow.disableAnimation
+	 * 探测恒 false，弹窗开关恒走错动画分支（关窗闪烁）。三关补齐 trait 语义：
+	 * 物理字段判有（值为 null 也真，AS3 hasOwnProperty 不看值）→ 原型链字段
+	 * 非 null 判有（方法/动态属性）→ get_/set_ 闭包在原型链上判有（存取器）。
+	 * 探测是纯 trait 查询，**不触发 getter 求值**（AVM2 语义，读值归 propOf）。
 	 */
 	public static function hasProp(o:Dynamic, name:String):Bool {
 		if (o == null) {
@@ -47,7 +54,13 @@ class As3 {
 		if (Reflect.hasField(o, name)) {
 			return true;
 		}
-		return Reflect.field(o, name) != null;
+		if (Reflect.field(o, name) != null) {
+			return true;
+		}
+		if (Reflect.isFunction(Reflect.field(o, "get_" + name))) {
+			return true;
+		}
+		return Reflect.isFunction(Reflect.field(o, "set_" + name));
 	}
 
 	/**
@@ -57,12 +70,25 @@ class As3 {
 	 * PopUpLayer 探测后再读 `param1["disableAnimation"]`
 	 * （PopUpLayer.as:63/:111）这类链字面照译后永远取不到存取器真值，
 	 * 窗口恒走错动画分支（关窗闪烁回归）。语义与 AS3 方括号读值对齐：
-	 * 物理字段直读；原型链上有 get_<name> 则调 getter 求值；原型方法返
-	 * 函数本体；缺位/null 对象返 null。write-tests 阶段 stub：签名与契约
-	 * 已定，implement 原地填充（矩阵见 test/shim/As3PropTest.hx）。
+	 * 物理字段直读（自有属性先于原型存取器，AVM2 查找序；@:isVar 两侧
+	 * 同值不区分取法）；无物理字段且原型链上有 get_<name> 闭包则调
+	 * getter 求值（每次读值都求值，探测不求值的分工见 hasProp）；原型
+	 * 方法返函数本体（PopUpLayer.as:127-129 的 `param1["onEffectEnd"]`
+	 * 读值链）；缺位/null 对象返 null（AS3 undefined → 本仓 null）。
+	 * 矩阵见 test/shim/As3PropTest.hx。
 	 */
 	public static function propOf(o:Dynamic, name:String):Dynamic {
-		throw new openfl.errors.Error("not implemented");
+		if (o == null) {
+			return null;
+		}
+		if (Reflect.hasField(o, name)) {
+			return Reflect.field(o, name);
+		}
+		var getter:Dynamic = Reflect.field(o, "get_" + name);
+		if (Reflect.isFunction(getter)) {
+			return Reflect.callMethod(o, getter, []);
+		}
+		return Reflect.field(o, name);
 	}
 
 

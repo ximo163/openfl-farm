@@ -47,9 +47,10 @@ import openfl.events.MouseEvent;
  *    防连点刷请求。
  *
  * 显示面（本类即显示对象，持 List_Refresh_btn 符号实例）：
- *  - 挂到 Consts.LAYER_TOPMOST（UserChangingBar 同层，遮罩之下点击被在飞
- *    闸兜住）；name = "__refresh__"（tools/scenario.mjs clickRefresh 执行
- *    器与探针的定位键）。
+ *  - 挂到 Consts.LAYER_TOPMOST（UserChangingBar 同层，遮罩亮起期间点击被
+ *    在飞闸兜住——按钮 z 序在遮罩之上，防护不靠遮罩挡输入，见 handbook/
+ *    architecture/refresh-button.md）；name = "__refresh__"（tools/
+ *    scenario.mjs clickRefresh 执行器与探针的定位键）。
  *  - 位置锚定右下、底部工具条上方：x = stageWidth - width - 38（issue
  *    参考值 12 + 好友列表收起态条宽 24 + 2px 缓冲——参考值原样会压进
  *    收起态条带 13px，adjustPosition 里有探针实测注）、

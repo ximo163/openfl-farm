@@ -2293,10 +2293,6 @@
   提额跑绿确认：`--drive-timeout 480`（CLI 既有开关，不进记录的环境指纹、
   不改协议）。**防**：超时先比对日志轮次是否还在涨，再决定查代码还是提额；
   别把吞吐超时当成回归信号重录基线。
-- **nodeboot 并行跑会撞口**：nodeboot 的 mync 垫片固定监听 127.0.0.1:8123，
-  后启动的实例 `EADDRINUSE` 直接 exit 1（#143 implement 实测：harvest-all
-  后台重录时并行跑 nodeboot 裸检即踩）。scenario run 之间、run 与裸
-  nodeboot 检查之间一律串行；判 nodeboot 退出码先看是不是撞口再查内容。
 - **上上条的「(-6) 挂死」有第二个环境面元凶：新容器 assets/legacy 未同步
   （#111 visit 2 attempt 2 实测），且「轮数还涨不涨」在日志里看不见**：
   assets/legacy 是 gitignore 的生成树（CLAUDE.md 资产节），新容器 checkout
@@ -2726,3 +2722,10 @@
   `stage.__mouseX/__mouseY` 即等价「用户在那个位置点的按钮」——按钮
   处理器不读鼠标坐标，只影响 adjustPosition 的落点（探针
   drive-bagbadge.mjs 头注有完整推导）。
+
+## 2026-12 · #143（implement：nodeboot 并行跑会撞口）
+
+- **nodeboot 并行跑会撞口**：nodeboot 的 mync 垫片固定监听 127.0.0.1:8123，
+  后启动的实例 `EADDRINUSE` 直接 exit 1（#143 implement 实测：harvest-all
+  后台重录时并行跑 nodeboot 裸检即踩）。scenario run 之间、run 与裸
+  nodeboot 检查之间一律串行；判 nodeboot 退出码先看是不是撞口再查内容。

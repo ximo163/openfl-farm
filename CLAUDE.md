@@ -77,7 +77,9 @@
 - 一类对一类：`legacy/decompiled/.../scripts/` 下的 `com/qfarm/Foo.as` → 
   `src/com/qfarm/Foo.hx`。不合并、不拆分、不改名、不增删公共 API。
 - 一个模块 issue 只翻译 `spec/modules/<模块>.json` 列出的类。顺手的「改进」一律
-  不做：原版写法再烂也照译，偏差只进 `spec/deviations.json`（由人维护）。
+  不做：原版写法再烂也照译，偏差只进 `spec/deviations.json`（人维护：登记型
+  候选——shim 头注已点名、事实照抄——2026-12-04 起所有者授权 Claude 手工 PR
+  代登；是否允许这类偏差存在的裁决型仍归所有者）。
 
 ### API 映射（flash.* → openfl.*）
 

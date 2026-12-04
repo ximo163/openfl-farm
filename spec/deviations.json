@@ -105,6 +105,14 @@
       "ported": "翻译批次处理时按既有出口方针照落到 shim：navigateToURL 调用点照翻、指向 src/shim/NavigateToURL.hx（html5 window.open、非浏览器目标留痕不抛，PersonInfo 先例）；ExternalInterface 出口同 no-qzone-jsapi / qqoutlets-shim 方针 no-op 或安全默认值（宿主 fusion2 不存在）——本登记不改写两条 shim 既有偏差，仅把覆盖范围扩到这三个外部 swf 的调用点",
       "why": "issue #66 要什么 4 明确要求「cards_v_1 的 ABC 常量池含 ExternalInterface / navigateToURL，涉及黄钻/外链的按 deviations 流程登记，不要发明等价物」——外链目标是腾讯 2012 年运营页面与黄钻支付链路，独立部署无对应物；出口行为与 main3/预加载器同源，适用同一组 shim 方针",
       "date": "2026-11-26"
+    },
+    {
+      "id": "refresh-button-overlay",
+      "module": "port 层（src/shim/RefreshButton.hx，shim 新文件非翻译类；实现 issue #143）",
+      "original": "原版无此 UI：legacy/decompiled/main3_v_221/scripts/ 全量 grep 无农场刷新按钮，仅好友列表自带 refresh_btn（刷好友列表，非农场状态）",
+      "ported": "悬浮刷新按钮（List_Refresh_btn 符号，SymbolClass 锚表已登记）挂 Consts.LAYER_TOPMOST 右下、底部工具条上方（x=stageWidth-width-38 / y=stageHeight-height-72，ADDED_TO_STAGE+RESIZE 重锚）。点击两分支：在家 MSG_SWITCH_USER+null 走 m_backToHost 全量重载链（FarmApplication.hx:737-740）；好友农场 MSG_SWITCH_USER+{\"__reload__\":true} 原地重进好友家（载荷字面 UserChangingBar.as:80，拦截 FarmApplication.hx:731）而非回家。频道直发 MSG_SWITCH_USER 活频道、不抄 UserChangingBar.as:80 的原版死链（MSG_USER_SWITCH_FLAG）；重载在飞闸忽略连点。行为表驱动单测 test/shim/RefreshButtonTest.hx，手册 handbook/architecture/refresh-button.md",
+      "why": "所有者需求 issue #120：要一个不退出重进就能看到农场最新状态的刷新入口（好友使坏的草虫、浇水、服务器时间重对齐）。本条为 #143 shim 头注点名的偏差候选落地登记（2026-12-04 所有者授权 Claude 代登）",
+      "date": "2026-12-04"
     }
   ]
 }

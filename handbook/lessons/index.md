@@ -2794,3 +2794,57 @@
   `[].concat(null)` 得 [null] 崩在读 _id，呈现「开窗即崩」的假象，与被测
   链路无关。fixture 内容按真 PHP 模板从 snapshot 生成（uid=1 的 fruit 在
   legacy/snapshot/initialized.sql 是 NULL → crop:[]）。
+
+## 2026-12 · #136（implement：sbr 软换行缺口 + 修复激活次生洞——吞闭合标签的静默面）
+
+- **openfl 9.5.2 HTMLParser 的未知标签不只「不生效」，还会毒化其后所有
+  闭合标签**：解析器把不认识的开标签照常 push 进 tagStack
+  （HTMLParser.hx:279），其后每个闭合标签都因栈顶失配被 :118-124
+  continue 吞掉——`<sbr />`（task_v_2 22 条 DefineEditText 的 16 处
+  软换行，Flash 当 `<br>` 折行）在 openfl 里的实际伤害是双份的：全文
+  排一行（只认 `<br>` 的 :18 正则）**加上** `</font></p>` 被吞。防：
+  给「openfl 少认一个标签」写修复时，先推一遍下游闭合标签被吞/被
+  放活的账——本次的次生洞正来自这里（见下条）。
+- **修一个缺口会激活另一个潜伏 bug，洞是修复自己「出生」的**：sbr
+  重写为 `<br/>` 后，被吞的 `</p>` 闭合恢复生效 → HTMLParser
+  :131-136 段尾追 "\n" 不入 range 的 #65 形洞从「不存在」变「必现」
+  （TextEngine 布局循环 range 耗尽即 "You found a bug" + 文字尾部丢
+  失）。未接线态反而**无洞**——写「修复前对照组」时要把这个反直觉
+  写进断言（未接线断言末 range 已达文末），它同时是 openfl 升级补上
+  sbr 分支的哨兵（届时先红、wiring 变冗余）。防：标签级修复必须与
+  range 簿记补洞**同包落地**，别分两个 PR。
+- **同一个修复「出生」的次生坑不止一个，溢出链条要推到底**（round 2
+  review 驳回实证）：sbr 重写还有第二个随重写出生的坑——折行让文本
+  溢出字段高（行高含 swf.xml leading 160/20=8，3 行 textHeight 67 >
+  69.75-4），而 openfl 的 htmlText 置位把 caret 放到文末
+  （TextField.hx:2603），此后**每次** __updateLayout 收尾都重放
+  setSelection(caret)（:2388）→ __updateScrollV 把 scrollV 滚到 caret
+  行 → 三后端 `lineIndex < scrollV-1` 跳过条件把首行整行跳过。未接线
+  时单行 25 ≤ height-4 不溢出、scrollV 恒 1，坑同样不存在。node 真实
+  流探针实测无 caret 归零的实现 11 个说明字段 scrollV 全 2——「只显
+  一段」修成了「缺首行」，验收目标照样不达。修法是 #97/
+  HelpGuideWiring.repairChild 已验证的 `setSelection(0, 0)` 一行，
+  但次序必须在 range 补洞之后（setSelection 可能是首次真实布局的
+  触发点，落点必须已按补过的 range 排）。防：凡「重设 htmlText 让
+  文本变多」的修复，写完先推溢出账（textHeight vs height-4）——
+  caret-follow 滚动、range 洞是同一根藤上的两个瓜。
+- **eval 测滚动/溢出类陷阱必须复刻 swf 库实例化次序，否则陷阱在 eval
+  上永不现形**：haxelib swf 的 AnimateDynamicTextSymbol.__createObject
+  比裸建 TextField 多两步——bounds 宽高（twips/20）与
+  defaultTextFormat 的 leading（swf.xml leading/20）**先于** htmlText
+  设置。裸建只设 multiline/wordWrap/htmlText 的 harness 行高只有
+  ascent+descent 兜底 17px/行：3 行 51 ≤ 69.75-4 不溢出，
+  __updateScrollV 早退 scrollV 恒 1——断言恒真、照不到任何失败形态
+  （attempt 1 的测试就是这样绿的）。复刻次序后 eval 行高 25px/行、
+  溢出成立、陷阱逐字重现（scrollV=2），负对照（注释掉修复）实测转红。
+  防：涉及文字布局几何的断言，harness 建字段先对一遍
+  AnimateDynamicTextSymbol.__createObject 的次序表；fixture 没有
+  bounds/leading 键时按 swf.xml 逐字段抄字面量（出处写进注释）。
+- **修复落点选「bind 成功的同步点」，量测永远比回调早**：
+  WelcomeTaskWindow 在 getMaterial 返回后立即读 `this._res.height`
+  （:144），挂在实例构造后的任何回调都晚于首测。SymbolClass 直 new
+  语义下，同步点就是 `SymbolClass.attach`（首只实例异步库拉起的
+  onComplete 与 rslCallBack 再构的同步路径都汇到这）；HelpGuideWiring
+  那套「赶在 Loader_onComplete 量测之前」的时序账（#77 盲区二）在
+  bind 链上的同构物。防：给符号内容做改写时先找「实例树最早被外部
+  读」的时刻，修复挂进它之前的最后一个同步点。

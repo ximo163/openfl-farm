@@ -1,6 +1,10 @@
 package shim;
 
 import openfl.display.DisplayObject;
+import openfl.display.DisplayObjectContainer;
+import openfl.display.SimpleButton;
+import openfl.text.TextField;
+import openfl.text._internal.TextEngine;
 
 /**
  * task_v_2 库（fresherTask，nc_data.php:39 → module/ui/main/task_v_2.swf）任务
@@ -37,10 +41,70 @@ import openfl.display.DisplayObject;
  * 先例；task_v_2 实际无 DefineButton2，纯防御）；taskAwokeButton/taskingButton
  * 无 DefineEditText，天然跳过。
  */
+@:access(openfl.text.TextField)
 class FresherTaskWiring {
-	// issue #136 write-tests 阶段 stub：签名即契约（test/shim/
-	// FresherTaskWiringTest.hx 以本入口驱动整树），实现阶段按类头注 1/2 填补
+	// sbr 的全部拼写形态（带空格 <sbr />、无空格 <sbr/>、裸 <sbr>；swf 实际
+	// 只有第一种，fixture 账已钉）→ <br/>。HTMLParser :39 把 <br/> 折成
+	// "\n" 正是 Flash 的 sbr 软换行语义；大小写不敏感是容错面
+	private static final SBR:EReg = ~/<sbr\s*\/?>/gi;
+
+	// SymbolClass.attach 按 libraryId=="task_v_2" 调本入口（见类头注接线点）
 	public static function attach(target:DisplayObject):Void {
-		throw new openfl.errors.Error("not implemented");
+		walk(target);
+	}
+
+	// 实例显示树遍历（#77 盲区一同款）：容器递归；SimpleButton 不是
+	// DisplayObjectContainer，只在容器上递归的 walk 到按钮就停——特判
+	// 下钻四态；TextField 到件修复。null（默认 SimpleButton 的 over/down
+	// 态）与裸 DisplayObject（其 upState）无操作通过
+	private static function walk(obj:DisplayObject):Void {
+		if (obj == null) {
+			return;
+		}
+		if (Std.isOfType(obj, TextField)) {
+			fixTextField(cast obj);
+		} else if (Std.isOfType(obj, SimpleButton)) {
+			var btn:SimpleButton = cast obj;
+			walk(btn.upState);
+			walk(btn.overState);
+			walk(btn.downState);
+			walk(btn.hitTestState);
+		} else if (Std.isOfType(obj, DisplayObjectContainer)) {
+			var container:DisplayObjectContainer = cast obj;
+			for (i in 0...container.numChildren) {
+				walk(container.getChildAt(i));
+			}
+		}
+	}
+
+	// 类头注 1/2 的落点。次序固定：先重写再补洞——重设 htmlText 会整体重建
+	// range 表（HTMLParser 开头 splice(0, length)），补洞必须在重写后的
+	// range 上做，先补后重写等于没补
+	private static function fixTextField(tf:TextField):Void {
+		// 1. sbr 重写：读当前 htmlText（openfl 存 __htmlText 原文，sbr 在），
+		//    换写后不一致才重设（重设会重新走 HTMLParser：折行生效、range
+		//    重建、字段标脏）；不命中 sbr 的字段（任务名等）零改动。
+		//    幂等：重写后源串里已无 sbr，第二遍 rewritten == html 不重设
+		var html:String = tf.htmlText;
+		if (html != null) {
+			var rewritten:String = SBR.replace(html, "<br/>");
+			if (rewritten != html) {
+				tf.htmlText = rewritten;
+			}
+		}
+		// 2. range 簿记补洞（#65 同法，HelpGuideWiring.repairChild 同款）：
+		//    末 range 的 end 补到 text.length，追加的段尾换行沿用前段格式
+		//    （Flash 对文末空段的语义）。重复跑幂等（end 已到位不命中）
+		var engine:TextEngine = tf.__textEngine;
+		var ranges = engine.textFormatRanges;
+		if (ranges != null && ranges.length > 0 && engine.text != null) {
+			var last = ranges[ranges.length - 1];
+			if (last.end < engine.text.length) {
+				last.end = engine.text.length;
+				// 布局还没首跑（htmlText 置位后本就是脏的），这里再置一次
+				// 兜「附着前已有测量」的极端序（HelpGuideWiring 同款）
+				tf.__layoutDirty = true;
+			}
+		}
 	}
 }

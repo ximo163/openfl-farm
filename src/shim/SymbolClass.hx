@@ -388,6 +388,15 @@ class SymbolClass {
 			// 拉起路径也经本函数，覆盖全部绑定通道）
 			Scale9Skin.compensate(cast target, libraryId, symbolName);
 		}
+		// #136 task_v_2 库的 DefineEditText 文字接线（<sbr/> 软换行重写 +
+		// range 簿记补洞）：bind 成功的同步点，早于 WelcomeTaskWindow 的
+		// _res.height 首个量测（why/时机见 shim/FresherTaskWiring 头注）。
+		// 只挂 fresherTask 库——全库 <sbr/> 仅 task_v_2 命中，同族缺口不
+		// 扩散（help 走 HelpGuideWiring，help 之外的 swf 无 sbr）。幂等，
+		// taskAwokeButton/taskingButton 无 DefineEditText 天然空跑
+		if (libraryId == "task_v_2") {
+			FresherTaskWiring.attach(target);
+		}
 #end
 	}
 

@@ -2794,3 +2794,30 @@
   `[].concat(null)` 得 [null] 崩在读 _id，呈现「开窗即崩」的假象，与被测
   链路无关。fixture 内容按真 PHP 模板从 snapshot 生成（uid=1 的 fruit 在
   legacy/snapshot/initialized.sql 是 NULL → crop:[]）。
+
+## 2026-12 · #136（implement：sbr 软换行缺口 + 修复激活次生洞——吞闭合标签的静默面）
+
+- **openfl 9.5.2 HTMLParser 的未知标签不只「不生效」，还会毒化其后所有
+  闭合标签**：解析器把不认识的开标签照常 push 进 tagStack
+  （HTMLParser.hx:279），其后每个闭合标签都因栈顶失配被 :118-124
+  continue 吞掉——`<sbr />`（task_v_2 22 条 DefineEditText 的 16 处
+  软换行，Flash 当 `<br>` 折行）在 openfl 里的实际伤害是双份的：全文
+  排一行（只认 `<br>` 的 :18 正则）**加上** `</font></p>` 被吞。防：
+  给「openfl 少认一个标签」写修复时，先推一遍下游闭合标签被吞/被
+  放活的账——本次的次生洞正来自这里（见下条）。
+- **修一个缺口会激活另一个潜伏 bug，洞是修复自己「出生」的**：sbr
+  重写为 `<br/>` 后，被吞的 `</p>` 闭合恢复生效 → HTMLParser
+  :131-136 段尾追 "\n" 不入 range 的 #65 形洞从「不存在」变「必现」
+  （TextEngine 布局循环 range 耗尽即 "You found a bug" + 文字尾部丢
+  失）。未接线态反而**无洞**——写「修复前对照组」时要把这个反直觉
+  写进断言（未接线断言末 range 已达文末），它同时是 openfl 升级补上
+  sbr 分支的哨兵（届时先红、wiring 变冗余）。防：标签级修复必须与
+  range 簿记补洞**同包落地**，别分两个 PR。
+- **修复落点选「bind 成功的同步点」，量测永远比回调早**：
+  WelcomeTaskWindow 在 getMaterial 返回后立即读 `this._res.height`
+  （:144），挂在实例构造后的任何回调都晚于首测。SymbolClass 直 new
+  语义下，同步点就是 `SymbolClass.attach`（首只实例异步库拉起的
+  onComplete 与 rslCallBack 再构的同步路径都汇到这）；HelpGuideWiring
+  那套「赶在 Loader_onComplete 量测之前」的时序账（#77 盲区二）在
+  bind 链上的同构物。防：给符号内容做改写时先找「实例树最早被外部
+  读」的时刻，修复挂进它之前的最后一个同步点。

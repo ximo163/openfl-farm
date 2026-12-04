@@ -52,6 +52,32 @@ task_update 应答回显的是**刚完成的旧任务**且 taskFlag=2（待领�
   小写开头（task1/taskAwokeButton/…）→ 类名大写 + `@:native("原名")`
   回键（assets.md 的 ②）。requestClass/getMaterial 经 `Type.resolveClass`
   先命中 shim 类、同步回调，不走网络窗口。
+- **fresherTask 库的 DefineEditText 文字接线**（issue #136，
+  `shim/FresherTaskWiring.hx`，接线在 `SymbolClass.attach` 按
+  `libraryId=="task_v_2"`）：11 个任务插图各挂两字段（任务名 cid
+  9/14/19/25/… + 说明 cid 12/16/21/26/…，swf.xml 共 22 条
+  DefineEditText），11 张说明字段的 htmlText 带 `<sbr />` 软换行（全库
+  16 处、仅 task_v_2 命中，唯一形态小写带空格）。openfl 9.5.2
+  HTMLParser 只认 `<br>`（:18 正则）：不认识的 `<sbr />` 仍被 push 进
+  tagStack，其后所有闭合标签因栈顶失配被 continue 吞掉——全文排成
+  一行（char#12 45 字 ≈630px 溢出 362px 字段宽），视觉只剩一段，即
+  用户报告的「任务插图描述文字没有显示完全」。修复对每个 TextField
+  ① `<sbr />` 重写为 `<br/>` 后重设 htmlText（HTMLParser :39 折成
+  "\n"，正是 Flash 的 sbr 软换行语义；不命中 sbr 的任务名字段零改动）
+  ② 末 range.end 补到 text.length（#65 同法）——重写让被吞的 `</p>`
+  闭合恢复生效，段尾换行不入 range 的洞**随重写出生**（未接线时该洞
+  不存在，任务名字段的段尾洞则今天就在），两步必须同包落地。时机：
+  bind 成功的同步点（首只实例异步库拉起、rslCallBack 再构都汇到
+  `SymbolClass.attach`），早于 WelcomeTaskWindow.hx 的 `this._res.height`
+  首个量测；walk 含 SimpleButton 四态（#77 先例，task_v_2 实际无按钮、
+  纯防御）。无 deviations 项；FresherTaskWiring 经 SymbolClass 静态可
+  达，dceAnchor 不用补行。契约 `test/shim/FresherTaskWiringTest.hx`
+  （char#12 折 3 行、45 字逐字保留、range 全覆盖、22 字段全账、幂等、
+  未接线对照组），fixture `test/fixtures/task-fields.json`（swf.xml
+  22 条 DefineEditText 的 initialText/属性全集 + foldedText 期望值）。
+  注意 T2 渲染对拍拍不到本修复（probe 编译线无 -cp src，符号不解析
+  Task1 shim、FresherTaskWiring 不进 T2 管道——help 库同款盲区，见
+  render-gate.md）。
 - **help 库**（`nc_data.php:38` → `outswf/help.swf`，1010×780@12fps）：
   WelcomeView.showNewGuide 用 `Loader` 装引导，经 `shim.LocalSwfLoader`
   映射入库。引导结束靠 swf 内部派发 `"closeEvent"` 字符串事件（非

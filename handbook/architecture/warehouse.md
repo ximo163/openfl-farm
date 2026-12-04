@@ -104,6 +104,22 @@ PackClose（char#179，DefineButton2 → bindButton/SimpleButton）。
   当初按 stub 期口径译成 `As3.setTimeout`，调用点保持不动（shim 语义与
   FrameTimer.setTimeout 等价，改写调用点属顺手重构）。
 
+## 场景对拍（#145 起）
+
+仓库开窗是**窗口场景的第一例**（`tools/scenarios/warehouse.json`——进
+农场→`openWindow` index=5 点导航条仓库按钮，首开走 loadLater 懒加载、
+onModuleLoadSuccess 补发消息才开窗）。判定面：整份记录
+`cgi_farm_getusercrop` 恰 1 次（act 空串的整名分发，无 act URL 模板——
+nodeboot 应答走 `mync-cgi_farm_getusercrop.json` 整名 fixture 层）+
+`windows=["warehouse"]` 观察通道的 `windowsTrace` 逐帧钉 Move.In 滑入
+（位图 (180,84,α0)→(180,54,α1)，动效期真窗 visible=false、位图离场后
+显形——#119「先左上角闪再居中」回归形态的机器钉）。机制细节与三件套
+规则见 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单；
+执行器/应答分档见 [scenario-runner.md](scenario-runner.md)。**winCtrl.open
+先于 loadCrops**（onShowWarehouse data==null 支 :337-342）是 t0 样本
+（应答屏障后 settle 泵前）窗已在层、位图在场的结构前提——改这处顺序
+场景会红在 t0 条目。
+
 ## 原版死路/怪癖（照抄不修，PR 说明列过的疑点）
 
 - `WarehouseModel.onLoadDataError`：`:318` 恒真门 `_loc3_ != 0 ||

@@ -814,6 +814,19 @@ class TestMain {
 		// lesson）。开窗快照对拍（修复前后 nodeboot 探针）归 implement 阶段
 		// 验收证据，不进单测
 		runner.addCase(new shim.As3HasPropAccessorTableTest());
+		// issue #145（write-tests 阶段，对缺件失败）：[仓库开窗场景验收三件套
+		// 2/2] ①件回归护网（#144 已交付即绿）：nodeboot mync-<mod>.json 无
+		// act 整名路由层 + cgi_farm_getusercrop 应答 fixture 的 PHP echo 逐
+		// 字形状（空 fruit → crop:[]；user_run 整包会被
+		// WarehouseModel.onCropsLoaded 的 [].concat(null) 崩）。②③件红：
+		// warehouse 场景（enter→openWarehouse 两步、action.type=openWindow
+		// 点导航条 index=5）+ scenario.mjs 的 openWindow 原语与
+		// windowsTrace 采集通道（源串断言）+ 基线记录的 windows 回声与
+		// 居中/可见性逐帧断言（真窗 (180,54) 全程不动、位图 x=180 恒定、
+		// y 单调 84→54 且无低于居中值帧、动效完成位图离场真窗显形——
+		// warehouse.json/warehouse.record.json 都不存在，红；implement 按
+		// issue 交付后转绿。采样契约（t0 样本捕 y=84 起点）见该文件类头
+		runner.addCase(new WarehouseScenarioContractTest());
 		Report.create(runner);
 		runner.run();
 	}

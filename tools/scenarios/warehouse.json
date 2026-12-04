@@ -1,0 +1,35 @@
+{
+  "name": "warehouse",
+  "desc": "仓库开窗场景（issue #145）：进农场→点导航条仓库按钮开窗。开窗链逐环源码：NavigationBar BUTTONS[5]=\"ButtonWarehouse\"（NavigationBar.hx:76，BUTTONS_NAME[5]=\"warehouse\" :77、NAV_WAREHOUSE=5 :45）按钮 CLICK else 支派 ViewEvent.CHILD_CLICK → FarmApplication.hx:939 loadLater([…, MSG_SHOW_WAREHOUSE, …]) 懒加载仓库模块（warehouse_v_23.swf；首开只触发模块下载，onModuleLoadSuccess 补发被存起的消息——窗口在补发里开）→ WarehouseController.onShowWarehouse data==null 支（:337-342）：winCtrl.open(m_view) 先开窗、后 cropDirty=true + loadCrops()——WarehouseModel.loadCrops（:411-414 cropDirty 门）单发 CMD_GET_WAREHOUSE_CROPS（__body=null，Utils.buildRequest src/common/misc/Utils.hx:33-44），URL 模板无 act（ServerServices.hx:78 cmdMap）；loadFishs/loadCrystal 只在 currentPage 是 fish/cards 页才发（:343-349），默认 tab 0 =「蔬果」PlantsPage（WarehouseView.hx:269）→ 首开整份记录 cgi_farm_getusercrop 恰 1 次。服务端整名分发：mync.php:68 $mod_list 整名条目 + :176-177 拼 mod.'_'.act（act 可选）+ :182 in_array($mod_list) 白名单门；spec/protocol.json entries/nc/mods/cgi_farm_getusercrop.dispatch_query=[\"mod=cgi_farm_getusercrop\"]。nodeboot 应答走 #144 整名 fixture 层：mod 无 act 时 fixtures/mync-cgi_farm_getusercrop.json 按 mod 整名命中（nodeboot.mjs:152），内容按 cgi_farm_getusercrop.php:38 echo 逐字（crop=[] 是 uid=1 fruit=NULL 的诚实快照，initialized.sql:5718）。视觉判定面（居中/可见性断言，#119 回归形态的机器钉）：PopUpManager.addPopUp param3 缺省 true → centerPopUp（:130）x=int(860/2-500/2)=180、y=int(500/2-392/2)=54（AlignUtil.middle :35-37；窗体 500×392 WarehouseView.hx:99-100）真窗落点全程不动摇；开窗效果 Move.In（BaseWindow.hx:41 effect=Move；Move.hx:23-49）：快照位图拷真窗位置 → TweenLite.from(bitmap, 0.3s, {alpha:0, y:bitmap.y+30})（distance=30 Move.hx:16、duration=300 TweenEffect.hx:18、easeOut=1-(1-t/d)² TweenLite.hx:240-243）——位图 (180,84,α0) 起滑入 (180,54,α1)，动效期真窗 visible=false（setSnap 以位图代位 :31），onComplete 位图离场、真窗显形位置不变。checkpoint.windows=[\"warehouse\"] 开窗观察通道（// issue #145 opt-in）：windowsTrace t0 样本（屏障后 settle 泵前，冻结钟 p=0 唯一点）+ 6 拍逐拍采样钉死滑入轨迹——「先左上角闪再居中」回归形态（copyProperties 静默跳过 → 位图 (0,0)/y 终值 30）逐条必红。关窗 Move.Out 不在本场景（单开场景、无关窗原语——issue 验收「若录制覆盖」的条件不成立）。",
+  "steps": [
+    {
+      "name": "enter",
+      "desc": "进农场：等启动链就绪（同 plant.json enter——共享 boot fixture，不声明 userRunFixture：仓库场景的判定前提就是 uid=1 快照原样，fruit=NULL → crop:[]）。检查点：user_run 请求已发出（mync.php:94），uid=1 初始地块状态（initialized.sql:5718：land0 a=2 b=6、land2 a=2 h=0）。",
+      "action": { "type": "waitForReady" },
+      "checkpoint": {
+        "requests": [
+          { "mod": "user", "act": "run", "params": {} }
+        ],
+        "state": {
+          "lands": {
+            "0": { "cId": 2, "cropStatus": 6 },
+            "2": { "cId": 2, "humidity": 0 }
+          }
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "openWarehouse",
+      "desc": "开仓：点导航条第 5 个按钮（BUTTONS[5]=\"ButtonWarehouse\"，NavigationBar.hx:76；NAV_WAREHOUSE=5 :45）。索引定位是 issue 指令：按钮 name 是 openfl get/set 存取器，裸 JS 读恒 undefined——#144 探针 acc() 存取器通道实证按钮在树恰 1 个（非翻译缺陷，不另开 issue）。懒加载开窗链（见场景 desc）：首开先下载 warehouse 模块、补发消息后开窗再发请求——请求在 winCtrl.open 之后才发（WarehouseController.hx:340-342），屏障时窗已在层、位图在场。检查点 ①：恰一条 mod=cgi_farm_getusercrop、act=\"\"（URL 模板无 act 的整名分发，ServerServices.hx:78 + mync.php:68/:176-182；__body=null 故 params 不钉键，wire 公共参数 farmKey/farmTime 剥除、uIdx/uinY 额外键不判红）。检查点 ②：windows=[\"warehouse\"] 窗口观察（WarehouseView windowName=WINDOW_NAME_WAREHOUSE :102，Consts.hx:245 值 \"warehouse\"）+ burst 6 拍×100ms（framesForMs(100)=round(100/41.667)=2 帧/拍，拍点累计泵 1/3/5/7/9/11 = 41.67/125/208.33/291.67/375/458.33ms）——连拍窗 [0,458.33ms] ⊇ 300ms 开窗动效 + 末两拍停稳定格帧（issue「burst 覆盖整个开窗动效 + 一张停稳定格帧」）。",
+      "action": { "type": "openWindow", "index": 5 },
+      "checkpoint": {
+        "requests": [
+          { "mod": "cgi_farm_getusercrop", "act": "", "params": {} }
+        ],
+        "windows": ["warehouse"],
+        "burst": { "intervalMs": 100, "count": 6 }
+      }
+    }
+  ]
+}

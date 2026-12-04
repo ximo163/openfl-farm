@@ -84,6 +84,10 @@ import tools.SceneShotTypes.ShotSpec;
  * - hash(img)：RenderHash.imageHash（#57 基线指纹同款）。
  * - burst(count, framesPerInterval)：连拍——首拍后每间隔泵 framesPerInterval
  *   帧再拍；返回 {frames, curve}（curve = MotionEnergy.curve）。
+ * - burstObserved(count, framesPerInterval, onShot)：连拍 + 逐拍观察
+ *   （// issue #145 windowsTrace 窗口观察通道）——与 burst 逐字同构
+ *   （burst 委托本实现，泵序单一来源不另立），每拍完成即以已拍张数
+ *   回调 onShot，驱动在拍点时刻采样窗口观察。
  * - frozenBurst(count)：冻住注入用——不泵帧连拍 count 张（同一画布连读，
  *   帧帧全同 → 能量全零），供 --self-check 证明门禁有牙。
  * - compareBurst(a, b)：SceneShotDiff.compareBurst（两级判定，供自检断言）。
@@ -142,6 +146,7 @@ class ScenarioVisual {
 			shot: shot,
 			hash: hash,
 			burst: burst,
+			burstObserved: burstObserved,
 			frozenBurst: frozenBurst,
 			compareBurst: compareBurst,
 			recordMatches: recordMatches,
@@ -351,15 +356,28 @@ class ScenarioVisual {
 
 	// ---------------------------------------------------------------- 连拍
 
-	/** 连拍：首拍后每间隔泵 framesPerInterval 帧（framesForMs 换算）再拍。 */
+	/** 连拍：首拍后每间隔泵 framesPerInterval 帧（framesForMs 换算）再拍。
+	 * 实现委托 burstObserved（不另立拍法路径，防两份循环的泵序漂移）。 */
 	static function burst(count:Dynamic, framesPerInterval:Dynamic):Dynamic {
+		return burstObserved(count, framesPerInterval, null);
+	}
+
+	/** 连拍 + 逐拍观察（// issue #145 windowsTrace 窗口观察通道）：拍法、泵序、
+	 * 能量曲线与 burst 逐字同一实现；每拍完成后以已拍张数回调 onShot——驱动
+	 * 在拍点时刻采样窗口观察。采样必须落在「这一拍刚拍完的虚拟时刻」上：
+	 * 回调是同步 JS，与泵同一原子段（单线程下中间无真实异步插入），采样值
+	 * 是泵计数的纯函数；改成「整段连拍结束后回来补采」会把 settles 后推进
+	 * 的动效混入观察面。 */
+	static function burstObserved(count:Dynamic, framesPerInterval:Dynamic, onShot:Dynamic):Dynamic {
 		var n = Std.int(numOr(count, 2));
 		var per = Std.int(numOr(framesPerInterval, 1));
 		if (per < 1) per = 1;
 		var frames:Array<ShotImage> = [shot()];
+		if (onShot != null) Reflect.callMethod(null, onShot, [1]);
 		for (i in 1...n) {
 			pump(per);
 			frames.push(shot());
+			if (onShot != null) Reflect.callMethod(null, onShot, [i + 1]);
 		}
 		return {frames: frames, curve: MotionEnergy.curve(frames)};
 	}

@@ -1,0 +1,64 @@
+{
+  "name": "bag-plant",
+  "desc": "背包选种播种全链路场景（issue #141）：进农场→点工具条背包→点种子瓦片→点空地播种。plant.json 的种植步用 setCursor 前缀直接注入 CursorCropSeed 光标，绕过了背包链——issue #118 的背包断链就漏在这种盲区里；本场景把「开背包→点种子」的用户真实链路整体纳入回归（依赖 #139 种子物料 shim：PackItem 素材装载门过不去时点种子无任何效果，场景不可能绿）。开背包链逐环：ToolBar._tools[5]（TOOL_PACK=5，ToolBar.hx:47）CLICK → onToolClick（:278-281）派 MODULE_EVENT_CLICK_PACK（\"PackBtnClicked\" :38）→ UIController.onPackClicked（:604-610）派 MSG_SHOW_PACK(null) → MyBagController.onShowMyPack（:58-78）model.dirty 支：_openLater=true + model.reload()（MyBagModel.hx:244-252 → NetHelper CMD_GET_BAG_DATA=32）→ URL mod=repertory&act=getUserSeed（ServerServices.hx:72，URL 模板无 act 外参数）→ 应答按 repertory_getuserseed.php:61 的 echo '[' . implode(',', (array)$packagearr) . ']' 整包 JSON → EVENT_INITIALZED → onDataLoaded（:97-104 _openLater 支 view.show(true)）→ MyBagView.onDataLoaded → selectNormal：m_list.dataProvider = fillterType(\"normal\")（:142-145，只留 ITEM_TYPE_SEED=\"1\" Consts.hx:299）→ HList 建瓦片 PackItem（createList :280-293），瓦片 MaterialProxy 经 #139/#167 的 Crop_<id>_Seed shim 类表同步装载。点种子：PackItem.onChildClick 素材装载门（m_material.loaded==false 早退，PackItem.hx:49-53）→ weapon/tool-34 禁点守卫（:55-58，type \"1\" 种子放行）→ ViewEvent.CHILD_CLICK（:62）冒泡 → MyBagView.onChildClick 种子支（:156-166）setCursor(CURSOR_STYLE_CROPSEED, \"1,\" + cId)——与 plant.json 种植步的 setCursor(\"CursorCropSeed\",\"1,2\") 同一落点，背包选种与直设光标在种植点击处汇合。点地播种：clickLand place=4（farmlandstatus_planting.php:12-13 要求 a==0，uid=1 仅 land4/5 空，initialized.sql:5718）→ 应答按 planting.php:79 落地 → FarmLandModel.onOperateSuccessPlant（:976 起，:988-994 _cId=2/_step=0 + EVENT_LAND_CHANGED；:995-998 EVENT_REMOVE_MYBAG_ITEM {id:2,type:\"1\"}）→ 背包本地扣量 MyBagController.onBagRemoved（:137-156：amount 16→15、m_view.updateBag(1) 本地刷新不 reload——_buyType=\"\" 不进 onBagDirty 的 reload 支，MyBagController.hx:70-79；amount>0 光标不复位 CURSOR_STYLE_ARROW）→ 整份记录 repertory/getUserSeed 恰 1 次（首开拉数据后全程本地维护）。背包条定位前提：MyBagView.adjustPosition（:414-421，ADDED_TO_STAGE :207-208）x = stage.mouseX - 宽/2 居中——nodeboot 没有真鼠标（mouseX 恒 0，不钉则 x=-225 落画布外、截图里背包条整个不可见），openBag 步 clickTool.stageMouse 钉 (430,300)：openfl Stage 的 __mouseX/__mouseY 是 @:noCompletion 私有背存字段、node 侧直写等价「点背包按钮时鼠标在此」（#140 drive-bagbadge.mjs:112-125 探针证形）；钉点随本场景声明走，不进共享前缀代码、plant.json 等既有场景不受扰。背包应答 fixture 偏差登记：uid=1 快照 package=NULL（initialized.sql:5718 空背包，repertory_getuserseed.php:11-15 对空包 echo \"[]\"），本场景前提是「已买种子的用户」——fixtures/mync-repertory-getUserSeed.json 直接提供白萝卜 16 粒（cropstype.php:5 真值：cLevel=0、growthCycle=36000 → lifecycle=10，amount=16=单块收成 output），fixture 行形状按 repertory_getuserseed.php:12 的串接模板逐字，测试侧 test/BagPlantScenarioContractTest.hx 钉死。播种步视觉连拍（#59 通道）：应答触发的 Crop_1_0 苗图库加载（GetCropID.getCropUrl(2,0)：cId=2 无 m0 素材 → 公共回退 Crop_1_0.swf，GetCropID.hx:150-174；specialGrow=SG_PUBLIC_SEED_PUBLIC_DEAD 判定 :464-487）在应答屏障内完成、连拍窗里画面静止（Crop_1_0.swf 单帧无时间轴动画，tools/dump_swf.php 实测），全帧曲线的能量来自场景既有环境动画（warehouse 场景连拍收尾拍仍有 2861 能量、#59 攻关期 enter 快照方差区 x[284-359]y[26-60] 跨跑换相位——冻结钟协议下随泵帧推进，确定性不破坏），冻住注入（不泵帧）帧帧全同能量归零必红——门禁有牙。",
+  "steps": [
+    {
+      "name": "enter",
+      "desc": "进农场：等启动链就绪（同 plant.json enter——共享 boot fixture，不声明 userRunFixture：场景判定前提就是 uid=1 快照原样，land4/5 空地可播种）。检查点：user_run 请求已发出（mync.php:94），uid=1 初始地块状态（initialized.sql:5718：land0 a=2 b=6、land2 a=2 h=0）。",
+      "action": { "type": "waitForReady" },
+      "checkpoint": {
+        "requests": [
+          { "mod": "user", "act": "run", "params": {} }
+        ],
+        "state": {
+          "lands": {
+            "0": { "cId": 2, "cropStatus": 6 },
+            "2": { "cId": 2, "humidity": 0 }
+          }
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "openBag",
+      "desc": "开背包：clickTool 新原语直点工具条第 5 个按钮（TOOL_PACK=5，ToolBar.hx:47；与 clickLand 的 clickTool 前缀同派发形态、独立成步——「点工具、不点地块」此前在词表里没有独立原语）。前置 stageMouse 钉舞台鼠标 (430,300)：MyBagView.adjustPosition（:414-421）ADDED_TO_STAGE 读 stage.mouseX 居中背包条，nodeboot 无真鼠标不钉则落画布外（见场景 desc，#140 探针证形）。首开链：MSG_SHOW_PACK(null) → model.dirty 支 _openLater=true + reload（MyBagController.hx:58-78）→ 恰一条 mod=repertory&act=getUserSeed（ServerServices.hx:72；URL 模板无 act 外参数，params 不钉键，wire 公共参数 farmKey/farmTime 剥除、uIdx/uinY 额外键不判红）→ 应答落地背包条挂树、种子瓦片同步建好（HList/PackItem 见场景 desc）。视觉检查点：截图钉「背包条在画布内 + 种子瓦片 + 角标 16」——stageMouse 不钉则背包条整体出画布，此截图必红。",
+      "action": { "type": "clickTool", "index": 5, "stageMouse": { "x": 430, "y": 300 } },
+      "checkpoint": {
+        "requests": [
+          { "mod": "repertory", "act": "getUserSeed", "params": {} }
+        ],
+        "screenshot": true
+      }
+    },
+    {
+      "name": "clickSeed",
+      "desc": "点种子：clickBagItem 新原语——显示树里定位 MyBagView 列表的 PackItem 实例（fillterType(\"normal\") 只留种子，本 fixture 单行白萝卜 → index 0 即 cId=2）直派 CLICK（与 clickTool 的 _tools[i].dispatchEvent 同形，issue 指令）。真实链：装载门（PackItem.hx:49-53）经 #139 的 Crop_2_Seed shim（#167 全族 762 个入类表）同步通过 → CHILD_CLICK 冒泡 → MyBagView.onChildClick（:156-166）setCursor(CURSOR_STYLE_CROPSEED, \"1,2\")——issue #118 断链的复归面：这一步发不出任何 mync 请求（requests 空），全部动作在客户端内完成，光标态只能靠下一步的 planting 请求反证。检查点：无请求期望（requests 空）；land4 仍空（cId=0，entities/FarmLand.hx:154 a→_cId）——点种子只装光标不动地。视觉检查点：截图钉种子光标（CursorCropSeed 带 Crop_2_Seed 素材 + 背包条在场）。",
+      "action": { "type": "clickBagItem", "index": 0 },
+      "checkpoint": {
+        "requests": [],
+        "state": {
+          "lands": {
+            "4": { "cId": 0 }
+          }
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "plantSeed",
+      "desc": "播种：clickLand place=4，无 setCursor 前缀——光标由上一步真实背包链装好（与 plant.json 种植步的差别仅在光标来源，点击后的链路同一条：farmlandstatus_planting.php:12-13 a==0 守卫 → 应答 :79 落地 _cId=2 → onOperateSuccessPlant :988-994）。检查点 ①：恰一条 mod=farmlandstatus&act=planting、参数 {place:\"4\", cId:\"2\"}（uid=1 仅 land4/5 空、fixture 白萝卜 cId=2）。检查点 ②：state land4 cId=2。检查点 ③：burst 8 拍×200ms（间隔泵 5 帧，framesForMs(200)=5，同 plant.json 收获步拍法）——应答触发的 Crop_1_0 苗图库在屏障内加载完（getCropUrl 公共回退链见场景 desc），连拍窗画面静止（苗图单帧无动画），全帧曲线能量来自场景既有环境动画；「背包条在场 + 地4 出苗 + 种子光标仍在（amount 16→15>0 不复位）」整幅逐帧钉死，冻住注入能量归零必红（--self-check 的有牙判定面）。",
+      "action": { "type": "clickLand", "place": 4 },
+      "checkpoint": {
+        "requests": [
+          { "mod": "farmlandstatus", "act": "planting", "params": { "place": "4", "cId": "2" } }
+        ],
+        "state": {
+          "lands": {
+            "4": { "cId": 2 }
+          }
+        },
+        "burst": { "intervalMs": 200, "count": 8 }
+      }
+    }
+  ]
+}

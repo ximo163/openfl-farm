@@ -19,9 +19,10 @@
 | `tools/scenarios/harvest-all.json` | 一键收获场景（#112：进农场→一键摘取，多数组应答 + Timer(400) 节拍链），`userRunFixture` 场景级初始态覆盖的第一例 |
 | `tools/scenarios/refresh.json` | 农场刷新场景（#143：进农场→land4 种→clickRefresh 点刷新悬浮按钮），`clickRefresh` 执行器原语的第一例；机制细节见 [refresh-button.md](refresh-button.md) |
 | `tools/scenarios/warehouse.json` | 仓库开窗场景（#145：进农场→openWindow 点导航条仓库按钮），`openWindow` 执行器原语与 checkpoint `windows` 观察通道的第一例；机制细节见 [warehouse.md](warehouse.md) 与 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单 |
-| `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json`、`warehouse.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
+| `tools/scenarios/bag-plant.json` | 背包选种播种全链路场景（#141：进农场→clickTool 开背包→clickBagItem 点种子→clickLand 播种），`clickTool`（独立成步 + `stageMouse` 钉点）与 `clickBagItem` 两个执行器原语的第一例——plant.json 的 setCursor 直注绕过背包（#118 盲区），此场景把「开背包→点种子」真实链路纳入回归；链路逐环见场景 `desc` 与 `test/BagPlantScenarioContractTest.hx` |
+| `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json`、`warehouse.record.json`、`bag-plant.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
 | `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档、无 act 的整名 mod 按 `mync-<mod>.json` 整名匹配（见下） |
-| `test/ScenarioRunnerContractTest.hx`、`test/WarehouseScenarioContractTest.hx` | 数据契约门：交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
+| `test/ScenarioRunnerContractTest.hx`、`test/WarehouseScenarioContractTest.hx`、`test/BagPlantScenarioContractTest.hx` | 数据契约门：交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
 
 ## 用法
 
@@ -119,14 +120,21 @@ nodeboot 会 404 到永远不就绪）。
 ## 场景编写
 
 加场景 = 新增 `tools/scenarios/<name>.json`（action 词表：`waitForReady`、
-`clickLand`+前置 `setCursor`/`keyUp`/`clickTool`、`clickRefresh`（#143 刷新
+`clickLand`+前置 `setCursor`/`keyUp`/`clickTool`、`clickTool`（#141：独立
+成步的「点工具、不点地块」；可选子键 `stageMouse:{x,y}` 点击前钉
+`stage.__mouseX/__mouseY`——背包条 MyBagView.adjustPosition 按
+`stage.mouseX` 居中，nodeboot 无真鼠标不钉则落画布外（#140
+drive-bagbadge.mjs 探针证形）；钉点随场景声明走、不进共享前缀代码）、
+`clickBagItem`（#141：显示树定位 MyBagView 列表的 `PackItem` 实例直点——
+setCursor 直注的替代，#118 盲区的补口）、`clickRefresh`（#143 刷新
 悬浮按钮）、`openWindow`（#145：点导航条 NavigationBar 第 `index` 个按钮
 开窗——**索引定位**，按钮 name 是 openfl get/set 存取器、裸 JS 读恒
 undefined；Haxe 存取器属性读取统一走 `acc()` 通道：先 `get_<prop>()` 再
 回落物理字段，窗口观察与 windowName 找窗同款），见 scenario.mjs 头注）+
 跑 `run` 自录基线。数值期望的出处规则不变（snapshot uid=1 / PHP echo 行 /
 spec/protocol.json），`test/ScenarioRunnerContractTest.hx` 只钉 plant 场景，
-harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112），新场景
+harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112）、bag-plant
+由 `test/BagPlantScenarioContractTest.hx` 钉（#141），新场景
 的门禁按需在 write-tests 阶段补。
 
 **定时器驱动链场景的步骤流水线**（#112 起，全部场景统一）：步内顺序 =

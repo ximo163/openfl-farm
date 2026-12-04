@@ -46,6 +46,24 @@
   位图 (0,0)/y 终值 30）逐条必红。懒加载开窗链（首开只触发模块下载、
   onModuleLoadSuccess 补发消息才开窗）是新异步链，基线重建后连跑 4 次
   字节级一致验稳（确定性协议对真异步链的实证）。
+- `bag-plant`（#141）：进农场→clickTool 开背包→clickBagItem 点种子→
+  clickLand 播种——**背包交互链场景的第一例**（plant.json 的 setCursor
+  直注绕过背包，issue #118 的断链就漏在这种盲区）。两个新原语：
+  `clickTool`（独立成步的「点工具、不点地块」+ `stageMouse` 钉点——
+  MyBagView.adjustPosition 按 `stage.mouseX` 居中背包条，nodeboot 无真
+  鼠标不钉则 x=-225 落画布外、视觉检查点里背包条不可见；openfl Stage
+  的 `__mouseX/__mouseY` 是 @:noCompletion 背存字段、node 侧直写，
+  #140 drive-bagbadge.mjs 探针证形）与 `clickBagItem`（显示树定位
+  PackItem 实例直点——瓦片装载门 PackItem.hx:49-53 依赖 #139/#167 的
+  Crop_<id>_Seed shim 类表同步装载，此场景在 shim 合入前不可能绿）。
+  应答 fixture `mync-repertory-getUserSeed.json`（#168）按
+  repertory_getuserseed.php:61 echo 逐字，但 uid=1 快照 package=NULL
+  空背包——fixture 直接提供「已买种子」态，这是**登记在案的 fixture
+  偏离**（不算改快照，见 `test/BagPlantScenarioContractTest.hx` 钉的
+  整串）。播种步 burst 8×200ms 的能量来自场景既有环境动画（应答触发
+  的 Crop_1_0 苗图库加载在屏障内完成、画面本身静止——`--self-check`
+  有牙靠环境动画的非零曲线），全链请求计数面：repertory/getUserSeed
+  恰 1 次（播种后 onBagRemoved 本地扣量不 reload）。
 
 场景扩容的排队方向（issue #59 实现方向）：跟农场已合并的功能走——
 shop/pool/decorate 窗口（#46-49，~~warehouse~~ #145 已落地为窗口场景的

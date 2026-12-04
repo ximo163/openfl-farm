@@ -2877,3 +2877,39 @@
   那套「赶在 Loader_onComplete 量测之前」的时序账（#77 盲区二）在
   bind 链上的同构物。防：给符号内容做改写时先找「实例树最早被外部
   读」的时刻，修复挂进它之前的最后一个同步点。
+
+## 2026-12 · #141（implement：词表原语的「前缀形态」陷阱与自检有牙的能量前提）
+
+- **词表原语可能只以「前缀形态」存在，issue 说的「现有原语」要对着
+  actions 表核**：#141 原文「背包条本身用现有 clickTool 原语打开」，
+  但 scenario.mjs 里 `clickTool` 只是 clickLand 的**前置子键**（要求
+  place、派发完必须点地）——「点工具、不点地块」在词表里根本没有独立
+  步。扩词表的正确形态：同一条派发线（`ToolBar._tools[i].dispatchEvent`）
+  抽成独立原语，原 clickLand 前缀保持逐字不动（plant.json 的 harvest 步
+  还在用前缀形态，动它即翻基线）。**词表是四处同动的面**：actions 表、
+  词表外判红的报错串、文件头格式契约、handbook 场景编写节——漏一处，
+  下个 agent 照头注写场景就判红或静默失同步（#141 四处同动 +
+  test/BagPlantScenarioContractTest 的源串断言钉住）。
+- **同步链场景的 burst 能量前提：全零曲线 = 自检空转，录制后必读
+  curve**：应答屏障（inFlight==0 + 200ms 静默）会把**同步落地链的全部
+  可见变化**（出苗、瓦片角标 16→15、光标换相）连同应答触发的素材库
+  XHR（inFlight 计一切 XHR，含 lib/*.zip）都消化在连拍开始之前——链
+  自身给曲线贡献恒 0。有牙靠**场景既有环境动画**（warehouse 连拍收尾拍
+  仍有 2861 能量、#59 攻关期 enter 快照方差区 x[284-359]y[26-60]——
+  冻结钟下随泵帧推进、确定性不破坏）：bag-plant 播种步 8 拍曲线
+  [3148,962,885,885,1188,3161,2908] 全非零即此来源。判定链是双向的：
+  buildSelfCheck 要求 `pass===false && zeroed && hadEnergy &&
+  frameFails>0`——**基线全零时冻住注入也全零，`--self-check` 假绿**。
+  防两件：写带 burst 的场景，录完基线先读 curve（全零就换判定面，
+  别让门禁空转）；跑 `--self-check` 看的是「注入已红」那行日志，不是
+  退出码 0（退出码 0 在自检模式是「有牙」的结论，注入未红会以非零
+  退出）。
+- **「快照缺的前提」优先用最窄 fixture 层承载，不升 boot 层**：
+  uid=1 快照 package=NULL（空背包），「已买种子的用户」这层前提由
+  `fixtures/mync-repertory-getUserSeed.json`（mod 级应答）直接提供——
+  对位 harvest-all 的 userRunFixture（boot 级覆盖，多地成熟态只能改
+  初始态时的选择）。分档优先级：能落在 mod 级就不动 boot 应答（plant
+  的单地形态是共享 user_run 的判定前提）。**JSON fixture 带不了注释**，
+  偏差登记的三条腿：场景 `desc` 写明、contract test 断言消息写明、
+  handbook 场景清单写明（#141 三处同写；drive-bagbadge.mjs 头注是
+  第四处历史出处）。

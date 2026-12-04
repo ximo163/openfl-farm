@@ -46,7 +46,12 @@
 //       "name": "...",
 //       // 操作步骤：执行器原语词表——waitForReady（等启动链就绪）| clickLand
 //       //（点地块；前置一步可选：setCursor 设光标 / keyUp 按键 / clickTool 点
-//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickRefresh
+//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickTool
+//       //（点工具条第 index 个按钮——独立成步的「点工具、不点地块」原语，
+//       // // issue #141；可选子键 stageMouse={x,y} 点击前钉舞台鼠标，背包条
+//       // adjustPosition 读 stage.mouseX 定位、不钉落画布外，见 actions 表注）|
+//       // clickBagItem（点背包格瓦片：显示树定位 MyBagView 列表的 PackItem
+//       // 实例、往第 index 个派 CLICK，// issue #141）| clickRefresh
 //       //（点农场刷新悬浮按钮：LAYER_TOPMOST 里 name=="__refresh__" 的孩子，
 //       // shim.RefreshButton，// issue #143）| openWindow（点导航条
 //       // NavigationBar 第 index 个按钮——开窗原语，// issue #145；index 定位
@@ -867,6 +872,66 @@ async function drive(ctx) {
       btn.dispatchEvent(new hd.MouseEvent("click"));
       log(`step 点导航条按钮：NavigationBar.m_buttons[${idx}]`);
     },
+    // clickTool（// issue #141）：直点工具条第 index 个按钮本体——与 clickLand
+    // 的 clickTool 前缀同一派发形态（ToolBar._tools[i].dispatchEvent，上面的
+    // clickLand 分支），但作为独立步骤原语存在：开背包（TOOL_PACK=5，
+    // ToolBar.hx:47 → MODULE_EVENT_CLICK_PACK）这类「点工具、不点地块」的
+    // 操作在词表里此前只能当 clickLand 前缀用，背包场景需要它单独成步。
+    // 可选子键 stageMouse={x,y}：点击前写 stage.__mouseX/__mouseY（openfl
+    // Stage.hx 的 @:noCompletion 私有背字段，js 产物里是物理字段可写）——
+    // 背包条 MyBagView.adjustPosition（:414-421）在 ADDED_TO_STAGE 读
+    // stage.mouseX 定位（x = mouseX - 宽/2），nodeboot 没有真鼠标、不钉就
+    // NaN 落画布外，连拍/快照里背包条整个不可见（#140 drive-bagbadge.mjs
+    // 同款钉点 430/300）。钉点随场景声明走、只影响声明它的这一步，
+    // plant.json 等既有场景不声明 stageMouse 不受扰（FarmLandsView 的
+    // hitTestPoint(mouseX) 命中面同理不波及）
+    clickTool: async (a) => {
+      const idx = a.index;
+      if (typeof idx !== "number" || idx < 0 || !Array.isArray(toolBar._tools) || idx >= toolBar._tools.length) {
+        throw new Error(`clickTool index=${idx} 越界（ToolBar._tools 共 ${(toolBar._tools || []).length} 个）`);
+      }
+      if (a.stageMouse) {
+        if (typeof a.stageMouse.x !== "number" || typeof a.stageMouse.y !== "number") {
+          throw new Error(`clickTool.stageMouse 要 {x,y} 数值对，实测 ${JSON.stringify(a.stageMouse)}`);
+        }
+        stage.__mouseX = a.stageMouse.x;
+        stage.__mouseY = a.stageMouse.y;
+        log(`step 钉舞台鼠标：(${a.stageMouse.x},${a.stageMouse.y})`);
+      }
+      const btn = toolBar._tools[idx];
+      if (!btn || typeof btn.dispatchEvent !== "function") {
+        throw new Error(`ToolBar._tools[${idx}] 不是可派发对象（${btn == null ? "null" : typeof btn}）`);
+      }
+      btn.dispatchEvent(new hd.MouseEvent("click"));
+      log(`step 点工具条按钮：ToolBar._tools[${idx}]`);
+    },
+    // clickBagItem（// issue #141）：点背包格瓦片——显示树里定位 MyBagView
+    // 列表的 PackItem 实例（HList 按 dataProvider 建瓦片，MyBagView.hx:280-293
+    // createList；种子页 fillterType("normal") 过滤 ITEM_TYPE_SEED="1"
+    // （Consts.hx:299）、保持模型序＝应答行序），往第 index 个瓦片派
+    // CLICK——与 clickTool 的 _tools[i].dispatchEvent 同形（issue 指令）。
+    // 真实链：PackItem.onChildClick 的素材装载门（m_material.loaded==false
+    // 早退，PackItem.hx:50-52）在 #139 的 Crop_<id>_Seed shim 类注册
+    //（#167，762 个）后同步通过 → ViewEvent.CHILD_CLICK 冒泡（:62）到
+    // MyBagView.onChildClick（:156-174）→ setCursor(CURSOR_STYLE_CROPSEED,
+    // "1," + cId)——与 plant.json 的 setCursor("CursorCropSeed","1,2") 前缀
+    // 同一落点，即「背包选种」与「直设光标」在种植点击处汇合（issue
+    // #118 的链路断点由此回归覆盖）。
+    // 瓦片在前一步的应答屏障里同步建好，这里仍 waitFor 兜底
+    // （drive-bagbadge.mjs:41 同款），超时上抛不静默
+    clickBagItem: async (a) => {
+      const idx = a.index;
+      if (typeof idx !== "number" || idx < 0) {
+        throw new Error(`clickBagItem index=${idx} 不是非负整数`);
+      }
+      const ok = await waitFor(() => findByClassName("module.warehouse.bag.PackItem").length > idx, 8000);
+      const items = findByClassName("module.warehouse.bag.PackItem");
+      if (!ok || idx >= items.length) {
+        throw new Error(`背包瓦片没出现或不足 ${idx + 1} 个（实测 ${items.length} 个——背包数据未到/列表为空？）`);
+      }
+      items[idx].dispatchEvent(new hd.MouseEvent("click"));
+      log(`step 点背包瓦片：PackItem[${idx}]`);
+    },
   };
 
   log(`场景 ${scenario.name}：${scenario.steps.map((s) => s.name).join("→")}`);
@@ -877,7 +942,7 @@ async function drive(ctx) {
     // 1. 执行操作步骤
     const fn = actions[step.action.type];
     if (!fn) {
-      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickRefresh|openWindow）`);
+      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickTool|clickBagItem|clickRefresh|openWindow）`);
     } else {
       try {
         await fn(step.action);

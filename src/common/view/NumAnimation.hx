@@ -45,7 +45,16 @@ class NumAnimation {
 		var _loc2_:Float = this.currentValue;
 		_loc2_ += (this.endValue - _loc2_) * 0.2;
 		this.currentValue = _loc2_;
-		Reflect.setField(this.aObject, this.aAttr, As3.intOf(_loc2_));
+		// PORT-NOTE(#177)：原版 `this.aObject[this.aAttr] = int(_loc2_)` 是
+		// 方括号写，AS3 对 sealed 类的存取器照样派发 setter（生产目标
+		// PersonInfo.set_updateGold，PersonInfo.as:148-151——aObject/aAttr
+		// 是 Dynamic/String 反射对）。Reflect.setField 只写物理字段、全目标
+		// 静默绕过 setter（js 落影子字段、hxcpp paccNever 旁路——openfl 的
+		// openfljs JS 存取器救不了 Reflect 通道，钱条动画在 html5 上一并
+		// 是坏的，只是场景 fixture 的 harvest 应答不带 money 键、钱条支
+		// 没进基线视野），Reflect.setProperty 才是 obj[attr] 的 Haxe 对应；
+		// 匿名结构目标无存取器，照旧落物理字段
+		Reflect.setProperty(this.aObject, this.aAttr, As3.intOf(_loc2_));
 		if (Math.abs(this.endValue - _loc2_) < 1) {
 			this.stop();
 		}
@@ -57,7 +66,8 @@ class NumAnimation {
 			this.timer.stop();
 		}
 		if (this.aObject != null) {
-			Reflect.setField(this.aObject, this.aAttr, this.endValue);
+			// 同 onTimer：终值直写也走 setProperty 派发 setter
+			Reflect.setProperty(this.aObject, this.aAttr, this.endValue);
 		}
 	}
 

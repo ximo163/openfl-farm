@@ -3,6 +3,7 @@ package common.view.floating;
 import common.Consts;
 import common.Session;
 import interfaces.IMsgCenter;
+import openfl.text.TextField;
 import shim.As3;
 
 /**
@@ -29,7 +30,10 @@ class AddExpFloating extends AddMoneyFloating {
 			&& (As3.floatOf(Reflect.field(_loc3_, "itemId")) == Consts.FAIRY_LADY
 				|| As3.floatOf(Reflect.field(_loc3_, "itemId")) == Consts.FAIRY_GOD)) {
 			var _loc4_:Dynamic = As3.childOf(this._addAddAnimation, "addValueBox");
-			var addValue:Dynamic = As3.childOf(_loc4_, "addValue");
+			// PORT-NOTE(#177)：同 AddMoneyFloating，addValue 检查型收
+			// TextField，读 + 写都在强类型上——Dynamic 读 text 在 hxcpp 恒
+			// null、写抛 Invalid field；(↑rate%) 后缀逐字不变
+			var addValue:TextField = cast(As3.childOf(_loc4_, "addValue"), TextField);
 			addValue.text = addValue.text + "(↑" + Std.string(Reflect.field(_loc3_, "rate")) + "%)";
 		}
 	}

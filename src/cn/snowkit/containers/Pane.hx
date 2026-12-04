@@ -8,7 +8,13 @@ import shim.As3;
 // snowkit 片）。九宫格排布容器：内嵌 _container 承载子件，H/V 两种流式
 // 排布 + 三向对齐，底板 _border 自绘填充/边框。
 // `_loc3_.hasOwnProperty("visibleWidth")`（动态属性存在性）→ As3.hasProp，
-// 读取 → Reflect.field（Pane.as:96-98/103-105/238/249）。
+// 读取 → As3.propOf（// PORT-NOTE: Pane.as:96-97/103-104/238/249 的
+// `_loc3_["visibleWidth"/"visibleHeight"]` 是方括号读值——唯一声明者
+// LipiScrollBar.visibleHeight 是 (get,set) 读写存取器（LipiScrollBar.as:260
+// 有 getter，LipiScrollBar.hx:276 同翻），原版读值走 getter 得真实视口高，
+// 不是 .height 兜底；Haxe 存取器无物理字段，裸 Reflect.field 读值恒 null
+// （#138 hasProp 存取器语义同根因：探测翻真后读值不跟着改 propOf，eval 上
+// null 入算术直接抛 Invalid operation、js 上污染 _totalWidth/_totalHeight）。
 @:keep
 class Pane extends Sprite {
 	// Pane.as:9-23
@@ -101,13 +107,13 @@ class Pane extends Sprite {
 			if (_loc3_ != null) {
 				if (this._mode == MODE_H) {
 					_loc3_.x = Std.int(this._totalWidth + this._blank);
-					this._totalWidth += (As3.hasProp(_loc3_, "visibleWidth") ? Reflect.field(_loc3_, "visibleWidth") : _loc3_.width) + this._blank;
-					_loc4_ = As3.hasProp(_loc3_, "visibleHeight") ? cast(Reflect.field(_loc3_, "visibleHeight"), Float) : _loc3_.height;
+					this._totalWidth += (As3.hasProp(_loc3_, "visibleWidth") ? As3.propOf(_loc3_, "visibleWidth") : _loc3_.width) + this._blank;
+					_loc4_ = As3.hasProp(_loc3_, "visibleHeight") ? cast(As3.propOf(_loc3_, "visibleHeight"), Float) : _loc3_.height;
 					this._totalHeight = _loc4_ > this._totalHeight ? _loc4_ : this._totalHeight;
 				} else {
 					_loc3_.y = Std.int(this._totalHeight + this._blank);
-					this._totalHeight += (As3.hasProp(_loc3_, "visibleHeight") ? Reflect.field(_loc3_, "visibleHeight") : _loc3_.height) + this._blank;
-					_loc5_ = As3.hasProp(_loc3_, "visibleWidth") ? cast(Reflect.field(_loc3_, "visibleWidth"), Float) : _loc3_.width;
+					this._totalHeight += (As3.hasProp(_loc3_, "visibleHeight") ? As3.propOf(_loc3_, "visibleHeight") : _loc3_.height) + this._blank;
+					_loc5_ = As3.hasProp(_loc3_, "visibleWidth") ? cast(As3.propOf(_loc3_, "visibleWidth"), Float) : _loc3_.width;
 					this._totalWidth = _loc5_ > this._totalWidth ? _loc5_ : this._totalWidth;
 				}
 			}
@@ -250,7 +256,7 @@ class Pane extends Sprite {
 				_loc2_ = 0;
 				while (_loc2_ < _loc1_) {
 					_loc3_ = Std.isOfType(this._container.getChildAt(_loc2_), DisplayObject) ? cast this._container.getChildAt(_loc2_) : null;
-					_loc3_.y = Std.int((this._totalHeight - (As3.hasProp(_loc3_, "visibleHeight") ? Reflect.field(_loc3_, "visibleHeight") : _loc3_.height)) / 2);
+					_loc3_.y = Std.int((this._totalHeight - (As3.hasProp(_loc3_, "visibleHeight") ? As3.propOf(_loc3_, "visibleHeight") : _loc3_.height)) / 2);
 					_loc2_++;
 				}
 				this._container.y = Std.int((this._paneHeight - this._totalHeight) / 2);
@@ -259,7 +265,7 @@ class Pane extends Sprite {
 				_loc2_ = 0;
 				while (_loc2_ < _loc1_) {
 					_loc3_ = Std.isOfType(this._container.getChildAt(_loc2_), DisplayObject) ? cast this._container.getChildAt(_loc2_) : null;
-					_loc3_.y = Std.int(this._totalHeight - (As3.hasProp(_loc3_, "visibleHeight") ? Reflect.field(_loc3_, "visibleHeight") : _loc3_.height));
+					_loc3_.y = Std.int(this._totalHeight - (As3.hasProp(_loc3_, "visibleHeight") ? As3.propOf(_loc3_, "visibleHeight") : _loc3_.height));
 					_loc2_++;
 				}
 				this._container.y = Std.int(this._paneHeight - this._totalHeight);

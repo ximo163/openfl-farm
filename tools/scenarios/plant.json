@@ -1,6 +1,6 @@
 {
   "name": "plant",
-  "desc": "V3 种植场景（issue #17）：进农场→种→浇→收。数据取 legacy/snapshot uid=1（land4 空地播种、land2 唯一干旱地浇水、land0 唯一成熟白萝卜收获）；期望请求与 mync.php $mod_list 的 mod 定义一致，参数值按 uid=1 快照可推（出处在 test/ScenarioRunnerContractTest.hx 逐条标注）。场景声明是判定输入、基线记录是判定输出，两侧同构（tools/scenario.mjs 头注的格式契约）。issue #59 加视觉检查点：每步单张截图、收获步连拍（爆金币动画的运动能量曲线）。",
+  "desc": "V3 种植场景（issue #17）：进农场→种→浇→收。数据取 legacy/snapshot uid=1（land4 空地播种、land2 唯一干旱地浇水、land0 唯一成熟白萝卜收获）；期望请求与 mync.php $mod_list 的 mod 定义一致，参数值按 uid=1 快照可推（出处在 test/ScenarioRunnerContractTest.hx 逐条标注）。场景声明是判定输入、基线记录是判定输出，两侧同构（tools/scenario.mjs 头注的格式契约）。issue #59 加视觉检查点：每步单张截图、收获步连拍（爆金币动画的运动能量曲线）。基线重采（// issue #113，2026-12-03）：前置判据 harvest 连拍曲线逐点 >0（[6123,4020,3271,1996,668,2100,1922]）满足后连跑两轮 --update-record + verify 验稳，重采输出与既有基线逐字节一致（本场景渲染面无未登记变化），自检注入必红有牙。 基线重录（// issue #140，2026-12-03）：embedFontA 桩字体度量补全（DefineFont3 fontAscent=18540/fontDescent=4340 → 927/1024、-217/1024）使 embedFonts=true 文本按原版度量排版——head Level 18px/PropertyText 14px 基线上移 1.705/1.326px 是修复生效面不是回归，T1 全 11 张帧指纹必翻。重录前非像素面逐项核对：requests 逐条相同、四步 pass/state 全同、frameStepMs/pumpedFrames/coverage（fillTextCalls=48）逐键一致、harvest 连拍曲线逐点相同（[6123,4020,3271,1996,668,2100,1922]，逐点 >0 判据 同 #113）——纯像素分叉后按 #111/#113 流程 --update-record + 两轮 verify 验稳。背包角标量测见 tools/nodeboot/drive-bagbadge.mjs（fillText 基线 14 → 12.86328125）。",
   "steps": [
     {
       "name": "enter",
@@ -53,7 +53,7 @@
     },
     {
       "name": "harvest",
-      "desc": "收：点工具条「收获」（ToolBar TOOLS 表 TOOL_HAND=1）→ 点成熟地 0（harvest.php:23-26 守卫 b==6 且 m>=1，uid=1 仅 land0 b=6 m=16）。白萝卜 maturingTime=1 → 应答 b=7（harvest.php:50-53），echo :94-95 status.cropStatus=7 落地。视觉检查点连拍（#59）：应答触发 FarmLandsView.onHarvestData:523 openFloat（:505-511 选 FLOAT_TYPE_HA/HAP）→ HarvestAnimation（收获飘字：苗图 + 金色 +16、ENTER_FRAME 缓升 easingY 0.2，HarvestAnimation.hx:55-64 自 59 收敛到 0 以下自关）——帧驱动动画，虚拟泵每轮恰走一帧（运行时 stage.frameRate 实测报 60，见 ScenarioVisual.hx 类头），连拍 8 张×200ms（间隔泵 12 帧，framesForMs(200)=12）覆盖整段上浮，能量曲线>0 即「在动」，冻住注入归零必须红。",
+      "desc": "收：点工具条「收获」（ToolBar TOOLS 表 TOOL_HAND=1）→ 点成熟地 0（harvest.php:23-26 守卫 b==6 且 m>=1，uid=1 仅 land0 b=6 m=16）。白萝卜 maturingTime=1 → 应答 b=7（harvest.php:50-53），echo :94-95 status.cropStatus=7 落地。视觉检查点连拍（#59）：应答触发 FarmLandsView.onHarvestData:523 openFloat（:505-511 选 FLOAT_TYPE_HA/HAP）→ HarvestAnimation（收获飘字：苗图 + 金色 +16、ENTER_FRAME 缓升 easingY 0.2，HarvestAnimation.hx:55-64 自 59 收敛到 0 以下自关）——帧驱动动画，虚拟泵每轮恰走一帧（#111 起 stage.frameRate 被 FrameRateGlue 钉到原版根 swf 头值 24——openfl 不消费 swf 头/Project.xml fps，此前 lime framePeriod=-1 实测报 60、全画面动画比原版快 2.5 倍、本连拍在 60fps 下中窗能量归零无法成基线；见 ScenarioVisual.hx 类头），连拍 8 张×200ms（间隔泵 5 帧，framesForMs(200)=5）覆盖整段上浮，能量曲线>0 即「在动」，冻住注入归零必须红。区域能量契约（// issue #112「单收飘字补强」）：连拍前两张在 x80-420/y10-80 区（附属飘字位）必须有能量——机器口径是 burst.region 的半开矩形 {x:80,y:10,width:340,height:70} 与记录侧 regionCurve[0] > 0；区域内没有地块动效，能量只能来自顶栏附属飘字（收获应答 exp=15 echo cropExp → PersonInfo.onAccountInfoChanged 差值分派 FLOAT_TYPE_EXP openFloat x:240 y:17 逐字出处 PersonInfo.as:518-522；金币支 x:100 y:60 PersonInfo.as:506-510 的 FLOAT_TYPE_MONEY 在本场景不点——harvest 应答不带 money 键，farmlandstatus_harvest.php:95 echo 行无 money）。",
       "action": { "type": "clickLand", "place": 0, "clickTool": { "index": 1 } },
       "checkpoint": {
         "requests": [
@@ -64,7 +64,7 @@
             "0": { "cropStatus": 7 }
           }
         },
-        "burst": { "intervalMs": 200, "count": 8 }
+        "burst": { "intervalMs": 200, "count": 8, "region": { "x": 80, "y": 10, "width": 340, "height": 70 } }
       }
     }
   ]

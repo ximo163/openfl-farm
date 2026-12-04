@@ -52,6 +52,44 @@ task_update 应答回显的是**刚完成的旧任务**且 taskFlag=2（待领�
   小写开头（task1/taskAwokeButton/…）→ 类名大写 + `@:native("原名")`
   回键（assets.md 的 ②）。requestClass/getMaterial 经 `Type.resolveClass`
   先命中 shim 类、同步回调，不走网络窗口。
+- **fresherTask 库的 DefineEditText 文字接线**（issue #136，
+  `shim/FresherTaskWiring.hx`，接线在 `SymbolClass.attach` 按
+  `libraryId=="task_v_2"`）：11 个任务插图各挂两字段（任务名 cid
+  9/14/19/25/… + 说明 cid 12/16/21/26/…，swf.xml 共 22 条
+  DefineEditText），11 张说明字段的 htmlText 带 `<sbr />` 软换行（全库
+  16 处、仅 task_v_2 命中，唯一形态小写带空格）。openfl 9.5.2
+  HTMLParser 只认 `<br>`（:18 正则）：不认识的 `<sbr />` 仍被 push 进
+  tagStack，其后所有闭合标签因栈顶失配被 continue 吞掉——全文排成
+  一行（char#12 45 字 ≈630px 溢出 362px 字段宽），视觉只剩一段，即
+  用户报告的「任务插图描述文字没有显示完全」。修复对每个 TextField
+  ① `<sbr />` 重写为 `<br/>` 后重设 htmlText（HTMLParser :39 折成
+  "\n"，正是 Flash 的 sbr 软换行语义；不命中 sbr 的任务名字段零改动）
+  ② 末 range.end 补到 text.length（#65 同法）——重写让被吞的 `</p>`
+  闭合恢复生效，段尾换行不入 range 的洞**随重写出生**（未接线时该洞
+  不存在，任务名字段的段尾洞则今天就在），两步必须同包落地。
+  ③ `setSelection(0, 0)` caret 归零（#97/HelpGuideWiring 同法）——重设
+  htmlText 把 caret 放到文末，此后每次布局重放 setSelection(caret)
+  把 scrollV 滚到 caret 行；折行后文本溢出字段高（行高含 swf.xml
+  leading 160/20=8，3 行 textHeight 67 > 69.75-4），scrollV=2 时
+  Canvas/DOM/Cairo 三后端跳过首行——「只显一段」变「缺首行」。这个
+  坑同样随重写出生（未接线单行 25 ≤ height-4 不溢出、scrollV 恒 1），
+  三步必须同包。时机：
+  bind 成功的同步点（首只实例异步库拉起、rslCallBack 再构都汇到
+  `SymbolClass.attach`），早于 WelcomeTaskWindow.hx 的 `this._res.height`
+  首个量测；walk 含 SimpleButton 四态（#77 先例，task_v_2 实际无按钮、
+  纯防御）。无 deviations 项；FresherTaskWiring 经 SymbolClass 静态可
+  达，dceAnchor 不用补行。契约 `test/shim/FresherTaskWiringTest.hx`
+  （char#12 折 3 行、45 字逐字保留、range 全覆盖、22 字段全账、幂等、
+  未接线对照组）+ `test/shim/FresherTaskScrollTest.hx`（滚动不变量：
+  按 swf 库真实实例化次序建字段——bounds 宽高 + defaultTextFormat
+  leading 先于 htmlText，否则 eval 行高 17px/行不溢出、滚动陷阱永不
+  现形；scrollV==1 且 bottomScrollV==numLines、二次布局稳定、11 说明
+  字段全账。注册待 write-tests——implement 碰不得 TestMain.hx），
+  fixture `test/fixtures/task-fields.json`（swf.xml
+  22 条 DefineEditText 的 initialText/属性全集 + foldedText 期望值）。
+  注意 T2 渲染对拍拍不到本修复（probe 编译线无 -cp src，符号不解析
+  Task1 shim、FresherTaskWiring 不进 T2 管道——help 库同款盲区，见
+  render-gate.md）。
 - **help 库**（`nc_data.php:38` → `outswf/help.swf`，1010×780@12fps）：
   WelcomeView.showNewGuide 用 `Loader` 装引导，经 `shim.LocalSwfLoader`
   映射入库。引导结束靠 swf 内部派发 `"closeEvent"` 字符串事件（非
@@ -123,17 +161,25 @@ task_update 应答回显的是**刚完成的旧任务**且 taskFlag=2（待领�
   永不完成的空 Future，见 lessons #77 条）。
 - 冒烟必经：uid=1 fixture `"welcome":1` → StartupData._welcome==true →
   showNewGuide 在 CI web-smoke 一定执行，help 库缺声明就是 404 红叉。
+- **引导关闭→礼包弹窗链**（#125 起全链贯通，端到端钉在
+  `tools/nodeboot/drive-giftchain.mjs`）：page5 closeButton2 的
+  `closeEvent`（bubbles=true，见上）→ onGuideFinished 派发
+  `Consts.MSG_ACCEPT_NEW_GIFT` → UIController.onAcceptNewGift →
+  UIToolsModel.loadEveryDayGift → mync `mod=Feast&act=getPackageList`
+  → ShortcutBar.onEverydayGiftLoaded 补 big=false + confirmHandler 后
+  openWindow(WINDOW_NAME_GIFT) → **GiftWindow 真身**（#125 翻译，见
+  [farmscene.md](farmscene.md) qui 窗口链节）弹出；点 confirmButton
+  → close() + confirmHandler → acceptGifts →
+  `mod=Feast&act=getPackage`。注意 onDayGiftAcceptedByServer 只归集
+  奖励（concat item/vipItem + Cookies packagetime + Session.addReward）
+  **不重开窗**——重开窗的是升级链 onLevelUpGiftAccepted，别混。
 
 ## 约定与坑
 
-- **ConfirmWindow 还是 stub**：farm-basic 的类，本模块只补了子类要碰的
-  protected 面（按钮/文案字段 + 空 confirmButtonClick/cancelButtonClick），
-  窗口真实布局/行为归 farm-basic 的全量翻译；届时删掉 stub 注记即可，
-  子类不受影响（两窗只用字段 + 覆写 init/setSize/setData）。
-- **`WindowControl.open` 仍是 no-op stub**（#7 闭包 stub，
-  `src/common/view/window/WindowControl.hx:29`）：窗口「打开」在移植版里还
-  只是设 data，不真正弹层——画面比对覆盖到窗口模块时要先转正它（窗口
-  stub 链的约定见 [farmscene.md](farmscene.md) 的「qui 窗口 stub 链」节）。
+- ~~ConfirmWindow/WindowControl 还是 stub~~：**两条均已过时**——
+  ConfirmWindow 与 WindowControl #41 起全真（逐句翻译，见
+  [farmscene.md](farmscene.md) qui 窗口链节），窗口真实布局/弹层/关闭
+  都是真行为（#125 端到端驱动实证弹窗离树全链）。
 - **AS3 private 同名异型遮蔽**：WelcomeTaskWindow 的 `_mode:int` 撞
   BaseWindow `_mode:Boolean`——AS3 private 不进子类作用域、是两个独立槽，
   Haxe 同名异型重定义直接红。改名 `m_mode` + `PORT-NOTE(shadow)` 拆槽，

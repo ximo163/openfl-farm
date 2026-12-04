@@ -16,10 +16,13 @@
 |---|---|
 | `tools/scenario.mjs` | 运行器本体：`run`（驱动+判定+落盘）与 `diff` 两个子命令；同时作为 nodeboot `--drive` 的驱动模块（文件头注有完整格式契约与判定语义） |
 | `tools/scenarios/plant.json` | 种植场景（V3 fixture：进农场→种→浇→收），检查点期望值的 legacy 出处逐条写在 `desc` 字段 |
-| `tools/scenarios/plant.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
+| `tools/scenarios/harvest-all.json` | 一键收获场景（#112：进农场→一键摘取，多数组应答 + Timer(400) 节拍链），`userRunFixture` 场景级初始态覆盖的第一例 |
+| `tools/scenarios/refresh.json` | 农场刷新场景（#143：进农场→land4 种→clickRefresh 点刷新悬浮按钮），`clickRefresh` 执行器原语的第一例；机制细节见 [refresh-button.md](refresh-button.md) |
+| `tools/scenarios/warehouse.json` | 仓库开窗场景（#145：进农场→openWindow 点导航条仓库按钮），`openWindow` 执行器原语与 checkpoint `windows` 观察通道的第一例；机制细节见 [warehouse.md](warehouse.md) 与 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单 |
 | `tools/scenarios/guide.json` + `guide.record.json` | 引导关闭链场景（issue #108）：welcome=1 引导自弹→翻页 1→5→关闭（user&act=welcome + 领取任务窗弹出）→接受（task&act=accept）。fixtures：mync-user-welcome/mync-task-accept/mync-task-update/mync-Feast-getPackageList（echo 形状出处逐字抄在 guide.json desc） |
-| `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档（见下） |
-| `test/ScenarioRunnerContractTest.hx` | 数据契约门：三份交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
+| `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json`、`warehouse.record.json`、`guide.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
+| `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档、无 act 的整名 mod 按 `mync-<mod>.json` 整名匹配（见下） |
+| `test/ScenarioRunnerContractTest.hx`、`test/WarehouseScenarioContractTest.hx` | 数据契约门：交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
 
 ## 用法
 
@@ -78,8 +81,30 @@ nodeboot 会 404 到永远不就绪）。
    **应答的** farmlandIndex 落地（onOperateSuccessPlant 等）——不分 place 的
    应答会把「种 4 号地」落到 0 号地（实测踩中：land0._step 被重置、后续
    harvest 全灭）。查找序：`mync-<mod>-<act>-<place>.json` →
-   `mync-<mod>-<act>.json` → user_run 整包。新场景操作不同地块时补对应
+   `mync-<mod>-<act>.json` →（**act 为空时**）`mync-<mod>.json` →
+   user_run 整包。新场景操作不同地块时补对应
    `-<place>.json` fixture（形状抄同 mod PHP 的 echo 行）。
+   **多地操作（harvest 逗号列表等）单键一文件**：place="0,3" 就找
+   `mync-farmlandstatus-harvest-0,3.json`（文件名里带逗号，#112 的一键
+   收获即此形态——PHP 多数组回包 `['.implode(',',echo_str).']'`，fixture
+   直接落成顶层 JSON 数组，`NetHelper` 原样透出）。
+   **整名 mod 层（#144/#145）**：ServerServices cmdMap 里 URL 模板本就不
+   带 act 的 CGI 一族（`mod=cgi_farm_getusercrop` 等，服务端 mync.php 按
+   整名分发）在 act 分档之后、user_run 整包之前多一层 `mync-<mod>.json`
+   整名匹配。没有专属文件时这类请求只能吃 user_run 整包——解析器把它当
+   本 mod 应答解析出 null 字段即崩（仓库 WarehouseCropsParser crops:null
+   → `[].concat(null)` 读 _id 崩溃链，nodeboot.mjs:140-145 注记），场景
+   根本跑不到对拍段；应答 fixture 形状抄对应 PHP 的 echo 行逐字。
+3. **`userRunFixture` 场景级初始态覆盖**（#112）：场景声明顶层写
+   `userRunFixture: "<文件名>"`（相对 `tools/nodeboot/fixtures/`），runner
+   以 env 透传给 nodeboot，user/run 应答改用该文件而不是共享的
+   `mync-user-run.json`。用途：uid=1 快照没有而场景必需的初始形态（如
+   一键收获要两块同时成熟的地）按「最小偏离」补一块镜像地，共享快照
+   不动。**坑**：`mync-user-run.json` 文件名本身命中 `mync-<mod>-<act>.json`
+   模式（mod=user/act=run），不设覆盖时 act 分档分支会先把它端出去、
+   fallback 路径永不执行——nodeboot 的 mod=user/act=run 因此在覆盖模式下
+   必须显式优先（这个拦截要是被删，场景会静默退回单地快照、harvest-all
+   类场景的状态检查永远过不了）。
 
 ## 人工配套清单（harness 受保护，不归 agent）
 
@@ -100,11 +125,16 @@ nodeboot 会 404 到永远不就绪）。
 nextButton、`close` 点 page5.closeButton2）与 `clickSymbol`（通用符号点击：
 按类名沿显示树找实例、沿 `path` 字段数组取目标派发合成 CLICK，窗口按钮
 用），开窗路径的 legacy 出处逐条写在 scenario.mjs 动作实现与场景 `desc`
-里）+ 跑 `run` 自录基线。数值期望的出处规则不变（snapshot uid=1 / PHP
-echo 行 / spec/protocol.json）；`test/ScenarioRunnerContractTest.hx` 钉
-plant 与 guide（#108 扩入：七步与原语词表、期望请求与 task 状态锚、
-fixture 形状对 php echo、基线契约），再新场景的门禁按需在 write-tests
-阶段补。
+里；`clickRefresh`（#143 刷新悬浮按钮）、`openWindow`（#145：点导航条
+NavigationBar 第 `index` 个按钮开窗——**索引定位**，按钮 name 是 openfl
+get/set 存取器、裸 JS 读恒 undefined；Haxe 存取器属性读取统一走 `acc()`
+通道：先 `get_<prop>()` 再回落物理字段，窗口观察与 windowName 找窗同款），
+见 scenario.mjs 头注）+ 跑 `run` 自录基线。数值期望的出处规则不变
+（snapshot uid=1 / PHP echo 行 / spec/protocol.json）；
+`test/ScenarioRunnerContractTest.hx` 钉 plant 与 guide（#108 扩入：七步
+与原语词表、期望请求与 task 状态锚、fixture 形状对 php echo、基线契约），
+harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112），再新场景
+的门禁按需在 write-tests 阶段补。
 
 检查点状态契约（issue #108 扩）：除 `state.lands[place]` 外可声明
 `state.task`（WelcomeModel 的 `m_currentTaskID/m_currentTaskFlag`，引导/
@@ -115,3 +145,14 @@ fixture 形状对 php echo、基线契约），再新场景的门禁按需在 wr
 guide 场景的期望链出处逐条在其 `desc` 字段（help0316_fla 翻页帧脚本、
 page5_1 closeEvent 冒泡、WelcomeView.onGuideFinished、task_accept.php
 echo 形状）。
+
+**定时器驱动链场景的步骤流水线**（#112 起，全部场景统一）：步内顺序 =
+动作 → 等请求 → 应答处理屏障（真实静默不泵帧）→ 视觉检查点 → 状态检查
+（逐轮泵帧重试）。冻结钟下 Timer 节拍只随泵帧前进，状态先行会死锁或把
+连拍窗的动画能量提前耗光——原理与证据链见
+[scenario-visual-gate.md 的「定时器链与步骤流水线」节](scenario-visual-gate.md)。
+编写侧无额外负担（声明格式不变），但**别指望状态检查点能替代连拍**证明
+动画在动：cropStatus 落地是节拍终点不是过程。屏障的静默窗与超时取
+`DRAIN_IDLE_MS=300`/`DRAIN_TIMEOUT_MS=30000`（#108 与 #112 合并后：#108 的
+「视觉捕获前排干网络」语义与屏障是同一道门，两道等门合并为一次——
+排干不进游戏钟、不改记录内容，受影响的只有跨跑一致性）。

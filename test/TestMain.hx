@@ -693,6 +693,160 @@ class TestMain {
 		runner.addCase(new mc.view.main.head.PropertyTextTest());
 		runner.addCase(new mc.view.main.head.AddMoneyFloatingTest());
 		runner.addCase(new mc.view.newicontip.NewIconTipTest());
+		// issue #111（write-tests 阶段，对现行实现失败）：收获/附属飘字
+		// 修复的先红测试——onHarvestData 的飘字 payload 构造（三态类型分派
+		// HAC/HAP/HA + 落点坐标取地块全局位 + 五键逐字面，#110 探针归因
+		// 的坐标变换断点：m_items 经 Array<Dynamic> 裸读 x/y 不触发 openfl
+		// 访问器，js 上 NaN 落点 (0,0)；按原版语义断言，修正落地前保持
+		// 红——FarmLandModelTest isAllGoldLand 先例）；FloatingLayer 注册表
+		// 反射实例化→挂树链（#110 归因点（a）的持绿护网钉）；收获步连拍
+		// 能量曲线每点 > 0 的场景判定层（plant.json:56 契约 +
+		// HarvestAnimation.as:55-64，对现行基线即绿的回归护网）
+		runner.addCase(new module.mainScene.farmLand.FarmLandsViewHarvestFloatTest());
+		runner.addCase(new framework.layers.FloatingLayerTest());
+		runner.addCase(new HarvestBurstCurveContractTest());
+		// issue #112（write-tests 阶段，除注明外对现状失败）：收获附属动画
+		// 场景扩容——金币/经验飘字与一键收获连拍。PersonInfo.onAccountInfoChanged
+		// 差值→openFloat 分派钉（附属飘字 payload 三键逐字，PersonInfo.as:506/
+		// :518——回归护网对现行实现即绿）；plant 收获步的区域能量契约（issue
+		// 给定 x80-420/y10-80 区「连拍前两张必须有能量」的机器钉——region
+		// 声明/回声/regionCurve 都不存在，红）；一键收获场景扩容三件套
+		//（harvest-all 场景/fixtures/基线都不存在，红）；区域能量曲线与
+		// region 解析的两个工具契约（curveRegion 是 stub、SceneShotPlan 不
+		// 解析 region 键——合法形态钉红，null-region 缺省钉对现行实现即绿）。
+		runner.addCase(new module.uitools.widgets.PersonInfoAccountFloatTest());
+		runner.addCase(new HarvestRegionEnergyContractTest());
+		runner.addCase(new HarvestAllScenarioContractTest());
+		runner.addCase(new tools.MotionEnergyRegionTest());
+		runner.addCase(new tools.SceneShotPlanRegionTest());
+		// issue #113（write-tests 阶段，对 stub/缺位失败）：T1 门禁卫生收口——
+		// 视觉环境指纹「键漂移静默」防呆。键集判式纯逻辑（tools.VisualFingerprintKeys：
+		// scenario.mjs 声明常量的最小提取 + 集合语义键集差集）归
+		// tools.VisualFingerprintKeysTest；仓内活体一致性（scenario.mjs 声明
+		// 常量↔CANONICAL 登记账↔全场景 *.record.json 基线键集三方互锁）的
+		// 契约断言按 issue 点名落进 ScenarioRunnerContractTest.hx（已有注册行，
+		// 新增三个测试方法随它进 Runner）
+		runner.addCase(new tools.VisualFingerprintKeysTest());
+		// issue #124（write-tests 阶段，对 stub 失败）：新手礼包条目瓦件——
+		// GiftItem ctor 两态 label 装配（big/small 坐标/尺寸/autoSize 与
+		// TextFormat 逐字）、update() eType 支与 type·id·num 支标签装配
+		//（名×数量、DECORATE 恒 ×1）、WEAPON 缩放 0.85 门只读 eType、
+		// setContent 边界参数（AS3 形参强转语义）。窗体真身（GiftWindow）
+		// 与 Renewal/VipIcon/Fertilizer/Crop_7_Seed 四符号垫片按 issue 走
+		// implement 阶段
+		runner.addCase(new common.view.window.GiftItemTest());
+		// issue #125（write-tests 阶段，对骨架/缺位失败）：新手礼包窗真身——
+		// GiftWindow ctor 常量、setData 逐键映射（direction/vipText/title/
+		// levelup/item/vipItem/confirmHandler 与缺键 else 支）、adjustLayout
+		// big/非 big 尺寸分支（height=330 写入序列钉——终值被尾调 setSize
+		// 冲掉）、confirmButtonClick 关窗/回调/清空三断言、新手数据形状
+		//（feast_getpackagelist.php taskid==0）两条 item 进 giftList 端到端；
+		// nodeboot 驱动三件套契约（drive-giftchain.mjs + 两个 Feast fixture
+		// 都不存在——存在性/驱动断言面/fixture 逐字形状）
+		runner.addCase(new common.view.window.GiftWindowTest());
+		runner.addCase(new GiftChainDriverContractTest());
+		// issue #137（write-tests 阶段，对 stub 失败）：任务弹窗三症 2/3——
+		// 任务窗按钮文字不垂直居中。shim.DeviceFontMetrics 的度量表
+		//（flashMetrics 逐名查 swf DefineFont3 权威 em 比、表外 null）、
+		// 别名通道换算（aliasAscender/aliasDescender 的 em×upem 量化入
+		// Int）、格式通道写入面（applyToTextField 逐 range 按名查表 +
+		// defaultTextFormat 真身 + __layoutDirty 标脏 + 全表外 no-op）、
+		// qui 按钮标签几何收敛（首行 layoutGroup 基线 == 原版公式值
+		// 14.0703125——GUTTER 2 + 12×1.005859375，判据出处
+		// farmui_full_v_40/swf.xml:33695 Verdana fontAscent=20600）
+		runner.addCase(new shim.DeviceFontMetricsTest());
+		// issue #138（write-tests 阶段，对现行实现失败）：任务弹窗三症 3/3——
+		// 关窗闪烁：Haxe 存取器对反射不可见致 disableAnimation 探测失效。
+		// As3.hasProp 的 trait 矩阵（(get,never)/(get,set)/@:isVar/物理字段/
+		// null 值字段/原型方法/缺位/null 对象/匿名对象/openfl 库内 (get,set)
+		// 与探测零副作用）与 propOf 读值矩阵（getter 逐次求值、(get,set) 读经
+		// getter 不触 setter、物理字段直读、null 值字段读 null、缺位/null
+		// 对象读 null、原型方法返函数本体）；PopUpLayer 开关窗双分支——
+		// disableAnimation 窗口 addPopUp/CLOSE 全程零补间（effect.In/Out 与
+		// tweenerClass.from/to 计数全零）+ CLOSE 同帧离树（removedEffectEnd
+		// 同步路径），对照窗口证明补间分支仍然可达（防把动画路径修死）
+		runner.addCase(new shim.As3PropTest());
+		runner.addCase(new com.qzone.qui.managers.PopUpLayerTest());
+		// issue #139（write-tests 阶段，对缺位失败）：种子物料链全族一致性门——
+		// 部署包 allcrops 的 Crop_<id>_Seed.swf 762 个逐个断言：src/ 同名符号
+		// shim 类 + 同库名 SymbolClass.bind、libraries.xml 非 preload 声明、
+		// legacy-assets.txt 行、SymbolClass.dceAnchor 类引用。shim 缺席时
+		// MaterialProxy 的 requestClass 只认的编译期类表恒 miss（RSLLoader.
+		// _urls 去重吞掉二次加载，回调永不来）：背包种子瓦「加载中」卡死 +
+		// 点击被 PackItem 守卫吞掉、播种链起不来
+		runner.addCase(new SeedMaterialLibrariesTest());
+		// issue #140（write-tests 阶段，对现行桩字体失败）：[背包种子加载
+		// 与播种 2/3] 背包种子数量角标位置偏差——embedFontA 桩字体的
+		// lime Font 度量字段（ascender/descender/unitsPerEM）ctor 初始化
+		// 全 0，TextEngine.setLineMetrics 分支 b（TextEngine.hx:1075
+		// unitsPerEM!=0）永不可达、12px 落兜底 ascent=size（基线 14 vs
+		// 原版 12.86328125，偏下 1.13671875px——「角标文字下缘贴着瓦片
+		// 底边」方向）。期望值出处 main3_v_221/swf.xml:92142 DefineFont3
+		// fontAscent=18540/fontDescent=4340，em 比换算 (x/20)/1024
+		//（haxelib swf AnimateDynamicTextSymbol.hx:95 同款、#137 表同值
+		// 交叉验证）。钉字体资产度量本身（upem>0 分支可达前提 + ascender/
+		// upem 与 |descender|/upem 比值 == 原版 em 比 + descender 负值
+		// sfnt 惯例）与 12px 消费链纯算术（分支 b 公式镜像）——布局几何
+		// 在 eval 上 getFontInstance 恒 null 与被测单元脱钩，不钉；
+		// 探针像素终值归 implement 的 nodeboot 量测（issue 验收口径）
+		runner.addCase(new module.EmbedFontAMetricsTest());
+		// issue #143（write-tests 阶段，对 stub/缺位失败）：[农场刷新按钮
+		// 1/1] port 层有意偏差的悬浮刷新按钮（原版无此 UI，#120 查证）+
+		// refresh 场景对拍。纯决策面：shim.RefreshButton 两条 dispatch 分支
+		//（在家 MSG_SWITCH_USER+null 走 m_backToHost 全量重载链——冷启动直发
+		// reload 会被 null-player 分支静默丢，故必须带 null 载荷；好友农场
+		// +{"__reload__":true} 原地重进，载荷字面 UserChangingBar.as:80、拦截
+		// 判式 FarmApplication.hx:731）与重载在飞闸（MSG_USER_SWITCH_FLAG
+		// showLoading true→false 开合、缺位落 false 同 UserChangingBar.hx:80-86
+		// 读法；:827 派发、:619/:580/:445/:428 收口）——onRefreshClicked/
+		// onUserSwitchFlag 是 throw stub，红。显示面（符号/挂载/锚定/install
+		// hook）归 implement + CI 场景，不进单测。refresh 场景数据契约
+		//（refresh.json/refresh.record.json 都不存在、执行器新原语
+		// clickRefresh 源串断言，红）：enter 同 plant → land4 种白萝卜 →
+		// clickRefresh 后恰一条 user/run 重载请求（ownerId="0"+flag="1"，
+		// FarmApplication.hx:819-831）+ land4 cId==0（本地种植被服务器态
+		// 覆盖）/ land0 cropStatus==6（nodeboot 重发共享快照——「不退出
+		// 重进看到最新状态」的机器证据）
+		runner.addCase(new shim.RefreshButtonTest());
+		runner.addCase(new RefreshScenarioContractTest());
+		// issue #144（write-tests 阶段，对现行实现失败）：[仓库弹窗左上闪现
+		// 修复与场景验 1/2] 弹窗「先左上角闪再居中」——As3.hasProp 对
+		// haxe js 的 __properties__ 存取器表盲判。表项判真矩阵（合成对象
+		// get_/set_ 半边各自在册、类载体、缺位判假、坏表值/空表不判有不
+		// 崩）、null 值真字段两侧判真（表感知只补不吞）、纯数据对象/原型
+		// 方法/#138 闭包通路回归护网。表形状 = html5 bundle 实测
+		//（export/html5/bin/OpenflFarm.js openfl.display.DisplayObject 原型
+		// 字串值表 + $extend 合并）；探针实证现行 hasProp 在本 bundle 对
+		// openfl x/y 已判真（#138 闭包关），「恒 false」是 #138 前旧态——
+		// 真正余红面是登记面只在表、闭包不可见的形状（dce full 裁剪，#138
+		// lesson）。开窗快照对拍（修复前后 nodeboot 探针）归 implement 阶段
+		// 验收证据，不进单测
+		runner.addCase(new shim.As3HasPropAccessorTableTest());
+		// issue #145（write-tests 阶段，对缺件失败）：[仓库开窗场景验收三件套
+		// 2/2] ①件回归护网（#144 已交付即绿）：nodeboot mync-<mod>.json 无
+		// act 整名路由层 + cgi_farm_getusercrop 应答 fixture 的 PHP echo 逐
+		// 字形状（空 fruit → crop:[]；user_run 整包会被
+		// WarehouseModel.onCropsLoaded 的 [].concat(null) 崩）。②③件红：
+		// warehouse 场景（enter→openWarehouse 两步、action.type=openWindow
+		// 点导航条 index=5）+ scenario.mjs 的 openWindow 原语与
+		// windowsTrace 采集通道（源串断言）+ 基线记录的 windows 回声与
+		// 居中/可见性逐帧断言（真窗 (180,54) 全程不动、位图 x=180 恒定、
+		// y 单调 84→54 且无低于居中值帧、动效完成位图离场真窗显形——
+		// warehouse.json/warehouse.record.json 都不存在，红；implement 按
+		// issue 交付后转绿。采样契约（t0 样本捕 y=84 起点）见该文件类头
+		runner.addCase(new WarehouseScenarioContractTest());
+		// issue #136（write-tests 阶段，对 throw stub 失败）：[新手任务插图
+		// sbr 软换行] WelcomeTaskWindow 任务插图说明文字只显片段——
+		// task_v_2.swf 说明字段 htmlText 带 <sbr />（全库 16 处、仅此 swf），
+		// openfl 9.5.2 HTMLParser 无 sbr 分支（:18 只认 <br>），全文排一行
+		// 溢出 362px 字段宽。fixture 全账钉板（swf.xml 22 字段 + 11 符号
+		// 挂载）+ 未接线对照护栏（openfl 若自补 sbr 分支先红，wiring 变
+		// 冗余）+ 四面接线钉板：char#12 折 3 行/45 字逐字保留（texts/12.txt）/
+		// range 全覆盖无 "You found a bug" 洞（次生坑：sbr 重写后 </p> 恢复
+		// 生效追 \n 不入 range——补洞须同包，#65 同法）/四态 walk（#77 先
+		// 例）。SymbolClass.attach 的 libraryId 闸与早于 :144 首量测的时点
+		// 归 implement + CI 场景，不进单测
+		runner.addCase(new shim.FresherTaskWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

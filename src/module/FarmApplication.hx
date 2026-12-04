@@ -968,6 +968,9 @@ class FarmApplication extends Application implements IMsgCenter {
 		this.m_gameTime = new GameTime(false);
 		this.m_gameTime.start();
 		GameGuide.instance().container = this.farmView.getLayerByName(Consts.LAYER_TOPMOST);
+		// PORT-UI: issue #120 —— port 层有意偏差的农场刷新悬浮按钮（原版无此
+		// UI），全部逻辑在 shim.RefreshButton，本行是唯一接线点
+		shim.RefreshButton.install(this);
 		As3.setTimeout(function():Void {
 			dispatchEvent(new CommonEvent(Consts.MSG_LOAD_WATER, null));
 		}, 500);

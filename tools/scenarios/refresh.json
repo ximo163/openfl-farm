@@ -1,0 +1,56 @@
+{
+  "name": "refresh",
+  "desc": "农场状态刷新场景（issue #143）：进农场→land4 种白萝卜→点刷新悬浮按钮。port 层有意偏差（原版无农场刷新 UI，issue #120）：shim.RefreshButton 在家分支经 m_app 派发 MSG_SWITCH_USER+null → onSwitchUser 尾分支 cast null 落 switchUser(null)（src/module/FarmApplication.hx:737-740）→ 预置 m_backToHost=true 再 reloadGameData(\"0\")（:234-242/:819-831）→ mod=user&act=run（cmdMap[1]，ServerServices.hx:54——CMD_RELOAD_GAME_DATA==CMD_GET_BOOT_DATA==1，CommandDefs.hx:12-13）body {\"ownerId\":\"0\",\"flag\":\"1\"}（FarmApplication.hx:820-822）。nodeboot 对 user/run 恒发共享 fixtures/mync-user-run.json 初始快照（nodeboot.mjs:109/:146-154——本地种植不进服务器态，点击后的重载应答 = 初始快照原样）：land4 本地种的 cId=2 被服务器态覆盖回 0（快照 land4 a=0 空地，legacy/snapshot/initialized.sql:5718），land0 仍 cropStatus==6（快照 b=6）——「不退出重进就能看到农场最新状态」的机器证据。落地面：onReloadGameSuccess 派 MSG_RELOAD_GAME_RESULT（FarmApplication.hx:676）→ FarmLandController.onGameDataReloaded == onStartupData 整建地块模型（FarmLandController.hx:711-715，注册 :791）。冷启动态直接 reloadGameData 会被 :651-654 null-player 分支静默丢弃——在家必须发 null 载荷走 switchUser(null) 预置 m_backToHost 的隐藏前提（// issue #143）。",
+  "steps": [
+    {
+      "name": "enter",
+      "desc": "进农场：等启动链就绪（同 plant.json enter）。检查点：user_run 请求已发出（mync.php:94），uid=1 初始地块状态（initialized.sql:5718：land0 a=2 b=6——刷新步 land0 cropStatus==6 的对照基准；land2 a=2 h=0 复用 plant 的 enter 同款钉）。",
+      "action": { "type": "waitForReady" },
+      "checkpoint": {
+        "requests": [
+          { "mod": "user", "act": "run", "params": {} }
+        ],
+        "state": {
+          "lands": {
+            "0": { "cId": 2, "cropStatus": 6 },
+            "2": { "cId": 2, "humidity": 0 }
+          }
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "plant",
+      "desc": "种：复用 plant.json 的种植步与 fixture——设种子光标（背包选种同一入口，CursorCropSeed 带 \"1,<cId>\"，白萝卜 cId=2，cropstype.php:5）→ 点空地 4（planting.php:12-13 要求 a==0，uid=1 仅 land4/5 空）。应答按 farmlandstatus_planting.php:79 落地 _cId=2——刷新步把它覆盖回 0 的前提。",
+      "action": { "type": "clickLand", "place": 4, "setCursor": { "name": "CursorCropSeed", "args": "1,2" } },
+      "checkpoint": {
+        "requests": [
+          { "mod": "farmlandstatus", "act": "planting", "params": { "place": "4", "cId": "2" } }
+        ],
+        "state": {
+          "lands": {
+            "4": { "cId": 2 }
+          }
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "refresh",
+      "desc": "刷：点农场刷新悬浮按钮（shim.RefreshButton，LAYER_TOPMOST 里 name=\"__refresh__\"，// issue #143 交付物 3 的执行器原语 clickRefresh）。检查点 ①：点击后出现新的 mod=user&act=run 请求（重载链 FarmApplication.hx:737-740 → :234-242 → :819-831；mync.php user_run），ownerId=\"0\"+flag=\"1\" 是 reloadGameData(\"0\") 的 body 判别键（:820-822——冷启动 boot 请求无此二键）。检查点 ②：刷新落地后 land4 cId==0（nodeboot 重发 fixtures/mync-user-run.json 初始快照，本地种的 cId=2 被服务器态覆盖——「看到最新状态」的机器证据）、land0 cropStatus==6（服务器态全场重载的对照锚）。",
+      "action": { "type": "clickRefresh" },
+      "checkpoint": {
+        "requests": [
+          { "mod": "user", "act": "run", "params": { "ownerId": "0", "flag": "1" } }
+        ],
+        "state": {
+          "lands": {
+            "4": { "cId": 0 },
+            "0": { "cropStatus": 6 }
+          }
+        },
+        "screenshot": true
+      }
+    }
+  ]
+}

@@ -101,7 +101,13 @@ async function renderXmls() {
   return bodies;
 }
 
-const myncBody = await readFile(join(HERE, "fixtures/mync-user-run.json"), "utf8");
+// boot 初始态应答（mync user/run 与「无精确 fixture 回落」共用的整包）：
+// 缺省 fixtures/mync-user-run.json（uid=1 快照）。场景需要偏离快照的初始
+// 态时（issue #112 的一键收获要多块成熟地，快照只有 land0 成熟）由驱动经
+// MYNC_USER_RUN_FIXTURE 传 fixtures/ 下的文件名——场景级覆盖，不改共享
+// fixture（plant 的单地形态是它的判定前提，同盘两份并存）。
+const userRunFixtureName = process.env.MYNC_USER_RUN_FIXTURE || "mync-user-run.json";
+const myncBody = await readFile(join(HERE, "fixtures", userRunFixtureName), "utf8");
 const xmlBodies = await renderXmls();
 
 // ---------------------------------------------------------------- 静态+php 服务
@@ -131,16 +137,29 @@ const server = createServer(async (req, res) => {
         // water :65 / harvest :94-95 同款），而客户端按应答的 farmlandIndex 落地
         // （onOperateSuccessPlant 等），不分 place 的应答会把「种 4 号地」落到
         // 0 号地（issue #17 场景实测踩中）。没有按 place 的文件再回落
-        // mync-<mod>-<act>.json、user_run 整包
+        // mync-<mod>-<act>.json、user_run 整包。无 act 的 CGI 模
+        //（ServerServices cmdMap 里 mod=cgi_farm_getusercrop 这族，URL 模板
+        // 本就不带 act）加一层 mync-<mod>.json 整名匹配（#144 仓库开窗探针）：
+        // 不加的话这类请求只能吃 user_run 整包——WarehouseCropsParser 把它当
+        // crop 应答解析出 crops:null，onCropsLoaded 的 [].concat(null) 得
+        // [null]、读 _id 即崩，探针根本跑不到对拍段
         if (drivePath) {
           const mod = u.searchParams.get("mod") || "";
           const act = u.searchParams.get("act") || "";
           const place = new URLSearchParams(postBody).get("place");
           const placeFile = mod && act && place != null ? join(HERE, "fixtures", `mync-${mod}-${act}-${place}.json`) : null;
           const actFile = mod && act ? join(HERE, "fixtures", `mync-${mod}-${act}.json`) : null;
-          body = placeFile && existsSync(placeFile) ? await readFile(placeFile, "utf8")
-            : actFile && existsSync(actFile) ? await readFile(actFile, "utf8")
-              : myncBody;
+          const modFile = mod && !act ? join(HERE, "fixtures", `mync-${mod}.json`) : null;
+          // 初始态覆盖（// issue #112）：MYNC_USER_RUN_FIXTURE 非空时 user/run
+          // 的应答必须是覆盖 fixture——默认形态下 actFile 恰好命中
+          // fixtures/mync-user-run.json（mod=user/act=run 与文件命名同形），
+          // 不拦截的话覆盖只在「无 act 文件的回落」生效、boot 初始态根本进不来
+          const userRunOverride = process.env.MYNC_USER_RUN_FIXTURE ? true : false;
+          body = userRunOverride && mod === "user" && act === "run" ? myncBody
+            : placeFile && existsSync(placeFile) ? await readFile(placeFile, "utf8")
+              : actFile && existsSync(actFile) ? await readFile(actFile, "utf8")
+                : modFile && existsSync(modFile) ? await readFile(modFile, "utf8")
+                : myncBody;
         } else {
           body = myncBody;
         }
@@ -395,6 +414,10 @@ function finish(code) {
 
 const watchdog = realSetTimeout(() => {
   console.log(`[nodeboot] ${timeoutSec}s 到点仍未就绪（__openflFarmReady=${globalThis.__openflFarmReady}）`);
+  if (process.env.NODEBOOT_DEBUG) {
+    console.log(`[nodeboot][debug] net.inFlight=${net.inFlight} mutations=${net.mutations} inFlightSeqs=[${net.inFlightSeqs}] pending=[${net.pending.map((p) => p.seq)}]`);
+    console.log(`[nodeboot][debug] net.recent（尾 20）：\n  ` + net.recent.slice(-20).join("\n  "));
+  }
   finish(1);
 }, timeoutSec * 1000);
 watchdog.unref?.();

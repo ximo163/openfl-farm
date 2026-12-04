@@ -32,9 +32,18 @@ class SceneShotPlan {
 	static public function specOfCheckpoint(checkpoint:Dynamic):ShotSpec {
 		var hasScreenshot = false;
 		var hasBurst = false;
+		var hasTopRegion = false;
 		if (checkpoint != null && Reflect.isObject(checkpoint) && !Std.isOfType(checkpoint, Array)) {
 			hasScreenshot = Reflect.hasField(checkpoint, "screenshot");
 			hasBurst = Reflect.hasField(checkpoint, "burst");
+			hasTopRegion = Reflect.hasField(checkpoint, "region");
+		}
+		if (hasTopRegion) {
+			// region 只属于连拍（burst 键内的可选子键，// issue #112）：
+			// checkpoint 顶层的 region 是错挂——单张没有相邻对、无曲线可收。
+			// 按 screenshot 错值同一条路径炸（复用既有校验通道，不另造），
+			// 静默当无区域等于门禁缺拍
+			throw new haxe.Exception("screenshot 单张没有相邻对/能量曲线可收：region 只能声明在 burst 键内，checkpoint 顶层的 region 是错挂（显式声明的错值必须炸，不静默当无区域）");
 		}
 		if (hasScreenshot && hasBurst) {
 			throw new haxe.Exception("二义声明：checkpoint 同时给了 screenshot 与 burst（单张走 screenshot、连拍走 burst，声明不该有两读）");
@@ -65,10 +74,44 @@ class SceneShotPlan {
 			if (count < 2) {
 				throw new haxe.Exception('连拍声明 burst.count 必须 ≥ 2（收到 ${count}：能量曲线至少要一个相邻对，单张语义走 screenshot）');
 			}
-			return {kind: "burst", intervalMs: intervalMs, count: count};
+			var spec:ShotSpec = {kind: "burst", intervalMs: intervalMs, count: count};
+			if (Reflect.hasField(burst, "region")) {
+				spec.region = parseRegion(Reflect.field(burst, "region"));
+			}
+			return spec;
 		}
 		// 未声明的默认单张（含 checkpoint 为 null / 无视觉键——既有场景不加键也在视觉门里）
 		return {kind: "screenshot", intervalMs: 0, count: 1};
+	}
+
+	/** burst.region 声明 → Region（// issue #112）：四键齐全且整数、
+	 * width/height ≥ 1、x/y ≥ 0，逐字进 spec。错形态抛消息含 区域——显式
+	 * 声明的错值必须炸，不静默当无区域（错字静默丢判定等于门禁缺拍）。
+	 * 越出帧边界不在解析层判（帧尺寸运行时才知），归 MotionEnergy.curveRegion。 */
+	static function parseRegion(region:Dynamic):tools.SceneShotTypes.Region {
+		if (region == null || !Reflect.isObject(region) || Std.isOfType(region, Array)) {
+			throw new haxe.Exception('连拍区域声明 burst.region 必须是对象 {x, y, width, height}（收到 ${Std.string(region)}）');
+		}
+		for (key in ["x", "y", "width", "height"]) {
+			if (!Reflect.hasField(region, key)) {
+				throw new haxe.Exception('连拍区域声明 burst.region 缺 ${key}（四键齐全才是合法矩形，缺键静默当无区域等于门禁缺拍）');
+			}
+			if (!isIntValue(Reflect.field(region, key))) {
+				throw new haxe.Exception('连拍区域声明 burst.region.${key} 必须是整数（收到 ${Std.string(Reflect.field(region, key))}：像素坐标没有小数口径）');
+			}
+		}
+		// 积分性已逐键判过（含 js 的浮点整数形态），Std.int 收口双目标一致
+		var x:Int = Std.int(Reflect.field(region, "x"));
+		var y:Int = Std.int(Reflect.field(region, "y"));
+		var width:Int = Std.int(Reflect.field(region, "width"));
+		var height:Int = Std.int(Reflect.field(region, "height"));
+		if (width < 1 || height < 1) {
+			throw new haxe.Exception('连拍区域声明 burst.region 宽高必须 ≥ 1（收到 ${width}x${height}：无像素口径的区域不是合法声明）');
+		}
+		if (x < 0 || y < 0) {
+			throw new haxe.Exception('连拍区域声明 burst.region 坐标必须 ≥ 0（收到 x=${x} y=${y}：半开口径下负坐标无像素意义）');
+		}
+		return {x: x, y: y, width: width, height: height};
 	}
 
 	/** 场景（tools/scenarios/<name>.json 的解析结果）→ 逐步拍法，按步序。 */

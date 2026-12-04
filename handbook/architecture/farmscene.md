@@ -187,12 +187,40 @@ CMD_UPGRADE_BLACK(op=0)、金牌购买 CMD_ALLIANCE_PRICE + getInGamePay。
 `selected/toggle` 是 get/set 属性，跨类互斥走 Reflect.setProperty，
 见 uitools.md 约定）。`BaseWindow.m_msgCenter` 是原版真成员
 （BaseWindow.as:15），不要当 stub 产物删掉。
+`GiftWindow`（← GiftWindow.as 460 行，#125 整类翻译替换 #7 骨架 stub）：
+新手/每日/登录礼包窗。init 全量装配（不调 super.init()——原文如此）：
+Renewal 素材 SimpleButton(299,27) CLICK→onNavigateToURL、VipIcon 位图
+（`Type.createInstance(cls,[13,10])`）挂 vipIconSprite(14,31)、
+directionTextField 390×90@x=middle（Verdana 14/0x333333 leading=8）、
+giftList/vipGiftList 两个 HBox(390,150) gapH=35（vip 列 visible=false
+起步）、vipTextField 390×53@y=215（Verdana 12/0x993300 leading=5）、
+confirmButton ButtonOrange 65×25「确定」。setData 按键逐项映射：
+defaultTextFormat 读出后按 big 改 size（big=12/否则 14）写回、title
+双门（!=null && !=""）→ super.title、directionText、levelup==true 把
+confirmButton 文案改「领取」（硬编码非 Language.L）、item is Array →
+giftItemList、vipText/vipItem hasField 门、confirmHandler 按
+Reflect.isFunction 三元收纳，尾 adjustLayout。adjustLayout：
+everyDayGift/cardsGameGift 分支（cardsGameGift 挂作物 hover tip 模板）、
+big 分支 width=440 height=330 + direction 行宽 390（numLines<=2 再
+y+20），否则 width=385 行宽 340。confirmButtonClick = close() +
+_confirmHandler() + 置 null（一次性消费）。`super.data`/`super.title`
+跨层存取 Haxe 可用（探针实证）；onNavigateToURL 的
+`ExternalInterface.call("window.open", vipRenewal)` 按 ShopView 先例
+换 `QQOutlets.call`（PORT-NOTE）。vipItem 形状坑：getPackageList 应答
+是空串 ""（is Array 判 false，VIP 列不出）、getPackage 应答是数组
+[]——两份 PHP echo 形状不同属原文，不许「顺手修」齐。端到端驱动
+`tools/nodeboot/drive-giftchain.mjs` 钉全链（引导关闭→弹窗→确认）。
 
 PopUpManager/PopUpLayer（弹窗宿主层、模态遮罩、Enter 派发 keyEnter）与
 ToolTipManager/ToolTipLayer（stage MOUSE_OVER 捕获 + flowMouse/钳位）#18
 已全真；EffectManager/DragManager 的真身在 #44 落地（进出场动画走
 TweenLite、TitleWindow 拖拽自此有行为；[param] 数组形态就是它们的 rest
-参数约定）。
+参数约定）。#138 修复 PopUpLayer 的 disableAnimation 双失守（探测
+hasProp 与读值 propOf 两半）：Haxe 存取器对 Reflect 不可见
+（lessons 同名条），WelcomeTaskWindow/MessageView/ContentWindow 这类
+`disableAnimation (get,never)=true` 的窗口自此恢复原版语义——开关窗
+原地瞬删/直入树，不走 Move 快照补间；翻译窗口类遇到
+`param1["<名>"]` 读值一律 propOf 不是裸 Reflect.field。
 
 **spec 外的形态 stub 也要逐字保真**（#8 implement 驳回轮的教训）：构造器
 签名、默认参数值、成对出现的成员都要照原文——即使本片没有任何调用方也不

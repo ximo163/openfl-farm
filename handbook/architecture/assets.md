@@ -12,6 +12,12 @@
   清单时构建打 Warning「Could not find library file」继续出产物（#8 实测，
   并非 CLAUDE.md 说的直接红），运行期库为空。`Project.xml` 本体由人管，
   只通过 include 合并 libraries.xml。
+  **入库当轮还要补采 T2 渲染基线**：`node tools/RenderGate.mjs
+  --update-baseline --only <新资产子串>` 并入库
+  `tools/render-baseline.json` 的 diff——漏跑 = CI web-build 红在「缺
+  基线」（#89、#124 两次 attempt 1 都踩过，lessons 有专条；拍点/基线
+  语义见 [render-gate.md](render-gate.md)「全清单现状」节）。收工前
+  `bash tools/ci-gates.sh` 本地全量过一遍直接预告 CI 红绿。
 - **场景窗口请求的 module swf 逐项入库**：翻译把加载链接通后，凡是启动/
   场景窗口内会 `Loader.load` 的 module swf 都必须入库（uid=1 快照数据实际
   触发的集合），缺一个 = html5 运行期对未声明库 404 → CI web-smoke
@@ -107,8 +113,21 @@
   目标 + 四角不缩放为正确重铺的判据；量拉伸态必须经恒等父级包裹
   再 draw，见 lessons #107 的 draw 变换中和条）。
 - 当前已入库的库和每个库的来源依据，看 `libraries.xml` 和
-  `assets/legacy-assets.txt` 里的分组注释（V1 样本 / V2 加载链 / V3a
-  启动链 / V3b 作物分档 + 场景装饰 / V3c 收获飘字苗图）。
+  `assets/legacy-assets.txt` 里的分组注释（V1/V2/V3a/V3b/V3c 只是早期
+  组名，此后每个 issue 自成一组、组注释里写来源依据，不在此枚举）。
+- **反射查名的素材家族全族一次建齐，别手写**（#139 种子物料链先例）：
+  MaterialProxy 对 ITEM_TYPE_SEED 按 `Crop_<cId>_Seed` 反射查类——家族域
+  内缺一个 id 的 shim，该 id 的种子瓦就死在「加载中」且点击被 PackItem
+  守卫吞掉（lessons #37 的 requestClass 死锁条），所以半族=没修。域以
+  部署包目录为权威（allcrops 的 `Crop_<id>_Seed.swf` 762 个 =
+  repertory_getuserseed.php:11 背包种子 $key<2000 的完整域），生成器
+  `tools/gen_seed_shims.py`（幂等可重跑、只补差集；符号名逐文件
+  dump_swf.php 实测，异常导出写进对应 shim 头注释）出齐 shim +
+  legacy-assets.txt 行 + libraries.xml 声明 + dceAnchor 锚四件套，对账门
+  `test/SeedMaterialLibrariesTest.hx` 逐 id 核对（eval 无资源环境，测试
+  走文件文本扫描不走反射）。日后别的素材家族（牧场物料等）照此模式出
+  生成器+门，别手写几百个同形文件；T2 基线补采的 `--only` 子串大小写
+  敏感（`_Seed.swf` 恰好全中本族、不中 fish_seed_XX 小写族）。
 
 ## 音效（#86 R12 探针结论：时间轴 StartSound 全链缺位，但牧场音频不依赖它）
 

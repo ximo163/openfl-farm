@@ -1,0 +1,215 @@
+{
+  "scenario": "warehouse",
+  "requests": [
+    {
+      "mod": "user",
+      "act": "run",
+      "params": {
+        "uIdx": "",
+        "uinY": ""
+      }
+    },
+    {
+      "mod": "user",
+      "act": "getNotice",
+      "params": {}
+    },
+    {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    },
+    {
+      "mod": "cgi_farm_getusercrop",
+      "act": "",
+      "params": {
+        "uIdx": "1"
+      }
+    }
+  ],
+  "visual": {
+    "frameStepMs": 41.666666666666664,
+    "settleShot": 6,
+    "settleBurstPre": 1,
+    "bootIdleStreak": 24,
+    "realIdleBeforePumpMs": 200,
+    "pumpedFrames": 91,
+    "coverage": {
+      "png": 78,
+      "jpg": 54,
+      "decodeFail": [],
+      "fillTextCalls": 47,
+      "fallbackImageSources": 0
+    }
+  },
+  "steps": [
+    {
+      "name": "enter",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "0": {
+            "cId": 2,
+            "cropStatus": 6,
+            "humidity": 1
+          },
+          "2": {
+            "cId": 2,
+            "cropStatus": 1,
+            "humidity": 0
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "8d268da48907e5f9eccc099a69b28692",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "openWarehouse",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {}
+      },
+      "visual": {
+        "kind": "burst",
+        "intervalMs": 100,
+        "count": 6,
+        "frames": [
+          {
+            "hash": "85eed0c247ea4d5a73f5cfd626086e3b",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "798c4f54ed128ff7858710fc41f8099b",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "76571f1d0f62e26a1f1cba44ba5489c5",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "23cbe65627213df909385e0a5fdde8ce",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "bef462ee1f8065db2de8c99b68485b7a",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "4ed7825d0de9bba5184e7d9825c2b25b",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": [
+          208920,
+          205552,
+          204172,
+          188283,
+          2861
+        ],
+        "windows": [
+          "warehouse"
+        ],
+        "windowsTrace": [
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": false
+            },
+            "bmp": {
+              "x": 180,
+              "y": 84,
+              "alpha": 0
+            }
+          },
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": false
+            },
+            "bmp": {
+              "x": 180,
+              "y": 76.18799999999996,
+              "alpha": 0.2604000000000015
+            }
+          },
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": false
+            },
+            "bmp": {
+              "x": 180,
+              "y": 64.20833333333333,
+              "alpha": 0.6597222222222223
+            }
+          },
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": false
+            },
+            "bmp": {
+              "x": 180,
+              "y": 56.76033333333333,
+              "alpha": 0.9079888888888891
+            }
+          },
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": false
+            },
+            "bmp": {
+              "x": 180,
+              "y": 54.02133333333333,
+              "alpha": 0.9992888888888889
+            }
+          },
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": true
+            },
+            "bmp": null
+          },
+          {
+            "win": {
+              "x": 180,
+              "y": 54,
+              "visible": true
+            },
+            "bmp": null
+          }
+        ]
+      }
+    }
+  ]
+}

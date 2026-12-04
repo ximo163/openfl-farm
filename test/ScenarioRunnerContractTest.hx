@@ -3,6 +3,7 @@ package;
 import haxe.Json;
 import sys.FileSystem;
 import sys.io.File;
+import tools.VisualFingerprintKeys;
 import utest.Assert;
 
 /**
@@ -58,6 +59,18 @@ import utest.Assert;
  *   - 每步 pass==true（完成标准 1「全绿退出」），期望状态字段逐个落地。
  *   基线里出现场景没操作的 farmlandstatus 动作 = 运行器多驱动了一步，判红。
  *
+ * 视觉环境指纹键集契约（// issue #113「键漂移静默」防呆，本文件末三个
+ * 测试）：
+ *   - scenario.mjs 必须声明两条机器可读常量 `VISUAL_FINGERPRINT_KEYS` /
+ *     `VISUAL_FINGERPRINT_COVERAGE_KEYS`（采集键集的声明形态——utest 不
+ *     能跑 node，键集一致性只能从源码文本提取复验；声明是 visualMeta 构
+ *     造的驱动源，杜绝「声明一套采集另一套」）；
+ *   - 声明提取值 == tools.VisualFingerprintKeys 的 CANONICAL_* 登记账；
+ *   - tools/scenarios/*.record.json 全场景基线的 record.visual 顶层键集与
+ *     coverage 子键集 == 同一登记账。登记账要增删指纹键时三方一起改 +
+ *     全量重采基线——任何单方漂移都红在这里，不许靠 --update-record
+ *     静默换键集。
+ *
  * 期望值出处（断言处随消息再标一次）：
  *   - mod 序列（「请求序列与 mync.php 的 mod 定义一致」）：mync.php $mod_list
  *     'user_run' :94（访问农场）、'farmlandstatus_planting' :41、
@@ -99,6 +112,9 @@ class ScenarioRunnerContractTest {
 	static final GUIDE_FIXTURE_GIFT:String = "tools/nodeboot/fixtures/mync-Feast-getPackageList.json";
 	// S1 协议清单（issue #14）：dispatch_query 与参数规格的 spec 侧权威
 	static final PROTOCOL_PATH:String = "spec/protocol.json";
+	// 全场景基线所在目录（// issue #113 键集契约的枚举面——当前 plant +
+	// harvest-all 两份，未来新场景的 *.record.json 自动进门）
+	static final SCENARIOS_DIR:String = "tools/scenarios";
 
 	// issue #17「进农场→种→浇→收」四步
 	static final STEP_NAMES:Array<String> = ["enter", "plant", "water", "harvest"];
@@ -933,6 +949,142 @@ class ScenarioRunnerContractTest {
 			}
 			Assert.equals(row.taskId, Reflect.field(task, "taskId"), '基线 step ${row.step} task.taskId == ${row.taskId}');
 			Assert.equals(row.taskFlag, Reflect.field(task, "taskFlag"), '基线 step ${row.step} task.taskFlag == ${row.taskFlag}');
+		}
+	}
+
+	// ----------------------------------------------------------------
+	// // issue #113：视觉环境指纹「键漂移静默」防呆契约
+	//
+	// 为什么需要这门：--update-record 跳过新旧比对直接重写基线（scenario.mjs
+	// 头注）——采集侧键集若在历次改动里悄悄变了，重采把变化后的键集静默烤进
+	// 新基线，基线与采集侧永远一致、运行期深比（compareVisualBaseline 的
+	// firstDiff 逐键）永远绿，被丢掉的监控维度无人察觉。三门互锁：
+	//   声明常量（scenario.mjs 源码）↔ CANONICAL_* 登记账 ↔ 入库基线键集，
+	// 任一方漂移都红。增删指纹键的合法路径：三方同一改动 + 全量重采基线。
+
+	// Dynamic 对象的键排序副本（keysetDiff 是集合语义，排序只为报告可读）
+	static function sortedKeysOf(obj:Dynamic):Array<String> {
+		if (obj == null) {
+			return [];
+		}
+		var keys = Reflect.fields(obj);
+		keys.sort(Reflect.compare);
+		return keys;
+	}
+
+	static function sortedCopy(keys:Array<String>):Array<String> {
+		var out = keys.copy();
+		out.sort(Reflect.compare);
+		return out;
+	}
+
+	static function scenarioMjsSource():String {
+		if (!FileSystem.exists(RUNNER_PATH)) {
+			Assert.fail('${RUNNER_PATH} 缺失：issue #17 点名的场景运行器本体');
+			return null;
+		}
+		return File.getContent(RUNNER_PATH);
+	}
+
+	// issue #113 契约一：scenario.mjs 声明机器可读的采集键集常量。声明形态
+	// 契约（键名/形状逐字，提取判式见 tools.VisualFingerprintKeys 类头）：
+	//   const VISUAL_FINGERPRINT_KEYS = [ … ];
+	//   const VISUAL_FINGERPRINT_COVERAGE_KEYS = [ … ];
+	// 数组内只有双引号字符串字面/逗号/空白。声明必须存在且是 visualMeta
+	// 构造的驱动源——utest 不能跑 node 验证「驱动源」这一半，那一半由
+	// implement 在 scenario.mjs 头注写明 + 复核两道键集门（声明与基线键集
+	// 任一不符即红）兜住
+	public function test_scenario_mjs_declares_visual_fingerprint_key_constants() {
+		var src = scenarioMjsSource();
+		if (src == null) {
+			return;
+		}
+		var top = VisualFingerprintKeys.extractDeclaredKeys(src, VisualFingerprintKeys.DECLARED_TOP_CONST);
+		Assert.notNull(top,
+			'scenario.mjs 缺 const ${VisualFingerprintKeys.DECLARED_TOP_CONST} 声明（// issue #113：采集键集必须有机器可读声明，否则键漂移只能在 --update-record 里静默换基线）');
+		var cov = VisualFingerprintKeys.extractDeclaredKeys(src, VisualFingerprintKeys.DECLARED_COVERAGE_CONST);
+		Assert.notNull(cov,
+			'scenario.mjs 缺 const ${VisualFingerprintKeys.DECLARED_COVERAGE_CONST} 声明（// issue #113，同上）');
+	}
+
+	// issue #113 契约二：声明提取值 == CANONICAL_* 登记账（集合语义逐字，
+	// 顺序无关——JS 数组序与登记账序不同不是漂移）。登记账出处：scenario.mjs
+	// visualMeta 构造处 2026-12-02 在库键集（tools.VisualFingerprintKeys
+	// 类头），test/tools/VisualFingerprintKeysTest.hx 逐字钉死
+	public function test_scenario_mjs_declared_keys_match_canonical_registry() {
+		var src = scenarioMjsSource();
+		if (src == null) {
+			return;
+		}
+		for (pair in [
+			{constName: VisualFingerprintKeys.DECLARED_TOP_CONST, canonical: VisualFingerprintKeys.CANONICAL_TOP_KEYS},
+			{constName: VisualFingerprintKeys.DECLARED_COVERAGE_CONST, canonical: VisualFingerprintKeys.CANONICAL_COVERAGE_KEYS}
+		]) {
+			var declared = VisualFingerprintKeys.extractDeclaredKeys(src, pair.constName);
+			if (declared == null) {
+				continue; // 缺位由上一测试报错，这里不重复报
+			}
+			var gap = VisualFingerprintKeys.keysetDiff(pair.canonical, declared);
+			Assert.isTrue(gap.missing.length == 0 && gap.extra.length == 0,
+				'scenario.mjs 的 ${pair.constName} 与 CANONICAL 登记账漂移'
+				+ '（missing=${gap.missing.join(",")} extra=${gap.extra.join(",")}）'
+				+ '——// issue #113：增删指纹键必须登记账/声明/基线三方同一改动，单方漂移不许静默');
+		}
+	}
+
+	// issue #113 契约三（原文点名的核心断言）：**全场景**基线记录的视觉环境
+	// 指纹键集与 scenario.mjs 当前采集键集一致。枚举 tools/scenarios/*.record.json
+	//（plant + harvest-all 现两份，新场景自动进门；<name>.record.json.fresh.json
+	// 不以 .record.json 结尾，天然排除）。键序无关（JSON 对象键序不是语义）、
+	// 键值不判（值漂移由运行期 compareVisualBaseline 深比负责，本门只管键集形状）
+	public function test_all_scenario_records_visual_fingerprint_keys_match_scenario_mjs() {
+		var src = scenarioMjsSource();
+		if (src == null) {
+			return;
+		}
+		var declaredTop = VisualFingerprintKeys.extractDeclaredKeys(src, VisualFingerprintKeys.DECLARED_TOP_CONST);
+		var declaredCov = VisualFingerprintKeys.extractDeclaredKeys(src, VisualFingerprintKeys.DECLARED_COVERAGE_CONST);
+		Assert.notNull(declaredTop, 'scenario.mjs 缺 ${VisualFingerprintKeys.DECLARED_TOP_CONST} 声明（缺位详情见 test_scenario_mjs_declares_visual_fingerprint_key_constants）');
+		Assert.notNull(declaredCov, 'scenario.mjs 缺 ${VisualFingerprintKeys.DECLARED_COVERAGE_CONST} 声明（同上）');
+		if (declaredTop == null || declaredCov == null) {
+			return;
+		}
+		Assert.isTrue(FileSystem.exists(SCENARIOS_DIR), '${SCENARIOS_DIR} 缺失（场景基线所在目录）');
+		if (!FileSystem.exists(SCENARIOS_DIR)) {
+			return;
+		}
+		var records = [
+			for (f in FileSystem.readDirectory(SCENARIOS_DIR))
+				if (StringTools.endsWith(f, ".record.json")) f
+		];
+		records.sort(Reflect.compare);
+		Assert.isTrue(records.length >= 2,
+			'至少 plant + harvest-all 两份基线（// issue #112 场景扩容后的在库形态），got ${records.length}（枚举失灵的红与键集漂移的红要分得开）');
+		for (file in records) {
+			var path = '${SCENARIOS_DIR}/${file}';
+			var record = Json.parse(File.getContent(path));
+			var visual:Dynamic = Reflect.field(record, "visual");
+			Assert.notNull(visual,
+				'${file} 缺 visual 段（视觉环境指纹没录上不许静默绿——scenario.mjs 头注「视觉采集的环境指纹（协议漂移即红）」是记录的固定段）');
+			if (visual == null) {
+				continue;
+			}
+			var topGap = VisualFingerprintKeys.keysetDiff(declaredTop, sortedKeysOf(visual));
+			Assert.isTrue(topGap.missing.length == 0 && topGap.extra.length == 0,
+				'${file} 的 visual 顶层键集与 scenario.mjs 当前采集键集漂移'
+				+ '（missing=${topGap.missing.join(",")} extra=${topGap.extra.join(",")}）'
+				+ '——// issue #113「键漂移静默」防呆：缺键 = 监控维度在重采时静默丢失，多键 = 烤进了不再采集的键；'
+				+ '有意增删走登记账/声明/基线三方同一改动');
+			var coverage:Dynamic = Reflect.field(visual, "coverage");
+			Assert.notNull(coverage, '${file} 的 visual.coverage 缺失（解码覆盖计数面——fillTextCalls 等计数漂移的定性锚点，// issue #113 定性窗口键）');
+			if (coverage == null) {
+				continue;
+			}
+			var covGap = VisualFingerprintKeys.keysetDiff(declaredCov, sortedKeysOf(coverage));
+			Assert.isTrue(covGap.missing.length == 0 && covGap.extra.length == 0,
+				'${file} 的 visual.coverage 子键集与 scenario.mjs 当前采集键集漂移'
+				+ '（missing=${covGap.missing.join(",")} extra=${covGap.extra.join(",")}）'
+				+ '——// issue #113：fillTextCalls 计数变化即定性窗口，覆盖键集本身更不许静默换');
 		}
 	}
 }

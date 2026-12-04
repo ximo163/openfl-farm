@@ -50,11 +50,18 @@ import tools.SceneShotTypes.ShotSpec;
  * （nodeboot.mjs 顶部捕获），不进虚拟域。
  *
  * API（globalThis.__openflFarmVisual，全是纯函数 + 状态查询）：
- * - bindStage(stage)：绑舞台句柄，按 stage.frameRate 校正帧时长。实测 html5
- *   运行时 stage.frameRate 报 60：openfl 的 Window 构造不消费 attributes.
- *   frameRate（Project.xml 的 fps=24 到不了运行时），lime 的 framePeriod=-1
- *   （不限帧、rAF 节流）、getFrameRate() 对 -1 恒报 60——泵步长取 1000/60
- *   才是「每泵恰一帧」的运行时真值。
+ * - bindStage(stage)：绑舞台句柄，按 stage.frameRate 校正帧时长。帧率链条
+ *   的史实（#111 修复前）：openfl 的 Window 构造不消费 attributes.frameRate
+ *   （Project.xml 的 fps=24 到不了运行时），lime 的 framePeriod=-1（不限帧、
+ *   rAF 节流）、getFrameRate() 对 -1 恒报 60——html5 运行时 stage.frameRate
+ *   报 60，帧驱动动画全比原版快 2.5 倍（收获飘字 24 帧缓升在原版 ≈1 秒、
+ *   在 60Hz 下 0.4 秒就飞出屏，本模块的收获连拍中窗因此能量归零）。#111 起
+ *   shim.FrameRateGlue 在**根文档类**（src/Main.hx，FarmLite 宿主——播放器
+ *   根，happyfarm3_v_149 的头从播放器第 0 帧管全程）的第一个 ENTER_FRAME 把
+ *   stage.frameRate 钉到原版根 swf 头值 24（lime html5 的 framePeriod 节流
+ *   实现本来就齐，缺的只是没人喂它）——泵步长 1000/24=41.67ms 既是「每泵
+ *   恰一帧」的运行时真值、也是原版墙钟语义本身。改帧率 = 全量视觉基线重录，
+ *   和换哈希算法同权重。
  * - **确定性锚点（缺一不可，拆前先读 handbook/architecture/scenario-visual-gate.md
  *   的证据链）**：其一，时钟冻结 + 网络静默才泵帧——交付只发生在驱动的 await
  *   里（泵是同步 JS，二者不交错），应答处理器恒跑在未前进的虚拟时刻上；实测
@@ -77,6 +84,10 @@ import tools.SceneShotTypes.ShotSpec;
  * - hash(img)：RenderHash.imageHash（#57 基线指纹同款）。
  * - burst(count, framesPerInterval)：连拍——首拍后每间隔泵 framesPerInterval
  *   帧再拍；返回 {frames, curve}（curve = MotionEnergy.curve）。
+ * - burstObserved(count, framesPerInterval, onShot)：连拍 + 逐拍观察
+ *   （// issue #145 windowsTrace 窗口观察通道）——与 burst 逐字同构
+ *   （burst 委托本实现，泵序单一来源不另立），每拍完成即以已拍张数
+ *   回调 onShot，驱动在拍点时刻采样窗口观察。
  * - frozenBurst(count)：冻住注入用——不泵帧连拍 count 张（同一画布连读，
  *   帧帧全同 → 能量全零），供 --self-check 证明门禁有牙。
  * - compareBurst(a, b)：SceneShotDiff.compareBurst（两级判定，供自检断言）。
@@ -110,8 +121,8 @@ class ScenarioVisual {
 
 	/** 舞台句柄（bindStage 绑定；截图与帧率都从它来）。 */
 	static var stage:Dynamic = null;
-	/** 泵帧步长（毫秒）。缺省 1000/60（运行时 stage.frameRate 实测报 60，见
-	 * 类头 bindStage 条），bindStage 校正。 */
+	/** 泵帧步长（毫秒）。缺省 1000/60（bindStage 前的保守值；游戏侧
+	 * FrameRateGlue 钉 24 后 bindStage 校正为 1000/24，见类头 bindStage 条）。 */
 	static var frameStepMs:Float = 1000.0 / 60.0;
 	static var pumpedFrames:Int = 0;
 	static var timersFired:Int = 0;
@@ -135,15 +146,24 @@ class ScenarioVisual {
 			shot: shot,
 			hash: hash,
 			burst: burst,
+			burstObserved: burstObserved,
 			frozenBurst: frozenBurst,
 			compareBurst: compareBurst,
 			recordMatches: recordMatches,
 			specOf: specOf,
 			framesForMs: framesForMs,
+			curveRegion: curveRegion,
 			pumpProbe: pumpProbe,
 			probeHash: probeHash,
 			stats: stats,
+			textLog: textLog,
 		});
+	}
+
+	// fillText 逐字记录（// issue #113 漂移定性钩子；env 门控 SCENARIO_LOG_TEXT，
+	// 未开门恒空数组——见 SoftCanvasContext.fillTextLog 处注释）
+	static function textLog():Array<String> {
+		return SoftCanvasContext.fillTextLog == null ? [] : SoftCanvasContext.fillTextLog;
 	}
 
 	// ---------------------------------------------------------------- 时钟
@@ -336,15 +356,28 @@ class ScenarioVisual {
 
 	// ---------------------------------------------------------------- 连拍
 
-	/** 连拍：首拍后每间隔泵 framesPerInterval 帧（framesForMs 换算）再拍。 */
+	/** 连拍：首拍后每间隔泵 framesPerInterval 帧（framesForMs 换算）再拍。
+	 * 实现委托 burstObserved（不另立拍法路径，防两份循环的泵序漂移）。 */
 	static function burst(count:Dynamic, framesPerInterval:Dynamic):Dynamic {
+		return burstObserved(count, framesPerInterval, null);
+	}
+
+	/** 连拍 + 逐拍观察（// issue #145 windowsTrace 窗口观察通道）：拍法、泵序、
+	 * 能量曲线与 burst 逐字同一实现；每拍完成后以已拍张数回调 onShot——驱动
+	 * 在拍点时刻采样窗口观察。采样必须落在「这一拍刚拍完的虚拟时刻」上：
+	 * 回调是同步 JS，与泵同一原子段（单线程下中间无真实异步插入），采样值
+	 * 是泵计数的纯函数；改成「整段连拍结束后回来补采」会把 settles 后推进
+	 * 的动效混入观察面。 */
+	static function burstObserved(count:Dynamic, framesPerInterval:Dynamic, onShot:Dynamic):Dynamic {
 		var n = Std.int(numOr(count, 2));
 		var per = Std.int(numOr(framesPerInterval, 1));
 		if (per < 1) per = 1;
 		var frames:Array<ShotImage> = [shot()];
+		if (onShot != null) Reflect.callMethod(null, onShot, [1]);
 		for (i in 1...n) {
 			pump(per);
 			frames.push(shot());
+			if (onShot != null) Reflect.callMethod(null, onShot, [i + 1]);
 		}
 		return {frames: frames, curve: MotionEnergy.curve(frames)};
 	}
@@ -379,6 +412,14 @@ class ScenarioVisual {
 	/** checkpoint 的视觉声明 → 拍法（声明错原样上抛，驱动按步失败处理）。 */
 	static function specOf(checkpoint:Dynamic):Dynamic {
 		return SceneShotPlan.specOfCheckpoint(checkpoint);
+	}
+
+	/** 区域能量曲线（// issue #112，MotionEnergy.curveRegion 的驱动侧出口）：
+	 * 全帧 curve 之外只计矩形内的相邻帧 diff——顶栏附属飘字（x100,y60/
+	 * x240,y17，PersonInfo.as:506/:518）的机器钉，区域内没有地块动效。
+	 * 声明错（null/宽高/坐标/越界）原样上抛，驱动按步失败处理。 */
+	static function curveRegion(frames:Dynamic, region:Dynamic):Array<Int> {
+		return MotionEnergy.curveRegion(toFrames(frames), region);
 	}
 
 	/** intervalMs → 泵帧数（四舍五入；帧率换算，两侧同构地取整）。 */

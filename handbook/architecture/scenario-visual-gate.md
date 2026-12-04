@@ -10,22 +10,66 @@
 
 ## 职责与组成
 
-现状是**自回归基线**（基线＝openfl 首跑记录，证明「没变」不证明「和原版
-一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`（plant：
-进场→种→浇→收；guide（issue #108）：引导翻页→关闭→领取任务窗→接受）。
+一致」）——参考库换源口见下节。场景范围：`tools/scenarios/*.json`。
+
+当前场景清单：
+- `plant`（#17/#59/#111/#112）：进场→种→浇→收。收获步连拍带 **region
+  区域能量**（// issue #112：x80-420/y10-80 顶栏附属飘字位，声明
+  `burst.region` 半开矩形，记录同形带 region 回声 + regionCurve）；
+- `harvest-all`（// issue #112）：进农场→一键摘取。**定时器驱动链场景
+  的第一例**——多数组应答进 FarmLandModel harvestAll() 的 400ms 节拍
+  Timer（第二块地起的 cropStatus 落地靠虚拟钟推进，冻结钟下只有泵帧
+  才前进），走「视觉先行 + 状态后查」流水线（见下「定时器链与步骤流水线」）。
+  boot 初始态走 `userRunFixture` 场景级覆盖（uid=1 快照只有 land0 一块
+  成熟地，一键收获的多地形态只能由初始态提供；land3 按「最小偏离」镜像
+  land0 成熟态行，共享的 mync-user-run.json 不动——plant 的单地形态是
+  它的判定前提）。
+- `refresh`（#143）：进农场→land4 种→点刷新悬浮按钮（`clickRefresh`
+  原语）重载农场状态。
+- `warehouse`（#145）：进农场→点导航条仓库按钮开窗——**窗口场景的第一
+  例**，三件套的对位样板：①件应答 fixture 走**整名 mod 层**
+  （cgi_farm_getusercrop 这族 URL 模板本就不带 act——ServerServices.hx:78
+  cmdMap；nodeboot 对无 act 请求在 act 分档之后、user_run 整包之前加
+  `mync-<mod>.json` 匹配层，#144 交付。少了它这类请求只能吃 user_run
+  整包，WarehouseCropsParser 解析出 crops:null、onCropsLoaded 的
+  [].concat(null) 读 _id 即崩）；②件开窗原语 `openWindow`（`index`
+  定位导航条按钮——按钮 name 是 openfl get/set 存取器、裸 JS 读恒
+  undefined，索引绕开；#144 探针 acc() 存取器通道实证按钮在树 = 非翻译
+  缺陷）；③件检查点 `windows` 观察通道（opt-in——缺省不进声明也不进
+  记录，#112 region 同款）+ burst 连拍：记录 visual 段同形带 windows
+  回声 + `windowsTrace` 逐帧观察（长度 = 拍数+1：条目 0 是应答屏障后、
+  settle 前置泵前的 **t0 样本**——冻结钟下开窗 Tween 建立后一帧未泵，
+  p=0 起点只有这一点可观测；其后每拍一采样）。居中/可见性断言的机器钉
+  （位图 x/y/alpha 逐帧钉滑入轨迹与居中落点，真窗 visible 钉位图代位
+  语义），#119「先左上角闪再居中」回归形态（copyProperties 静默跳过 →
+  位图 (0,0)/y 终值 30）逐条必红。懒加载开窗链（首开只触发模块下载、
+  onModuleLoadSuccess 补发消息才开窗）是新异步链，基线重建后连跑 4 次
+  字节级一致验稳（确定性协议对真异步链的实证）。
+- `guide`（// issue #108）：引导翻页→关闭→领取任务窗弹出→接受。help 库
+  引导场景的第一例：welcome=1 进场自弹 help0316_fla.MainTimeline，五页
+  `clickGuide`（kind `next`/`close`）翻页关闭，`closeEvent` bubbles=true
+  冒泡链（page5_1.as:26-29）→ WelcomeView.onGuideFinished 发
+  user&act=welcome + 弹领取任务窗，`clickSymbol` 点 `_confirmButton` 接受
+  （task&act=accept）；`state.task` 检查点键（WelcomeModel
+  m_currentTaskID/m_currentTaskFlag）钉任务状态迁移 0/2→0/2→0/1。fixtures
+  新增 task/Feast/user-welcome 四件（echo 形状出处逐字抄在 guide.json
+  desc）。窗口弹出步用 burst 连拍（无 windows 观察通道——#145 的通道只
+  钉居中/位图代位语义，本场景验收点是「窗可见且非空白」由帧指纹覆盖）。
 
 场景扩容的排队方向（issue #59 实现方向）：跟农场已合并的功能走——
-shop/warehouse/pool/decorate 窗口（#46-49）、升级 #53。（引导 #52 已随
-issue #108 落地：guide 场景 + clickGuide/clickSymbol 原语 + state.task
-状态契约。）每个新场景三件套缺一不可，缺哪件先补
-哪件：①`tools/nodeboot/fixtures/` 的应答数据（#108 前只有 farmlandstatus/
-user 一族，#108 补了 task/Feast/user-welcome 四件；窗口类 mod 如
-cgi_shop_list 没有应答会回落 user_run 整包、窗口渲染不可判）；②开窗的
-执行器原语（scenario.mjs `actions` 词表，开窗
-路径的 legacy 出处写进动作注释）；③检查点期望值的 legacy 出处（请求
-参数/状态字段逐条标注，规矩同 plant）。加新场景只增判定不放水（issue #59
-边界）；新开异步链/新资产库可能动摇确定性协议，重建基线后连跑数次验稳
-（见「确定性协议」节）。
+shop/pool/decorate 窗口（#46-49，~~warehouse~~ #145 已落地为窗口场景的
+第一例，~~引导 #52~~ #108 已落地为 guide 场景，见上场景清单）、升级 #53。
+每个新场景三件套缺一不可，缺哪件先补哪件：①`tools/nodeboot/fixtures/`
+的应答数据——按 act 分档（`mync-<mod>-<act>[-<place>].json`）；**URL 模板
+无 act 的整名 mod**（ServerServices cmdMap 的 cgi_* 一族，mync.php 按整名
+分发）走 `mync-<mod>.json` 整名层（#144/#145 仓库先例——没有专属应答只能
+回落 user_run 整包，窗口类解析器把它当本 mod 应答解析必崩，场景根本跑不到
+对拍段）；②开窗的执行器原语（scenario.mjs `actions` 词表，#145 起有
+`openWindow` 索引定位导航条按钮；开窗路径的 legacy 出处写进动作注释）；
+③检查点期望值的 legacy 出处（请求参数/状态字段逐条标注，规矩同 plant；
+窗口类再按 #145 样板声明 `windows` 观察通道 + 覆盖开窗动效的 burst）。
+加新场景只增判定不放水（issue #59 边界）；新开异步链/新资产库可能动摇
+确定性协议，重建基线后连跑数次验稳（见「确定性协议」节）。
 
 | 文件 | 内容 |
 |---|---|
@@ -34,7 +78,7 @@ cgi_shop_list 没有应答会回落 user_run 整包、窗口渲染不可判）�
 | `tools/nodeboot/nodeboot.mjs` | node 起动器：虚拟 XHR 服务器 + **FIFO 释放队列**（见「确定性协议」）+ 真实 `Date.now` 引用透传给驱动 |
 | `tools/scenarios/plant.json` | 场景声明 = 判定输入：steps + `checkpoint.visual`（`screenshot` 单张 / `burst {intervalMs, count}` 连拍） |
 | `tools/scenarios/plant.record.json` | 基线记录 = 判定输出，**入库**：请求序列 + 每步视觉节（帧哈希数组 + 能量曲线）+ 视觉环境指纹。重建 `run --update-record`，序列化两侧同构（离线 `diff` 复验同语义） |
-| `tools/tools/SceneShotPlan.hx`、`SceneShotDiff.hx`、`MotionEnergy.hx` | 纯逻辑契约（test/tools 契约测试钉死）：拍法解析、逐帧/曲线对拍、相邻帧像素变化计数 |
+| `tools/tools/SceneShotPlan.hx`、`SceneShotDiff.hx`、`MotionEnergy.hx` | 纯逻辑契约（test/tools 契约测试钉死）：拍法解析（含 burst.region 半开矩形子键，#112）、逐帧/曲线对拍、相邻帧像素变化计数（全帧 `curve` 与区域内 `curveRegion` 两口径） |
 | `test/tools/*Test.hx` | 契约门（write-tests 钉死，只读） |
 
 截图通道直接复用 #57 结论（node 里唯一的本地图通道 = SoftCanvas 软画布，
@@ -55,7 +99,27 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 攻关专用：`SCENARIO_PROBE=on` 引导期逐泵打 `BPROBE` 行（区域指纹 + 定时器/
 随机/网络计数），`SCENARIO_PROBE_FRAMES=<n>` 引导后逐帧探 `PROBE` 序列
 （**别写 `SCENARIO_PROBE=1`**——该值会被当探针帧数用，只探 1 帧），
-`SCENARIO_PROBE_DUMP=<目录>` 逐泵落方差区像素。
+`SCENARIO_PROBE_DUMP=<目录>` 逐泵落方差区像素；文本面定性专用
+`SCENARIO_LOG_TEXT=1`（// issue #113）：每次 fillText 打 `TEXTLOG 字符串|x|y|font`
+行——fillTextCalls 只有计数答不了「哪条文字消失/新增」，字符串级对拍才是
+文本漂移的定性锚点（两组 run 的 TEXTLOG diff 直接给出消失串的归属场景）。
+scenario 同时只允许跑**一个**（nodeboot mock 服务器钉死 127.0.0.1:8123，
+并行即 EADDRINUSE）。
+
+跑前环境前提：`ls export/html5/bin/lib/ | wc -l` 应与 libraries.xml 的
+`<library>` 行数一致（当前 131）。lib/ 空说明 export/ 增量状态坏过
+（库部署被跳过），此时必卡在引导 240s 超时（`/lite_ui_v_0?<cache.version>`
+404 → onFilesLoadFailed → `__openflFarmReady` 永不置位），重跑多少次都不会
+自己好——先 `rm -rf export/html5` 重建再跑。取证链见 lessons #111
+「export 增量状态坏一次」条。
+
+240s 超时另有一个**一过性**形态（#111 attempt 2 观测 1/3 次，机制未定位，
+重跑即绿）：lib/ 正常、引导正常、前面步骤全 PASS，某步的请求「已借连接
+（http connection N）但 mock 服务端始终没收到」——runner 停在等应答直到
+watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判别特征：
+该 run 已落盘的逐帧 dump 与基线字节一致（状态没分叉，纯交付挂起）。
+先原样重跑一次再排查；重跑仍红才往下挖。与上面 export 态不同：那是环境
+态必红，这是瞬时态自愈。
 
 ## 确定性协议（本页核心，动前必读）
 
@@ -99,14 +163,50 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
    `DRAIN_IDLE_MS` 窗）再泵——完成链全部钉进捕获前，泵上的画面重新成为
    泵计数的纯函数。排干只花真实时间、不进游戏钟，对记录内容零影响
    （影响的是跨跑一致性）；游戏侧轮询永不静默的病态由 `DRAIN_TIMEOUT_MS`
-   上限兜底——排干超时按步判红，不许烤不稳定基线。
+   上限兜底——排干超时按步判红，不许烤不稳定基线。#112 合并后实现落点
+   是步骤流水线的「应答处理屏障」（见下节）——屏障的静默窗/超时直接用
+   这两个常量，两道等门（屏障 + 捕获前排干）是同一语义合并为一次等待，
+   视觉段内不再有第二道排干循环。
 
 改协议常量（`BOOT_POLL_MS`/`BOOT_IDLE_STREAK`/`REAL_IDLE_BEFORE_PUMP_MS`/
 `SETTLE_SHOT_FRAMES`/`SETTLE_BURST_PRE`）= 改基线：它们进记录的视觉环境
-指纹，两侧同构，漂了会先红在环境指纹而不是画面。**`DRAIN_*` 两常量不在
-指纹里**（排干不进游戏钟、不改记录内容，受影响的只有跨跑一致性）——调小
-它不会先红在环境指纹，而是直接以基线双峰/排干超时判红现形，改它同样
-必须重烤基线后连跑验稳。
+指纹，两侧同构，漂了会先红在环境指纹而不是画面。**运行帧率同权重**：
+`frameStepMs` 进指纹（stats() 采集），stage.frameRate 自 #111 起被
+shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费任何
+帧率来源、运行时实测 60——帧驱动动画快 2.5 倍，收获连拍中窗能量归零，
+#111 的归因与修复链条见 lessons「播放器帧率整链缺失」条）；改帧率 =
+全部视觉基线重录。**`DRAIN_*` 两常量不在指纹里**（排干不进游戏钟、不改
+记录内容，受影响的只有跨跑一致性）——调小它不会先红在环境指纹，而是
+直接以基线双峰/排干超时判红现形，改它同样必须重烤基线后连跑验稳。
+
+## 定时器链与步骤流水线（#112 定形）
+
+冻结钟下「状态检查先行」对定时器驱动链是死局，#112 攻关实测后步骤内顺序
+定形为：**动作 → 等请求交付 → 应答处理屏障（真实静默，不泵帧）→ 视觉
+检查点（连拍的泵帧推进虚拟钟）→ 状态检查（逐轮泵帧重试）**。两条证据链：
+
+1. **定时器链靠泵帧才前进**：harvest-all 的第二块地 cropStatus 落地在
+   FarmLandModel 的 `Timer(400)` 节拍里（原版逐字），冻结钟下无人泵帧它
+   永不到点。状态先行意味着「等 cropStatus 落地才继续」——但落地要靠泵，
+   而判定协议只允许检查点/状态等待段泵帧，于是要么死锁要么在状态等待里
+   把首块地的 958ms 飘字全程耗光，轮到连拍时画面已无能量。视觉先行让
+   连拍的 7 次间隔泵帧天然覆盖定时器链（400ms 节拍 ≈ 10 泵）。
+2. **应答处理屏障独立成段**：FIFO 语义下 `inFlight==0` 只保证应答已交付、
+   处理器已同步跑完，但处理器里**新生成的后续请求/资产加载**（如飘字
+   触发的 Crop 素材库加载）还在真实 tick 上收尾。视觉开拍前必须等到
+   网络重新静默且满足静默窗（纯真实等待、不泵帧，超时进 err 而非放行），
+   否则连拍首帧落在收尾半途，同一输入两种像素——这层与协议第 4 条同源，
+   只是从引导期推广到了步骤内。**静默窗与超时取 `DRAIN_IDLE_MS=300`/
+   `DRAIN_TIMEOUT_MS=30000`**（#108 与 #112 合并的落点：#108 的「视觉捕获
+   前排干网络」（协议第 6 层）与屏障是同一道门——net.mutations 覆盖
+   「发送+完成」两侧，一轮窗内发送又完成的请求也逃不掉；两道等门合并为
+   一次，300ms 窗比 200ms 更严地盖住「应答内再发」的不可观测空档，guide
+   场景 Feast/鱼 CGI/资产 zip 链靠它钉稳）。
+
+对纯同步链（plant 的种/浇/收）这次重排**不改变任何像素**：那些链在应答
+处理器里同步完成全部状态与显示变更，泵帧前画面已是终态，先后顺序无差
+（#112 已用 plant 全量对拍实证帧哈希逐字节不变）。新增场景若走异步链
+（窗口加载、跨模块初始化），流水线顺序自动正确，不用再加特殊处理。
 
 ## 判定语义
 
@@ -114,12 +214,55 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
   输出，**两侧同构**——run 时逐步重放，screenshot 比单帧哈希、burst 比逐帧
   哈希数组 + 能量曲线（相邻帧像素变化计数，`MotionEnergy`），任何一帧或
   一个点分叉整步红；帧数/曲线点数与声明不对齐也红（`recordMatches` 对齐门）。
+  burst 声明 `region`（#112 起）时加两条：region 四键**回声**逐字一致
+  （声明改了区域基线必须重录，缺的键算漂移不豁免）、`regionCurve`（区域内
+  相邻帧能量）逐点比对——用途是把「画面某个角落必须有动效」从人眼审查
+  降级为机器断言，plant 用它钉顶栏附属飘字位（x80-420/y10-80）。
+  checkpoint 声明 `windows`（#145 起，opt-in）时再加两条：windows 数组
+  **回声**逐字一致、`windowsTrace` 逐条深比（位图 x/y/alpha 与真窗
+  x/y/visible 逐帧观察——数值断言钉在 WarehouseScenarioContractTest，
+  基线侧这里是「变了就红」的漂移门；用途是把开窗的居中落点/滑入轨迹/
+  位图代位可见性从人眼审查降级为机器断言）。
 - 整份判红还包括：请求序列（操作计数/白名单）、视觉环境指纹（协议常量 +
   `stats()` 采集计数：泵帧数、帧时长、PNG/JPEG 解码覆盖、fillText 调用数）。
   解码覆盖计数掉了（比如 JPEG 兜底口径变了）会红在环境指纹，不用等画面猜。
 - **自检注入**（完成标准要求的「冻住动画必须红」）：`--self-check` 对首个
   burst 检查点再拍一组冻住版（不泵帧），断言基线曲线有动画能量、注入版曲线
   归零且帧哈希应红——门禁有牙的证明，绿着过视为门禁失牙直接判红。
+
+## 基线过期判据（// issue #113：不许直接 --update-record 了事）
+
+T1 没有豁免表（豁免只 T3 有），「基线过期」必须**先定性、后重采**。红了的
+定性窗口判据（命中任一即进入定性流程，不许跳过重采）：
+
+- **单张（screenshot）检查点的指纹漂移超过 1 步**：静态画面的多步同翻
+  意味着渲染面发生了结构性变化（布局/资产/文本通道），不是时序抖动；
+  漂移只有 1 步且能当场对上「刚合并的那个改动画面的 PR」时，可归因后
+  重采。
+- **视觉环境指纹的 `fillTextCalls` 计数变化**（或 coverage 任何计数变
+  化）：文本/解码通道的调用量变了 = 有文字消失、新增或渲染路径改变。
+  计数本身答不了「哪条文字」，定性用 `SCENARIO_LOG_TEXT=1` 的 TEXTLOG
+  逐字对拍（两跑 diff 消失串/新增串），再按串的归属（工具条/引导窗/
+  加载屏）对账到具体改动。
+- **帧指纹漂移但曲线逐点复现、requests/state/指纹逐键全同**：纯像素层
+  分叉的特征（lessons #111「merge 后场景全红」条归因三步）——仍要按
+  上两条把像素变化归因到具体已合并改动，不许「反正是绿的就重录」。
+
+定性结论只有两种去向：**预期内的渲染面演进**（漂移逐条对上已合并的、
+有意为之的正确改动——如 #128 help 度量修复、#111 帧率钉 24）→ 按
+`--update-record` 重采（收获步曲线必须逐点 >0 才允许落盘，否则把回归
+烤进新基线），重采来源与归因结论写进 PR 说明；**未登记的跑偏**（有
+漂移对不上任何有意改动）→ 按 CLAUDE.md 当场开独立修复 issue，修复
+落地前本场景基线不许重采（重采 = 把回归烤进基线，门禁从此失明）。
+
+键集形状另有机器门：scenario.mjs 的采集键集声明常量
+（`VISUAL_FINGERPRINT_KEYS`/`VISUAL_FINGERPRINT_COVERAGE_KEYS`）↔
+`tools.VisualFingerprintKeys` 的 CANONICAL 登记账 ↔ 全场景
+`*.record.json` 基线的 visual 键集三方互锁（契约断言在
+test/ScenarioRunnerContractTest.hx，判式纯逻辑 tools/VisualFingerprintKeys.hx
+与其契约测试）。**增删指纹键的合法路径只有三方同一改动 + 全量重采
+基线**——`--update-record` 跳过新旧比对直接重写基线，没有这门互锁时
+键漂移会被静默烤进新基线（被丢的监控维度无人察觉）。
 
 ## 换源口（真 Flash 参考就位后）
 

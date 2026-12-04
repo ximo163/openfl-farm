@@ -52,6 +52,10 @@ legacy 出处：`decompiled main3 module/uitools/`。
     + Reflect.hasField 门）。
   - `PersonInfo`（← PersonInfo.as）：头像/名字/金币/经验面板，数字滚动
     NumAnimation，点击档案区开 LevelAndExperience 窗（profile/ 5 类）。
+    金币/经验飘字带**首动守卫**（`_goldValue == 0`/`_exp != 0`，
+    PersonInfo.as:489/:516：判已显示值非差值，新账户首次变动只同步
+    显示、不开 AddMoneyFloating/AddExpFloating——收获链主飘字仍照常，
+    见 lessons #111）。
     **头像加载出口并 `QQOutlets.loadImage`（不发送）**：headPic 是宿主
     环境数据（mync user_run 下发，user_run.php:276 用快照 UC_API 前缀拼
     出、指向参考部署的局域网地址 legacy/snapshot/home-config.php:45），
@@ -131,14 +135,104 @@ openfl Dictionary 没有 `keys()`）。
 - **AS3 密封类 hasOwnProperty ≠ Reflect.hasField**（#18）：js/eval 上
   hasField 只看实例物理字段，原型方法（TitleWindow.keyEnter）和 get/set
   存取器属性（UIComponent.toolTip）都查不到——译成 `As3.hasProp`
-  （hasField || field != null，见 shim/As3.hx 头注）。
+  （存取器半边 #138 用 get_/set_ 闭包关、#144 再补 `__properties__`
+  登记表关才补齐：物理字段 || 原型链非空 || get_/set_ 闭包 ||
+  `__properties__["get_"/"set_"+name]` 在册，表必须经 Reflect.field 通道
+  取——js bundle 实证表挂原型层，hasField 查不到；见 shim/As3.hx 头注）。
+  **`obj["name"]` 读值译成 `As3.propOf`**
+  （#138 新助手，不能裸 Reflect.field——存取器没有名为 name 的物理字段，
+  读值恒 null；PopUpLayer 的 disableAnimation 双失守即此，lessons
+  「Haxe 存取器对 Reflect 不可见」条）。探测不触发 getter、读值才求值，
+  与 AS3 hasOwnProperty/方括号的分工一致。
+
+### 设备字体度量补偿（`src/shim/DeviceFontMetrics.hx`，issue #137）
+
+qui 控件文本全部用设备字体 Verdana（`Style.fontFace`），原版 Flash 按
+字体自身度量排版；openfl TextEngine 的 ascent 解析三分支（显式
+`format.__ascent` > 字体实例 ascender/upem > 兜底 ascent=size）在两条
+平台上都偏离原版：Android 上 `DeviceFonts` 别名实例经 lime `__copyFrom`
+把系统 CJK 字体（NotoSansSC，1.16em 量级）的 ascender/descender 原样带
+给「Verdana」请求，基线低约 1.85px@12px（用户报告的按钮文字「靠下」）；
+eval/html5 未注册字体走兜底（偏差 0.07px 量级，肉眼不可辨）。修复通道
+两条，同一张度量表（仓内 swf 的 DefineFont3 fontAscent/fontDescent 按
+swf 库换算 (x/20)/1024，逐名出处与交叉验证见
+`test/shim/DeviceFontMetricsTest.hx` 类头注，表外名字返回 null——不发明
+度量）：
+
+1. **别名通道**（Android 生产接线，`DeviceFonts.aliasOf`）：注册别名时
+   按请求名覆盖 ascender/descender = Math.round(em 比 × src upem)，
+   sfnt 惯例 descender 取负。`#if android` 内不可单测（eval 编译期裁剪），
+   换算纯逻辑（`aliasAscender/aliasDescender`）进 eval 测试。
+2. **格式通道**（`applyToTextField`，#128 writeFontMetrics 的按名泛化）：
+   写进每个 textFormatRange 的 format + defaultTextFormat 真身
+   （`__textFormat`——getter 只回克隆）后标 `__layoutDirty`；逐 range
+   按各自 font 名查表，表外不动、全表外返回 false 且不标脏。运行时
+   接线面目前只有测试级消费（翻译类不改，qui Label/Button 没有 shim
+   挂钩点）；#115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的
+   泛化参照、不替它接线（issue 边界）。
+
+**嵌入字体桩的第三路（#140，`src/module/Main_EMBED_FONT_A.hx`）**：
+设备字体走别名/格式通道，嵌入字体 embedFontA 不用本表——它是注册进
+`Font.__fontByName` 的 Font 子类实例，html5 上 TextEngine 分支 b 直接按
+**字体实例自身**的 ascender/descender/unitsPerEM 排版；桩字体这些字段
+是 lime ctor 的 0 值，分支 b 不可达、12px 文本落兜底 ascent=size（背包
+数量角标「贴瓦片底边」的根因）。修复即补实例度量（DefineFont3
+fontAscent=18540/fontDescent=4340 → unitsPerEM=1024/ascender=927/
+descender=-217，出处与消费链见该文件 PORT-NOTE；同族牧场
+`Master2_EMBED_FONT_A` 未动——#140 范围限背包）。判定契约在
+`test/module/EmbedFontAMetricsTest.hx`（钉 em 比不钉 upem 具体值）。
+注意修嵌入字体度量是**全局渲染面变化**：embedFonts=true 的全部消费点
+（head Level 18px/PropertyText 14px/FriendItemRender、背包/仓库瓦片角标）
+基线一起上移 size×0.0947265625，T1 场景基线要按 #111/#113 流程重录。
+
+**定量归因证据链（#137 implement visit 2 完成，供 PR 与后续复查引用）**：
+- 字体二进制实测：`tools/parse_font_hhea.php` 解析 NotoSansSC（DeviceFonts
+  首选候选 NotoSansSC-Regular.otf 同族，google/fonts 仓
+  `NotoSansSC[wght].ttf` 实测）upem=1000/hheaAscender=1160/descender=-288
+  → ascentEm=**1.16 逐位证实**（issue 首选假设的「未验证数值归因」落定），
+  12px 基线 15.92 vs 原版公式 14.0703125 → **低 1.8497px**；对照
+  DejaVuSans ascentEm=0.928（基线反方向偏高）证 1.16 是 CJK 字面特征、
+  不是字体普遍值。Android 修复后残差：round(1.005859375×1000)=1006
+  → 基线 14.072，偏差 +0.002px（量化不可辨）。
+- 皮肤几何排除（#107 域确认）：`tools/Scale9RenderProbe.hx` node 重跑
+  （#107 已合修复后）ButtonOrange @ 64×25 实链渲染 extent 恰好铺满
+  64×25（maxX=63/maxY=24，顶行满 alpha、无垂直偏置）——皮肤视觉中心
+  即几何中心，残余文字偏移不归皮肤、归因坐实为字体度量。
+- qui 行盒垂直定位核对（纯算术，非实测）：Flash 行盒中心 y≈10.72 vs
+  按钮中心 12.5 ——原版本身偏上 1.78px，文字观感「居中」是因为 Flash
+  Verdana 的 CJK 回退字形视觉重心不在行盒中心；此算术只能做方向佐证，
+  真机观感对齐属容器不可验证残差（CI 画面比对门禁兜底）。
+
+**qui Style 单例毒化（测试与全量套件隔离的天坑，#137 implement 实证）**：
+`Style.getButtonFormat()` 返回**共享懒建单例**（原版 Style.as 同款），
+而原版 `winButton` 构造器（AddButtonWindow.as 内部类，翻译
+`src/common/view/window/AddButtonWindow.hx`）逐字段改写
+`textDefaultFormat`——`textDefaultFormat.font = param10` 在 param10
+缺省（null）时把单例 font 写成 null，**全游戏共享**。之后任何
+`new Button()` 拿到的 textDefaultFormat 都是毒化单例：openfl 的
+`defaultTextFormat` setter 是 `__merge`（跳过 null 字段），合并后字体
+名落 openfl 平台默认 "Times New Roman" 而不是 Verdana——按名查度量表
+一律 miss。真实游戏流程里任务窗（WelcomeTaskWindow/ConfirmWindow 用
+裸 `new Button()`）先于任何 winButton 出现，毒化是测试套件顺序
+（AddButtonWindowTest 先于 DeviceFontMetricsTest）独有 artifact；Flash
+侧毒化后 null font 落系统默认字体度量同样是原版行为，本 shim 不修。
+**凡是「建裸 Button 验字体/排版」的测试，先重置毒化现场**
+（`@:access` 置 `Style.buttonTextFormat = null` 强制懒建重建，或对
+`getButtonFormat().font` 重播种 "Verdana"），否则断言的不是被测单元
+而是套件执行顺序。教训见 lessons #137 条。
 
 ## 通用视图（`src/common/view/`）
 
 - floating/（← common/view/floating/）：`FloatControl` 注册表 + 11 个飘字
   类。收获/加钱/加经验/操作/健康/文字提示逐句翻译；基类 `FloatingBase`
   走 fid 计数 + msgCenter（IMsgCenter）派发。动画全帧驱动
-  （ENTER_FRAME/Timer），数字逐字照抄。宿主层 `FloatingLayer`
+  （ENTER_FRAME/Timer），数字逐字照抄。**帧率前提**：这些动画的墙钟
+  时长依赖舞台帧率 = 原版根 swf 头值 24（#111 起 shim.FrameRateGlue 在
+  **根文档类** src/Main.hx（FarmLite 宿主，happyfarm3_v_149 的头——
+  Flash 语义是根头从播放器第 0 帧管全程）的第一帧钉死；main3 是被 load
+  的 swf，等它上舞台预加载器整段已按错误帧率跑完；此前运行时实测 60、
+  全部飘字快 2.5 倍——easingY 缓升在原版 ≈1 秒，60Hz 下 0.4 秒就飞出屏
+  ）。宿主层 `FloatingLayer`
   （framework/layers，#7 闭包 stub → #9 按其头注接入真身：FLOATING_OPEN/
   CLOSE 监听 + `FloatControl.getClass` 反射实例化 start/addChild）；
   收获链 FarmLandsView.onHarvestData → openFloat(FLOAT_TYPE_HA) →
@@ -187,6 +281,22 @@ openfl Dictionary 没有 `keys()`）。
   PluginManager.getPluginByID → IPluginProxy 接口（#9 新翻，src/com/qzone/
   farm/api/interfaces/，IFarmAPI 仍属插件接口片未翻，PluginManager.api
   恒 null 走 Dynamic）。
+- window/`GiftItem`（← common/view/window/GiftItem.as，#124）：新手礼包/
+  免费礼物的条目瓦件。big/small 两态 label 布局（big 定宽 120×30@0,115、
+  small autoSize CENTER@-15,65）+ `MaterialProxy`(BIG/SMALL，y=-3)；
+  `set data` 走 update() 两支：有 eType 键走 eType/eParam/eNum（feast_
+  getpackagelist.php 新手礼包形态），无则走 type/id/num 同形支——标签
+  `名 + "×" + (eType==ITEM_TYPE_DECORATE ? "1" : eNum)`，名查
+  `GetCropID.getNameByIDType`；WEAPON 缩放门只读 `data["eType"]`（type
+  支缺该键不缩）。**条目数据是 PHP 应答的 JSON 数字面**（eType/eNum 落
+  Int）：原版靠 AS3 隐式强转进 String/Int 形参、靠 `==` 数字↔串互比判
+  ITEM_TYPE_* 常量，翻译面是显式 `Std.string`/`As3.intOf`/`As3.eqString`
+  三件套（MyBagModel/ShopModel 先例）。素材侧四枚 shim 同 commit 入库：
+  `Renewal`（DefineButton2 → bindButton）、`VipIcon`（位图 → bindBitmap，
+  ctor 宽高缺省 13/10 按原版签名）、`Fertilizer`（Fertilizer_v_7 化肥
+  道具图，MaterialProxy TOOL 路由）、`Crop_7_Seed`（番茄苗图，SEED 路
+  由，assets 清单 V3c 同族新行）。窗体真身 GiftWindow（大写类、含续费/
+  黄钻位）是后续 issue——Renewal/VipIcon 的消费点在它。
 - ROLL_OVER/MOUSE_OVER 监听**照译**；悬停→长按合成属 shim 输入适配层，
   等 spec/interaction-map.json 落地（#9 挂起，见 lessons）。
 

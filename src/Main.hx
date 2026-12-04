@@ -3,6 +3,7 @@ package;
 import openfl.Lib;
 import shim.DeviceFonts;
 import shim.FlashVars;
+import shim.FrameRateGlue;
 import shim.PlayerBox;
 import shim.SwfUrlBase;
 
@@ -30,7 +31,13 @@ import shim.SwfUrlBase;
  * （舞台读数变全屏、UI 散架，#10 真机实证）——super() 之后
  * shim.PlayerBox 重映射视口（铺满全屏，见该文件头）；设备字体由
  * shim.DeviceFonts 以系统 CJK 字体补齐（Android 上 openfl 无逐字形回退，
- * 汉字全空，见该文件头）。
+ * 汉字全空，见该文件头）。第四件事：帧率——Flash 播放器实例的帧率由根
+ * swf 文件头（happyfarm3_v_149，24fps）从播放器第 0 帧起管全程，openfl
+ * 不消费 swf 头也不消费 Project.xml 的 fps（#111：此前整条链按浏览器
+ * 60Hz 跑、帧驱动动画快 2.5 倍）——shim.FrameRateGlue 在根的第一个
+ * ENTER_FRAME 把 stage.frameRate 钉回 24，预加载器整段（lite 引导界面
+ * 的帧驱动时间轴与它自己的「+N」收获飘字）与 main3 都在 24fps 下走，
+ * 见该文件头的注入点论证。
  */
 class Main extends FarmLite {
 	public function new() {
@@ -39,5 +46,6 @@ class Main extends FarmLite {
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();
+		FrameRateGlue.applyAtFirstFrame(this);
 	}
 }

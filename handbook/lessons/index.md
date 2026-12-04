@@ -452,7 +452,11 @@
   按名调它）和 get/set 存取器属性（UIComponent.toolTip，ToolTipLayer 靠它
   显提示）都查不到——照字面译 hasField 会把这两条行为链静默断掉（编译绿、
   门禁也未必立刻红）。防：`x.hasOwnProperty("名")` 译成 `As3.hasProp`
-  （hasField || field != null，走原型链与属性 getter），见 shim/As3.hx 头注。
+  （hasField || field != null **沿原型链**——原型方法由此关可见；但它
+  **不走属性存取器**：js/eval 没有 JS 存取器语义，(get,set) 属性没有
+  名为 name 的物理字段、裸 `o[name]` 读写都不认，存取器半边 #138 才用
+  get_/set_ 闭包关、#144 再补 `__properties__` 登记表关补齐，见
+  shim/As3.hx 头注）。
 - **swf 符号「大写包段.小写类段」的注册键要 @:native**：`Update.bigPanel`
   这类符号名不能照原路径声明——Haxe 点路径把大写开头段解析为模块名
   （monthend-package-lowercase deviations 同因，import 直接 Type not
@@ -2237,6 +2241,122 @@
   一律 `get_x()` 方法或 `__x` 支撑字段（scenario.mjs 的 visOf 即此）；
   Haxe 字段（`m_model`/`_controller`/`.parent` plain-field 一族）裸读没问题，
   两类别混。
+- **后台构建被杀 = export 产物已污染，「下次构建 exit 0」不代表产物有效**：
+  全量 html5 构建在本容器 12-15 分钟（892 库时代），后台默认 10 分钟
+  timeout 会在资产 zip 批处理段把它拦腰杀——kill 只死主进程，子进程的
+  转换写仍在跑；紧接着重启的构建与遗留写并发抢同一批 `lib/*.zip`，产物
+  是 242 个 0 字节 zip + 291 个块整数截断 zip（4K/8K/404K 这类整数是签名），
+  **而构建照常 exit 0**（lime 不做产物完整性自检）。症状在运行期才炸：
+  nodeboot 启动 `haxe.zip.Reader` Eof uncaughtException，任何场景都跑不起。
+  判：磁盘没满（70G 空闲）、源码 swf 齐全、zip mtime 挤在同一秒批次——
+  三个迹象凑齐就是并发写污染，不是转换器确定性失败。修法：清空
+  `export/html5` 内容全量重建 + 后台 timeout 给到 7200000（#108 implement
+  attempt 1 实测全量重建后 892 zip 零损坏、guide/plant 场景全绿）。防：
+  后台构建 timeout 别用默认值；构建被 kill 过，export 产物一律作废重来，
+  别信 exit 0。
+
+## 2026-12 · #111（收获飘字回归：播放器帧率整链缺失）
+
+- **openfl 不消费任何帧率来源——swf 头、Project.xml fps 都到不了运行时**：
+  Flash 里播放器帧率由**根 swf 文件头**钉死（happyfarm3_v_149/main3_v_221
+  都是 24），load 进来的 swf 各自的头一律失效；openfl html5 的 Window 构造
+  不读 attributes.frameRate，lime 的 framePeriod 恒 -1（rAF 不限帧）——
+  产物在浏览器按 60Hz 跑，**一切帧驱动行为（ENTER_FRAME 缓动、MovieClip
+  逐帧、帧脚本计时）比原版快 2.5 倍**。这是全局画面保真偏差，不是某个类
+  的翻译错误：数值逐字照抄也救不了墙钟。修法是 shim（FrameRateGlue：
+  **根文档类** src/Main.hx（FarmLite 宿主）的第一个 ENTER_FRAME 把
+  stage.frameRate 钉 24——lime html5 的 framePeriod 节流实现本来就齐，
+  缺的只是没人喂它）。**防**：帧驱动动画
+  「翻对了但看着不对」先查运行帧率，别先怀疑数值；任何改变 stage.frameRate
+  的动作 = 场景视觉基线全量重录（frameStepMs 进记录指纹，协议漂移即红）。
+- **钉帧率的注入点必须是播放器根文档类，不能是被 load 的 main3**（#111
+  review 驳回点）：最初把 FrameRateGlue 挂在 module.Main（main3）的第一个
+  ENTER_FRAME——但 main3 是被 load 的 swf，Flash 里它的头本来就失效，等它
+  上舞台，预加载器整段（lite 引导界面的 FarmLoading_Lite/Farmland_Lite
+  时间轴，含 FarmLiteView 自己的「+N」收获飘字——与主飘字同族）已按 60Hz
+  跑完：原版 24fps 下 ≈458ms 的缓升在 60Hz 下 183ms 飞完，每个用户必经的
+  屏都在跑偏。当时类头的论证「不能更早——构造器里 stage 尚为 null」只对
+  module.Main 成立（它在 Loader 里反射实例化、构造期未上树）；根文档类
+  恰恰相反——openfl 生成的 DocumentClass 先 `current.addChild(this)` 再
+  `super()`（export 侧 ApplicationMain.hx 的 build 宏，可实证），根构造器里
+  stage 可用（FarmLite.as:66 构造器自己就裸用 `this.stage.loaderInfo`，
+  移植 FarmLite.hx:87）。连带收益：一切「注册时读 stage.frameRate」的换算
+  也在 24 下读——FrameTimer.addTimer 在**注册时**读 `_stage.stage.frameRate`
+  把 ms 换成帧数（FrameTimer.as:90-101），钉点在 main3 时它之前整个是个
+  读错帧率的窗口。**防**：一切「播放器级」语义
+  （帧率、stage 尺寸、ExternalInterface）注入点先问「Flash 里这归根 swf
+  还是归被 load 的模块」，别跟着 harness 的 ready 注入点（markMainFirstFrame）
+  顺手同址——那是 main3 的时点不是播放器的。
+- **收获连拍能量曲线的「中窗归零」暴露的是帧率不是链路**：60fps 下
+  HarvestAnimation 的 24 帧缓升 0.4 秒飞完，burst 间隔窗里第 24-36 泵
+  整段无运动源（fixture 无狗无鱼、作物单帧、扫光周期错相），曲线中点
+  恒 0——按「曲线逐点>0 才许落盘」的标准这版行为永远成不了基线。归因
+  链条要审到「该窗口内什么在动」这层：逐帧全画布差分 + 相交对象遍历 +
+  运动峰值时刻的 hitTest 定位（静态时刻 hitTest 会漏扫光这类间隙性运动），
+  先穷尽原版运动源（单帧素材排除摆动、周期剪辑对齐相位）再谈时序系统差。
+- **scenario 引导 240s 卡死的环境面元凶：export/ 增量状态坏一次，库部署整段
+  被跳过（attempt 2 实证）**：同一棵树 attempt 1 录得了基线、attempt 2 连红
+  三次，特征三件套：`ready=undefined` 且 muts 恒 8（boot 的 6 个网络动作 +
+  user_run 收发后再无新请求）；日志见 `[nodeboot] 404：/lite_ui_v_0?383312`
+  （根级、无 .swf 后缀、`?<构建 cache.version>` 查询——lime
+  `Assets.loadLibrary` 在 bundlePaths/libraryPaths 都查不到时回落 HTTP 清单
+  路径的请求指纹）与 `[CmdLoadFile]load fail,url:module/ui/lite_ui_v_0.swf`
+  （LoaderEvent.ERROR → FarmLite.onFilesLoadFailed → boot 死在预加载器
+  「(-6)」，Main 永不构造、`__openflFarmReady` 永不置位，引导循环不可能
+  退出）。根因在构建产物不在代码：正常 html5 构建每库在
+  `export/html5/bin/lib/` 落一个 `<id>.zip`（131 个，与 libraries.xml 的
+  `<library>` 行同数）并在生成的 ManifestResources 里逐库登记
+  bundlePaths；坏状态是 lib/ 空且 JS 里 grep 不到
+  `bundlePaths.h["lite_ui_v_0"]`——JS 重编了、库处理/部署整段被增量逻辑跳过
+  （坏状态的 .files 标记为空；哪一步缓存判定跳掉的未深挖）。修法：
+  `rm -rf export/html5` 重跑 `haxelib run openfl build Project.xml html5`；
+  清干净后增量构建保持正确（坏的是一次性既有状态，不是增量机制本身）。
+  **防**：scenario drive 超时先 `ls export/html5/bin/lib/ | wc -l`（应 131）
+  再查代码；该坑只影响长寿命编排器容器（CI 每次新 runner、export/ 不
+  存在，不会踩）。与 #91 的 serverTime 漂移家族无关——那是单测面、可
+  连跑取交集；这是场景面、环境态，重跑多少次都不会自己好。
+- **drive 240s 超时也可能纯是墙钟吞吐，不是挂死**（#111 attempt 3 实测）：
+  T1 驱动全程在 node 软画布上真渲染（boot ≈600 轮 + 128 泵帧、步进 54 泵帧，
+  每泵全场景重绘），本容器实测 drive 墙钟 4.5–5.3 分钟、贴着默认 240s 看门狗
+  ——同机 8 跑里 6 绿 2 超时，超时的两跑引导轮次/泵帧数/请求序与绿跑逐条
+  一致（确定性没破，只是跑不完）。挂死与超时的分水岭：真挂死时
+  `[scenario]` 日志停在等待点且**轮数不再涨**；吞吐慢时轮数照常推进。
+  提额跑绿确认：`--drive-timeout 480`（CLI 既有开关，不进记录的环境指纹、
+  不改协议）。**防**：超时先比对日志轮次是否还在涨，再决定查代码还是提额；
+  别把吞吐超时当成回归信号重录基线。
+- **上上条的「(-6) 挂死」有第二个环境面元凶：新容器 assets/legacy 未同步
+  （#111 visit 2 attempt 2 实测），且「轮数还涨不涨」在日志里看不见**：
+  assets/legacy 是 gitignore 的生成树（CLAUDE.md 资产节），新容器 checkout
+  后它不存在、也没人替你跑 sync——**构建照样绿**（缺库只是一行 Warning
+  「Could not find library file: ...」，exit 0），但 export/html5/bin/lib/
+  落 0 个 zip；跑场景时 lime 两级路径全查不到、回落 HTTP 同款
+  404「load fail」、boot 死在 (-6)，与增量坏状态完全同形。分水岭一查即知：
+  `ls export/html5/bin/lib/ | wc -l`（应 131）为 0 再 `ls assets/legacy`——
+  不在就 `bash scripts/sync-legacy-assets.sh` 后**必须重跑 build**（zip 部署
+  在构建期发生，光同步 lib/ 仍是空），在才是上上条的 `rm -rf export/html5`。
+  另注：挂死/吞吐的分水岭「轮数不再涨」实际不可观测——心跳只打在泵帧轮上
+  （`rounds % 400` 在 pump 之后），inFlight>0 的 continue 分支整段跳过它，
+  本坑的挂死跑 8 分钟零心跳零网络动作行。可用判据换成可见事件：有无
+  「Main 于第 N 轮出现」行、网络动作行还冒不冒、进程 CPU（本坑实测
+  近零：8 分钟墙钟 6s CPU；吞吐慢则泵帧持续真渲染，CPU 时间可见地涨）。
+  **防**：新容器首次跑场景前先 sync + 完整
+  build 一次；「构建绿但场景挂死」先数 bin/lib 的 zip 数再查代码。
+- **收获「只有 +16 主飘字、没有 +15 经验飘字」是原版守卫不是漏挂（#111
+  visit 3 探针误诊点）**：断言「收获后 AddExpFloating 必挂树」按 fixture
+  账户跑必红，第一反应会是 FLOAT_TYPE_EXP 链路断了——实际是原版
+  PersonInfo 的两只首动守卫：金币 `_goldValue == 0`（PersonInfo.as:489：
+  差值≠0 但已显示值为 0 时只同步显示，连 NumAnimation 都不起）与经验
+  `this._exp != 0`（PersonInfo.as:516，判的也是**已显示值**不是差值：
+  显示 0 时差 15 照样吞，只走 :525 的显示同步）。nodeboot fixture 账户
+  （mync-user-run.json exp=0/money=0）的**首次**收获必然命中经验守卫；
+  且 harvest 应答本来就不带 money 键（farmlandstatus_harvest.php:95，
+  收获链金币差恒 0），所以新账户首次收获树上只有 HarvestAnimation 一枚
+  是**原版行为**。移植逐字照抄（PersonInfo.hx:471/:490-497）。**防**：
+  飘字「缺一枚」先查账户起始值和守卫、再查链路；探针要验附属飘字就先
+  制造第二次变动（session.updateHostAccount 再推一帧非零差）把守卫放行
+  ——AddExpFloating(240,17)/AddMoneyFloating(100,60)、AddAnimationEx
+  gotoAndPlay(2) 时间轴推进、5000ms getTimer 自关，全链在守卫放行后
+  逐项验证是好的（#111 visit 3 /tmp 探针实证）。
 
 ## 2026-12 · #128（help 引导文字垂直对齐：设备字体度量写入与 T2 管线盲区）
 
@@ -2289,3 +2409,498 @@
   T2 校到 300s，注释写明理由）不削弱判定语义——超时只抓挂死，内容
   对错永远靠哈希比对。注意 2.5 分钟全量实测（2026-11-26）是资产清单
   还短时的数字，清单翻倍后全量一轮要按 25–35 分钟预算（串行逐资产）。
+
+## 2026-12 · #111（merge 进 main 后场景全红：上游渲染改动过期 T1 基线）
+
+- **「merge main 后 T1 plant 场景整段红」未必是自己翻车了——可能是上游
+  的渲染改动把入库基线过期了**：#111 implement visit 4 合并 main 后场景
+  全 11 张快照哈希分叉（连 enter 首拍都红），第一反应是合并冲掉了
+  FrameRateGlue 整链——归因三步：①**先比非像素元数据**：本次
+  plant.record.json vs 新鲜记录，requests 序列逐条相同、四步 pass/state
+  全同、frameStepMs/pumpedFrames/视觉环境指纹逐键一致、fillTextCalls 数
+  相同——纯像素层分叉，时序与逻辑没动；②**对账 merge 引入的 src/ 差
+  分**：唯一命中渲染面的是 main #128 的 HelpGuideWiring 设备字体度量
+  写入（`__ascent/__descent` 写 TextFormat——help 文本整体上移约 2px
+  的**有意修正**）；③**确定性复跑排除时序抖动**：连跑两次曲线逐位复现
+  新值（[6123,…,668,…] 在三个独立进程里一字不差）——静态像素偏移的
+  特征就是曲线恒正而哈希全翻。**根因是流程面**：T1 plant 场景门禁不在
+  CI workflows（`.github/workflows/` 无 scenario 条目），`--update-record`
+  重建与入库基线的复跑都靠 issue 流水线人工节点推动——#128 合并后无人
+  重录，main 的基线从那时起就无法被 main 自身复现（其记录还是 #59 时代
+  的 pre-frame-rate 版），下一个 merge main 的分支吃下红场。**防**：
+  merge 后场景红先跑三步归因再动代码，别上来怀疑自己的翻译；确认是上游
+  渲染改动就按协议重建基线（`--update-record` 落盘前提是收获曲线逐点
+  >0）+ 连跑两次验稳；改动显示输出的 issue 在验收时要自己问「这会翻 T1
+  基线吗」，翻过就重录入库——门禁靠流水线自觉时，漏一步就污染 main。
+- **T1 像素复核的可用技法（#111 完成标准「工具侧实证」的复用件）**：
+  node 软画布把设备字体文本渲染成**纯色实心盒**（T2 同款语义在场景上
+  的复用），收获飘字的 Verdana/16px/16737792=0xFF6600/white GlowFilter
+  在帧里是可精确颜色匹配的实心矩形——`SCENARIO_DUMP_SHOTS` 落 RGBA 后
+  按 0xFF6600±容差扫描即可逐帧定位文本盒。本次实证：连拍帧 0→3 橙盒
+  顶部从 y=126 升到 y=22（104px/600ms），框内字样「+16」起始点正是
+  收获的白萝卜地块上方，帧 4 起归零（`_currentValue` 约第 23 泵帧穿过
+  0 自关，与 HarvestAnimation.as:55-64 easingY 公式推算的寿命一致）。
+  注意 bbox 里混着静态橙件（panel 内 UI 元素 30px 恒在）——质心/框高
+  读数要先分离静止分量（看帧间差分、不看绝对扫描）。
+
+## 2026-12 · #112（收获附属动画场景扩容：定时器链场景第一例 + region 能量）
+
+- **冻结钟下「状态检查先行」对定时器驱动链是死局——步骤流水线定形为
+  视觉先行、状态后查（#112 攻关主线）**：harvest-all 的第二块地
+  cropStatus 落地靠 FarmLandModel 的 `Timer(400)` 节拍（原版逐字），
+  冻结钟下 Timer 只随泵帧前进，而泵帧只发生在检查点采集（连拍）与状态
+  等待两段。原序「状态先行」时：land3 的 cropStatus=7 要等 10 泵（400ms）
+  才出现，状态等待段一边泵一边等——10 泵走完第二块地是落地了，但首块
+  地 958ms 的 HarvestAnimation 上浮**也在这 10 泵里耗光**，轮到连拍开拍
+  时画面已无能量（实测状态等待 10s 墙钟只挤出 6 泵、land3 停在 6，
+  直接死在半途）。修法是步骤内顺序定形为：动作 → 等请求交付 → **应答
+  处理屏障**（纯真实静默不泵帧）→ 视觉检查点（连拍的间隔泵帧天然推进
+  节拍链，7×5=35 泵覆盖 400ms 节拍与两段上浮全程）→ 状态检查（逐轮
+  泵帧重试）。纯同步链（plant 种/浇/收）在应答处理器里同步完成全部
+  变更、泵帧前已是终态，重排对它们**像素级中性**（plant 全量对拍帧哈希
+  逐字节不变实证）。防：新场景若链上有 Timer/ENTER_FRAME 推进的状态
+  落地，别再尝试「先等状态再拍」——顺序是协议级定形，不是场景级选项。
+- **软画布渲染的真实成本主导一切墙钟预算——按虚拟毫秒推预算必死**：
+  收获场景里每泵一帧的真实渲染成本约 1.7s（软画布逐像素，飘字/作物
+  动画全开时），10 帧就是 17s 墙钟——#112 attempt 1 给状态等待 10s
+  墙钟超时，按虚拟时间算「400ms 节拍 10 泵绰绰有余」，按真实成本算
+  只够 5-6 泵，必死。同理连拍 8 张×5 泵间隔 = 40 泵 ≈ 70s 墙钟
+  **只是渲染开销**，整个 harvest-all 场景跑完约 5 分钟。防：凡给
+  scenario/nodeboot 定墙钟超时，先把「每泵 ~1.7s×泵数」的渲染下界
+  算进去（轻场景泵便宜、收获场景贵，以实测为准）；虚拟时钟数值与
+  墙钟预算没有任何换算关系。
+- **nodeboot 的 act 分档模式会吞掉 user_run 整包回退——文件名
+  `mync-user-run.json` 自己就命中 `mync-<mod>-<act>.json`（mod=user/
+  act=run）**：#112 attempt 1 给 harvest-all 配了 `userRunFixture`
+  覆盖（初始态两块成熟地），实测 land3 始终 cropStatus=1（快照原值）
+  ——覆盖文件**一个字节都没被读过**：mod=user/act=run 的请求在分档
+  查找序里先命中 actFile（`mync-user-run.json` 恰是这个名字），fallback
+  分支永不可达。修法：覆盖模式下 mod=user/act=run 显式优先返回覆盖
+  件（nodeboot.mjs 的 mync 分支，注释钉死）。防：给 mync 分档加新
+  fixture 时，先问文件名会不会被 mod/act 模式「提前截胡」——凡
+  `mync-<mod>-<act>.json` 形状的文件名都是分档键，不是自由命名空间；
+  覆盖类机制起效与否的验证口径是「场景里独有的初始态字段值出现了」
+  （本例 land3 b=6），不是「env 传进去了」。
+- **多地操作的应答 fixture 文件名带逗号是合法分档键**：place="0,3"
+  按查找序取 `mync-farmlandstatus-harvest-0,3.json`（nodeboot 不对
+  place 做拆分/规范化，原串进文件名）。PHP 多数组回包形态
+  （farmlandstatus_harvest.php:111-112 `'['.implode(',',echo_str).']'`）
+  在 fixture 里落成**顶层 JSON 数组**——与单对象应答不同构，NetHelper
+  数组透传链（CommonParser m_extra）原样消费，无需任何适配。防：
+  写多地 fixture 别包成 `{"list":[...]}` 之类的对象——那不是 PHP
+  的 echo 形状。
+
+## 2026-12 · #113（T1 基线漂移定性：fillTextCalls 计数报警只是症状，字符串级对拍才是定性锚点）
+
+- **视觉环境指纹的计数漂移（fillTextCalls 75→32）能报警但答不了「哪条
+  文字消失/新增」——定性要字符串级证据**：#113 归因链实证的有效技法
+  是三层叠出来的：①重建两个时代的 worktree（#73 基线采集点 878fb714 与
+  issue 观测时点 9628770f），各自真跑场景，先把「重建保真」钉死——qf73
+  复跑对自家基线逐字节复现（75 计数、cfccad53 enter 哈希），drift 时代
+  复跑逐字复现 issue 的观测值（32 计数、e06f6ee4 enter 哈希、曲线零点
+  位全对），此后一切比对才可信；②fillText 逐字记录（SCENARIO_LOG_TEXT
+  的 TEXTLOG 行，本 issue 加的常驻钩子）：消失的 43 次调用 = help 引导窗
+  的 40 次空串 fillText + MS PMincho/Times New Roman 错字体碎片（「摘取」
+  「点果」「哦！」），新增的是「新手引导」「下一页」按钮文字——字符串
+  归属一眼定位到 help 窗修复链（#77 补洞在真实加载流生效 + #101 按钮
+  状态文本，#65 在 qf73 时代根本不在树上——qf73 基线采集时 help 窗还是
+  五页重叠的破损形态，#77 描述的「修好前提」与「当时真实形态」不能凭
+  commit 日期推，要看 merge 祖先关系）；③DUMP_SHOTS 逐像素 diff 收口
+  边界：qf73↔drift 全部 11 张帧的漂移 100% 落在 x187-626/y99-398 的
+  help 引导窗矩形内、窗外零像素（顶栏/工具条/农场分毫未动），连三帧
+  不同步位查完都一样——「渲染面变化被登记在案的修复完全覆盖、无未
+  登记跑偏」才算闭环。防：指纹计数红了别直接 --update-record，按
+  scenario-visual-gate.md「基线过期判据」先走这三层；重建保真是所有
+  后续比对的前提，跳步做的归因全是空中楼阁。
+- **pumpedFrames/frameStepMs 相同不代表「时序相同」——fillText 计数是
+  渲染事件的计数，不是泵帧的线性函数**：qf73 与 drift 时代 pumpedFrames
+  恒同（140）、frameStepMs 恒同（16.67），fillTextCalls 却 75≠32——
+  文本重排只在内容/布局变更时发生，fillText 计数测量的是「文本通道的
+  变更事件密度」不是帧数。同理「N / 200」加载进度串的更新次数在两个
+  时代不同（qf73 只有 0 起步一次，HEAD 有 2/4/19 三档）也不是回归，
+  是库完成事件相对泵位的再分布。防：归因指纹计数漂移先区分「内容
+  变了」（字符集差）与「同一内容的渲染事件再分布」（字符集同、计数
+  差）——前者才可能是回归候选。
+- **stub 空实现是画面内容的隐形开关**：#111 前 Session.updateHostAccount
+  是空 stub，FLOAT_TYPE_EXP 附属飘字链（PersonInfo 经验差值 → AddExp
+  Floating）整条静默不存在——基线里「没有它」不是原版没有，是 stub 替
+  原版决定了画面。stub 充真身后 +41 经验飘字（AddAnimationEx 素材的
+  Arial bold 16px 文本，5000ms getTimer 寿命横跨收获连拍全程）首次进
+  画面，fillTextCalls +12。**翻译片的「最小 stub」清单就是画面完整性
+  的负面清单**：对拍发现少了什么，先查它穿过的链路有没有 stub。
+
+## 2026-12 · #125（write-tests：eval 探针探出的两条容器替身坑）
+
+- **eval 上未带初始化器的 `Int`/`Float` 字段是 `null`（不是 NaN/0），
+  ctor 里直接算就炸 `Invalid operation: null - null`**：`ScrollBase` 构造器
+  `new Rectangle(0, 0, this._width - this._scrollW - …)`（ScrollBase.hx:49）
+  撞上 `_scrollW`/`borderSizeH` 无初值——整条 Container/Canvas/Box/HBox
+  链**任何真构造在 eval 都炸**（UIComponent 的 `_width/_height` 有赋值
+  路径但 ScrollBase ctor 在读它之前先读了自己的 null 字段）。js/cpp
+  目标字段默认 NaN/0 所以运行期不炸，eval 独有。防：要替身的容器类按
+  ToolBarTest 先例 `Type.createEmptyInstance` 绕 ctor + 字段归位；别在
+  write-tests 阶段顺手修 main 既有缺陷（记这、归属仓库既有 eval 语义坑，
+  cpp typer 扫描管不着 eval）。
+- **`DisplayObject` 的 `x/y`/`width`/`height` 存取器能在子类覆写且经
+  基类引用正常虚分派**（探针实证）：`Type.createEmptyInstance` 出来的
+  openfl 对象 `x = v` 直接 `field access on null`（`__transform` 没建），
+  容器替身要接住 `setSize` 的坐标写入就必须覆写存取器自存——覆写签名
+  `private override function set_x(v:Float):Float` 全链有效（FakeTabBar
+  的 selectedIndex 同机制）。另：`visible` 裸写不炸（普通字段）、
+  `Type.createEmptyInstance` 后**字段初始化器不跑**（`elements = []` 是
+  null，要手动归位，FarmLiteTest 先例同款）。
+
+## 2026-12 · #125（implement：nodeboot 驱动链的坑）
+
+- **assets/legacy 未同步时 nodeboot 静默挂死、连异常都没有**：清单入库的
+  库（lite_ui_v_0/main3_v_221/…132 个）构建期找不到文件只打 `Could not
+  find library file` 警告（构建照样 exit 0、lib/ 空跑），运行时
+  `lite_ui` 加载失败 → FarmLite.onFilesLoadFailed 直落死路（boot 永不
+  前进，net 全静默）——`haxelib run openfl build`「绿」不等于资产在。
+  防：容器里跑 nodeboot/驱动前先 `bash scripts/sync-legacy-assets.sh`
+  （流水线在 agent 运行后自动执行，但本分支新加的条目/全新容器不保证
+  已拷）；诊断挂死用 nodeboot 的 `NODEBOOT_DEBUG=1`（就绪超时打
+  net.recent/在途序列——全静默 vs 卡在某个请求一眼可辨）。
+- **nodeboot 驱动断言 mync act 必须带边界**：`act=getPackage` 是
+  `act=getPackageList` 的前缀子串，`url.includes("act=getPackage")`
+  把 list 请求误判成 package 请求。防：`new RegExp("[?&]act="+act+"([&]|$)")`
+  （drive-giftchain.mjs 先例）。
+- **Haxe `var x(get,set)` 在 js 产物里没有同名裸属性，只有
+  `get_x()`/`set_x()` 方法**：驱动/探针从 node 侧读 `win.title`、
+  `tf.htmlText`、page.visible 恒 undefined，误以为「对象没这东西」；
+  default/null 属性和 public/private 普通字段才是裸 prop（chain9 的
+  `it.get_index()` 先例与 `c.parent` 并存即此）。防：读属性两形并容
+  `typeof o["get_"+n]==="function" ? o["get_"+n]() : o[n]`。
+- **openfl eval 上 for-each 迭代 null 数组抛 "Null Access"**（AS3 的
+  for each 对 undefined 不迭代）：翻译 `for each (x in arr)` 且 arr 可能
+  为 null 时必须加 `if (arr != null)` 门（GiftWindow.giftItemList，
+  PORT-NOTE）；同理 for-in 的接收者是原始类型时 eval 的 Reflect.fields
+  会吐 length 等伪键，要按 isForInTarget 过滤。
+
+## 2026-12 · #137（implement：qui Style 单例毒化 × 测试套件隔离）
+
+- **`Style.getButtonFormat()` 是共享懒建单例，原版 winButton 构造器把它
+  逐字段改写（含 `font = param10` 缺省 null）——一个窗的构造就毒化全局
+  所有后续 `new Button()`**：机制三连环——(1) Button 构造器
+  `textDefaultFormat = Style.getButtonFormat()` 赋的是引用不是拷贝
+  （Button.as:39 原版同款）；(2) winButton（AddButtonWindow.as 内部类）
+  ctor 直接改 `textDefaultFormat.font/color/size/bold`——改的就是单例
+  本体；(3) param10 缺省 null 时 font 被写成 null，openfl
+  `set_defaultTextFormat` 的 `__merge` 跳过 null 字段 → 后续按钮合并后
+  字体名落 openfl 平台默认 "Times New Roman"，按名查表的一切逻辑
+  （#137 度量补偿）全 miss。Flash 语义下毒化同样发生（null font 落系统
+  默认字体）——是原版行为不是移植偏差，不修。**发现路径**：单测隔离跑
+  全绿、全量套件红（DeviceFontMetricsTest 的几何断言拿到 Times New Roman
+  而非 Verdana），用 utest onTestComplete 复刻 TestMain 全序 + 逐用例
+  diff `Style.getButtonFormat().font` 一条探针定位到毒化用例
+  （AddButtonWindowTest.test_addButton_creates_button_into_cache）。防：
+  **「建裸 Button/Label 验字体排版」的测试不享有干净全局态**——先重置
+  毒化现场（`@:access` 置 `Style.buttonTextFormat = null` 强制懒建重建），
+  别假定套件里单例还是初始值；同理一切拿 `Style.get*Format()` 单例做
+  前提的断言都要先想「前面哪个用例可能已经把它改掉了」。
+- **`tools/scan_cpp_typer.sh` 不 type `#if android` 分支**（#137 implement
+  实证）：扫描起点是 html5 的 debug.hxml，html5 目标自带 `-D html5` 而没有
+  `-D android`，`#if android` 块（DeviceFonts 的字体注册接线、一切
+  android-only 代码）在 eval/html5/单测/扫描**任何一条链上都没被 typer
+  看过**——null-Int 这类错要到 android CI 才现形（#37/#60 同款悲剧的
+  变体）。容器内补救 recipe：`scan_cpp_typer.sh` 跑通后，把
+  `tools.CppTyperScan plan` 产出的扫描 hxml 复制一份、末尾追加
+  `-D android` 再手动 `haxe` 跑一遍（-cpp 输出目录换新），判据同原扫描
+  （尾巴 `Error: Library hxcpp is not installed` 前无任何 error 即绿）；
+  注意 lime/openfl 的 android 分支依赖 `lime.system.System.fontsDirectory`
+  等 API 在 cpp 目标存在（lime 8.3.2 实证全在），编不过的不是库而是自己
+  的代码。**凡是动 `#if android` 块的 issue，收工前本 recipe 与原扫描都要
+  跑**。cpp null-Int 的 typer 精确边界（Haxe 4.3.6 容器实证）：红的是
+  **null 字面量直接进 Int 位**（`var i:Int = null`、`f(null)`、Int 变量
+  `== null`、数组元素赋 null——报 "On static platforms, null can't be
+  used as basic type Int"）；而 **`Null<Int>` 变量赋给 Int 位置 typer 免
+  cast 全收，连不判 null 都收**——即这类写法编译层永远绿、危险全在真机
+  运行时（容器无 hxcpp 后端，运行时后果不可验证； DeviceFonts 别名通道
+  的判 null 是语义需要不是 typer 要求）。所以别为「过 typer」写 cast
+  或假判空，反过来也别以为「typer 绿＝null 安全」——扫这条扫描只能抓
+  字面量那一族。
+
+## 2026-12 · #138（implement：Haxe 存取器对 Reflect 不可见——#18 hasProp 头注承诺与实现不符的更正）
+
+- **Haxe `(get,never)/(get,set)` 存取器在 js/eval 上没有名为 x 的物理字段，
+  `Reflect.hasField`/`Reflect.field` 双 null——#18 的 `As3.hasProp` 头注写
+  「走原型链与属性 getter」但实现只有 `hasField || field != null`，存取器
+  半边从未兑现**：eval/js 双目标探针实证（#138 write-tests 固化进
+  test/shim/As3PropTest.hx）：存取器在原型链上只留下 `get_<name>/set_<name>`
+  闭包（`Reflect.field(o,"get_x")` 沿继承链可见、`isFunction` 为真、
+  `callMethod` 可调），而 `Reflect.field(o,"x")` 恒 null。于是凡
+  「`hasOwnProperty` 探测 + `obj["x"]` 方括号读值」的 AS3 双段链字面照译后
+  **探测与读值双失守**：PopUpLayer.as:63/:111 的 disableAnimation 链
+  （WelcomeTaskWindow.as:218-221 (get,never)=true）原版原地瞬删、移植后
+  恒走 EffectManager 快照补间＝关窗闪烁（任务弹窗三症之三）。修复两半：
+  hasProp 补第三关（get_/set_ 闭包在原型链即判有，**探测本身不触发 getter
+  求值**——AVM2 的 trait 语义）；读值新增 `As3.propOf`（物理字段直读 →
+  getter 求值 → 原型方法返函数本体 → 缺位/null 落 null）。防：
+  **`obj["name"]` 读值链别裸 Reflect.field**——先问接收者是不是类实例、
+  name 会不会是存取器；是就 propOf（数据对象不受影响可不动）。同型审计
+  结论（#138 全仓扫尾，复审更正一处误判）：display/control 鸭型链真断点是
+  **两处**——PopUpLayer 的 disableAnimation，以及 Pane 的
+  visibleHeight/visibleWidth 读值链（Pane.as:96-97/103-104/238/249 的
+  `_loc3_["visibleHeight"/"visibleWidth"]`，移植侧 _orderChilds/
+  _setChildsXY 里六处读值，现行 Pane.hx:110/111/115/116/259/268）。ToolTipLayer 的 toolTip 读值本就 Reflect.getProperty
+  （eval/js 实证 getProperty 走 __properties__ getter 求值，未断——但
+  探测在 #138 前恒 false 整条链从未生效，本次随 hasProp 修复一并复活）。
+  **Pane 段首轮结论曾断言「LipiScrollBar 上 visibleHeight/visibleWidth 是
+  set-only（无 get_）、propOf 与 Reflect.field 同果、原版缺陷照留不动」
+  ——两个事实都错，别再拿「set-only」当不动理由**：LipiScrollBar.as:260
+  明有 `get visibleHeight()`（:81 配 setter，(get,set) 读写存取器，
+  LipiScrollBar.hx:276 同翻；visibleWidth 全库无人声明、探测恒落 .width
+  兜底），AS3 同名 get/set 合成一个读写 accessor，hasOwnProperty 判有、
+  `_loc3_["visibleHeight"]` 走 getter 读到**真实视口高**——原版没有
+  null/NaN，不存在「原版缺陷」。而 hasProp 补齐后该链探测翻真、裸
+  Reflect.field 读值仍恒 null：eval 上 null 入算术直接抛 Invalid
+  operation、js 上 null 污染 _totalWidth/_totalHeight（NaN 布局）——
+  链路不是「照留」，是从 pre-fix「探测假、落 .height 兜底」的小偏差
+  恶化成 crash/NaN 的**新断点**。六处读值已随本 issue 同 commit 改走
+  propOf（同 PopUpLayer 修法）。防：同型审计要豁免一条链，先 grep 声明
+  者（`function get <name>`）核实有无 getter 再落结论。其余 hasProp+
+  Reflect.field 同型对的接收者全是 JSON/CGI 下发 Dynamic 数据对象，与
+  类存取器只是名字撞车，不受影响。
+- **探测语义修复是「复活从未生效的原版行为」，画面基线可能因此漂移**：
+  hasProp 判有面扩大后，DisplayUtil.enable 对 openfl `buttonMode`
+  （(get,set) 存取器，Sprite.hx:75）与 UIComponent `enabled` 的写入从
+  「静默跳过」变成真正落笔——这不是新行为是原版行为回归，但 T1 自回归
+  基线记的是「坏行为的画面」。凡 hasProp 语义面扩大的修复，收工要按
+  #111 同款流程重录受影响的场景基线（`run --update-record`），并在 PR
+  说明里写明「基线漂移来自原版行为复活不是回归」。
+- **`Reflect.field` 在 js 产物里就是裸 `o[field]`（容器实证 OpenflFarm.js
+  反查）**——原型链遍历靠 JS 自身语义，get_/set_ 方法物理存在于各
+  prototype（Haxe js 生成器同时产 `__properties__` 映射表给
+  Reflect.getProperty/setProperty 用，propOf 不依赖它）；dce full 下
+  getter 只要有任何一处 typed 访问或类 @:keep 就存活（探针实证：
+  裸实例零 typed 引用时连物理字段带方法整树裁剪——那是探针 artifact，
+  不是产品问题）。防：判断「反射通道在静态目标是否可达」时，先查 DCE
+  保活面（typed 引用/@:keep），别默认 dce 会替你留反射要用的成员。
+- **（#138 范围外、main 既有，须开 issue 跟踪——容器无 gh，落 PR 时由人
+  开）Pane 裸构造在 eval 即抛 Null Access，别记到 hasProp/propOf 头上**：
+  ctor 里 `addChild(this._border)`（Pane.hx:83）先于 `this._container =
+  new Sprite()`（:84），而 openfl 的 addChild 是 Haxe 实现、方法体一行
+  `addChildAt(child, numChildren)` 对 **numChildren 走虚 getter**——Pane
+  的 get_numChildren 覆写（:162）读 this._container，构造即 Null Access
+  （eval 探针实证；#87 LipiPanel 那颗雷的同族变体：那是覆写 addChildAt
+  致双加 #2024，这是**覆写 get_numChildren + ctor 赋值次序**——AVM2 的
+  原生 addChild 不分发 AS3 getter，原版无恙，属 openfl 实现差异非翻译错）。
+  牵连面：MyIconBar.hx:181 裸 `new Pane(10, 45)`——牧场左图标栏一构造即
+  踩，冒烟未覆盖牧场故 CI 未红。防/绕：给 Pane 写 eval 测试或探针时用
+  Type.createEmptyInstance + 预置 _container/_mode/_blank 绕开 ctor
+  （#138 复验即此法）；修法（ctor 次序调整或等价改写）归属新 issue，
+  #138 不动 ctor。
+
+## 2026-12 · #139（implement：种子物料链全族 762 件入库的规模代价与并行假红）
+
+- **762 个非 preload 库（原版按需加载形态）的规模代价要排进 issue 预算**：
+  2026-12-03 容器实测——html5 构建 132 库 8m47s → 892 库 12m25s（bin/lib
+  3.9M→11M、export 总计 13M→28M；库导出是 neko 单线程热段）；T2 补采
+  762 资产（2251 拍点）17m05s（基线条目 9560→11807）；T2/T3 每资产一个
+  node 探针进程、全清单对拍时长随资产数线性放大——894 资产的全量
+  ci-gates 在节流容器上是小时级。防：跑全量前留足时间或用 `--only` 分片；
+  CI 时长预算的变化在 PR 里如实报。
+- **同族 swf 的导出符号不许按命名约定脑补**（fish_10 条的家族版）：allcrops
+  762 个 Crop_<id>_Seed.swf 全族实测同名导出零例外，但族内异形真实存在——
+  Crop_584/857/858/859/861 另带 Crop_193/250_Seed 残影导出、Crop_1006/1007/
+  1010 另带中文名素材符号、Crop_1011/1013/1014 缺 qzone.ui.Crop IDE stub。
+  额外导出对「按库名+符号名取用」的消费形态无影响（MaterialProxy 只查本名），
+  但要 dump_swf.php 逐文件实测后如实写进 shim 头注释，不能脑补一致性。
+- **容器只有 2 核配额（/sys/fs/cgroup/cpu.max=200000/100000）——场景/驱动链
+  与重资产任务并行会出非确定性假超时**：nodeboot 驱动的 240s 驱动时限在
+  2 核容器本来就边缘，并行跑 T2 探针补采（单探针 CPU 127%）时 plant 场景
+  两次随机死在 boot 不同阶段（非确定性、进展不一）、隔离后即推进；且
+  「隔离+240s」也死于累计时限（每步慢、非卡死）——隔离+`--drive-timeout
+  500` 全绿（boot~110s + 4 步 PASS + 视觉逐点一致，共 6m30s）。防：场景/
+  驱动链验证期间不并行跑重任务；超时类失败先隔离+加倍时限复跑再定性，
+  别把时限经济性误诊成逻辑回归。
+- **html5 构建绿 ≠ 库在产物里的又一面**：全新工作树 assets/legacy/ 整个
+  不存在时构建只打一串 Warning 照出绿产物、lib/ 目录 0 zip（#125 已有
+  nodeboot 静默挂死条，这条是构建侧的证据面）——892 个库声明全 Warning
+  也不红。防：验证构建前先 `bash scripts/sync-legacy-assets.sh`，构建后
+  数 `ls export/html5/bin/lib/*.zip | wc -l` 对着 libraries.xml 库数核账
+  （892/892 才是完整产物）。
+## 2026-12 · #140（implement：桩字体零度量让 TextEngine 字体分支不可达——嵌入字体垂直归因）
+
+- **`Main_EMBED_FONT_A` 这类「保类形态不注字形」的字体桩，lime Font ctor
+  把 ascender/descender/unitsPerEM 全初始化为 0——openfl
+  `TextEngine.setLineMetrics` 的字体分支（`font.unitsPerEM != 0`，
+  TextEngine.hx:1075）运行期永不可达，一切按它排版的 12px 文本都落兜底
+  ascent=size，首行基线 GUTTER(2)+size 比原版嵌入字体低
+  size×(1−0.9052734375)**：#140 背包数量角标「文字下缘贴瓦片底边」即
+  此——PackItem.setAmount 的定位数学（`_label.y = 63 - _label.height`）
+  两侧逐字相同、Label 逻辑高恒 20，x/y 落点不动，**差异全在字形在
+  TextField 内部的基线**：12px 下兜底基线 2+12=14，原版按嵌入字体自身
+  ascent 排版是 2+12×0.9052734375=12.86328125，字形整体偏下
+  1.13671875px。归因探针两路旁证（`tools/nodeboot/drive-bagbadge.mjs`，
+  fixture `mync-repertory-getUserSeed.json` 按repertory_getuserseed.php:12
+  白萝卜真值）：布局引擎侧读 `__textEngine.layoutGroups[0]` 的
+  ascent/descent，渲染通道侧 `SCENARIO_LOG_TEXT=1` 抄
+  `SoftCanvasContext.fillTextLog` 的基线 y——两侧同值（修前
+  `16|2|14|…`、修后 `16|2|12.86328125|…`）才算钉死。防：**「桩字体」
+  的度量缺口是系统性排版偏差源**，凡 embedFonts=true 的文本垂直位置
+  对不上原版，先查注册字体实例的 unitsPerEM 是不是 0，再谈坐标。
+- **度量补全的值从原版资产逐字来，不是魔数**：main3 swf 的
+  DefineFont3Tag（main3_v_221/swf.xml:92142）fontAscent=18540、
+  fontDescent=4340、fontLeading=3070；em 比换算 `(x/20)/1024`（haxelib
+  swf 3.4.0 AnimateDynamicTextSymbol.hx:95 写 `format.__ascent` 的同款
+  公式，#137 DeviceFontMetrics 全表同源）→ ascentEm=927/1024、
+  descentEm=217/1024。在 `Main_EMBED_FONT_A.hx` ctor 里写
+  `unitsPerEM=1024; ascender=927; descender=-217`（sfnt 惯例 descender
+  取负，消费侧有 Math.abs）即让分支 b 可达且按原版度量排版。容器里
+  真字形抽取走不通：haxelib format 3.7.0 只有 SWF 读取器、没有 TTF
+  写出器（DefineFont 的字形是 SWF shape record，转 ttf 需要完整 glyf
+  生成器）——度量补全是「资产数据忠实补全」路线，测试契约（
+  test/module/EmbedFontAMetricsTest.hx）钉比值不钉 upem 具体值（真字形
+  路线下 ttf upem 常为 2048），两路线同判据。fontLeading=3070 **不消费**
+  ——Flash 对 leading=null 的嵌入文本是否用它无仓内行为证据，不发明。
+- **修嵌入字体度量 = 全场 boot 可见文本一起动，T1 基线必然翻**：embedFontA
+  的消费面不止背包角标（head 的 Level 18px、PropertyText 14px、
+  FriendItemRender 等都 embedFonts=true），度量补全后它们的基线统一上移
+  size×0.0947265625（18px 上移 1.705px、14px 上移 1.326px、12px 上移
+  1.137px）——这是原版排版的复活不是回归，但 plant.record.json 的帧
+  哈希按 #111/#113 同款流程重录（`--update-record` + 连跑两轮验稳），PR
+  说明里写明漂移方向与出处。**凡动字体度量/注册面的 issue 收工前都要
+  问一遍「T1 基线翻没翻」**。
+- **nodeboot 一次驱动探针的 drive-timeout 要按引导真实耗时给足**：
+  visual 模式引导要过 132 个资产库的假 HTTP 交付（真实耗时在驱动的
+  await 里，游戏时间冻结），boot 到 ready 约 2~3 分钟；`--drive-timeout
+  180` 不够探针走完引导段（门禁 60s 超时红），plant 场景 CI 用 240——
+  一次性探针先给 400 量级，别把「超时」误读成「链路坏了」。同坑相邻
+  两条：**240s 预算对偶发偏慢的 boot 也可能不够**（verify 出一轮
+  drive 超时 ≠ 回归，先看日志尾部是不是「step 半途被砍」再判）；
+  **后台链别再套 `&`**——Bash 工具 run_in_background 已管后台化，
+  脚本内部再 `cmd &` 时外层 shell 退出即收割，node 子进程成孤儿继续
+  占住 8123 端口，后续一切 nodeboot/scenario 启动即
+  `EADDRINUSE: 127.0.0.1:8123`、呈现形态是「驱动没写记录/记录不可读」
+  的假崩（#140 一轮 verify 与一轮探针同因此红）。端口假死的处置：
+  `ps aux | grep nodeboot` 找残留 PID 杀掉再跑。
+- **nodeboot 没有鼠标，mouseX 恒 0**：`MyBagView.adjustPosition`
+  （ADDED_TO_STAGE）按 `stage.mouseX - width/2` 居中背包条——nodeboot
+  里整排落在 860 宽画布左侧屏外，截图证据件全废。openfl Stage 的
+  mouseX 是只读存取器但背存 `__mouseX` 可写，点击派发前直写
+  `stage.__mouseX/__mouseY` 即等价「用户在那个位置点的按钮」——按钮
+  处理器不读鼠标坐标，只影响 adjustPosition 的落点（探针
+  drive-bagbadge.mjs 头注有完整推导）。
+
+## 2026-12 · #145（implement：export 增量坏态的第二形态——双包裹 bundle）
+
+- **export 增量坏态不止「lib/ 空」一种**（lessons #111 条的姊妹形态）：
+  OpenflFarm.js 被**双重包裹**——文件头连开两层 `var $lime_init = (function
+  …`（正常单层；成因是构建中途死进程/并发构建写交叉，本次未逐字归因但
+  与 lib 空同族：增量状态的半成品被当成品接着用）。症状诡异：构建本身
+  exit 0、`ls lib/` 数量正常，nodeboot 一 embed 就炸
+  `TypeError: Cannot set properties of undefined (setting 'LZMA_WORKER')`
+  （外层"strict"闭包里 lzma-worker 的 `this.LZMA=…` 兜底）——**所有场景
+  （含 plant）一视同仁地红在引导前**，不是场景代码问题。判别三行：
+  `grep -c "var \$lime_init" OpenflFarm.js` 应 =1（>1 即双包裹）、plant
+  等既有场景同红即基建态、错误发生在 drive 接管前。修法与 lib 空同款：
+  `rm -rf export/html5` 重建（asset 同步不用重跑）。防：scenario 系任务
+  跑前先拿 plant 验证基建，别把基建态当红修场景。
+
+## 2026-12 · #143（implement：nodeboot 并行跑会撞口）
+
+- **nodeboot 并行跑会撞口**：nodeboot 的 mync 垫片固定监听 127.0.0.1:8123，
+  后启动的实例 `EADDRINUSE` 直接 exit 1（#143 implement 实测：harvest-all
+  后台重录时并行跑 nodeboot 裸检即踩）。scenario run 之间、run 与裸
+  nodeboot 检查之间一律串行；判 nodeboot 退出码先看是不是撞口再查内容。
+
+## 2026-12 · #144（implement：hasProp 补 __properties__ 表关——存取器登记面才是反射存在性判定的 canonical 通道）
+
+- **html5/js 没有 JS 存取器语义：裸 `o[field]` 对 Haxe 存取器读恒
+  undefined、裸 `o[field] = v` 写落影子字段**——js 生成器把 (get,never)/
+  (get,set) 属性登记成原型上的 `__properties__: {get_x:"get_x"}` **方法名
+  字串表**，std 的 `Reflect.getProperty/setProperty` 只认这张表（js/_std/
+  Reflect.hx 原文：`o.__properties__ && (tmp = o.__properties__["get_"+field])
+  ? o[tmp]() : o[field]`——表项按 JS 真值判，空串/0/false 与缺位同义，
+  hasProp 表关的 truthy 门与之同款）。#138 的 get_/set_ 闭包关在真实类上
+  成立是生成器/DCE 的副产品：**登记面本身只在表里**，dce full 裁无 typed
+  引用的闭包时表项同裁（同生死），但「表在册、闭包不可见」的形状一出现
+  （dce 变化、接口原型），存在性判定只剩表关兜底——#144 给 hasProp 补
+  第四关：`__properties__["get_"+name]/["set_"+name]` 任一真值在册判有。
+  **表必须经 `Reflect.field` 通道取、不能用 hasField**：本仓 html5 bundle
+  实证表挂原型层（`hasField(o,"__properties__")==false`、`field(...)` 非空）
+  ——js 的 field 就是裸 `o[field]`，沿原型链可达；eval 合成不出「原型层、
+  非自有」的字段，这条只能靠 bundle 实证钉（test/shim/
+  As3HasPropAccessorTableTest.hx 头注钉住）。表值坏（字串/null/缺）不判有
+  也不崩：`Reflect.field(字串, 键)` 双目标实证恒 null，别把表查写成
+  「有 __properties__ 键就判有」。
+- **issue 的根因叙述可能是修复链前段的旧态，动手前先在现行 bundle 上复核
+  **：#144 原文说 hasProp 对 openfl 存取器「恒 false」——那是 #138 闭包关
+  落地前的状态；本仓 html5 bundle 上 openfl 真实类的 get_/set_ 闭包全存活，
+  `hasProp(sprite,"x")` 早已 true，仓库弹窗**修前探针就已 PASS**（位图
+  (180,84)→(180,54)、无 (0,y) 帧，#144 验收探针 drive-warehouse-open.mjs
+  pre-fix 跑过）。全 bundle 扫「表在册而闭包不可见」的形状只有接口原型
+  （IAllianceActivityContext/IAllianceAppHelper 的 appId/appHelper 等）——
+  不是 hasProp 接收者，故 #144 在本 bundle 上**零产品行为变化**（表关与
+  闭包关判定重合），修的是 trait 语义完备与 dce 前瞻。判定面审计：387 处
+  hasProp 调用里 copyProperties 的 x/y 键（TweenEffect.hx:35、TileList.hx:129）
+  接收者是显示对象（闭包关已真）、其余绝大多数是 JSON/CGI 纯数据对象
+  （物理字段关），无判定翻转的调用点。
+- **nodeboot 探针三坑（写「按名查显示对象」的探针必读）**：①裸 `o.name`
+  对 Haxe js 存取器恒 undefined（本根因同族）——按名查一律走 acc() 通道
+  （`get_name()` 优先、物理字段兜底）；「导航按钮 name=='warehouse' 按名
+  查不到」疑点即此：acc() 通道下恰好 1 个 ButtonWarehouse，别把「裸读不到」
+  误判成「按钮没挂上」。②ModuleWarehouse 是 loadLater 懒加载：首次点击只
+  触发模块下载，窗口在 onModuleLoadSuccess 补发 _loadEvent 里才开——开窗
+  逐帧对拍要做两跳（先等窗、关掉、再同步点击捕捉 TweenLite.from 的帧 0
+  起点）。③无 act 的 CGI mod（`mod=cgi_farm_getusercrop`）fixture 文件名是
+  `mync-<mod>.json`（nodeboot.mjs 的 mod 级回退，本次补）——不补则落
+  user_run 整包回退，WarehouseCropsParser 把 crops 读成 null、
+  `[].concat(null)` 得 [null] 崩在读 _id，呈现「开窗即崩」的假象，与被测
+  链路无关。fixture 内容按真 PHP 模板从 snapshot 生成（uid=1 的 fruit 在
+  legacy/snapshot/initialized.sql 是 NULL → crop:[]）。
+
+## 2026-12 · #136（implement：sbr 软换行缺口 + 修复激活次生洞——吞闭合标签的静默面）
+
+- **openfl 9.5.2 HTMLParser 的未知标签不只「不生效」，还会毒化其后所有
+  闭合标签**：解析器把不认识的开标签照常 push 进 tagStack
+  （HTMLParser.hx:279），其后每个闭合标签都因栈顶失配被 :118-124
+  continue 吞掉——`<sbr />`（task_v_2 22 条 DefineEditText 的 16 处
+  软换行，Flash 当 `<br>` 折行）在 openfl 里的实际伤害是双份的：全文
+  排一行（只认 `<br>` 的 :18 正则）**加上** `</font></p>` 被吞。防：
+  给「openfl 少认一个标签」写修复时，先推一遍下游闭合标签被吞/被
+  放活的账——本次的次生洞正来自这里（见下条）。
+- **修一个缺口会激活另一个潜伏 bug，洞是修复自己「出生」的**：sbr
+  重写为 `<br/>` 后，被吞的 `</p>` 闭合恢复生效 → HTMLParser
+  :131-136 段尾追 "\n" 不入 range 的 #65 形洞从「不存在」变「必现」
+  （TextEngine 布局循环 range 耗尽即 "You found a bug" + 文字尾部丢
+  失）。未接线态反而**无洞**——写「修复前对照组」时要把这个反直觉
+  写进断言（未接线断言末 range 已达文末），它同时是 openfl 升级补上
+  sbr 分支的哨兵（届时先红、wiring 变冗余）。防：标签级修复必须与
+  range 簿记补洞**同包落地**，别分两个 PR。
+- **同一个修复「出生」的次生坑不止一个，溢出链条要推到底**（round 2
+  review 驳回实证）：sbr 重写还有第二个随重写出生的坑——折行让文本
+  溢出字段高（行高含 swf.xml leading 160/20=8，3 行 textHeight 67 >
+  69.75-4），而 openfl 的 htmlText 置位把 caret 放到文末
+  （TextField.hx:2603），此后**每次** __updateLayout 收尾都重放
+  setSelection(caret)（:2388）→ __updateScrollV 把 scrollV 滚到 caret
+  行 → 三后端 `lineIndex < scrollV-1` 跳过条件把首行整行跳过。未接线
+  时单行 25 ≤ height-4 不溢出、scrollV 恒 1，坑同样不存在。node 真实
+  流探针实测无 caret 归零的实现 11 个说明字段 scrollV 全 2——「只显
+  一段」修成了「缺首行」，验收目标照样不达。修法是 #97/
+  HelpGuideWiring.repairChild 已验证的 `setSelection(0, 0)` 一行，
+  但次序必须在 range 补洞之后（setSelection 可能是首次真实布局的
+  触发点，落点必须已按补过的 range 排）。防：凡「重设 htmlText 让
+  文本变多」的修复，写完先推溢出账（textHeight vs height-4）——
+  caret-follow 滚动、range 洞是同一根藤上的两个瓜。
+- **eval 测滚动/溢出类陷阱必须复刻 swf 库实例化次序，否则陷阱在 eval
+  上永不现形**：haxelib swf 的 AnimateDynamicTextSymbol.__createObject
+  比裸建 TextField 多两步——bounds 宽高（twips/20）与
+  defaultTextFormat 的 leading（swf.xml leading/20）**先于** htmlText
+  设置。裸建只设 multiline/wordWrap/htmlText 的 harness 行高只有
+  ascent+descent 兜底 17px/行：3 行 51 ≤ 69.75-4 不溢出，
+  __updateScrollV 早退 scrollV 恒 1——断言恒真、照不到任何失败形态
+  （attempt 1 的测试就是这样绿的）。复刻次序后 eval 行高 25px/行、
+  溢出成立、陷阱逐字重现（scrollV=2），负对照（注释掉修复）实测转红。
+  防：涉及文字布局几何的断言，harness 建字段先对一遍
+  AnimateDynamicTextSymbol.__createObject 的次序表；fixture 没有
+  bounds/leading 键时按 swf.xml 逐字段抄字面量（出处写进注释）。
+- **修复落点选「bind 成功的同步点」，量测永远比回调早**：
+  WelcomeTaskWindow 在 getMaterial 返回后立即读 `this._res.height`
+  （:144），挂在实例构造后的任何回调都晚于首测。SymbolClass 直 new
+  语义下，同步点就是 `SymbolClass.attach`（首只实例异步库拉起的
+  onComplete 与 rslCallBack 再构的同步路径都汇到这）；HelpGuideWiring
+  那套「赶在 Loader_onComplete 量测之前」的时序账（#77 盲区二）在
+  bind 链上的同构物。防：给符号内容做改写时先找「实例树最早被外部
+  读」的时刻，修复挂进它之前的最后一个同步点。

@@ -1,0 +1,90 @@
+# 农场刷新悬浮按钮（#143 / #120，port 层有意偏差）
+
+游戏画面右下角的绿色圆箭头悬浮按钮：点一下不退出重进就把农场重载到服务器
+最新状态（好友使坏的草虫、浇水、服务器时间重对齐等）。**原版没有这个 UI**——
+`legacy/decompiled/main3_v_221/scripts/` 全量 grep 无农场刷新按钮，只有好友
+列表的 `refresh_btn`（刷好友列表）。这是所有者 issue #120 的产品决定，全部
+新代码在 `src/shim/RefreshButton.hx`，翻译类唯一接线点是
+`FarmApplication.startup` 末尾一行 `shim.RefreshButton.install(this)`
+（`// PORT-UI: issue #120`，模块注册之后、setTimeout 族之前）。deviation
+候选 `refresh-button-overlay`（按钮本体存在 / 固定占位 / 好友农场刷新 =
+原地重进好友家而非回家）由人在 `spec/deviations.json` 维护，agent 不写。
+
+## 结构
+
+| 件 | 职责 |
+|---|---|
+| `src/shim/RefreshButton.hx` | 按钮本体（Sprite + List_Refresh_btn 符号子件，`name="__refresh__"`）：点击分支派发、在飞闸、位置锚定、`install` 幂等挂载 |
+| `src/List_Refresh_btn.hx` | `farmui_full_v_40:List_Refresh_btn`（char#312 DefineSprite 单帧，24×24 绿圆箭头，好友栏刷新按钮同款图）的符号 shim——原版脚本类全空（`decompiled farmui_full_v_40/scripts/List_Refresh_btn.as`），无帧脚本可补 |
+| `src/module/FarmApplication.hx` startup | 唯一接线点（上面说的 `install` 一行） |
+| `tools/scenario.mjs` `clickRefresh` | 执行器原语：walk 显示树找 `name=="__refresh__"` 直点本体（ToolBar 直点同款模式） |
+| `tools/scenarios/refresh.json` | 对拍场景：enter→land4 种白萝卜→clickRefresh，钉「新 user/run 请求 + 服务器态覆盖本地种植」 |
+
+## 两条 dispatch 分支与 m_backToHost 陷阱
+
+点击经 `m_app`（FarmApplication 的 IMsgCenter 面——UserChangingBar.m_app 同款
+约定，按钮本体上 dispatchEvent 冒泡到不了监听者）直发 **MSG_SWITCH_USER**
+（活频道，`FarmApplication.hx:960` 监听注册）：
+
+- **在家**（`Session.me == true`）：载荷 **null** → onSwitchUser 尾分支
+  cast null 落 `switchUser(null)` → 预置 `m_switchUser=null` +
+  `m_backToHost=true` 再 `reloadGameData("0")`（`FarmApplication.hx:234-242`）。
+  **陷阱**：冷启动态直接 `reloadGameData("0")`（绕过 switchUser 预置）会因
+  `m_backToHost=false && m_switchUser=null` 在 onReloadGameSuccess 的
+  null-player 分支**静默丢弃**（`:651-654`）——这是原版「重载只从好友往返
+  发起」的隐藏前提，在家刷新必须发 null 载荷走 switchUser 预置链。
+- **在好友农场**（`me == false`）：载荷 `{"__reload__": true}` → onSwitchUser
+  首分支在 cast Friend 之前拦截（`:731`）→ `reloadGameData(m_switchUser._uId)`
+  原地重进好友农场。**此时发 null 会把人带回自己家**（`switchUser(null)`
+  首支），不要用。
+
+**UserChangingBar 死链不许修**：原版 `UserChangingBar.as:80` 的 `__reload__`
+重试链接发的是 `MSG_USER_SWITCH_FLAG` 频道，而监听在 `MSG_SWITCH_USER`——
+原版即是死链。UserChangingBar 是翻译类，照译保留原样；本按钮是 shim 新代码，
+直发活频道，不抄死链。
+
+**在飞闸**（防连点刷请求）：`MSG_USER_SWITCH_FLAG` 的 `showLoading:true`
+（reloadGameData 派发，`FarmApplication.hx:827`）到 `false`（`:619` 成功 /
+`:580` 失败 / `:445` / `:428` 收口）之间忽略点击。读法是 UserChangingBar
+onUserSwitchResult 的同频道同键口径：Bool 才收、缺位落 false——
+UserChangingBar.as:80 的 `__reload__` 重试载荷真实落在本频道且无
+showLoading 键，「缺位开闸」不是假设输入。
+
+## 位置锚定约定
+
+右下、底部工具条上方：`x = stageWidth - width - 38`、
+`y = stageHeight - height - 72`。x 向的 38 = issue 参考值 12 + 好友列表
+收起态条宽 24 + 2px 缓冲——参考值原样锚位 x=824 会压进收起态条带 13px
+（收起态 FriendsView 条带贴舞台右缘，宽 24px 是 hideRight 布局常量，
+nodeboot 860×500 探针实测条带占 x∈[835,860]、按钮 [824,848]×[404,428]
+与之相交；y 向 [404,428] 落条带 y∈[79,481] 内躲不开，只能横向让），
+违反 issue 的「不许压好友列表面板」。24 是固定像素非比例，1024 宽视口
+同式成立；ToolBar x∈[199,710] 横向本就无冲突。ToolBar 自身 y 锚在
+`stageHeight - height + 1` 居中横排（`module/uitools/widgets/ToolBar.hx
+:149-152`），72px 的底距为按钮留出工具条上方的净空。三个锚定时机：
+ADDED_TO_STAGE 首锚 → stage RESIZE 重锚（ToolBar.adjustPosition /
+FriendsView.onResized 同款模式）→ `SymbolClass.afterAttach` 重锚补
+（farmui_full 按需拉起的异步窗口里 `width==0`，首锚会偏出右下；启动链
+常态下库已在 Assets 里走同步绑定，afterAttach 立即执行、幂等无害）。
+
+## 场景对拍的机制要点（refresh.json）
+
+- nodeboot 对 `mod=user/act=run` **恒发共享 fixtures/mync-user-run.json 初始
+  快照**（按 mod/act 键路由，nodeboot.mjs:109/:146-154）——所以场景不得声明
+  `userRunFixture` 覆盖：覆盖会把「点击后的重载应答 = 初始快照原样」这个
+  判定前提偷空。land4 本地种的 cId=2 被服务器态覆盖回 0 正是「不退出重进
+  看到最新状态」的机器证据。
+- 重载请求与冷启动 boot 请求的判别键：boot 无 body 参数，reload 带
+  `ownerId="0"+flag="1"`（`FarmApplication.hx:820-822`——ownerId=="0" 时
+  补 flag）。整份记录 user/run 恰两发：boot 一发 + 点击一发。
+- 落地链：onReloadGameSuccess 派 MSG_RELOAD_GAME_RESULT →
+  `FarmLandController.onGameDataReloaded == onStartupData` 整建地块模型
+  （`:711-715`）——模型就地重建，scenario.mjs 的 `model()` 读法依然有效。
+
+## 派发与显示分层
+
+按钮挂在 `Consts.LAYER_TOPMOST`（UserChangingBar 同层），addChild 序位在
+UserChangingBar 之后（遮罩在 startup 前的 FarmStage.initTopLayer 就进层，
+按钮在 startup 才挂上）——重载期间转圈遮罩亮起时按钮在遮罩之上仍可点，
+防连点完全靠在飞闸（showLoading:true→false 之间忽略点击），不靠显示树
+挡输入。别反过来指望遮罩拦截点击。

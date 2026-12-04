@@ -66,14 +66,26 @@ task_update 应答回显的是**刚完成的旧任务**且 taskFlag=2（待领�
   "\n"，正是 Flash 的 sbr 软换行语义；不命中 sbr 的任务名字段零改动）
   ② 末 range.end 补到 text.length（#65 同法）——重写让被吞的 `</p>`
   闭合恢复生效，段尾换行不入 range 的洞**随重写出生**（未接线时该洞
-  不存在，任务名字段的段尾洞则今天就在），两步必须同包落地。时机：
+  不存在，任务名字段的段尾洞则今天就在），两步必须同包落地。
+  ③ `setSelection(0, 0)` caret 归零（#97/HelpGuideWiring 同法）——重设
+  htmlText 把 caret 放到文末，此后每次布局重放 setSelection(caret)
+  把 scrollV 滚到 caret 行；折行后文本溢出字段高（行高含 swf.xml
+  leading 160/20=8，3 行 textHeight 67 > 69.75-4），scrollV=2 时
+  Canvas/DOM/Cairo 三后端跳过首行——「只显一段」变「缺首行」。这个
+  坑同样随重写出生（未接线单行 25 ≤ height-4 不溢出、scrollV 恒 1），
+  三步必须同包。时机：
   bind 成功的同步点（首只实例异步库拉起、rslCallBack 再构都汇到
   `SymbolClass.attach`），早于 WelcomeTaskWindow.hx 的 `this._res.height`
   首个量测；walk 含 SimpleButton 四态（#77 先例，task_v_2 实际无按钮、
   纯防御）。无 deviations 项；FresherTaskWiring 经 SymbolClass 静态可
   达，dceAnchor 不用补行。契约 `test/shim/FresherTaskWiringTest.hx`
   （char#12 折 3 行、45 字逐字保留、range 全覆盖、22 字段全账、幂等、
-  未接线对照组），fixture `test/fixtures/task-fields.json`（swf.xml
+  未接线对照组）+ `test/shim/FresherTaskScrollTest.hx`（滚动不变量：
+  按 swf 库真实实例化次序建字段——bounds 宽高 + defaultTextFormat
+  leading 先于 htmlText，否则 eval 行高 17px/行不溢出、滚动陷阱永不
+  现形；scrollV==1 且 bottomScrollV==numLines、二次布局稳定、11 说明
+  字段全账。注册待 write-tests——implement 碰不得 TestMain.hx），
+  fixture `test/fixtures/task-fields.json`（swf.xml
   22 条 DefineEditText 的 initialText/属性全集 + foldedText 期望值）。
   注意 T2 渲染对拍拍不到本修复（probe 编译线无 -cp src，符号不解析
   Task1 shim、FresherTaskWiring 不进 T2 管道——help 库同款盲区，见

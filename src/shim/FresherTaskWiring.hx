@@ -33,6 +33,24 @@ import openfl.text._internal.TextEngine;
  *    同法，修复语义见其头注 2 与 lessons #65/#77）。任务名字段（无 sbr）的段尾
  *    洞今天就存在（</p> 闭合未被 sbr 打断，换行已追、range 未盖），同一遍历
  *    一并补。
+ * 3. caret 归零（次生坑二，#97/HelpGuideWiring.repairChild 同法）：重设
+ *    htmlText 把 caret 放到文末（TextField.hx:2603-2604 的 __isHTML 分支），
+ *    此后每次 __updateLayout 收尾都 setSelection(__selectionIndex, __caretIndex)
+ *    （TextField.hx:2388）→ __updateScrollV 把 scrollV 滚到 caret 行
+ *    （:2509-2557）。折行后文本溢出字段高（3 行字段 textHeight 67 > 69.75-4，
+ *    2 行字段 42 > 45-4——真实几何走 defaultTextFormat 的 leading=8，swf.xml
+ *    leading="160"/20），caret 在末行 → scrollV=2，Canvas/DOM/Cairo 三后端
+ *    的 `group.lineIndex < scrollV - 1` 跳过条件（CanvasTextField.hx:216 等）
+ *    把首行整行跳过——「只显示一段」变成「缺首行」，验收目标照样达不到。
+ *    这个坑同样是随重写出生的：未接线时单行 textHeight 25 ≤ height-4，
+ *    __updateScrollV 早退 scrollV 恒 1。Flash 不随 htmlText 赋值自动滚动；
+ *    caret 归 0 后每次布局 scrollV 维持 1（getLineIndexOfChar(0)==0 不越过
+ *    bottomScrollV），且此时 bottomScrollV==numLines（3 行字段 25+25+25-8=67
+ *    ≤ 69.75-4 的末行 leading 补偿分支，TextEngine.hx:1941 起），全部行落
+ *    在渲染可见带内。字段是 readOnly/noSelect 的静态插图文字，caret 不会
+ *    被任何后续代码复位，归零必须在这里做。次序固定在补洞之后：setSelection
+ *    经 __updateScrollV→__updateLayout 可能是本字段首次真实布局，落点必须
+ *    已按补过的 range 排（HelpGuideWiring #128 度量同款时点序）。
  *
  * 接线点（issue #136 查证）：SymbolClass.attach 按 libraryId=="task_v_2" 调本
  * attach——bind 成功的同步点，先于 WelcomeTaskWindow.setData/rslCallBack 的
@@ -106,5 +124,10 @@ class FresherTaskWiring {
 				tf.__layoutDirty = true;
 			}
 		}
+		// 3. caret 归零（次生坑二，#97/HelpGuideWiring.repairChild 同款——why
+		//    与算术出处见类头注 3）：必须在补洞之后——setSelection 经
+		//    __updateScrollV→__updateLayout 可能是本字段首次真实布局，落点
+		//    必须已按补过的 range 排。重复跑幂等（归 0 后再归 0 无叠加）
+		tf.setSelection(0, 0);
 	}
 }

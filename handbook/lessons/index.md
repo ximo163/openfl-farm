@@ -2813,6 +2813,33 @@
   写进断言（未接线断言末 range 已达文末），它同时是 openfl 升级补上
   sbr 分支的哨兵（届时先红、wiring 变冗余）。防：标签级修复必须与
   range 簿记补洞**同包落地**，别分两个 PR。
+- **同一个修复「出生」的次生坑不止一个，溢出链条要推到底**（round 2
+  review 驳回实证）：sbr 重写还有第二个随重写出生的坑——折行让文本
+  溢出字段高（行高含 swf.xml leading 160/20=8，3 行 textHeight 67 >
+  69.75-4），而 openfl 的 htmlText 置位把 caret 放到文末
+  （TextField.hx:2603），此后**每次** __updateLayout 收尾都重放
+  setSelection(caret)（:2388）→ __updateScrollV 把 scrollV 滚到 caret
+  行 → 三后端 `lineIndex < scrollV-1` 跳过条件把首行整行跳过。未接线
+  时单行 25 ≤ height-4 不溢出、scrollV 恒 1，坑同样不存在。node 真实
+  流探针实测无 caret 归零的实现 11 个说明字段 scrollV 全 2——「只显
+  一段」修成了「缺首行」，验收目标照样不达。修法是 #97/
+  HelpGuideWiring.repairChild 已验证的 `setSelection(0, 0)` 一行，
+  但次序必须在 range 补洞之后（setSelection 可能是首次真实布局的
+  触发点，落点必须已按补过的 range 排）。防：凡「重设 htmlText 让
+  文本变多」的修复，写完先推溢出账（textHeight vs height-4）——
+  caret-follow 滚动、range 洞是同一根藤上的两个瓜。
+- **eval 测滚动/溢出类陷阱必须复刻 swf 库实例化次序，否则陷阱在 eval
+  上永不现形**：haxelib swf 的 AnimateDynamicTextSymbol.__createObject
+  比裸建 TextField 多两步——bounds 宽高（twips/20）与
+  defaultTextFormat 的 leading（swf.xml leading/20）**先于** htmlText
+  设置。裸建只设 multiline/wordWrap/htmlText 的 harness 行高只有
+  ascent+descent 兜底 17px/行：3 行 51 ≤ 69.75-4 不溢出，
+  __updateScrollV 早退 scrollV 恒 1——断言恒真、照不到任何失败形态
+  （attempt 1 的测试就是这样绿的）。复刻次序后 eval 行高 25px/行、
+  溢出成立、陷阱逐字重现（scrollV=2），负对照（注释掉修复）实测转红。
+  防：涉及文字布局几何的断言，harness 建字段先对一遍
+  AnimateDynamicTextSymbol.__createObject 的次序表；fixture 没有
+  bounds/leading 键时按 swf.xml 逐字段抄字面量（出处写进注释）。
 - **修复落点选「bind 成功的同步点」，量测永远比回调早**：
   WelcomeTaskWindow 在 getMaterial 返回后立即读 `this._res.height`
   （:144），挂在实例构造后的任何回调都晚于首测。SymbolClass 直 new

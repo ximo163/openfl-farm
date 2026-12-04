@@ -25,17 +25,42 @@
   成熟地，一键收获的多地形态只能由初始态提供；land3 按「最小偏离」镜像
   land0 成熟态行，共享的 mync-user-run.json 不动——plant 的单地形态是
   它的判定前提）。
+- `refresh`（#143）：进农场→land4 种→点刷新悬浮按钮（`clickRefresh`
+  原语）重载农场状态。
+- `warehouse`（#145）：进农场→点导航条仓库按钮开窗——**窗口场景的第一
+  例**，三件套的对位样板：①件应答 fixture 走**整名 mod 层**
+  （cgi_farm_getusercrop 这族 URL 模板本就不带 act——ServerServices.hx:78
+  cmdMap；nodeboot 对无 act 请求在 act 分档之后、user_run 整包之前加
+  `mync-<mod>.json` 匹配层，#144 交付。少了它这类请求只能吃 user_run
+  整包，WarehouseCropsParser 解析出 crops:null、onCropsLoaded 的
+  [].concat(null) 读 _id 即崩）；②件开窗原语 `openWindow`（`index`
+  定位导航条按钮——按钮 name 是 openfl get/set 存取器、裸 JS 读恒
+  undefined，索引绕开；#144 探针 acc() 存取器通道实证按钮在树 = 非翻译
+  缺陷）；③件检查点 `windows` 观察通道（opt-in——缺省不进声明也不进
+  记录，#112 region 同款）+ burst 连拍：记录 visual 段同形带 windows
+  回声 + `windowsTrace` 逐帧观察（长度 = 拍数+1：条目 0 是应答屏障后、
+  settle 前置泵前的 **t0 样本**——冻结钟下开窗 Tween 建立后一帧未泵，
+  p=0 起点只有这一点可观测；其后每拍一采样）。居中/可见性断言的机器钉
+  （位图 x/y/alpha 逐帧钉滑入轨迹与居中落点，真窗 visible 钉位图代位
+  语义），#119「先左上角闪再居中」回归形态（copyProperties 静默跳过 →
+  位图 (0,0)/y 终值 30）逐条必红。懒加载开窗链（首开只触发模块下载、
+  onModuleLoadSuccess 补发消息才开窗）是新异步链，基线重建后连跑 4 次
+  字节级一致验稳（确定性协议对真异步链的实证）。
 
-场景扩容的排队方向（issue #59 实现方向，窗口场景未随本 issue 落地、留作
-后续）：跟农场已合并的功能走——shop/warehouse/pool/decorate 窗口
-（#46-49）、引导 #52、升级 #53。每个新场景三件套缺一不可，缺哪件先补
-哪件：①`tools/nodeboot/fixtures/` 的应答数据（现状只有 farmlandstatus/
-user 一族，窗口类 mod 如 cgi_shop_list 没有应答会回落 user_run 整包、
-窗口渲染不可判）；②开窗的执行器原语（scenario.mjs `actions` 词表，开窗
-路径的 legacy 出处写进动作注释）；③检查点期望值的 legacy 出处（请求
-参数/状态字段逐条标注，规矩同 plant）。加新场景只增判定不放水（issue #59
-边界）；新开异步链/新资产库可能动摇确定性协议，重建基线后连跑数次验稳
-（见「确定性协议」节）。
+场景扩容的排队方向（issue #59 实现方向）：跟农场已合并的功能走——
+shop/pool/decorate 窗口（#46-49，~~warehouse~~ #145 已落地为窗口场景的
+第一例，见上场景清单）、引导 #52、升级 #53。每个新场景三件套缺一不可，
+缺哪件先补哪件：①`tools/nodeboot/fixtures/` 的应答数据——按 act 分档
+（`mync-<mod>-<act>[-<place>].json`）；**URL 模板无 act 的整名 mod**
+（ServerServices cmdMap 的 cgi_* 一族，mync.php 按整名分发）走
+`mync-<mod>.json` 整名层（#144/#145 仓库先例——没有专属应答只能回落
+user_run 整包，窗口类解析器把它当本 mod 应答解析必崩，场景根本跑不到
+对拍段）；②开窗的执行器原语（scenario.mjs `actions` 词表，#145 起有
+`openWindow` 索引定位导航条按钮；开窗路径的 legacy 出处写进动作注释）；
+③检查点期望值的 legacy 出处（请求参数/状态字段逐条标注，规矩同 plant；
+窗口类再按 #145 样板声明 `windows` 观察通道 + 覆盖开窗动效的 burst）。
+加新场景只增判定不放水（issue #59 边界）；新开异步链/新资产库可能动摇
+确定性协议，重建基线后连跑数次验稳（见「确定性协议」节）。
 
 | 文件 | 内容 |
 |---|---|
@@ -164,6 +189,11 @@ shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费�
   （声明改了区域基线必须重录，缺的键算漂移不豁免）、`regionCurve`（区域内
   相邻帧能量）逐点比对——用途是把「画面某个角落必须有动效」从人眼审查
   降级为机器断言，plant 用它钉顶栏附属飘字位（x80-420/y10-80）。
+  checkpoint 声明 `windows`（#145 起，opt-in）时再加两条：windows 数组
+  **回声**逐字一致、`windowsTrace` 逐条深比（位图 x/y/alpha 与真窗
+  x/y/visible 逐帧观察——数值断言钉在 WarehouseScenarioContractTest，
+  基线侧这里是「变了就红」的漂移门；用途是把开窗的居中落点/滑入轨迹/
+  位图代位可见性从人眼审查降级为机器断言）。
 - 整份判红还包括：请求序列（操作计数/白名单）、视觉环境指纹（协议常量 +
   `stats()` 采集计数：泵帧数、帧时长、PNG/JPEG 解码覆盖、fillText 调用数）。
   解码覆盖计数掉了（比如 JPEG 兜底口径变了）会红在环境指纹，不用等画面猜。

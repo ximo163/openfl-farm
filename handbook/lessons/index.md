@@ -2727,6 +2727,21 @@
   处理器不读鼠标坐标，只影响 adjustPosition 的落点（探针
   drive-bagbadge.mjs 头注有完整推导）。
 
+## 2026-12 · #145（implement：export 增量坏态的第二形态——双包裹 bundle）
+
+- **export 增量坏态不止「lib/ 空」一种**（lessons #111 条的姊妹形态）：
+  OpenflFarm.js 被**双重包裹**——文件头连开两层 `var $lime_init = (function
+  …`（正常单层；成因是构建中途死进程/并发构建写交叉，本次未逐字归因但
+  与 lib 空同族：增量状态的半成品被当成品接着用）。症状诡异：构建本身
+  exit 0、`ls lib/` 数量正常，nodeboot 一 embed 就炸
+  `TypeError: Cannot set properties of undefined (setting 'LZMA_WORKER')`
+  （外层"strict"闭包里 lzma-worker 的 `this.LZMA=…` 兜底）——**所有场景
+  （含 plant）一视同仁地红在引导前**，不是场景代码问题。判别三行：
+  `grep -c "var \$lime_init" OpenflFarm.js` 应 =1（>1 即双包裹）、plant
+  等既有场景同红即基建态、错误发生在 drive 接管前。修法与 lib 空同款：
+  `rm -rf export/html5` 重建（asset 同步不用重跑）。防：scenario 系任务
+  跑前先拿 plant 验证基建，别把基建态当红修场景。
+
 ## 2026-12 · #143（implement：nodeboot 并行跑会撞口）
 
 - **nodeboot 并行跑会撞口**：nodeboot 的 mync 垫片固定监听 127.0.0.1:8123，

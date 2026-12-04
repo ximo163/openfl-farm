@@ -18,9 +18,10 @@
 | `tools/scenarios/plant.json` | 种植场景（V3 fixture：进农场→种→浇→收），检查点期望值的 legacy 出处逐条写在 `desc` 字段 |
 | `tools/scenarios/harvest-all.json` | 一键收获场景（#112：进农场→一键摘取，多数组应答 + Timer(400) 节拍链），`userRunFixture` 场景级初始态覆盖的第一例 |
 | `tools/scenarios/refresh.json` | 农场刷新场景（#143：进农场→land4 种→clickRefresh 点刷新悬浮按钮），`clickRefresh` 执行器原语的第一例；机制细节见 [refresh-button.md](refresh-button.md) |
-| `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
-| `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档（见下） |
-| `test/ScenarioRunnerContractTest.hx` | 数据契约门：三份交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
+| `tools/scenarios/warehouse.json` | 仓库开窗场景（#145：进农场→openWindow 点导航条仓库按钮），`openWindow` 执行器原语与 checkpoint `windows` 观察通道的第一例；机制细节见 [warehouse.md](warehouse.md) 与 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单 |
+| `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json`、`warehouse.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
+| `tools/nodeboot/nodeboot.mjs` | 承载执行器的无头环境；mync 应答按 `fixtures/mync-<mod>-<act>[-<place>].json` 分档、无 act 的整名 mod 按 `mync-<mod>.json` 整名匹配（见下） |
+| `test/ScenarioRunnerContractTest.hx`、`test/WarehouseScenarioContractTest.hx` | 数据契约门：交付物的交叉复验（判定语义的 utest 侧表述，期望值出处逐条在断言消息里） |
 
 ## 用法
 
@@ -79,12 +80,20 @@ nodeboot 会 404 到永远不就绪）。
    **应答的** farmlandIndex 落地（onOperateSuccessPlant 等）——不分 place 的
    应答会把「种 4 号地」落到 0 号地（实测踩中：land0._step 被重置、后续
    harvest 全灭）。查找序：`mync-<mod>-<act>-<place>.json` →
-   `mync-<mod>-<act>.json` → user_run 整包。新场景操作不同地块时补对应
+   `mync-<mod>-<act>.json` →（**act 为空时**）`mync-<mod>.json` →
+   user_run 整包。新场景操作不同地块时补对应
    `-<place>.json` fixture（形状抄同 mod PHP 的 echo 行）。
    **多地操作（harvest 逗号列表等）单键一文件**：place="0,3" 就找
    `mync-farmlandstatus-harvest-0,3.json`（文件名里带逗号，#112 的一键
    收获即此形态——PHP 多数组回包 `['.implode(',',echo_str).']'`，fixture
    直接落成顶层 JSON 数组，`NetHelper` 原样透出）。
+   **整名 mod 层（#144/#145）**：ServerServices cmdMap 里 URL 模板本就不
+   带 act 的 CGI 一族（`mod=cgi_farm_getusercrop` 等，服务端 mync.php 按
+   整名分发）在 act 分档之后、user_run 整包之前多一层 `mync-<mod>.json`
+   整名匹配。没有专属文件时这类请求只能吃 user_run 整包——解析器把它当
+   本 mod 应答解析出 null 字段即崩（仓库 WarehouseCropsParser crops:null
+   → `[].concat(null)` 读 _id 崩溃链，nodeboot.mjs:140-145 注记），场景
+   根本跑不到对拍段；应答 fixture 形状抄对应 PHP 的 echo 行逐字。
 3. **`userRunFixture` 场景级初始态覆盖**（#112）：场景声明顶层写
    `userRunFixture: "<文件名>"`（相对 `tools/nodeboot/fixtures/`），runner
    以 env 透传给 nodeboot，user/run 应答改用该文件而不是共享的
@@ -111,7 +120,10 @@ nodeboot 会 404 到永远不就绪）。
 
 加场景 = 新增 `tools/scenarios/<name>.json`（action 词表：`waitForReady`、
 `clickLand`+前置 `setCursor`/`keyUp`/`clickTool`、`clickRefresh`（#143 刷新
-悬浮按钮），见 scenario.mjs 头注）+
+悬浮按钮）、`openWindow`（#145：点导航条 NavigationBar 第 `index` 个按钮
+开窗——**索引定位**，按钮 name 是 openfl get/set 存取器、裸 JS 读恒
+undefined；Haxe 存取器属性读取统一走 `acc()` 通道：先 `get_<prop>()` 再
+回落物理字段，窗口观察与 windowName 找窗同款），见 scenario.mjs 头注）+
 跑 `run` 自录基线。数值期望的出处规则不变（snapshot uid=1 / PHP echo 行 /
 spec/protocol.json），`test/ScenarioRunnerContractTest.hx` 只钉 plant 场景，
 harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112），新场景

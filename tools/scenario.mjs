@@ -48,7 +48,11 @@
 //       //（点地块；前置一步可选：setCursor 设光标 / keyUp 按键 / clickTool 点
 //       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickRefresh
 //       //（点农场刷新悬浮按钮：LAYER_TOPMOST 里 name=="__refresh__" 的孩子，
-//       // shim.RefreshButton，// issue #143）
+//       // shim.RefreshButton，// issue #143）| openWindow（点导航条
+//       // NavigationBar 第 index 个按钮——开窗原语，// issue #145；index 定位
+//       // 绕开按钮 name 的 openfl get/set 存取器裸读坑（裸 JS 读恒 undefined，
+//       // 与 clickRefresh 的 get_name 注记同款；#144 探针 acc() 通道实证按钮
+//       // 在树 = 非翻译缺陷，不另开 issue）
 //       "action": { "type": "...", "place": <数>, "setCursor": { "name", "args" },
 //                   "keyUp": { "keyCode": <数> }, "clickTool": { "index": <数> } },
 //       "checkpoint": {
@@ -64,6 +68,18 @@
 //         // "screenshot": true。解析/校验归 tools.SceneShotPlan（错值抛）。
 //         // burst 可选子键 region（// issue #112）= {x, y, width, height}
 //         // 半开矩形：全帧曲线之外再录区域内能量曲线（regionCurve）
+//         // checkpoint 顶层可选键 windows（// issue #145，opt-in——缺省不进
+//         // 声明也不进记录，region 同款）= [窗口名, ...]（按 windowName 追踪
+//         // 的窗口观察通道；windowName 是 get/set 存取器，BaseWindow.hx:104，
+//         // 运行器走 get_windowName() 通道找窗）：记录侧 visual 段同形带
+//         // windows 回声（两侧同构）+ windowsTrace 逐帧观察（长度 = 拍数+1：
+//         // 条目 0 = 应答屏障后、settle 泵前的 t0 样本，其后每拍一采样），
+//         // 条目形 {"win":{x,y,visible}|null, "bmp":{x,y,alpha}|null}——win 是
+//         // 真窗（centerPopUp 落点不动摇），bmp 是开窗效果位图（Move.In 以
+//         // 位图代位渲染、真窗隐藏，TweenLite.from alpha/y 滑入 onComplete
+//         // 离场复位，Move.hx:23-49）；bmp 关联 = 窗的父容器（PopUpLayer，
+//         // modal 遮罩是 Sprite 不误中）里 openfl.display.Bitmap 的最新一个
+//         "windows": ["warehouse"],
 //         "screenshot": true | "burst": { "intervalMs": 200, "count": 8,
 //             "region": { "x": 80, "y": 10, "width": 340, "height": 70 } } } } ] }
 //   record   = { "scenario": "...",
@@ -96,7 +112,19 @@
 //                                "curve": [<数>, ...],
 //                                "region": { "x": <数>, "y": <数>, "width": <数>,
 //                                            "height": <数> },
-//                                "regionCurve": [<数>, ...] } } ] }
+//                                "regionCurve": [<数>, ...],
+//                                // 声明了 windows 的步（// issue #145）再带
+//                                // windows 回声（逐字）+ windowsTrace（长度 =
+//                                // 拍数+1：t0 样本 + 每拍一采样；条目
+//                                // {win:{x,y,visible}|null, bmp:{x,y,alpha}|null}）
+//                                // ——居中/可见性断言的机器钉：位图 x/y/alpha
+//                                // 逐帧钉滑入轨迹与居中落点，#119「先左上角闪
+//                                // 再居中」回归形态（copyProperties 静默跳过
+//                                // → 位图 (0,0)/终值 30）逐条必红
+//                                "windows": ["<窗口名>", ...],
+//                                "windowsTrace": [ { "win": { "x": <数>, "y": <数>,
+//                                    "visible": <布尔> }|null, "bmp": { "x": <数>,
+//                                    "y": <数>, "alpha": <数> }|null }, ... ] } } ] }
 //
 // 判定语义（离线复验与驱动内判定同款，ScenarioRunnerContractTest 交叉复验）：
 //   - 每步期望请求在记录 requests 里按步序出现（子序列，游标只进不退），期望
@@ -297,6 +325,20 @@ export function judgeRecord(scenario, record, opts) {
         } else if (v.frames.length !== wantCount || v.curve.length !== wantCount - 1) {
           errs.push(`step ${st.name} 的 visual 段与拍法不对齐（帧 ${v.frames.length}/${wantCount}、曲线 ${v.curve.length}/${wantCount - 1}）`);
         }
+        // 窗口观察通道（// issue #145）：声明了 windows 的步，记录侧必须带
+        // windows 回声（两侧同构逐字）+ windowsTrace（长度 = 拍数+1：t0 样本
+        // + 每拍一采样）——没录上不许静默绿，与 visual 段同一条规则
+        const winDecl = (st.checkpoint || {}).windows || null;
+        if (winDecl != null) {
+          const echoD = firstDiff(winDecl, v.windows || null, `step ${st.name} visual.windows`);
+          if (echoD) {
+            errs.push(`step ${st.name} 的 windows 回声与声明不一致（${echoD}）`);
+          }
+          const trace = v.windowsTrace;
+          if (!Array.isArray(trace) || trace.length !== wantCount + 1) {
+            errs.push(`step ${st.name} 的 windowsTrace 缺失或长度不对（${Array.isArray(trace) ? trace.length : "缺失"}/${wantCount + 1} = 拍数+1：t0 样本 + 每拍一采样）`);
+          }
+        }
       }
     }
   }
@@ -430,6 +472,35 @@ function compareVisualBaseline(baseline, fresh) {
             break;
           }
         }
+      }
+    }
+    // 窗口观察通道（// issue #145）：windows 回声与 windowsTrace 同曲线一条
+    // 规则进自回归（opt-in 感知——null-vs-null 跳过，缺失漂移红）。回声漂移
+    // = 拍法声明变了（重录基线的权重）；trace 逐条深比——位图 x/y/alpha 与
+    // 真窗 visible 的逐帧观察是「先左上角闪再居中」（#119）回归形态的机器钉，
+    // 确定性协议下跨跑应逐字节一致，分叉即真漂移
+    const aw = av.windows || null;
+    const bw = bv.windows || null;
+    if ((aw == null) !== (bw == null)) {
+      errs.push(`steps[${i}].visual.windows 回声缺失漂移（旧 ${aw ? "有" : "无"}、新 ${bw ? "有" : "无"}）`);
+      stepErr = true;
+    } else if (aw && bw) {
+      const wd = firstDiff(aw, bw, "windows");
+      if (wd) {
+        errs.push(`steps[${i}].visual.windows 回声漂移：${wd}`);
+        stepErr = true;
+      }
+    }
+    const at = av.windowsTrace || null;
+    const bt = bv.windowsTrace || null;
+    if ((at == null) !== (bt == null)) {
+      errs.push(`steps[${i}].visual.windowsTrace 缺失漂移（旧 ${at ? "有" : "无"}、新 ${bt ? "有" : "无"}）`);
+      stepErr = true;
+    } else if (at && bt) {
+      const td = firstDiff(at, bt, "windowsTrace");
+      if (td) {
+        errs.push(`steps[${i}].visual.windowsTrace 漂移：${td}`);
+        stepErr = true;
       }
     }
     report.push({ step: newSteps[i].name, kind: bv.kind, frames: bv.frames.length, curve: bc, ok: !stepErr });
@@ -598,6 +669,74 @@ async function drive(ctx) {
     }, 0);
     return out;
   };
+  // openfl DisplayObject 属性读取通道（// issue #144 探针实证 + #145 窗口
+  // 观察复用）：x/y/alpha/visible/name/windowName 在 openfl 是 get/set 存取器，
+  // Haxe 的 js 产物不给它们落物理字段、裸 JS 读恒 undefined——先调
+  // get_<prop>()（bundle 里保留的物理方法），取不到再回落物理字段。
+  // clickRefresh 的 get_name 注记同款坑；错误原样上抛（静默吞会让采样值
+  // 变 undefined、JSON 落盘丢键，丢键静默坏基线）
+  const acc = (o, prop) => {
+    if (o == null) return undefined;
+    const g = o[`get_${prop}`];
+    if (typeof g === "function") return g.call(o);
+    return o[prop];
+  };
+  // 窗口观察通道（// issue #145）：checkpoint.windows 声明的窗口名 →
+  // 一条 {win, bmp} 观察。win = 按 windowName 找到的 BaseWindow（走
+  // get_windowName() 存取器通道），采 x/y/visible；bmp = 开窗效果位图
+  //（Move.In 的快照位图：TweenEffect.getSnap 位图代位渲染、真窗隐藏，
+  // onComplete 离场复位，Move.hx:23-49），取窗的父容器（PopUpLayer——modal
+  // 遮罩是 new Sprite()，不误中 Bitmap）的直接孩子里 openfl.display.Bitmap
+  // 的**最新一个**（addChild 追加在尾部，效果位图最后上树），采 x/y/alpha。
+  // 位图不在场（动效完成/未开）bmp=null——「有无位图」本身就是判定材料
+  //（动效期 bmp 在场 ⇔ 真窗 visible=false）。窗没找到 win=null（按名
+  // 追踪的诚实缺位——没开/已关，静默当在场会把关窗后的痕迹钉成开窗值）。
+  // 多窗口（声明不止一个名字）：首个声明窗占 win/bmp 键，其余按窗口名挂
+  // 同名键（本条只兑现单窗场景，键形规则先钉死防漂移）
+  const sampleWindows = (names) => {
+    const entry = { win: null, bmp: null };
+    for (let widx = 0; widx < names.length; widx++) {
+      const wname = names[widx];
+      let winObj = null;
+      walk(stage, (o) => {
+        if (winObj == null && typeof o.get_windowName === "function" && o.get_windowName() === wname) winObj = o;
+      }, 0);
+      let winSample = null;
+      let bmpSample = null;
+      if (winObj != null) {
+        const wx = acc(winObj, "x");
+        const wy = acc(winObj, "y");
+        const wv = acc(winObj, "visible");
+        if (typeof wx !== "number" || typeof wy !== "number" || typeof wv !== "boolean") {
+          throw new Error(`窗口 ${wname} 的 x/y/visible 存取器读取缺位（x=${wx} y=${wy} visible=${wv}）——通道坏了不许静默落盘`);
+        }
+        winSample = { x: wx, y: wy, visible: wv };
+        const par = acc(winObj, "parent");
+        if (par && par.__children) {
+          let bmpObj = null;
+          for (const c of par.__children) {
+            if (c && c.__class__ && c.__class__.__name__ === "openfl.display.Bitmap") bmpObj = c;
+          }
+          if (bmpObj != null) {
+            const bx = acc(bmpObj, "x");
+            const by = acc(bmpObj, "y");
+            const ba = acc(bmpObj, "alpha");
+            if (typeof bx !== "number" || typeof by !== "number" || typeof ba !== "number") {
+              throw new Error(`窗口 ${wname} 的效果位图 x/y/alpha 存取器读取缺位（x=${bx} y=${by} alpha=${ba}）——通道坏了不许静默落盘`);
+            }
+            bmpSample = { x: bx, y: by, alpha: ba };
+          }
+        }
+      }
+      if (widx === 0) {
+        entry.win = winSample;
+        entry.bmp = bmpSample;
+      } else {
+        entry[wname] = { win: winSample, bmp: bmpSample };
+      }
+    }
+    return entry;
+  };
   const landsView = findByClassName("module.mainScene.farmLand.FarmLandsView")[0];
   const toolBar = findByClassName("module.uitools.widgets.ToolBar")[0];
   if (!landsView || !toolBar) {
@@ -700,6 +839,34 @@ async function drive(ctx) {
       target.dispatchEvent(new hd.MouseEvent("click"));
       log(`step 点刷新按钮：__refresh__`);
     },
+    // openWindow（// issue #145）：直点导航条第 index 个按钮本体——按钮自挂
+    // CLICK 监听（ToolBar 工具按钮直点同款模式），真实链：NavigationBar 按钮
+    // CLICK else 支派 ViewEvent.CHILD_CLICK → FarmApplication.hx:939 loadLater
+    // 懒加载模块（首开先下载模块、onModuleLoadSuccess 补发存起的消息，窗口在
+    // 补发里开）→ <Module>Controller.onShow<Window> data==null 支 winCtrl.open。
+    // **索引定位是 issue 指令**：按钮 name 是 openfl get/set 存取器，裸 JS 读
+    // 恒 undefined（#144 探针 acc() 存取器通道实证按钮在树、恰 1 个——非翻译
+    // 缺陷，不另开 issue）；m_buttons 是 Haxe private 字段 = js 产物里的物理
+    // 属性（landsView.m_controller.m_model 同款读取通道）
+    openWindow: async (a) => {
+      const nav = findByClassName("module.uitools.widgets.NavigationBar")[0];
+      if (!nav) {
+        throw new Error("显示树里没有 NavigationBar（启动链未建导航条？）");
+      }
+      if (!Array.isArray(nav.m_buttons) || nav.m_buttons.length === 0) {
+        throw new Error("NavigationBar.m_buttons 缺失或为空（构造未入列——QPLUS/WB 分支？）");
+      }
+      const idx = a.index;
+      if (typeof idx !== "number" || idx < 0 || idx >= nav.m_buttons.length) {
+        throw new Error(`openWindow index=${idx} 越界（m_buttons 共 ${nav.m_buttons.length} 个）`);
+      }
+      const btn = nav.m_buttons[idx];
+      if (!btn || typeof btn.dispatchEvent !== "function") {
+        throw new Error(`NavigationBar.m_buttons[${idx}] 不是可派发对象（${btn == null ? "null" : typeof btn}）`);
+      }
+      btn.dispatchEvent(new hd.MouseEvent("click"));
+      log(`step 点导航条按钮：NavigationBar.m_buttons[${idx}]`);
+    },
   };
 
   log(`场景 ${scenario.name}：${scenario.steps.map((s) => s.name).join("→")}`);
@@ -710,7 +877,7 @@ async function drive(ctx) {
     // 1. 执行操作步骤
     const fn = actions[step.action.type];
     if (!fn) {
-      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickRefresh）`);
+      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickRefresh|openWindow）`);
     } else {
       try {
         await fn(step.action);
@@ -791,9 +958,29 @@ async function drive(ctx) {
     if (visual) {
       try {
         const spec = visual.specOf(step.checkpoint);
+        // 窗口观察通道（// issue #145，opt-in——缺省不采集不进记录，既有
+        // 基线不受影响）：checkpoint.windows = 按 windowName 追踪的窗口名
+        // 数组。错形态按步失败炸（显式声明的错值不静默当无声明——
+        // SceneShotPlan 的 screenshot 错值同款立场，静默 = 门禁缺拍）
+        let winNames = null;
+        if (step.checkpoint && Object.prototype.hasOwnProperty.call(step.checkpoint, "windows")) {
+          const w = step.checkpoint.windows;
+          if (!Array.isArray(w) || w.length === 0 || w.some((n) => typeof n !== "string" || n === "")) {
+            throw new Error(`windows 声明必须是非空字符串数组（收到 ${JSON.stringify(w)}）`);
+          }
+          winNames = w;
+        }
+        const winTrace = [];
+        // t0 样本（windowsTrace 条目 0）：应答处理屏障之后、settle 前置泵
+        // 之前——冻结钟下开窗 Tween（TweenLite.from immediateRender）建立后
+        // 一帧未泵，p=0 起点只有这里可观测（settle 泵之后再采，首见帧已是
+        // 41.67/300，84 的起点被泵吃掉——采样契约见
+        // test/WarehouseScenarioContractTest.hx 类头）
+        if (winNames) winTrace.push(sampleWindows(winNames));
         visual.settle(spec.kind === "burst" ? SETTLE_BURST_PRE : SETTLE_SHOT_FRAMES);
         if (spec.kind === "screenshot") {
           const img = visual.shot();
+          if (winNames) winTrace.push(sampleWindows(winNames));
           dumpShot(img);
           visualSection = {
             kind: "screenshot", intervalMs: 0, count: 1,
@@ -802,7 +989,12 @@ async function drive(ctx) {
           };
         } else {
           const per = visual.framesForMs(spec.intervalMs);
-          const b = visual.burst(spec.count, per);
+          // 声明了 windows 的连拍走 burstObserved（逐拍完成即同步采样——拍点
+          // 的虚拟时刻上采，泵与采样同一原子段；burst 委托同一实现，泵序单一
+          // 来源，未声明 windows 的既有场景走原 burst 通道逐字不变）
+          const b = winNames
+            ? visual.burstObserved(spec.count, per, () => winTrace.push(sampleWindows(winNames)))
+            : visual.burst(spec.count, per);
           for (const f of b.frames) dumpShot(f);
           visualSection = {
             kind: "burst", intervalMs: spec.intervalMs, count: spec.count,
@@ -832,6 +1024,13 @@ async function drive(ctx) {
           if (selfCheck && !selfCheckResult) {
             selfCheckResult = buildSelfCheck(step.name, b, visual.frozenBurst(spec.count), visual);
           }
+        }
+        // windows 回声（两侧同构——拍法如实携带，#112 region 回声同款）+
+        // windowsTrace（t0 + 每拍一采样，长度 = 拍数+1）入记录；opt-in——
+        // 未声明 windows 的步一个键都不落，既有基线不受影响
+        if (winNames && visualSection) {
+          visualSection.windows = winNames.slice();
+          visualSection.windowsTrace = winTrace;
         }
       } catch (e) {
         errs.push(`视觉检查点失败：${e && e.message}`);

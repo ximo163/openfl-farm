@@ -1,0 +1,163 @@
+{
+  "scenario": "refresh",
+  "requests": [
+    {
+      "mod": "user",
+      "act": "run",
+      "params": {
+        "uIdx": "",
+        "uinY": ""
+      }
+    },
+    {
+      "mod": "user",
+      "act": "getNotice",
+      "params": {}
+    },
+    {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    },
+    {
+      "mod": "farmlandstatus",
+      "act": "planting",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1",
+        "place": "4",
+        "tName": "admin",
+        "fName": "admin",
+        "cId": "2"
+      }
+    },
+    {
+      "mod": "user",
+      "act": "run",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "0",
+        "flag": "1"
+      }
+    },
+    {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    }
+  ],
+  "visual": {
+    "frameStepMs": 41.666666666666664,
+    "settleShot": 6,
+    "settleBurstPre": 1,
+    "bootIdleStreak": 24,
+    "realIdleBeforePumpMs": 200,
+    "pumpedFrames": 92,
+    "coverage": {
+      "png": 78,
+      "jpg": 54,
+      "decodeFail": [],
+      "fillTextCalls": 32,
+      "fallbackImageSources": 0
+    }
+  },
+  "steps": [
+    {
+      "name": "enter",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "0": {
+            "cId": 2,
+            "cropStatus": 6,
+            "humidity": 1
+          },
+          "2": {
+            "cId": 2,
+            "cropStatus": 1,
+            "humidity": 0
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "8d268da48907e5f9eccc099a69b28692",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "plant",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "4": {
+            "cId": 2,
+            "cropStatus": 0,
+            "humidity": 1
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "beaf2dd0224ddc7886157e952848ca6f",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "refresh",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "0": {
+            "cId": 2,
+            "cropStatus": 6,
+            "humidity": 1
+          },
+          "4": {
+            "cId": 0,
+            "cropStatus": 0,
+            "humidity": 1
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "1102503b6a1c3a27d148e509d68af861",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    }
+  ]
+}

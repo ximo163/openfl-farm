@@ -36,7 +36,13 @@ WarehouseController`，字符串一字不差）→ `Type.createInstance` + `.mod
   removeMyFlower/collectNotLockedIDs。mod 走 CommandDefs 中央映射。
 - bag 侧（`module/warehouse/bag/`）：`MyBagController`（MSG_SHOW_PACK
   开关、DATA_BAG_* 标脏、EVENT_INITIALZED 回填）、`MyBagView`（底部
-  背包条，PackageTab 页签 + PackClose 关闭钮）、`MyBagModel`、`PackItem`。
+  背包条，PackageTab 页签 + PackClose 关闭钮）、`MyBagModel`、`PackItem`
+  （瓦片右下角数量角标 embedFontA 12px embedFonts——角标垂直位置由
+  注册字体的度量决定（#140：定位数学 `x=60-width/y=63-height` 两侧相同，
+  偏差根因是桩字体零度量落 TextEngine 兜底 ascent=size；修复在
+  `src/module/Main_EMBED_FONT_A.hx` 的度量补全，探针
+  `tools/nodeboot/drive-bagbadge.mjs` + fixture
+  `mync-repertory-getUserSeed.json`，勿在 PackItem 加坐标魔数）。
 - 六页（`module/warehouse/house/widgets/`，BasePage/TileList 形态）：
   `PlantsPage`（蔬果/鲜花两视图切换 + 赠送花束 + 合计的财神爷/仙皇加成
   ——FAIRY_MONEY=92003 是 #36 补进 Consts 的，Consts.as:586）、
@@ -97,6 +103,22 @@ PackClose（char#179，DefineButton2 → bindButton/SimpleButton）。
 - **FrameTimer 真身在 #44 落地**（ENTER_FRAME 帧驱动）：本片 FlowerPlayer
   当初按 stub 期口径译成 `As3.setTimeout`，调用点保持不动（shim 语义与
   FrameTimer.setTimeout 等价，改写调用点属顺手重构）。
+
+## 场景对拍（#145 起）
+
+仓库开窗是**窗口场景的第一例**（`tools/scenarios/warehouse.json`——进
+农场→`openWindow` index=5 点导航条仓库按钮，首开走 loadLater 懒加载、
+onModuleLoadSuccess 补发消息才开窗）。判定面：整份记录
+`cgi_farm_getusercrop` 恰 1 次（act 空串的整名分发，无 act URL 模板——
+nodeboot 应答走 `mync-cgi_farm_getusercrop.json` 整名 fixture 层）+
+`windows=["warehouse"]` 观察通道的 `windowsTrace` 逐帧钉 Move.In 滑入
+（位图 (180,84,α0)→(180,54,α1)，动效期真窗 visible=false、位图离场后
+显形——#119「先左上角闪再居中」回归形态的机器钉）。机制细节与三件套
+规则见 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单；
+执行器/应答分档见 [scenario-runner.md](scenario-runner.md)。**winCtrl.open
+先于 loadCrops**（onShowWarehouse data==null 支 :337-342）是 t0 样本
+（应答屏障后 settle 泵前）窗已在层、位图在场的结构前提——改这处顺序
+场景会红在 t0 条目。
 
 ## 原版死路/怪癖（照抄不修，PR 说明列过的疑点）
 

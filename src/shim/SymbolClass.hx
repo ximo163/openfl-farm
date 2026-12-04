@@ -414,6 +414,9 @@ class SymbolClass {
 				Crop_1052_Seed, Crop_1053_Seed, Crop_1054_Seed, Crop_1055_Seed, Crop_1056_Seed, Crop_1057_Seed,
 				Crop_1058_Seed, Crop_1063_Seed, Crop_1064_Seed, Crop_1202_Seed, Crop_1203_Seed, Crop_1204_Seed,
 				Crop_1205_Seed, Crop_1206_Seed, Crop_1207_Seed, Crop_1208_Seed,
+				// #143 农场刷新按钮（port 层偏差，issue #120）：shim.RefreshButton
+				// 直构 List_Refresh_btn（编译期可达），锚只为与上组同表可查
+				List_Refresh_btn
 			];
 		}
 #end
@@ -520,6 +523,15 @@ class SymbolClass {
 			// #107 九宫格补偿：bind 挂上时间轴后结构改造（幂等；异步按需
 			// 拉起路径也经本函数，覆盖全部绑定通道）
 			Scale9Skin.compensate(cast target, libraryId, symbolName);
+		}
+		// #136 task_v_2 库的 DefineEditText 文字接线（<sbr/> 软换行重写 +
+		// range 簿记补洞）：bind 成功的同步点，早于 WelcomeTaskWindow 的
+		// _res.height 首个量测（why/时机见 shim/FresherTaskWiring 头注）。
+		// 只挂 fresherTask 库——全库 <sbr/> 仅 task_v_2 命中，同族缺口不
+		// 扩散（help 走 HelpGuideWiring，help 之外的 swf 无 sbr）。幂等，
+		// taskAwokeButton/taskingButton 无 DefineEditText 天然空跑
+		if (libraryId == "task_v_2") {
+			FresherTaskWiring.attach(target);
 		}
 #end
 	}

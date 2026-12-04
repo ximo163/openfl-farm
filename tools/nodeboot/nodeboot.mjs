@@ -137,13 +137,19 @@ const server = createServer(async (req, res) => {
         // water :65 / harvest :94-95 同款），而客户端按应答的 farmlandIndex 落地
         // （onOperateSuccessPlant 等），不分 place 的应答会把「种 4 号地」落到
         // 0 号地（issue #17 场景实测踩中）。没有按 place 的文件再回落
-        // mync-<mod>-<act>.json、user_run 整包
+        // mync-<mod>-<act>.json、user_run 整包。无 act 的 CGI 模
+        //（ServerServices cmdMap 里 mod=cgi_farm_getusercrop 这族，URL 模板
+        // 本就不带 act）加一层 mync-<mod>.json 整名匹配（#144 仓库开窗探针）：
+        // 不加的话这类请求只能吃 user_run 整包——WarehouseCropsParser 把它当
+        // crop 应答解析出 crops:null，onCropsLoaded 的 [].concat(null) 得
+        // [null]、读 _id 即崩，探针根本跑不到对拍段
         if (drivePath) {
           const mod = u.searchParams.get("mod") || "";
           const act = u.searchParams.get("act") || "";
           const place = new URLSearchParams(postBody).get("place");
           const placeFile = mod && act && place != null ? join(HERE, "fixtures", `mync-${mod}-${act}-${place}.json`) : null;
           const actFile = mod && act ? join(HERE, "fixtures", `mync-${mod}-${act}.json`) : null;
+          const modFile = mod && !act ? join(HERE, "fixtures", `mync-${mod}.json`) : null;
           // 初始态覆盖（// issue #112）：MYNC_USER_RUN_FIXTURE 非空时 user/run
           // 的应答必须是覆盖 fixture——默认形态下 actFile 恰好命中
           // fixtures/mync-user-run.json（mod=user/act=run 与文件命名同形），
@@ -152,6 +158,7 @@ const server = createServer(async (req, res) => {
           body = userRunOverride && mod === "user" && act === "run" ? myncBody
             : placeFile && existsSync(placeFile) ? await readFile(placeFile, "utf8")
               : actFile && existsSync(actFile) ? await readFile(actFile, "utf8")
+                : modFile && existsSync(modFile) ? await readFile(modFile, "utf8")
                 : myncBody;
         } else {
           body = myncBody;

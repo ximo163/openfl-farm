@@ -827,6 +827,18 @@ class TestMain {
 		// warehouse.json/warehouse.record.json 都不存在，红；implement 按
 		// issue 交付后转绿。采样契约（t0 样本捕 y=84 起点）见该文件类头
 		runner.addCase(new WarehouseScenarioContractTest());
+		// issue #136（write-tests 阶段，对 throw stub 失败）：[新手任务插图
+		// sbr 软换行] WelcomeTaskWindow 任务插图说明文字只显片段——
+		// task_v_2.swf 说明字段 htmlText 带 <sbr />（全库 16 处、仅此 swf），
+		// openfl 9.5.2 HTMLParser 无 sbr 分支（:18 只认 <br>），全文排一行
+		// 溢出 362px 字段宽。fixture 全账钉板（swf.xml 22 字段 + 11 符号
+		// 挂载）+ 未接线对照护栏（openfl 若自补 sbr 分支先红，wiring 变
+		// 冗余）+ 四面接线钉板：char#12 折 3 行/45 字逐字保留（texts/12.txt）/
+		// range 全覆盖无 "You found a bug" 洞（次生坑：sbr 重写后 </p> 恢复
+		// 生效追 \n 不入 range——补洞须同包，#65 同法）/四态 walk（#77 先
+		// 例）。SymbolClass.attach 的 libraryId 闸与早于 :144 首量测的时点
+		// 归 implement + CI 场景，不进单测
+		runner.addCase(new shim.FresherTaskWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

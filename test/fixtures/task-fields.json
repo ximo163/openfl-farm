@@ -1,0 +1,261 @@
+{
+ "source": "legacy/decompiled/task_v_2/swf.xml — DefineEditTextTag initialText/属性（22 条，cid 键：11 个任务符号的 title=#0099ff 任务名 + description=#333333 说明各一）。plainText = 剥标签 html 文本（与 legacy/decompiled/task_v_2/texts/<cid>.txt 逐字一致，FFDec 文本导出交叉验证 0 差）。foldedText = 修复后期望 text：initialText 的 <sbr /> 按 Flash 软换行语义折成 \\n（issue #136）+ openfl HTMLParser 关 </p> 追段尾 \\n（HTMLParser.hx:131-136，Flash 段落同语义）——剥标签后即得。任务符号挂载账 = DefineSpriteTag spriteId 13/18/59/24/29/34/39/43/47/51/54（task1..task11）subTags PlaceObject2 直挂（无嵌套 sprite、无 DefineButton2——taskAwokeButton/taskingButton 也是 DefineSprite 且无 DefineEditText）。sbr 唯一形态 <sbr />（小写、斜杠前空格），16 处、11 个 description 全带",
+ "sbrForm": "<sbr />",
+ "fields": {
+  "9": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：收获成熟的作物</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：收获成熟的作物",
+   "foldedText": "任务：收获成熟的作物\n"
+  },
+  "12": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">作物成熟后，要及时<font color=\"#cc0000\"><b>收获</b></font>，点击<font color=\"#cc0000\"><b>收获</b></font>按钮，收获地<sbr />中成熟的作物吧。（收获按钮在屏幕下方操作栏<sbr />中）</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 2,
+   "plainText": "作物成熟后，要及时收获，点击收获按钮，收获地中成熟的作物吧。（收获按钮在屏幕下方操作栏中）",
+   "foldedText": "作物成熟后，要及时收获，点击收获按钮，收获地\n中成熟的作物吧。（收获按钮在屏幕下方操作栏\n中）\n"
+  },
+  "14": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：铲除枯萎的作物</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：铲除枯萎的作物",
+   "foldedText": "任务：铲除枯萎的作物\n"
+  },
+  "16": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">作物收获后就会<font color=\"#cc0000\"><b>枯萎</b></font>（多季作物收获最后一季才枯<sbr />萎），用<font color=\"#cc0000\"><b>铲子</b></font>铲除后才可以继续种植。（<font color=\"#cc0000\"><b>铲子</b></font>在屏幕<sbr />下方操作栏中）</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 2,
+   "plainText": "作物收获后就会枯萎（多季作物收获最后一季才枯萎），用铲子铲除后才可以继续种植。（铲子在屏幕下方操作栏中）",
+   "foldedText": "作物收获后就会枯萎（多季作物收获最后一季才枯\n萎），用铲子铲除后才可以继续种植。（铲子在屏幕\n下方操作栏中）\n"
+  },
+  "19": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：种植新的作物</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：种植新的作物",
+   "foldedText": "任务：种植新的作物\n"
+  },
+  "21": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">在<font color=\"#cc0000\"><b>商店</b></font>购买的作物种子都放在你的<font color=\"#cc0000\"><b>背包</b></font>里，打开你<sbr />的背包，点击种子，再点击<font color=\"#cc0000\"><b>空地</b></font>就可以完成种植。</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 1,
+   "plainText": "在商店购买的作物种子都放在你的背包里，打开你的背包，点击种子，再点击空地就可以完成种植。",
+   "foldedText": "在商店购买的作物种子都放在你的背包里，打开你\n的背包，点击种子，再点击空地就可以完成种植。\n"
+  },
+  "25": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：给自己干旱的作物浇水</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：给自己干旱的作物浇水",
+   "foldedText": "任务：给自己干旱的作物浇水\n"
+  },
+  "26": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#cc0000\" letterSpacing=\"0.000000\" kerning=\"1\"><b>土地干旱</b><font color=\"#333333\">会影响作物产量，快用</font><b>水壶</b><font color=\"#333333\">给作物浇水<sbr />吧。（</font><b>水壶</b><font color=\"#333333\">在屏幕下方操作栏中的工具箱里）</font></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 1,
+   "plainText": "土地干旱会影响作物产量，快用水壶给作物浇水吧。（水壶在屏幕下方操作栏中的工具箱里）",
+   "foldedText": "土地干旱会影响作物产量，快用水壶给作物浇水\n吧。（水壶在屏幕下方操作栏中的工具箱里）\n"
+  },
+  "30": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：给自己的作物除草</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：给自己的作物除草",
+   "foldedText": "任务：给自己的作物除草\n"
+  },
+  "31": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">土地上有<font color=\"#cc0000\"><b>杂草</b></font>的话，会影响作物产量，快用<font color=\"#cc0000\"><b>除草剂<sbr /></b></font>吧。（<font color=\"#cc0000\"><b>除草剂</b></font>在屏幕下方操作栏中的工具箱里）</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 1,
+   "plainText": "土地上有杂草的话，会影响作物产量，快用除草剂吧。（除草剂在屏幕下方操作栏中的工具箱里）",
+   "foldedText": "土地上有杂草的话，会影响作物产量，快用除草剂\n吧。（除草剂在屏幕下方操作栏中的工具箱里）\n"
+  },
+  "35": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：给自己的作物除虫</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：给自己的作物除虫",
+   "foldedText": "任务：给自己的作物除虫\n"
+  },
+  "36": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">作物上有<font color=\"#cc0000\"><b>害虫</b></font>的话，会影响作物产量，快用<font color=\"#cc0000\"><b>杀虫剂<sbr /></b></font>吧。（<font color=\"#cc0000\"><b>杀虫剂</b></font>在屏幕下方操作栏中的工具箱里）</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 1,
+   "plainText": "作物上有害虫的话，会影响作物产量，快用杀虫剂吧。（杀虫剂在屏幕下方操作栏中的工具箱里）",
+   "foldedText": "作物上有害虫的话，会影响作物产量，快用杀虫剂\n吧。（杀虫剂在屏幕下方操作栏中的工具箱里）\n"
+  },
+  "40": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：给好友干旱的作物浇水</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：给好友干旱的作物浇水",
+   "foldedText": "任务：给好友干旱的作物浇水\n"
+  },
+  "41": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">有些好友不能经常来照顾TA的农场，这时就需要你<sbr />来帮忙咯，去看看有没有好友的作物干旱了吧，如<sbr />果有就帮TA浇浇水吧。</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 2,
+   "plainText": "有些好友不能经常来照顾TA的农场，这时就需要你来帮忙咯，去看看有没有好友的作物干旱了吧，如果有就帮TA浇浇水吧。",
+   "foldedText": "有些好友不能经常来照顾TA的农场，这时就需要你\n来帮忙咯，去看看有没有好友的作物干旱了吧，如\n果有就帮TA浇浇水吧。\n"
+  },
+  "44": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：给好友长草的作物除草</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：给好友长草的作物除草",
+   "foldedText": "任务：给好友长草的作物除草\n"
+  },
+  "45": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">去看看好友的农场，如果TA的作物有杂草就帮忙除<sbr />除吧。</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 1,
+   "plainText": "去看看好友的农场，如果TA的作物有杂草就帮忙除除吧。",
+   "foldedText": "去看看好友的农场，如果TA的作物有杂草就帮忙除\n除吧。\n"
+  },
+  "48": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：给好友长虫的作物除虫</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：给好友长虫的作物除虫",
+   "foldedText": "任务：给好友长虫的作物除虫\n"
+  },
+  "49": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">去看看好友的农场，如果TA的作物有害虫就帮忙杀<sbr />杀吧。</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 1,
+   "plainText": "去看看好友的农场，如果TA的作物有害虫就帮忙杀杀吧。",
+   "foldedText": "去看看好友的农场，如果TA的作物有害虫就帮忙杀\n杀吧。\n"
+  },
+  "52": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：摘取好友的果实</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：摘取好友的果实",
+   "foldedText": "任务：摘取好友的果实\n"
+  },
+  "53": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">好友的果实成熟以后，你也可以“顺手牵羊”带一<sbr />些走的哦，不过做这种“坏事”的时候被好友的狗<sbr />狗发现的话会损失一些金币哦。</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 2,
+   "plainText": "好友的果实成熟以后，你也可以“顺手牵羊”带一些走的哦，不过做这种“坏事”的时候被好友的狗狗发现的话会损失一些金币哦。",
+   "foldedText": "好友的果实成熟以后，你也可以“顺手牵羊”带一\n些走的哦，不过做这种“坏事”的时候被好友的狗\n狗发现的话会损失一些金币哦。\n"
+  },
+  "55": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#0099ff\" letterSpacing=\"0.000000\" kerning=\"1\"><b>任务：卖出仓库里的果实</b></font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 0,
+   "plainText": "任务：卖出仓库里的果实",
+   "foldedText": "任务：卖出仓库里的果实\n"
+  },
+  "56": {
+   "html": "<p align=\"left\"><font face=\"SimSun\" size=\"14\" color=\"#333333\" letterSpacing=\"0.000000\" kerning=\"1\">收获后的果实都放在<font color=\"#cc0000\"><b>仓库</b></font>里，卖出果实就可以获得<sbr />金币，去尝试卖几个果实换取金币吧。（<font color=\"#cc0000\"><b>仓库</b></font>在屏<sbr />幕右上方）</font></p>",
+   "multiline": true,
+   "wordWrap": false,
+   "fontHeight": 280,
+   "sbrCount": 2,
+   "plainText": "收获后的果实都放在仓库里，卖出果实就可以获得金币，去尝试卖几个果实换取金币吧。（仓库在屏幕右上方）",
+   "foldedText": "收获后的果实都放在仓库里，卖出果实就可以获得\n金币，去尝试卖几个果实换取金币吧。（仓库在屏\n幕右上方）\n"
+  }
+ },
+ "tasks": {
+  "task1": {
+   "spriteId": 13,
+   "title": 9,
+   "description": 12
+  },
+  "task2": {
+   "spriteId": 18,
+   "title": 14,
+   "description": 16
+  },
+  "task3": {
+   "spriteId": 59,
+   "title": 55,
+   "description": 56
+  },
+  "task4": {
+   "spriteId": 24,
+   "title": 19,
+   "description": 21
+  },
+  "task5": {
+   "spriteId": 29,
+   "title": 25,
+   "description": 26
+  },
+  "task6": {
+   "spriteId": 34,
+   "title": 30,
+   "description": 31
+  },
+  "task7": {
+   "spriteId": 39,
+   "title": 35,
+   "description": 36
+  },
+  "task8": {
+   "spriteId": 43,
+   "title": 40,
+   "description": 41
+  },
+  "task9": {
+   "spriteId": 47,
+   "title": 44,
+   "description": 45
+  },
+  "task10": {
+   "spriteId": 51,
+   "title": 48,
+   "description": 49
+  },
+  "task11": {
+   "spriteId": 54,
+   "title": 52,
+   "description": 53
+  }
+ }
+}

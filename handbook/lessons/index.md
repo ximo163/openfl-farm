@@ -2910,3 +2910,42 @@
   先问门禁跑在哪个目标、fixture 把哪条支路引到了；目标特异语义
   （js 影子/cpp Invalid field/eval 裸字段）三端账要分开算，html5 绿
   只证 html5。
+## 2026-12 · #178（implement：真机商店闪退——Reflect.field 读向恒 null 与同链扫清）
+
+- **hxcpp 上 `Reflect.field` 读 openfl 存取器属性恒 null（不调 getter），
+  html5 因 openfljs 的 `Object.defineProperties` 恰好能读到值**：std 的
+  Reflect.hx 明文 "If the field is defined as a property, its accessors
+  are ignored"——`Reflect.field` 走 `__Field(f, false)` 不过 getter，
+  `graphics` 这类存取器属性返回 null；openfl 只有 `Reflect.getProperty`
+  才路由存取器。html5（openfljs）给原型装了真 JS 存取器，`o[f]` 裸下标
+  恰好调到 getter，于是**html5 全绿不是证据**：Container.drawBackGround
+  的 `content["graphics"]`（Container.as:102）在 html5 上一直读到真
+  Graphics，android 上真机点商店即 `Null Object Reference`（#178）。
+  修法：接收者按运行实例检查型 cast 类型化读
+  （`cast(this.content, Sprite).graphics`——content 不是 Sprite 时 cast
+  同点抛，与原文 undefined 上 `.clear()` 抛 TypeError 语义对齐）。
+- **读向洞与 #10 的写向 `Invalid field` 同根（Reflect 只见物理字段），
+  但 `scan_dyn_writes.py` 只扫写入方向——读向没有机器门禁**，靠手工
+  分诊三种形态：① `Reflect.field(显示对象, "<存取器名>")`
+  （graphics/width/height/x/y/stage/parent/name/numChildren…）→ cpp
+  静默 null，不抛不红，错在下游（null.clear()、位置 0,0、动画当单帧）；
+  ② Dynamic **裸读**同一洞（`Event.target` 静态是 Variant）——
+  TabBar.tabClick:145 的 `param1.target.name`：Button mouseChildren=false
+  下 target 就是 Button 本体，html5 经原型存取器读到真名（同页签再点
+  正确 no-op），cpp 恒 null → 同页签再点重选+重发 CHANGE；③ 需要动态
+  按名过 getter 的读一律 `Reflect.getProperty`（跨目标都调存取器，
+  TileList.hx:88 先例）。**eval 上 Reflect.field 读存取器同样恒 null**
+  （和 cpp 一致）——这族洞 eval 单测能抓、html5 场景抓不到，而画面
+  门禁在 html5 上跑，所以漏到真机才现形。防：修真机闪退时按
+  「#178 读向 + #10 写向」两族把点击入口→管理器→容器→首屏整链扫完
+  （同 lesson #10「别只修报出来的那一行」）：grep `Reflect.field(` 配
+  接收者声明类型分诊——显示对象接收者改类型化读或 getProperty，纯
+  数据对象（JSON/Language/CGI 结果/匿名记录表）上的读不动。
+- **链内命中才修，链外真命中只进 PR 清单不动代码**（lessons 是教训
+  日志不是工单池，#44 教训）：同族链外真命中要在 PR 里写全文件:行 +
+  cpp 侧后果 + 建议修法，供人当场开 issue 跟踪——本次扫出
+  ShopController:200 / FarmLandController:312、760 / WarehouseController:90
+  （`Reflect.field(CommonData._root, "stage")` 恒 null → 浮动提示落
+  (0,0)、判断退化）与 UIController:124（`Reflect.setField(SimpleButton,
+  "tfSize", …)` 属 #10 写向 Invalid field 族，水池角标在真机会闪退）
+  ——均不在商店开窗→首屏链上，本 PR 只登记不顺手修。

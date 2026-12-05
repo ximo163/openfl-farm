@@ -10,9 +10,10 @@ import openfl.display.Sprite;
 
 /**
  * com.qzone.qui.containers.Container —— Container.as 逐句对应（issue #9
- * qui 子集片）。滚动容器：背景绘制（drawBackGround 经 content["graphics"]
- * 动态取——DisplayObjectContainer 类型面没有 graphics，运行实例是 Sprite）、
- * 延迟校验开关、content 的懒建/替换。
+ * qui 子集片）。滚动容器：背景绘制（drawBackGround 经 cast(content, Sprite)
+ * 类型化取 graphics——原文 content["graphics"] 动态取，hxcpp 上 Reflect
+ * 不调 getter 恒 null，见 drawBackGround 的 PORT-NOTE）、延迟校验开关、
+ * content 的懒建/替换。
  */
 class Container extends ScrollBase {
 	// Container.as:14-20
@@ -99,12 +100,18 @@ class Container extends ScrollBase {
 		return param1;
 	}
 
-	// Container.as:96-107（content["graphics"]：动态取 Sprite 的 graphics）
+	// Container.as:96-107（content["graphics"]：动态取 Sprite 的 graphics）。
+	// PORT-NOTE: 原文动态下标读存取器属性——hxcpp 上 Reflect.field 不调
+	// getter、取存取器属性恒 null（真机点商店闪退，issue #178；html5 因
+	// openfljs 给原型装 JS 存取器恰好能读到，一直没现形）。懒建的 content
+	// 运行实例是 Sprite（:70-77），改检查型 cast 类型化读；content 不是
+	// Sprite 时 cast 同点抛错，与原文 undefined 上 .clear() 抛 TypeError
+	// 语义对齐。
 	private function drawBackGround(param1:Int, param2:Int):Void {
 		if (this.backgroundAlpha == 0) {
 			return;
 		}
-		var _loc3_:Graphics = cast Reflect.field(this.content, "graphics");
+		var _loc3_:Graphics = cast(this.content, Sprite).graphics;
 		_loc3_.clear();
 		_loc3_.beginFill(this.backgroundColor, this.backgroundAlpha);
 		_loc3_.drawRect(0, 0, param1, param2);

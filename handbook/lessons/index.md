@@ -2228,6 +2228,33 @@
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
 
+## 2026-12 · #108（引导关闭链场景门禁）
+
+- **js 产物里 openfl accessor 没有裸属性通道，node 侧探针直读 `.visible` 恒
+  undefined**：`visible`/`enabled`/`text` 这类 Haxe `var x(get,set)` 编译成
+  `get_x()/set_x()` 方法 + `__x` 支撑字段，bundle 里没有 defineProperty
+  的同名 JS 属性——裸读得 undefined（`=== false` 永假）、裸写落影子字段
+  （游戏内渲染照样走真 setter，画面其实变了）。#108 第一版场景驱动的
+  visibleInTree 按裸属性写：五页全判「可见」、翻页四连全点回 page1，
+  由于 flip 步的检查点是空请求集+截图、步骤照样 PASS 假绿——「检查点
+  形状管不住驱动语义」时的掩盖形态。防：node 侧探针读 openfl accessor
+  一律 `get_x()` 方法或 `__x` 支撑字段（scenario.mjs 的 visOf 即此）；
+  Haxe 字段（`m_model`/`_controller`/`.parent` plain-field 一族）裸读没问题，
+  两类别混。
+- **后台构建被杀 = export 产物已污染，「下次构建 exit 0」不代表产物有效**：
+  全量 html5 构建在本容器 12-15 分钟（892 库时代），后台默认 10 分钟
+  timeout 会在资产 zip 批处理段把它拦腰杀——kill 只死主进程，子进程的
+  转换写仍在跑；紧接着重启的构建与遗留写并发抢同一批 `lib/*.zip`，产物
+  是 242 个 0 字节 zip + 291 个块整数截断 zip（4K/8K/404K 这类整数是签名），
+  **而构建照常 exit 0**（lime 不做产物完整性自检）。症状在运行期才炸：
+  nodeboot 启动 `haxe.zip.Reader` Eof uncaughtException，任何场景都跑不起。
+  判：磁盘没满（70G 空闲）、源码 swf 齐全、zip mtime 挤在同一秒批次——
+  三个迹象凑齐就是并发写污染，不是转换器确定性失败。修法：清空
+  `export/html5` 内容全量重建 + 后台 timeout 给到 7200000（#108 implement
+  attempt 1 实测全量重建后 892 zip 零损坏、guide/plant 场景全绿）。防：
+  后台构建 timeout 别用默认值；构建被 kill 过，export 产物一律作废重来，
+  别信 exit 0。
+
 ## 2026-12 · #111（收获飘字回归：播放器帧率整链缺失）
 
 - **openfl 不消费任何帧率来源——swf 头、Project.xml fps 都到不了运行时**：
@@ -2913,3 +2940,42 @@
   偏差登记的三条腿：场景 `desc` 写明、contract test 断言消息写明、
   handbook 场景清单写明（#141 三处同写；drive-bagbadge.mjs 头注是
   第四处历史出处）。
+## 2026-12 · #178（implement：真机商店闪退——Reflect.field 读向恒 null 与同链扫清）
+
+- **hxcpp 上 `Reflect.field` 读 openfl 存取器属性恒 null（不调 getter），
+  html5 因 openfljs 的 `Object.defineProperties` 恰好能读到值**：std 的
+  Reflect.hx 明文 "If the field is defined as a property, its accessors
+  are ignored"——`Reflect.field` 走 `__Field(f, false)` 不过 getter，
+  `graphics` 这类存取器属性返回 null；openfl 只有 `Reflect.getProperty`
+  才路由存取器。html5（openfljs）给原型装了真 JS 存取器，`o[f]` 裸下标
+  恰好调到 getter，于是**html5 全绿不是证据**：Container.drawBackGround
+  的 `content["graphics"]`（Container.as:102）在 html5 上一直读到真
+  Graphics，android 上真机点商店即 `Null Object Reference`（#178）。
+  修法：接收者按运行实例检查型 cast 类型化读
+  （`cast(this.content, Sprite).graphics`——content 不是 Sprite 时 cast
+  同点抛，与原文 undefined 上 `.clear()` 抛 TypeError 语义对齐）。
+- **读向洞与 #10 的写向 `Invalid field` 同根（Reflect 只见物理字段），
+  但 `scan_dyn_writes.py` 只扫写入方向——读向没有机器门禁**，靠手工
+  分诊三种形态：① `Reflect.field(显示对象, "<存取器名>")`
+  （graphics/width/height/x/y/stage/parent/name/numChildren…）→ cpp
+  静默 null，不抛不红，错在下游（null.clear()、位置 0,0、动画当单帧）；
+  ② Dynamic **裸读**同一洞（`Event.target` 静态是 Variant）——
+  TabBar.tabClick:145 的 `param1.target.name`：Button mouseChildren=false
+  下 target 就是 Button 本体，html5 经原型存取器读到真名（同页签再点
+  正确 no-op），cpp 恒 null → 同页签再点重选+重发 CHANGE；③ 需要动态
+  按名过 getter 的读一律 `Reflect.getProperty`（跨目标都调存取器，
+  TileList.hx:88 先例）。**eval 上 Reflect.field 读存取器同样恒 null**
+  （和 cpp 一致）——这族洞 eval 单测能抓、html5 场景抓不到，而画面
+  门禁在 html5 上跑，所以漏到真机才现形。防：修真机闪退时按
+  「#178 读向 + #10 写向」两族把点击入口→管理器→容器→首屏整链扫完
+  （同 lesson #10「别只修报出来的那一行」）：grep `Reflect.field(` 配
+  接收者声明类型分诊——显示对象接收者改类型化读或 getProperty，纯
+  数据对象（JSON/Language/CGI 结果/匿名记录表）上的读不动。
+- **链内命中才修，链外真命中只进 PR 清单不动代码**（lessons 是教训
+  日志不是工单池，#44 教训）：同族链外真命中要在 PR 里写全文件:行 +
+  cpp 侧后果 + 建议修法，供人当场开 issue 跟踪——本次扫出
+  ShopController:200 / FarmLandController:312、760 / WarehouseController:90
+  （`Reflect.field(CommonData._root, "stage")` 恒 null → 浮动提示落
+  (0,0)、判断退化）与 UIController:124（`Reflect.setField(SimpleButton,
+  "tfSize", …)` 属 #10 写向 Invalid field 族，水池角标在真机会闪退）
+  ——均不在商店开窗→首屏链上，本 PR 只登记不顺手修。

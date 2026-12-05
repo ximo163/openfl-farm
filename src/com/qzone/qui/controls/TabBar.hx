@@ -17,8 +17,9 @@ import shim.As3;
  * com.qzone.qui.controls.TabBar —— TabBar.as 逐句对应（issue #18 qui 收尾：
  * 控件片）。标签条：Button 逐个成页签，点击互斥选中并驱动 ViewStack。
  * _childObject 是 AS3 Object 当字符串键表用（name → 索引）→ Reflect.field/
- * setField。PORT-NOTE: `param2/param3:Number = NaN` 默认参 → Null<Float> =
- * null + 归一（Haxe 默认参须常量）。
+ * setField（tabClick 键名经 (param1.target : DisplayObject).name 类型化读，
+ * 见 tabClick 的 PORT-NOTE）。PORT-NOTE: `param2/param3:Number = NaN` 默认参
+ * → Null<Float> = null + 归一（Haxe 默认参须常量）。
  */
 class TabBar extends HBox {
 	// TabBar.as:13-30
@@ -140,9 +141,14 @@ class TabBar extends HBox {
 
 	// :112-114（get selectedIndex 已随 set 上移）
 
-	// :116-130
+	// :116-130。PORT-NOTE: target.name 是 openfl 存取器属性（Event.target 静态
+	// 是 Variant=Dynamic）——裸读在 hxcpp 上不调 getter 恒 null，同名页签再点
+	// 会重选+重发 CHANGE（html5 因 openfljs 装的原型存取器恰好读到真名，
+	// issue #178 同族读向洞，Container.drawBackGround 同批扫出）；
+	// (param1.target : DisplayObject) 强类型读恢复 AS3 getter 语义
+	//（NavigationBar.onScrollBar / ShopView.onTabSwitched 同款）。
 	private function tabClick(param1:Event):Void {
-		if (this._currentIndex != Reflect.field(this._childObject, param1.target.name)) {
+		if (this._currentIndex != Reflect.field(this._childObject, (param1.target : DisplayObject).name)) {
 			this.unselect(this._currentChild);
 			this._currentChild = Std.isOfType(param1.target, Button) ? cast param1.target : null;
 			this.select(this._currentChild);

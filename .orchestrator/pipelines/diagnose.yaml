@@ -12,6 +12,13 @@ version: 1
 base: main
 agent_image: orchestrator-agent:latest
 
+# 本流水线診斷 agent 容器的内存上限（与默认 pipeline.yaml 同步，2026-12-06 补）：
+# #181 implement 在默认 4096 上 OOMKilled 后抬到 8192；所有者定规：行数/
+# 文件数/内存调整，同仓库各 yml 一起同步。resources 不是閘——診斷流水線的
+#「不死于它診斷的閘」豁免（无 suites/preflight）不受它影响。
+resources:
+  memory_mb: 8192
+
 stages:
   - id: diagnose
     kind: agent

@@ -2228,6 +2228,33 @@
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
 
+## 2026-12 · #108（引导关闭链场景门禁）
+
+- **js 产物里 openfl accessor 没有裸属性通道，node 侧探针直读 `.visible` 恒
+  undefined**：`visible`/`enabled`/`text` 这类 Haxe `var x(get,set)` 编译成
+  `get_x()/set_x()` 方法 + `__x` 支撑字段，bundle 里没有 defineProperty
+  的同名 JS 属性——裸读得 undefined（`=== false` 永假）、裸写落影子字段
+  （游戏内渲染照样走真 setter，画面其实变了）。#108 第一版场景驱动的
+  visibleInTree 按裸属性写：五页全判「可见」、翻页四连全点回 page1，
+  由于 flip 步的检查点是空请求集+截图、步骤照样 PASS 假绿——「检查点
+  形状管不住驱动语义」时的掩盖形态。防：node 侧探针读 openfl accessor
+  一律 `get_x()` 方法或 `__x` 支撑字段（scenario.mjs 的 visOf 即此）；
+  Haxe 字段（`m_model`/`_controller`/`.parent` plain-field 一族）裸读没问题，
+  两类别混。
+- **后台构建被杀 = export 产物已污染，「下次构建 exit 0」不代表产物有效**：
+  全量 html5 构建在本容器 12-15 分钟（892 库时代），后台默认 10 分钟
+  timeout 会在资产 zip 批处理段把它拦腰杀——kill 只死主进程，子进程的
+  转换写仍在跑；紧接着重启的构建与遗留写并发抢同一批 `lib/*.zip`，产物
+  是 242 个 0 字节 zip + 291 个块整数截断 zip（4K/8K/404K 这类整数是签名），
+  **而构建照常 exit 0**（lime 不做产物完整性自检）。症状在运行期才炸：
+  nodeboot 启动 `haxe.zip.Reader` Eof uncaughtException，任何场景都跑不起。
+  判：磁盘没满（70G 空闲）、源码 swf 齐全、zip mtime 挤在同一秒批次——
+  三个迹象凑齐就是并发写污染，不是转换器确定性失败。修法：清空
+  `export/html5` 内容全量重建 + 后台 timeout 给到 7200000（#108 implement
+  attempt 1 实测全量重建后 892 zip 零损坏、guide/plant 场景全绿）。防：
+  后台构建 timeout 别用默认值；构建被 kill 过，export 产物一律作废重来，
+  别信 exit 0。
+
 ## 2026-12 · #111（收获飘字回归：播放器帧率整链缺失）
 
 - **openfl 不消费任何帧率来源——swf 头、Project.xml fps 都到不了运行时**：
@@ -2878,6 +2905,73 @@
   bind 链上的同构物。防：给符号内容做改写时先找「实例树最早被外部
   读」的时刻，修复挂进它之前的最后一个同步点。
 
+## 2026-12 · #141（implement：词表原语的「前缀形态」陷阱与自检有牙的能量前提）
+
+- **词表原语可能只以「前缀形态」存在，issue 说的「现有原语」要对着
+  actions 表核**：#141 原文「背包条本身用现有 clickTool 原语打开」，
+  但 scenario.mjs 里 `clickTool` 只是 clickLand 的**前置子键**（要求
+  place、派发完必须点地）——「点工具、不点地块」在词表里根本没有独立
+  步。扩词表的正确形态：同一条派发线（`ToolBar._tools[i].dispatchEvent`）
+  抽成独立原语，原 clickLand 前缀保持逐字不动（plant.json 的 harvest 步
+  还在用前缀形态，动它即翻基线）。**词表是四处同动的面**：actions 表、
+  词表外判红的报错串、文件头格式契约、handbook 场景编写节——漏一处，
+  下个 agent 照头注写场景就判红或静默失同步（#141 四处同动 +
+  test/BagPlantScenarioContractTest 的源串断言钉住）。
+- **同步链场景的 burst 能量前提：全零曲线 = 自检空转，录制后必读
+  curve**：应答屏障（inFlight==0 + 200ms 静默）会把**同步落地链的全部
+  可见变化**（出苗、瓦片角标 16→15、光标换相）连同应答触发的素材库
+  XHR（inFlight 计一切 XHR，含 lib/*.zip）都消化在连拍开始之前——链
+  自身给曲线贡献恒 0。有牙靠**场景既有环境动画**（warehouse 连拍收尾拍
+  仍有 2861 能量、#59 攻关期 enter 快照方差区 x[284-359]y[26-60]——
+  冻结钟下随泵帧推进、确定性不破坏）：bag-plant 播种步 8 拍曲线
+  [3148,962,885,885,1188,3161,2908] 全非零即此来源。判定链是双向的：
+  buildSelfCheck 要求 `pass===false && zeroed && hadEnergy &&
+  frameFails>0`——**基线全零时冻住注入也全零，`--self-check` 假绿**。
+  防两件：写带 burst 的场景，录完基线先读 curve（全零就换判定面，
+  别让门禁空转）；跑 `--self-check` 看的是「注入已红」那行日志，不是
+  退出码 0（退出码 0 在自检模式是「有牙」的结论，注入未红会以非零
+  退出）。
+- **「快照缺的前提」优先用最窄 fixture 层承载，不升 boot 层**：
+  uid=1 快照 package=NULL（空背包），「已买种子的用户」这层前提由
+  `fixtures/mync-repertory-getUserSeed.json`（mod 级应答）直接提供——
+  对位 harvest-all 的 userRunFixture（boot 级覆盖，多地成熟态只能改
+  初始态时的选择）。分档优先级：能落在 mod 级就不动 boot 应答（plant
+  的单地形态是共享 user_run 的判定前提）。**JSON fixture 带不了注释**，
+  偏差登记的三条腿：场景 `desc` 写明、contract test 断言消息写明、
+  handbook 场景清单写明（#141 三处同写；drive-bagbadge.mjs 头注是
+  第四处历史出处）。
+## 2026-12-04 · #177（implement：桩身后的死代码一接线就现形——接线任务是审计点）
+
+- **藏在前向引用桩身后的死代码，一旦接线就在真机上现形**：#9 翻译的
+  飘字族（AddMoneyFloating/AddExpFloating）写了 12 天没人跑过——上游
+  `updateHostAccount` 还是 stub，整条链死着；#111 把 updateHostAccount
+  翻全、链接通，第一次真机跑收获/播种/铲除就闪退在
+  `Invalid field:width`（As3.childOf 取出的 Dynamic 裸写 openfl 存取器，
+  hxcpp 走 paccNever 绕过 setter 且 openfl 类无同名物理字段）。死在
+  stub 身后的代码从没被「翻译完成」证明过任何东西——它只是没被执行。
+  防：**凡「填桩/接线」型任务（把 stub 翻真、把断开的事件链接通）**，
+  收工自检在机械两项（scan_dyn_writes + cpp typer）之外再加一步：沿
+  新接通的链路把下游全部文件的 Dynamic 裸写与
+  `Reflect.field(显示对象, <openfl 存取器>)` 读扫一遍，按 CLAUDE.md
+  分流逐个处置——真命中当 PR 修掉（本 PR 修法：检查型
+  `cast(x, TextField)` 收强类型局部、同 #62；`Reflect.setField` 写
+  属性改 `setProperty`，AS3 `obj[attr]` 对 sealed 类存取器照样派发
+  setter，setField 全目标静默绕过），链外命中登记 PR 说明不动手。
+- **「html5 全绿」对 Dynamic 写这一族没有任何证明力**：openfl 只在
+  openfljs 下才往 prototype 装 JS 存取器，本构建没有——js 上裸写
+  `dyn.text`/`dyn.width` 是影子字段、不派发 setter，飘字一直显示
+  素材占位文本，而占位文本被烤进了基线，所以这条链在 html5 场景
+  门禁（plant/harvest-all 连拍基线）里一直是绿的；真机（cpp）连
+  影子都不给，直接 Invalid field 一次就崩。`Reflect.setField` 同族
+  不派发：js 上同样落影子字段静默绕过 setter（钱条动画写了也到不了
+  goldValue，html5 上就是坏的，只是场景 fixture 的 harvest 应答不带
+  money 键、钱条支根本没进基线视野），cpp 上 paccNever 同样绕过；
+  真正的分界是 `Reflect.setProperty` 才派发（js std 经
+  `__properties__["set_"+field]` 派发 setter，匿名结构目标无存取器、
+  照旧落物理字段）。防：评估「这条链有没有被门禁照到」时
+  先问门禁跑在哪个目标、fixture 把哪条支路引到了；目标特异语义
+  （js 影子/cpp Invalid field/eval 裸字段）三端账要分开算，html5 绿
+  只证 html5。
 ## 2026-12 · #178（implement：真机商店闪退——Reflect.field 读向恒 null 与同链扫清）
 
 - **hxcpp 上 `Reflect.field` 读 openfl 存取器属性恒 null（不调 getter），
@@ -2917,6 +3011,43 @@
   (0,0)、判断退化）与 UIController:124（`Reflect.setField(SimpleButton,
   "tfSize", …)` 属 #10 写向 Invalid field 族，水池角标在真机会闪退）
   ——均不在商店开窗→首屏链上，本 PR 只登记不顺手修。
+
+## 2026-12-05 · #180（chore：requestClass 同步短路撞上库异步拉起——回调里量尺寸量到 0）
+
+- **shim 符号类让 requestClass 同步短路，但库还是异步拉起：调用方在
+  回调里量尺寸会量到 0**：#139 把 Crop_<id>_Seed 全族 762 个类编译期
+  注册后，MaterialProxy.setContent 的 requestClass 不再走 URL 加载——
+  getClass 命中即**同步**回调 setCrop → setMaterialByName；但
+  `new Crop_<id>_Seed()` 里 SymbolClass.bind 对首次见到的库走 pending
+  按需拉起（shim/SymbolClass 头注），构造器返回时时间轴还没挂上，紧随
+  其后的 `x = (_w - width)/2` 量到 0——落 x=_w/2、y=_h/2，内容挂上后
+  左上角停在格子中心，真机背包种子偏右下即此（issue #180）。原版没有
+  这个窗口：Flash 的 requestClass 回调发生在 swf 装载完成之后，类可用
+  即内容就绪，量出来的就是真尺寸——「回调即量尺寸」这个隐含前提被
+  移植版的同步短路打破。**html5 同样中招**（种子库不 preload，首见构
+  造一样进 pending 窗口），只是场景基线把偏移态烤了进去一直「绿」。
+  防法：构造后立即依赖内容尺寸的逻辑一律走 afterAttach，读值放进 fn
+  ——尺寸必须在 fn 里、attach 之后才读（与 Crop.hx 显隐写「登记时
+  定型」的差别就在这：定值登记、活值进 fn）；格子/版面基线这类常量
+  按 afterAttach 约定登记时捕获（原版本来就是同步求值）；缩放照原版
+  先设（openfl width 含 scaleX/__transform，与 Flash 同语义），顺序
+  「先缩放后居中」不变。修点：MaterialProxy（centerChild 助手收
+  setMaterialByName/setChildObject + 同族 setDog/setFishFood/setTool）
+  与 FarmInfoPlus 两个 setXxxIcon；CursorCropSeed 只 addChild 不量尺寸、
+  不同型未动。issue 预判「其余分支都汇到 setMaterialByName」不成立——
+  setDog/setFishFood/setTool 各自内联同形居中，逐个确认时同法修掉。
+- **修视觉病灶必然漂红烤进病灶态的既有基线——A/B 对照实证后重采样
+  是正确动作，不是掩盖回归**：bag-plant/harvest-all/guide 的旧基线都
+  是在 width==0 病灶态下采的（种子偏右下、收获飘字素材冻结在格子
+  中心、礼物窗素材同）。修好后这些场景的视觉连拍必然与旧基线不符
+  ——这不是回归，是修复生效的直接证据。判法（#180 实证流程）：把
+  main 的代码换进工作树跑同场景——main 字节级过旧基线、修复版漂红，
+  即「漂移由本修复造成」的铁证（排除 #177 之类的环境陈旧假设）；
+  再确认终态比旧态更接近原版行为（attach 后居中才是 Flash 原版的
+  真尺寸语义），然后 `--update-record` 重采样并在 PR 写明前后对照。
+  注意瞬时窗：异步首用的素材在 attach 前停在 (0,0)（修复后 fn 还没
+  跑）而不是病灶态的 (_w/2,_h/2)——连拍中段帧的「跳变」是按需加载
+  的固有瞬态，终态对就算修复正确。
 
 ## 2026-12 · #181（implement：生长档 shim 全族——按快照作物登记素材 = 只覆盖测过的作物）
 

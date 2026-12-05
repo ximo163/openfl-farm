@@ -138,8 +138,29 @@ class FarmInfoPlus extends MovieClip {
 		if (param1 != null) {
 			var stepText:TextField = cast(As3.childOf(this, "stepText"), TextField);
 			var healthText:TextField = cast(As3.childOf(this, "healthText"), TextField);
-			param1.x = 36 - param1.width;
-			param1.y = stepText.y - (param1.height - healthText.height);
+			// PORT-NOTE(#180)：param1 是经 getMaterial 反射构造的符号剪辑
+			//（LandInfoTip onOutputIconLoaded 喂进来的 Crop_<id>_Seed），
+			// 其素材库首次拉起是异步窗口（shim/SymbolClass 头注）——此刻量
+			// width/height 得 0，定位偏左下（原版 Flash 回调在 swf 装载完成
+			// 后、内容必然就绪，量的是真尺寸，移植版同步短路的时序缝见
+			// issue #180）。MovieClip 经 SymbolClass.afterAttach 在时间轴挂上
+			// 后读真实尺寸定位（MaterialProxy.centerChild 同款，Crop.hx:213-226
+			// / RefreshButton:84-89 先例）：图标尺寸必须在 fn 里、attach 之后
+			// 才读；版面基线（stepText.y/healthText.height）按 afterAttach
+			// 约定登记时捕获（原版就是同步求值）。非 MovieClip 直接原算式
+			//（无待绑窗口）。seedSprite.addChild 保持同步——图标立即上树，
+			// 定位在 attach 后补上。
+			var stepY:Float = stepText.y;
+			var healthH:Float = healthText.height;
+			if (Std.isOfType(param1, MovieClip)) {
+				SymbolClass.afterAttach(cast(param1, MovieClip), function(mc:MovieClip):Void {
+					mc.x = 36 - mc.width;
+					mc.y = stepY - (mc.height - healthH);
+				});
+			} else {
+				param1.x = 36 - param1.width;
+				param1.y = stepY - (param1.height - healthH);
+			}
 			this.seedSprite.addChild(param1);
 		}
 	}
@@ -151,8 +172,19 @@ class FarmInfoPlus extends MovieClip {
 		}
 		if (param1 != null) {
 			var stepText:TextField = cast(As3.childOf(this, "stepText"), TextField);
-			param1.x = 36 - param1.width;
-			param1.y = stepText.y - (param1.height - stepText.height);
+			// PORT-NOTE(#180)：同 setOutputIcon——尺寸在 afterAttach 里读，
+			// 版面基线登记时捕获（见上）
+			var stepY:Float = stepText.y;
+			var stepH:Float = stepText.height;
+			if (Std.isOfType(param1, MovieClip)) {
+				SymbolClass.afterAttach(cast(param1, MovieClip), function(mc:MovieClip):Void {
+					mc.x = 36 - mc.width;
+					mc.y = stepY - (mc.height - stepH);
+				});
+			} else {
+				param1.x = 36 - param1.width;
+				param1.y = stepY - (param1.height - stepH);
+			}
 			this.seedSprite.addChild(param1);
 		}
 	}

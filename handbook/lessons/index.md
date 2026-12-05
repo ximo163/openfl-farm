@@ -3011,3 +3011,40 @@
   (0,0)、判断退化）与 UIController:124（`Reflect.setField(SimpleButton,
   "tfSize", …)` 属 #10 写向 Invalid field 族，水池角标在真机会闪退）
   ——均不在商店开窗→首屏链上，本 PR 只登记不顺手修。
+
+## 2026-12-05 · #180（chore：requestClass 同步短路撞上库异步拉起——回调里量尺寸量到 0）
+
+- **shim 符号类让 requestClass 同步短路，但库还是异步拉起：调用方在
+  回调里量尺寸会量到 0**：#139 把 Crop_<id>_Seed 全族 762 个类编译期
+  注册后，MaterialProxy.setContent 的 requestClass 不再走 URL 加载——
+  getClass 命中即**同步**回调 setCrop → setMaterialByName；但
+  `new Crop_<id>_Seed()` 里 SymbolClass.bind 对首次见到的库走 pending
+  按需拉起（shim/SymbolClass 头注），构造器返回时时间轴还没挂上，紧随
+  其后的 `x = (_w - width)/2` 量到 0——落 x=_w/2、y=_h/2，内容挂上后
+  左上角停在格子中心，真机背包种子偏右下即此（issue #180）。原版没有
+  这个窗口：Flash 的 requestClass 回调发生在 swf 装载完成之后，类可用
+  即内容就绪，量出来的就是真尺寸——「回调即量尺寸」这个隐含前提被
+  移植版的同步短路打破。**html5 同样中招**（种子库不 preload，首见构
+  造一样进 pending 窗口），只是场景基线把偏移态烤了进去一直「绿」。
+  防法：构造后立即依赖内容尺寸的逻辑一律走 afterAttach，读值放进 fn
+  ——尺寸必须在 fn 里、attach 之后才读（与 Crop.hx 显隐写「登记时
+  定型」的差别就在这：定值登记、活值进 fn）；格子/版面基线这类常量
+  按 afterAttach 约定登记时捕获（原版本来就是同步求值）；缩放照原版
+  先设（openfl width 含 scaleX/__transform，与 Flash 同语义），顺序
+  「先缩放后居中」不变。修点：MaterialProxy（centerChild 助手收
+  setMaterialByName/setChildObject + 同族 setDog/setFishFood/setTool）
+  与 FarmInfoPlus 两个 setXxxIcon；CursorCropSeed 只 addChild 不量尺寸、
+  不同型未动。issue 预判「其余分支都汇到 setMaterialByName」不成立——
+  setDog/setFishFood/setTool 各自内联同形居中，逐个确认时同法修掉。
+- **修视觉病灶必然漂红烤进病灶态的既有基线——A/B 对照实证后重采样
+  是正确动作，不是掩盖回归**：bag-plant/harvest-all/guide 的旧基线都
+  是在 width==0 病灶态下采的（种子偏右下、收获飘字素材冻结在格子
+  中心、礼物窗素材同）。修好后这些场景的视觉连拍必然与旧基线不符
+  ——这不是回归，是修复生效的直接证据。判法（#180 实证流程）：把
+  main 的代码换进工作树跑同场景——main 字节级过旧基线、修复版漂红，
+  即「漂移由本修复造成」的铁证（排除 #177 之类的环境陈旧假设）；
+  再确认终态比旧态更接近原版行为（attach 后居中才是 Flash 原版的
+  真尺寸语义），然后 `--update-record` 重采样并在 PR 写明前后对照。
+  注意瞬时窗：异步首用的素材在 attach 前停在 (0,0)（修复后 fn 还没
+  跑）而不是病灶态的 (_w/2,_h/2)——连拍中段帧的「跳变」是按需加载
+  的固有瞬态，终态对就算修复正确。

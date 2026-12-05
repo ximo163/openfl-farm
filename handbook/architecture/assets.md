@@ -129,6 +129,39 @@
   生成器+门，别手写几百个同形文件；T2 基线补采的 `--only` 子串大小写
   敏感（`_Seed.swf` 恰好全中本族、不中 fish_seed_XX 小写族）。
 
+### 生长档族（#181：`Crop_<cId>_<档>`，三元组按数据推导）
+
+作物本体素材（地里长出来的那棵）的消费通道是 `Crop.setState` 自家分支的
+`requestClass(_cropName + "_" + _classStep)`（Crop.hx:108）——和种子族同
+一个 requestClass 死锁机制，但**家族域不能按目录枚举**（种子族那种
+「`allcrops/Crop_<id>_Seed.swf` 文件名即类名」的捷径在这里不成立）：
+
+- **可达类名域 = nc_data.php crops 表 × asset_id 推导**。档位域
+  {0,1,2,3,6}（3/4/5 折叠进 3，Crop.hx:89-93——4 档类名不可达）；0 档自家
+  ⟺ m0 可解、6 档自家 ⟺ m4 可解（specialGrow 判据即 getAssetUrl(m0/m4)，
+  GetCropID.hx:464-488；「列了键但 assets 表无该条目」= 无该档，cId=454
+  的 m0="9712" 即此）；1/2/3 档恒自家（else 支不带 specialGrow 条件）。
+  **目录有文件 ≠ 可达**：allcrops 里躺着 Crop_2_0.swf/Crop_2_4.swf，但
+  cId=2 无 m0/m4，原版对它走公共分支，这两个类名永不出现——按目录生成
+  就会造出原版没有的死 shim。
+- **库 ≠ 类名的两种形态**：① 6 档类名配 `_4` 库（getCropUrl 的 6→4 折叠，
+  GetCropID.hx:161-162——`Crop_1_6` 绑 `Crop_1_4` 库的先例形态，全族 247
+  条 6 档都如此）；② asset_id 缺 m1/m2/m3 的作物 URL 回退公共库
+  `Crop_1_<n>.swf`（nc_addon.php:94-95）——公共库导出的是公共类名，这
+  27 条回退条目全部落进异常清单（见下），不建 shim。
+- **异常清单**：dump_swf.php 逐库实测导出，找不到与类名同名符号的条目
+  **不编**（原版 Flash 同样拿不到类，按实际导出名编绑 = fish_10 教训）。
+  首跑 34 条四类：换名导出（Crop_1011_0.swf 实导 Crop_1009_0）、公共回退
+  （cId=120/2001-2008 的 27 条）、asset 悬空（8615/8180/8181/8182 指向不
+  存在的 swf——566/567/570/572 各 m3）、库零导出（Crop_566_3/577_3 在
+  swf-code-baseline.json 登记为部署包内损坏、zlib 解压失败，原版同样读
+  不了）。清单全文在生成器输出与 test/CropStageLibrariesTest.hx 的
+  ANOMALIES 注释（两者须一致，门里有自洽断言）。
+- 生成器 `tools/gen_crop_stage_shims.py`（#139 同模式：幂等只补差集，
+  四件套同发；手写先行件 Crop_1_0/Crop_1_6/Crop_2_1/2/3 保留不覆盖只对账），
+  对账门 `test/CropStageLibrariesTest.hx`（推导规则在测试里重写了一份
+  Haxe 版——生成器改推导规则必须两边同步）。
+
 ## 音效（#86 R12 探针结论：时间轴 StartSound 全链缺位，但牧场音频不依赖它）
 
 **openfl 侧时间轴音效三链全缺**（haxelib swf 3.4.0 + openfl 9.5.2 源码核实）：

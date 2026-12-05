@@ -857,6 +857,17 @@ class TestMain {
 		// 例）。SymbolClass.attach 的 libraryId 闸与早于 :144 首量测的时点
 		// 归 implement + CI 场景，不进单测
 		runner.addCase(new shim.FresherTaskWiringTest());
+		// issue #181（write-tests 阶段，对缺位失败）：作物生长档符号 shim 全族
+		// 一致性门——由 nc_data 作物表 + assets 表推导可达三元组全集（2817 个
+		// 类名 = 753×3 档 + 311 个 m0 可解 0 档 + 247 个 m4 可解 6 档；目录有
+		// 文件 ≠ 可达，以 asset_id 为准），逐条断言 src/Crop_<cId>_<n>.hx 四件套
+		//（bind 库/符号、SymbolClass.dceAnchor、libraries.xml 非 preload 声明、
+		// legacy-assets.txt 行）；34 个 dump 实测异常（公共回退/悬空/零导出/换
+		// 名导出）钉死跳过集 + 公共分支 Crop_1_0/Crop_1_6 回归钉。shim 缺席 =
+		// requestClass 只认的编译期类表 miss（RSLLoader._urls 去重吞掉二次
+		// 加载、onCropLoaded 永不回调）：真机 ≥1 档作物本体不可见、0 档种子
+		// 可见
+		runner.addCase(new CropStageLibrariesTest());
 		Report.create(runner);
 		runner.run();
 	}

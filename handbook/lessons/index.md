@@ -2940,6 +2940,38 @@
   偏差登记的三条腿：场景 `desc` 写明、contract test 断言消息写明、
   handbook 场景清单写明（#141 三处同写；drive-bagbadge.mjs 头注是
   第四处历史出处）。
+## 2026-12-04 · #177（implement：桩身后的死代码一接线就现形——接线任务是审计点）
+
+- **藏在前向引用桩身后的死代码，一旦接线就在真机上现形**：#9 翻译的
+  飘字族（AddMoneyFloating/AddExpFloating）写了 12 天没人跑过——上游
+  `updateHostAccount` 还是 stub，整条链死着；#111 把 updateHostAccount
+  翻全、链接通，第一次真机跑收获/播种/铲除就闪退在
+  `Invalid field:width`（As3.childOf 取出的 Dynamic 裸写 openfl 存取器，
+  hxcpp 走 paccNever 绕过 setter 且 openfl 类无同名物理字段）。死在
+  stub 身后的代码从没被「翻译完成」证明过任何东西——它只是没被执行。
+  防：**凡「填桩/接线」型任务（把 stub 翻真、把断开的事件链接通）**，
+  收工自检在机械两项（scan_dyn_writes + cpp typer）之外再加一步：沿
+  新接通的链路把下游全部文件的 Dynamic 裸写与
+  `Reflect.field(显示对象, <openfl 存取器>)` 读扫一遍，按 CLAUDE.md
+  分流逐个处置——真命中当 PR 修掉（本 PR 修法：检查型
+  `cast(x, TextField)` 收强类型局部、同 #62；`Reflect.setField` 写
+  属性改 `setProperty`，AS3 `obj[attr]` 对 sealed 类存取器照样派发
+  setter，setField 全目标静默绕过），链外命中登记 PR 说明不动手。
+- **「html5 全绿」对 Dynamic 写这一族没有任何证明力**：openfl 只在
+  openfljs 下才往 prototype 装 JS 存取器，本构建没有——js 上裸写
+  `dyn.text`/`dyn.width` 是影子字段、不派发 setter，飘字一直显示
+  素材占位文本，而占位文本被烤进了基线，所以这条链在 html5 场景
+  门禁（plant/harvest-all 连拍基线）里一直是绿的；真机（cpp）连
+  影子都不给，直接 Invalid field 一次就崩。`Reflect.setField` 同族
+  不派发：js 上同样落影子字段静默绕过 setter（钱条动画写了也到不了
+  goldValue，html5 上就是坏的，只是场景 fixture 的 harvest 应答不带
+  money 键、钱条支根本没进基线视野），cpp 上 paccNever 同样绕过；
+  真正的分界是 `Reflect.setProperty` 才派发（js std 经
+  `__properties__["set_"+field]` 派发 setter，匿名结构目标无存取器、
+  照旧落物理字段）。防：评估「这条链有没有被门禁照到」时
+  先问门禁跑在哪个目标、fixture 把哪条支路引到了；目标特异语义
+  （js 影子/cpp Invalid field/eval 裸字段）三端账要分开算，html5 绿
+  只证 html5。
 ## 2026-12 · #178（implement：真机商店闪退——Reflect.field 读向恒 null 与同链扫清）
 
 - **hxcpp 上 `Reflect.field` 读 openfl 存取器属性恒 null（不调 getter），

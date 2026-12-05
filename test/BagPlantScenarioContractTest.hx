@@ -379,8 +379,8 @@ class BagPlantScenarioContractTest {
 			"scenario.mjs 收编独立 clickTool 执行器原语（issue #141：开背包的「点工具、不点地块」此前只有 clickLand 前缀形态）");
 		Assert.isTrue(source.indexOf("stageMouse") >= 0,
 			"scenario.mjs 的 clickTool 原语有 stageMouse 钉点通道（openfl Stage __mouseX/__mouseY 背存字段直写——背包条 adjustPosition 的定位前提，#140 探针证形）");
-		Assert.isTrue(source.indexOf("waitForReady|clickLand|clickTool|clickBagItem|clickRefresh|openWindow") >= 0,
-			"词表报错串已收编两个新原语（判红信息与词表同步——报错串还是旧词表会把新原语的用法误报为词表外）");
+		Assert.isTrue(source.indexOf("waitForReady|clickLand|clickTool|clickBagItem|clickGuide|clickSymbol|clickRefresh|openWindow") >= 0,
+			"词表报错串已收编两个新原语（判红信息与词表同步——报错串还是旧词表会把新原语的用法误报为词表外；#147 合并后串含 clickGuide|clickSymbol，2026-12-05 解冲突时对齐）");
 	}
 
 	// 应答 fixture 按 PHP echo 逐字（issue #141 交付物 1，#168 交付、本门

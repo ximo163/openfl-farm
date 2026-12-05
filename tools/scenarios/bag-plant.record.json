@@ -1,0 +1,212 @@
+{
+  "scenario": "bag-plant",
+  "requests": [
+    {
+      "mod": "user",
+      "act": "run",
+      "params": {
+        "uIdx": "",
+        "uinY": ""
+      }
+    },
+    {
+      "mod": "user",
+      "act": "getNotice",
+      "params": {}
+    },
+    {
+      "mod": "cgi_fish_index",
+      "act": "",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1"
+      }
+    },
+    {
+      "mod": "repertory",
+      "act": "getUserSeed",
+      "params": {
+        "uIdx": "1"
+      }
+    },
+    {
+      "mod": "farmlandstatus",
+      "act": "planting",
+      "params": {
+        "uIdx": "1",
+        "ownerId": "1",
+        "place": "4",
+        "tName": "admin",
+        "fName": "admin",
+        "cId": "2"
+      }
+    }
+  ],
+  "visual": {
+    "frameStepMs": 41.666666666666664,
+    "settleShot": 6,
+    "settleBurstPre": 1,
+    "bootIdleStreak": 24,
+    "realIdleBeforePumpMs": 200,
+    "pumpedFrames": 128,
+    "coverage": {
+      "png": 78,
+      "jpg": 54,
+      "decodeFail": [],
+      "fillTextCalls": 37,
+      "fallbackImageSources": 0
+    }
+  },
+  "steps": [
+    {
+      "name": "enter",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "0": {
+            "cId": 2,
+            "cropStatus": 6,
+            "humidity": 1
+          },
+          "2": {
+            "cId": 2,
+            "cropStatus": 1,
+            "humidity": 0
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "8d268da48907e5f9eccc099a69b28692",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "openBag",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {}
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "2cd8d787731e32135977f1dd1668d5ec",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "clickSeed",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "4": {
+            "cId": 0,
+            "cropStatus": 0,
+            "humidity": 1
+          }
+        }
+      },
+      "visual": {
+        "kind": "screenshot",
+        "intervalMs": 0,
+        "count": 1,
+        "frames": [
+          {
+            "hash": "b60b4ab84029591ebb1f6235b32f1d0b",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": []
+      }
+    },
+    {
+      "name": "plantSeed",
+      "pass": true,
+      "failures": [],
+      "state": {
+        "lands": {
+          "4": {
+            "cId": 2,
+            "cropStatus": 0,
+            "humidity": 1
+          }
+        }
+      },
+      "visual": {
+        "kind": "burst",
+        "intervalMs": 200,
+        "count": 8,
+        "frames": [
+          {
+            "hash": "e2bd677b1ae6ca6fd5614897f61f0602",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "7791f8f9c569a092087b2947da6cc9dd",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "5612434045debb4a1e776a140441b78c",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "43e1f3224765b72dbea99c9d2e1b5273",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "5612434045debb4a1e776a140441b78c",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "31c709cfeed6af96c070e2ffa78d4ad4",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "66bf8fa31b3bf6127435a47f1d24456d",
+            "width": 860,
+            "height": 500
+          },
+          {
+            "hash": "6e16f5de207d3ba2ceece1d6e418bb0a",
+            "width": 860,
+            "height": 500
+          }
+        ],
+        "curve": [
+          3148,
+          962,
+          885,
+          885,
+          1188,
+          3161,
+          2908
+        ]
+      }
+    }
+  ]
+}

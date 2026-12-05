@@ -8,6 +8,11 @@ version: 1
 base: main
 agent_dockerfile: agent.Dockerfile
 required_checks: []
+# 本流水线全部容器的内存上限（与默认 pipeline.yaml 同步，2026-12-06 补）：
+# #181 implement 在默认 4096 上 OOMKilled 后抬到 8192；所有者定规：行数/
+# 文件数/内存调整，同仓库各 yml 一起同步。
+resources:
+  memory_mb: 8192
 protected: [legacy/, spec/, checks/, scripts/, harness/, ci/, .github/, "*.md", Project.xml, "*.hxml"]
 suites: {}
 preflight: []

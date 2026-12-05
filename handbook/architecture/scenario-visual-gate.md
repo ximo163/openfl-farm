@@ -46,15 +46,25 @@
   位图 (0,0)/y 终值 30）逐条必红。懒加载开窗链（首开只触发模块下载、
   onModuleLoadSuccess 补发消息才开窗）是新异步链，基线重建后连跑 4 次
   字节级一致验稳（确定性协议对真异步链的实证）。
+- `guide`（// issue #108）：引导翻页→关闭→领取任务窗弹出→接受。help 库
+  引导场景的第一例：welcome=1 进场自弹 help0316_fla.MainTimeline，五页
+  `clickGuide`（kind `next`/`close`）翻页关闭，`closeEvent` bubbles=true
+  冒泡链（page5_1.as:26-29）→ WelcomeView.onGuideFinished 发
+  user&act=welcome + 弹领取任务窗，`clickSymbol` 点 `_confirmButton` 接受
+  （task&act=accept）；`state.task` 检查点键（WelcomeModel
+  m_currentTaskID/m_currentTaskFlag）钉任务状态迁移 0/2→0/2→0/1。fixtures
+  新增 task/Feast/user-welcome 四件（echo 形状出处逐字抄在 guide.json
+  desc）。窗口弹出步用 burst 连拍（无 windows 观察通道——#145 的通道只
+  钉居中/位图代位语义，本场景验收点是「窗可见且非空白」由帧指纹覆盖）。
 
 场景扩容的排队方向（issue #59 实现方向）：跟农场已合并的功能走——
 shop/pool/decorate 窗口（#46-49，~~warehouse~~ #145 已落地为窗口场景的
-第一例，见上场景清单）、引导 #52、升级 #53。每个新场景三件套缺一不可，
-缺哪件先补哪件：①`tools/nodeboot/fixtures/` 的应答数据——按 act 分档
-（`mync-<mod>-<act>[-<place>].json`）；**URL 模板无 act 的整名 mod**
-（ServerServices cmdMap 的 cgi_* 一族，mync.php 按整名分发）走
-`mync-<mod>.json` 整名层（#144/#145 仓库先例——没有专属应答只能回落
-user_run 整包，窗口类解析器把它当本 mod 应答解析必崩，场景根本跑不到
+第一例，~~引导 #52~~ #108 已落地为 guide 场景，见上场景清单）、升级 #53。
+每个新场景三件套缺一不可，缺哪件先补哪件：①`tools/nodeboot/fixtures/`
+的应答数据——按 act 分档（`mync-<mod>-<act>[-<place>].json`）；**URL 模板
+无 act 的整名 mod**（ServerServices cmdMap 的 cgi_* 一族，mync.php 按整名
+分发）走 `mync-<mod>.json` 整名层（#144/#145 仓库先例——没有专属应答只能
+回落 user_run 整包，窗口类解析器把它当本 mod 应答解析必崩，场景根本跑不到
 对拍段）；②开窗的执行器原语（scenario.mjs `actions` 词表，#145 起有
 `openWindow` 索引定位导航条按钮；开窗路径的 legacy 出处写进动作注释）；
 ③检查点期望值的 legacy 出处（请求参数/状态字段逐条标注，规矩同 plant；
@@ -114,7 +124,7 @@ watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判
 
 ## 确定性协议（本页核心，动前必读）
 
-「两次运行字节相同」不是 node 的默认行为，是下面五层叠出来的。每层都有
+「两次运行字节相同」不是 node 的默认行为，是下面六层叠出来的。每层都有
 实测证据链，拆任何一层前先想清楚那层挡的是什么：
 
 1. **虚拟钟（冻结 + 泵进）**：游戏可见时刻 = 基点 + 已泵帧时长
@@ -145,6 +155,19 @@ watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判
    退化为泵计数的纯函数。代价是引导真实时间多 ~9s，门禁可接受。
 5. **引导 settle 判据**：就绪 + `BOOT_IDLE_STREAK` 轮静默后才进场景步骤；
    泵出的新请求自动重置计数，不存在「边等应答边泵」。
+6. **视觉捕获前排干网络**（issue #108 扩；`DRAIN_IDLE_MS=300`、
+   `DRAIN_TIMEOUT_MS=30000`）：1-5 的静默协议只管到 boot 就绪——步骤点击
+   触发的新请求链（欢迎窗关闭 → Feast/鱼 CGI/资产 zip）是真实异步，完成
+   处理器落在「捕获泵帧的虚拟时刻」上，落第几帧由真实时延掷硬币，双峰
+   烤基线（第 4 层同款病在 boot 外复发，#108 实测）。修法同构 boot：
+   每次视觉捕获前按真实钟等网络静默（inFlight=0 且 mutations 静默满一扇
+   `DRAIN_IDLE_MS` 窗）再泵——完成链全部钉进捕获前，泵上的画面重新成为
+   泵计数的纯函数。排干只花真实时间、不进游戏钟，对记录内容零影响
+   （影响的是跨跑一致性）；游戏侧轮询永不静默的病态由 `DRAIN_TIMEOUT_MS`
+   上限兜底——排干超时按步判红，不许烤不稳定基线。#112 合并后实现落点
+   是步骤流水线的「应答处理屏障」（见下节）——屏障的静默窗/超时直接用
+   这两个常量，两道等门（屏障 + 捕获前排干）是同一语义合并为一次等待，
+   视觉段内不再有第二道排干循环。
 
 改协议常量（`BOOT_POLL_MS`/`BOOT_IDLE_STREAK`/`REAL_IDLE_BEFORE_PUMP_MS`/
 `SETTLE_SHOT_FRAMES`/`SETTLE_BURST_PRE`）= 改基线：它们进记录的视觉环境
@@ -153,7 +176,9 @@ watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判
 shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费任何
 帧率来源、运行时实测 60——帧驱动动画快 2.5 倍，收获连拍中窗能量归零，
 #111 的归因与修复链条见 lessons「播放器帧率整链缺失」条）；改帧率 =
-全部视觉基线重录。
+全部视觉基线重录。**`DRAIN_*` 两常量不在指纹里**（排干不进游戏钟、不改
+记录内容，受影响的只有跨跑一致性）——调小它不会先红在环境指纹，而是
+直接以基线双峰/排干超时判红现形，改它同样必须重烤基线后连跑验稳。
 
 ## 定时器链与步骤流水线（#112 定形）
 
@@ -170,9 +195,14 @@ shim.FrameRateGlue 钉到原版根 swf 头值 24（此前 openfl/lime 不消费�
 2. **应答处理屏障独立成段**：FIFO 语义下 `inFlight==0` 只保证应答已交付、
    处理器已同步跑完，但处理器里**新生成的后续请求/资产加载**（如飘字
    触发的 Crop 素材库加载）还在真实 tick 上收尾。视觉开拍前必须等到
-   网络重新静默且满足 `REAL_IDLE_BEFORE_PUMP_MS` 静默窗（纯真实等待、
-   不泵帧，超时进 err 而非放行），否则连拍首帧落在收尾半途，同一输入
-   两种像素——这层与协议第 4 条同源，只是从引导期推广到了步骤内。
+   网络重新静默且满足静默窗（纯真实等待、不泵帧，超时进 err 而非放行），
+   否则连拍首帧落在收尾半途，同一输入两种像素——这层与协议第 4 条同源，
+   只是从引导期推广到了步骤内。**静默窗与超时取 `DRAIN_IDLE_MS=300`/
+   `DRAIN_TIMEOUT_MS=30000`**（#108 与 #112 合并的落点：#108 的「视觉捕获
+   前排干网络」（协议第 6 层）与屏障是同一道门——net.mutations 覆盖
+   「发送+完成」两侧，一轮窗内发送又完成的请求也逃不掉；两道等门合并为
+   一次，300ms 窗比 200ms 更严地盖住「应答内再发」的不可观测空档，guide
+   场景 Feast/鱼 CGI/资产 zip 链靠它钉稳）。
 
 对纯同步链（plant 的种/浇/收）这次重排**不改变任何像素**：那些链在应答
 处理器里同步完成全部状态与显示变更，泵帧前画面已是终态，先后顺序无差

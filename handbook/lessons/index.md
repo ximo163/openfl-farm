@@ -2228,6 +2228,33 @@
   一律 `As3.replaceFirst`（shim 既有，头注释就写着这个差异）；只有原文
   模式是 `/…/g` 正则时才用全量替换。
 
+## 2026-12 · #108（引导关闭链场景门禁）
+
+- **js 产物里 openfl accessor 没有裸属性通道，node 侧探针直读 `.visible` 恒
+  undefined**：`visible`/`enabled`/`text` 这类 Haxe `var x(get,set)` 编译成
+  `get_x()/set_x()` 方法 + `__x` 支撑字段，bundle 里没有 defineProperty
+  的同名 JS 属性——裸读得 undefined（`=== false` 永假）、裸写落影子字段
+  （游戏内渲染照样走真 setter，画面其实变了）。#108 第一版场景驱动的
+  visibleInTree 按裸属性写：五页全判「可见」、翻页四连全点回 page1，
+  由于 flip 步的检查点是空请求集+截图、步骤照样 PASS 假绿——「检查点
+  形状管不住驱动语义」时的掩盖形态。防：node 侧探针读 openfl accessor
+  一律 `get_x()` 方法或 `__x` 支撑字段（scenario.mjs 的 visOf 即此）；
+  Haxe 字段（`m_model`/`_controller`/`.parent` plain-field 一族）裸读没问题，
+  两类别混。
+- **后台构建被杀 = export 产物已污染，「下次构建 exit 0」不代表产物有效**：
+  全量 html5 构建在本容器 12-15 分钟（892 库时代），后台默认 10 分钟
+  timeout 会在资产 zip 批处理段把它拦腰杀——kill 只死主进程，子进程的
+  转换写仍在跑；紧接着重启的构建与遗留写并发抢同一批 `lib/*.zip`，产物
+  是 242 个 0 字节 zip + 291 个块整数截断 zip（4K/8K/404K 这类整数是签名），
+  **而构建照常 exit 0**（lime 不做产物完整性自检）。症状在运行期才炸：
+  nodeboot 启动 `haxe.zip.Reader` Eof uncaughtException，任何场景都跑不起。
+  判：磁盘没满（70G 空闲）、源码 swf 齐全、zip mtime 挤在同一秒批次——
+  三个迹象凑齐就是并发写污染，不是转换器确定性失败。修法：清空
+  `export/html5` 内容全量重建 + 后台 timeout 给到 7200000（#108 implement
+  attempt 1 实测全量重建后 892 zip 零损坏、guide/plant 场景全绿）。防：
+  后台构建 timeout 别用默认值；构建被 kill 过，export 产物一律作废重来，
+  别信 exit 0。
+
 ## 2026-12 · #111（收获飘字回归：播放器帧率整链缺失）
 
 - **openfl 不消费任何帧率来源——swf 头、Project.xml fps 都到不了运行时**：

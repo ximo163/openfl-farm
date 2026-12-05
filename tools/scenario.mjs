@@ -19,7 +19,9 @@
 //     曲线逐点），红则退 1 且**不覆盖旧基线**（新鲜记录落 <out>.fresh.json 供
 //     检视）；--update-record 跳过比对直接重写基线（首次/有意重建用）。
 //     排障：SCENARIO_DUMP_SHOTS=<目录> 时每张快照另存原始 RGBA（两次跑的
-//     dump 逐像素比出漂移坐标；gitignore 外的临时目录用完即删）。
+//     dump 逐像素比出漂移坐标；gitignore 外的临时目录用完即删）；
+//     SCENARIO_DEBUG=on 时 clickSymbol 前后打 enabled/_confirmFn 等探针行
+//     （「点了没反应」时定位断在 enabled 门/confirmFn 缺位/监听未挂）。
 //   node tools/scenario.mjs --self-check <scenario.json> [...]
 //     注入式自检（issue #59 完成标准 2）：正常跑（含视觉自回归判定）之外，
 //     驱动在首个 burst 检查点补一轮「冻住连拍」（不泵帧连拍 → 能量归零），
@@ -46,23 +48,35 @@
 //       "name": "...",
 //       // 操作步骤：执行器原语词表——waitForReady（等启动链就绪）| clickLand
 //       //（点地块；前置一步可选：setCursor 设光标 / keyUp 按键 / clickTool 点
-//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickRefresh
-//       //（点农场刷新悬浮按钮：LAYER_TOPMOST 里 name=="__refresh__" 的孩子，
-//       // shim.RefreshButton，// issue #143）| openWindow（点导航条
-//       // NavigationBar 第 index 个按钮——开窗原语，// issue #145；index 定位
-//       // 绕开按钮 name 的 openfl get/set 存取器裸读坑（裸 JS 读恒 undefined，
-//       // 与 clickRefresh 的 get_name 注记同款；#144 探针 acc() 通道实证按钮
-//       // 在树 = 非翻译缺陷，不另开 issue）
+//       // 工具条按钮，与「点工具→点地块」的操作序列一一对应）| clickGuide
+//       //（issue #108：驱动 help 引导——kind "next" 点当前可见页 nextButton
+//       // 翻页（MainTimeline.frame1 的裸串事件链，page1_9.as:23-26），
+//       // kind "close" 点 page5.closeButton2 关闭（page5_1.as:26-29
+//       // bubbles=true closeEvent → WelcomeView.as:56-75 onGuideFinished））|
+//       // clickSymbol（按类名沿显示树找实例、沿字段路径点目标：
+//       // className + path 数组，task 窗口的「接受」钮即 _confirmButton）|
+//       // clickRefresh（点农场刷新悬浮按钮：LAYER_TOPMOST 里
+//       // name=="__refresh__" 的孩子，shim.RefreshButton，// issue #143）|
+//       // openWindow（点导航条 NavigationBar 第 index 个按钮——开窗原语，
+//       // // issue #145；index 定位绕开按钮 name 的 openfl get/set 存取器
+//       // 裸读坑（裸 JS 读恒 undefined，与 clickRefresh 的 get_name 注记
+//       // 同款；#144 探针 acc() 通道实证按钮在树 = 非翻译缺陷，不另开 issue）
 //       "action": { "type": "...", "place": <数>, "setCursor": { "name", "args" },
-//                   "keyUp": { "keyCode": <数> }, "clickTool": { "index": <数> } },
+//                   "keyUp": { "keyCode": <数> }, "clickTool": { "index": <数> },
+//                   "kind": "next|close",
+//                   "className": "...", "path": ["<字段>", ...] },
 //       "checkpoint": {
 //         // 期望发出的 mod 请求及参数（params 值一律字符串字面）
 //         "requests": [ { "mod": "...", "act": "...", "params": { "k": "v" } } ],
-//         // 期望的界面状态：地块号 → 模型字段（数值语义：
-//         // FarmLandModel.m_farmlandData[place] 的 _cId/_cropStatus/_humidity）
+//         // 期望的界面状态：判定期望 ⊆ 实测递归深比（数值语义）。
+//         // lands：地块号 → FarmLandModel.m_farmlandData[place] 的
+//         // _cId/_cropStatus/_humidity；task（issue #108）：WelcomeModel 的
+//         // m_currentTaskID/m_currentTaskFlag（onGuideFinished → startNewTask
+//         // 装 {id:0,flag:2}、task_accept 应答 onAccepted 置 flag=1 的落点）。
 //         // 定时器驱动链（一键收获的 400ms 节拍）在等待窗口内按「网络静默才
 //         // 泵」协议逐轮至多泵 1 帧推进虚拟钟——同步落地链一帧不泵
-//         "state": { "lands": { "<place>": { "cId|cropStatus|humidity": <数> } } },
+//         "state": { "lands": { "<place>": { "cId|cropStatus|humidity": <数> } },
+//                    "task": { "taskId": <数>, "taskFlag": <数> } },
 //         // 视觉拍法（issue #59；未声明 = screenshot 单张）：交互瞬间的连拍
 //         // 声明 "burst": { "intervalMs": ≥1, "count": ≥2 }，或显式单张
 //         // "screenshot": true。解析/校验归 tools.SceneShotPlan（错值抛）。
@@ -97,8 +111,11 @@
 //       // --self-check 时的注入结论（正常跑不带）
 //       "selfCheck": { "step": "...", "pass": true, ... },
 //       "steps": [ { "name": "...", "pass": true, "failures": ["..."],
+//                    // 实测状态只记场景声明过的键（lands 逐声明地块、task 仅
+//                    // 声明过才出现）——未声明不落键，plant 基线形态不变
 //                    "state": { "lands": { "<place>": { "cId": <数>,
-//                              "cropStatus": <数>, "humidity": <数> } } },
+//                              "cropStatus": <数>, "humidity": <数> } },
+//                              "task": { "taskId": <数>, "taskFlag": <数> } } },
 //                    // 记录侧同形携带拍法 + 连拍帧指纹 + 能量曲线（帧数 =
 //                    // count、曲线点数 = count-1，对齐门 SceneShotDiff.
 //                    // recordMatches；screenshot 1 帧 0 点同一条规则）。
@@ -179,6 +196,18 @@ const BOOT_IDLE_STREAK = 24; // 就绪 + 网络静默连续轮数（引导 settl
 const REAL_IDLE_BEFORE_PUMP_MS = 200;
 const SETTLE_SHOT_FRAMES = 6; // 单张检查点前置泵帧（应答后的动画走到的定格点）
 const SETTLE_BURST_PRE = 1; // 连拍检查点前置泵帧（渲染应答里刚生成的动画首帧）
+// 捕获前排干网络（issue #108 协议修复）：boot 的静默协议只管到就绪为止；
+// 步骤点击触发的新请求链（欢迎窗关闭 → Feast/鱼 CGI/资产 zip）是真实异步，
+// 它们的完成处理器落在「捕获泵帧的虚拟时刻」上——落第几帧由真实时延掷硬币，
+// 双峰烤基线（#59 同款病，boot 外复发）。修法同构 boot：视觉捕获前按真实钟
+// 等到网络静默（inFlight=0 且 mutations 静默一扇窗）再泵——完成链全部钉进
+// 捕获前，泵上的画面状态重新成为泵计数的纯函数。#112 合并后这层语义与
+// 「应答处理屏障」是同一道门（步骤流水线注释 3 有合并说明）：屏障的静默窗与
+// 超时上限取下面两个常量。排干只花真实时间、不进游戏钟，对记录内容零影响
+// （影响的是跨跑一致性）。上限是防真死循环（游戏侧轮询永不静默）——排到
+// 上限还静不下来按步失败判红，不许烤不稳定基线。
+const DRAIN_IDLE_MS = 300; // 静默判定窗（mutations 不涨持续这么久才算静）
+const DRAIN_TIMEOUT_MS = 30000; // 排干上限（真实毫秒）
 
 // 视觉环境指纹键集的**机器可读声明**（// issue #113「键漂移静默」防呆）：
 // 这两条常量是下面 visualMeta 构造的**驱动源**——写进记录 visual 段的键
@@ -226,13 +255,16 @@ function matchRequest(entry, expMod, expAct, expParams) {
   return true;
 }
 
-// 期望状态 ⊆ 实测状态（逐字段数值相等）
-function matchState(expectedLands, observedLands) {
-  for (const [place, fields] of Object.entries(expectedLands || {})) {
-    const obs = observedLands && observedLands[place];
-    if (!obs) return false;
-    for (const [f, v] of Object.entries(fields)) {
-      if (obs[f] !== v) return false;
+// 期望状态 ⊆ 实测状态：递归深比（嵌套对象逐键下钻，叶子值全等）。
+// 顶层 shape 见文件头契约——lands.<place>.<字段> 是数值叶子；task（#108）
+// 同形。扩展只加键不改既有键语义：声明多少判多少，未声明的键不参与。
+function matchState(expected, observed) {
+  for (const [k, v] of Object.entries(expected || {})) {
+    const obs = observed == null ? undefined : observed[k];
+    if (v != null && typeof v === "object") {
+      if (!matchState(v, obs)) return false;
+    } else if (obs !== v) {
+      return false;
     }
   }
   return true;
@@ -306,9 +338,9 @@ export function judgeRecord(scenario, record, opts) {
     const st = scenario.steps[i];
     if (got.name !== st.name) errs.push(`steps[${i}].name = ${got.name}，期望 ${st.name}`);
     if (got.pass !== true) errs.push(`step ${st.name} pass != true（${(got.failures || []).join("；")}）`);
-    const want = (st.checkpoint.state || {}).lands || {};
-    if (!matchState(want, (got.state || {}).lands)) {
-      errs.push(`step ${st.name} 实测状态不满足期望：want ${JSON.stringify(want)} got ${JSON.stringify((got.state || {}).lands)}`);
+    const want = st.checkpoint.state || {};
+    if (!matchState(want, got.state || {})) {
+      errs.push(`step ${st.name} 实测状态不满足期望：want ${JSON.stringify(want)} got ${JSON.stringify(got.state || {})}`);
     }
     if (opts && opts.visual) {
       const v = got.visual;
@@ -657,6 +689,19 @@ async function drive(ctx) {
   }
   const stage = hd.stage;
 
+  // 排障心跳（SCENARIO_DEBUG=on）：真实 sleep 链每 5s 一行。死锁定界——
+  // 心跳也停 = 进程事件循环被同步死循环卡死（定界在 real-async 完成链里）；
+  // 心跳继续而步骤静默 = 等什么永远不来的异步。附网络/泵帧计数佐证在途态
+  if (process.env.SCENARIO_DEBUG) {
+    (async () => {
+      for (let hb = 1; hb <= 120; hb++) {
+        await sleep(5000);
+        const tail = (net.recent || []).slice(-12).join(" | ");
+        log(`HB ${hb} inFlight=${net.inFlight} muts=${net.mutations} pumped=${visual ? visual.stats().pumpedFrames : 0} recent=[${tail}]`);
+      }
+    })();
+  }
+
   const walk = (o, fn, depth) => {
     if (!o || depth > 60) return;
     fn(o);
@@ -781,6 +826,45 @@ async function drive(ctx) {
     const f = model().m_farmlandData[place];
     return { cId: f._cId, cropStatus: f._cropStatus, humidity: f._humidity };
   };
+  // task 状态（issue #108）：WelcomeModel 的 m_currentTaskID/m_currentTaskFlag。
+  // 读取链与原版对应——WelcomeController.initialze 挂 MSG_STARTUP_DATA 后建
+  // WelcomeView（m_view）装进 model（WelcomeController.as:27-39/75-87）；
+  // WelcomeView 在模块容器里、随时沿显示树可达。Haxe private 字段在 js 产物
+  // 是普通属性（landsView.m_controller 同款先例）
+  const readTask = () => {
+    const view = findByClassName("module.task.welcome.WelcomeView")[0];
+    const m = view && view._controller && view._controller.m_model;
+    // 不可达返回 null（matchState 判红在 mismatch 里，比中途崩驱动更能保住记录）
+    if (!m) return null;
+    return { taskId: m.m_currentTaskID, taskFlag: m.m_currentTaskFlag };
+  };
+  // help 引导根（help0316_fla.MainTimeline = WelcomeView._helpLoader.content，
+  // LocalSwfLoader 装库后的库根时间轴，见 HelpGuideWiring.attach）。
+  // 首选类名直查（swf 库实例化按 formatClassName resolveClass 命中翻译类，
+  // tasks.md「help 库」节）；查不到回落结构探测（_helpLoader.content 字段链）
+  const findGuideRoot = () => {
+    const byName = findByClassName("help0316_fla.MainTimeline")[0];
+    if (byName) return byName;
+    const view = findByClassName("module.task.welcome.WelcomeView")[0];
+    const content = view && view._helpLoader && view._helpLoader.content;
+    return (content && content.page5 != null) ? content : null;
+  };
+  // 沿祖先链全 visible：合成点击不做命中测试（clickTool 同形态），
+  // 原版 UI 里点不到隐藏按钮——visible 门是「驱动该页」的忠实等价。
+  // openfl 的 visible 是 Haxe accessor（编译成 get_visible/set_visible 方法 +
+  // __visible 支撑字段），裸读 .visible 在 js 产物上恒 undefined——第一版按
+  // 裸属性写，五页全判「可见」、翻页四连全点回 page1（run1 实测）
+  const visOf = (o) => {
+    if (typeof o.get_visible === "function") return !!o.get_visible();
+    if (typeof o.__visible === "boolean") return o.__visible;
+    return o.visible !== false;
+  };
+  const visibleInTree = (o) => {
+    for (let p = o; p; p = p.parent) {
+      if (!visOf(p)) return false;
+    }
+    return true;
+  };
   const waitFor = async (pred, ms) => {
     const end = now() + ms;
     while (now() < end) {
@@ -816,6 +900,83 @@ async function drive(ctx) {
       const land = landOf(a.place);
       if (!land) throw new Error(`找不到地块 ${a.place}（LandItemRender.index）`);
       clickLand(land);
+    },
+    // issue #108：驱动 help 新手引导。开窗路径的 legacy 出处：
+    //  - 翻页：page1_9.as:23-26（nextButton CLICK → dispatchEvent
+    //    "nextButtonClick"）→ MainTimeline.as:48-71 nextClick 五页全隐后
+    //    按 currentTarget 显下一页；帧脚本的等价执行归 HelpGuideWiring.attach
+    //    （openfl 不执行 swf 内部 ABC，issue #65）。page5 无 nextButton
+    //    （五页只有 1-4 翻向下一页，下一页/上一页/关闭的 swf 布线见
+    //    help0316_fla 各类头注）
+    //  - 关闭：page5_1.as:26-29 closeButton2 CLICK → dispatchEvent(new Event(
+    //    "closeEvent", true))——bubbles=true 是全引导唯一冒泡点，沿页 →
+    //    content（库根时间轴）冒泡，WelcomeView.onLoadHelpCompleted 挂在
+    //    content 上的裸串 "closeEvent" 监听接到（WelcomeView.as:250-256），
+    //    onGuideFinished（:56-75）走 CMD_WELCOME_END + startNewTask +
+    //    showWindow → acceptNewTask → winCtrl.open 开窗链
+    // kind "next"：点当前可见页（1-4）的 nextButton；"close"：点 page5 的
+    // closeButton2。合成 CLICK 直派按钮本体（clickTool 同形态，不做命中
+    // 测试）；visible 门替代命中测试判「该点哪页」
+    clickGuide: async (a) => {
+      const root = findGuideRoot();
+      if (!root) throw new Error("help 引导不在显示树（showNewGuide 未播？welcome!=1）");
+      let target = null;
+      let label = "";
+      if (a.kind === "next") {
+        for (let i = 1; i <= 4; i++) {
+          const page = root["page" + i];
+          if (page && page.nextButton && visibleInTree(page)) {
+            target = page.nextButton;
+            label = `page${i}.nextButton`;
+            break;
+          }
+        }
+        if (!target) throw new Error("没有可见页可翻（page1-4 全隐或 nextButton 未接线）");
+      } else if (a.kind === "close") {
+        if (!root.page5) throw new Error("引导根没有 page5（五页子件未回填）");
+        if (!visibleInTree(root.page5)) throw new Error("page5 不可见——必须先翻页到末页再关");
+        target = root.page5.closeButton2;
+        label = "page5.closeButton2";
+        if (!target) throw new Error("page5.closeButton2 缺失（帧脚本未接线，HelpGuideWiring？）");
+      } else {
+        throw new Error(`clickGuide.kind=${a.kind} 不在词表（next|close）`);
+      }
+      target.dispatchEvent(new hd.MouseEvent("click"));
+      log(`step 点引导：${label}`);
+    },
+    // issue #108：通用符号点击——按类名沿显示树找实例、沿字段路径取目标后
+    // 派发合成 CLICK。开窗路径的 legacy 出处（领取任务窗的「接受」钮）：
+    // WelcomeTaskWindow.as:165-189 init 建 _confirmButton 挂 CLICK →
+    // confirmButtonClick（ConfirmWindow.as:146-157：enabled 门 → close →
+    // _confirmFn）→ WelcomeView.onAcceptTask（:306-309）→ WelcomeModel.
+    // acceptTask（:123-126）发 CMD_ACCEPT_TASK（ServerServices:129
+    // mod=task&act=accept）。路径是字段名数组（沿实例逐段直下），
+    // 合成事件形态同 clickTool
+    clickSymbol: async (a) => {
+      const roots = findByClassName(a.className);
+      if (!roots.length) throw new Error(`显示树里没有 ${a.className}（窗口未开/类名不符）`);
+      let target = roots[0];
+      const segs = a.path || [];
+      for (const seg of segs) {
+        target = target == null ? null : target[seg];
+        if (target == null) throw new Error(`${a.className}.${segs.join(".")} 在 ${seg} 处断链`);
+      }
+      if (typeof target.dispatchEvent !== "function") {
+        throw new Error(`${a.className}.${segs.join(".")} 不是 EventDispatcher（无法派发 CLICK）`);
+      }
+      // 排障探针（SCENARIO_DEBUG=on）：读 enabled/get_enabled、窗侧 _confirmFn、
+      // 监听者簿记——「点了没反应」时定位断在 enabled 门/confirmFn 缺位/监听未挂
+      if (process.env.SCENARIO_DEBUG) {
+        const en = typeof target.get_enabled === "function" ? target.get_enabled() : target._enabled;
+        log(`DBG pre-click enabled=${en} cls=${target.__class__ && target.__class__.__name__}`);
+        let w = roots[0];
+        log(`DBG win inited=${w._inited} confirmFn=${typeof w._confirmFn} data=${JSON.stringify(Object.keys(w.data || {}))}`);
+      }
+      target.dispatchEvent(new hd.MouseEvent("click"));
+      if (process.env.SCENARIO_DEBUG) {
+        log(`DBG post-click returned（dispatchEvent 未抛、未死循环）`);
+      }
+      log(`step 点符号：${a.className}.${segs.join(".")}`);
     },
     // clickRefresh（// issue #143）：直点刷新悬浮按钮本体——shim.RefreshButton
     // 自挂 CLICK 监听（ToolBar 工具按钮直点同款模式），经 drive 句柄导航到
@@ -874,10 +1035,11 @@ async function drive(ctx) {
   let cursor = 0; // 期望请求的步序游标（只进不退）
   for (const step of scenario.steps) {
     const errs = [];
+    const stepT0 = now();
     // 1. 执行操作步骤
     const fn = actions[step.action.type];
     if (!fn) {
-      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickRefresh|openWindow）`);
+      errs.push(`action.type=${step.action.type} 不在执行器原语词表（waitForReady|clickLand|clickGuide|clickSymbol|clickRefresh|openWindow）`);
     } else {
       try {
         await fn(step.action);
@@ -895,6 +1057,7 @@ async function drive(ctx) {
     };
     for (const exp of step.checkpoint.requests) {
       await waitFor(() => findFrom(cursor, exp) >= 0, REQ_TIMEOUT_MS);
+      if (process.env.SCENARIO_DEBUG) log(`DBG step ${step.name} 请求等待结束（命中 ${findFrom(cursor, exp)}）`);
       const idx = findFrom(cursor, exp);
       if (idx < 0) {
         errs.push(`未发出 ${exp.mod}/${exp.act}（期望参数 ${JSON.stringify(exp.params)}）`);
@@ -915,19 +1078,29 @@ async function drive(ctx) {
     //    顺序逐字一致，既有基线不受这段重排影响。
     //    屏障替代旧顺序里状态等待的隐式副作用（应答处理器已跑完才开拍）：
     //    net.inFlight==0（FIFO 释放语义下 inFlight 归零 = 应答已交付且处理器
-    //    已同步跑完，nodeboot.mjs drainPending）+ 最后一次网络动作满
-    //    REAL_IDLE_BEFORE_PUMP_MS 静默窗（应答触发的素材加载等真实异步收尾
-    //    恒落在屏障内，不进连拍窗——与引导协议同一层，scenario.mjs 头注）
-    const wantLands = (step.checkpoint.state || {}).lands || {};
-    const wantFields = Object.entries(wantLands)
-      .flatMap(([p, fs]) => Object.keys(fs).map((f) => `${p}.${f}`));
+    //    已同步跑完，nodeboot.mjs drainPending）+ 最后一次网络动作静默满一扇窗
+    //   （应答触发的素材加载等真实异步收尾恒落在屏障内，不进连拍窗——与引导
+    //    协议同一层，scenario.mjs 头注）。静默窗与超时取 DRAIN_* 常量（
+    //    // issue #108 的排干语义与屏障合并为这一层：net.mutations 覆盖「发送
+    //    +完成」两侧，一轮窗内发送又完成的请求也逃不掉；inFlight=0 是必要
+    //    条件不是充分条件——完成回调里同步再发新请求时 inFlight 可能恰好
+    //    经过 0；排到上限还静不下来按步失败判红，不许烤不稳定基线）。
+    //    实测状态只记场景声明过的键（lands 逐声明地块、task 仅声明过才落键，
+    //    // issue #108）——未声明不落键，plant 基线形态不变（文件头契约）
+    const wantState = step.checkpoint.state || {};
+    const wantLands = wantState.lands || {};
+    const wantTask = wantState.task || null;
+    const flatten = (o, prefix) => Object.entries(o || {}).flatMap(([k, v]) =>
+      v != null && typeof v === "object" ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`]);
+    const wantFields = flatten(wantState, "");
     const snapshot = () => {
-      const lands = {};
-      for (const p of Object.keys(wantLands)) lands[p] = readLand(p);
-      return lands;
+      const state = { lands: {} };
+      for (const p of Object.keys(wantLands)) state.lands[p] = readLand(p);
+      if (wantTask) state.task = readTask();
+      return state;
     };
     if (visual && errs.length === 0) {
-      const bend = now() + STATE_TIMEOUT_MS;
+      const bend = now() + DRAIN_TIMEOUT_MS;
       let quietSince = -1; // 网络静默窗起算点（真实毫秒；-1 = 窗口未开）
       let lastMuts = net.mutations;
       let quiet = false;
@@ -937,11 +1110,11 @@ async function drive(ctx) {
           quietSince = -1; // 任何网络动作重置静默窗（与引导协议同一条）
         } else if (net.inFlight === 0) {
           if (quietSince < 0) quietSince = now();
-          if (now() - quietSince >= REAL_IDLE_BEFORE_PUMP_MS) quiet = true;
+          if (now() - quietSince >= DRAIN_IDLE_MS) quiet = true;
         }
         if (!quiet) await sleep(50);
       }
-      if (!quiet) errs.push("应答处理屏障超时（网络未静默：应答处理器未跑完或有请求挂着）");
+      if (!quiet) errs.push(`应答处理屏障超时（${DRAIN_TIMEOUT_MS / 1000}s 内未静默：inFlight=${net.inFlight} muts=${net.mutations}——应答处理器未跑完或有请求挂着，不许烤不稳定基线）`);
     }
     // 4. 视觉检查点（#59）：按声明的拍法采（screenshot 单张 / burst 连拍，
     //    拍法解析错按步失败处理）。记录只带指纹与曲线；帧像素留在进程内只
@@ -958,6 +1131,13 @@ async function drive(ctx) {
     if (visual) {
       try {
         const spec = visual.specOf(step.checkpoint);
+        // 排干语义已并入步骤 3 的应答处理屏障（DRAIN_* 常量同款闸门，屏障
+        // 注释有合并说明——捕获前排干网络是 #108 对 #112 屏障的加强而非
+        // 第二道等门：两条件（inFlight=0 且 mutations 静默满窗）在屏障出口
+        // 已成立，此处重等只是空转）
+        if (process.env.SCENARIO_DEBUG) log(`DBG visual begin ${step.name} spec=${spec.kind}@${spec.count}`);
+        // SCENARIO_DEBUG=on 时视觉三步（settle/shot|burst/hash）各打进出
+        // 探针行——「步骤末静默超时」类死锁靠最后一行定格在哪定界
         // 窗口观察通道（// issue #145，opt-in——缺省不采集不进记录，既有
         // 基线不受影响）：checkpoint.windows = 按 windowName 追踪的窗口名
         // 数组。错形态按步失败炸（显式声明的错值不静默当无声明——
@@ -978,8 +1158,10 @@ async function drive(ctx) {
         // test/WarehouseScenarioContractTest.hx 类头）
         if (winNames) winTrace.push(sampleWindows(winNames));
         visual.settle(spec.kind === "burst" ? SETTLE_BURST_PRE : SETTLE_SHOT_FRAMES);
+        if (process.env.SCENARIO_DEBUG) log(`DBG visual settle done ${step.name}`);
         if (spec.kind === "screenshot") {
           const img = visual.shot();
+          if (process.env.SCENARIO_DEBUG) log(`DBG visual shot done ${step.name}`);
           if (winNames) winTrace.push(sampleWindows(winNames));
           dumpShot(img);
           visualSection = {
@@ -995,6 +1177,7 @@ async function drive(ctx) {
           const b = winNames
             ? visual.burstObserved(spec.count, per, () => winTrace.push(sampleWindows(winNames)))
             : visual.burst(spec.count, per);
+          if (process.env.SCENARIO_DEBUG) log(`DBG visual burst done ${step.name}`);
           for (const f of b.frames) dumpShot(f);
           visualSection = {
             kind: "burst", intervalMs: spec.intervalMs, count: spec.count,
@@ -1045,7 +1228,7 @@ async function drive(ctx) {
       const end = now() + STATE_TIMEOUT_MS;
       let quietSince = -1;
       let lastMuts = net.mutations;
-      let settled = matchState(wantLands, snapshot());
+      let settled = matchState(wantState, snapshot());
       while (!settled && now() < end) {
         if (net.mutations !== lastMuts) {
           lastMuts = net.mutations;
@@ -1057,19 +1240,23 @@ async function drive(ctx) {
           }
         }
         await sleep(100);
-        settled = matchState(wantLands, snapshot());
+        settled = matchState(wantState, snapshot());
       }
+      if (process.env.SCENARIO_DEBUG) log(`DBG step ${step.name} 状态等待结束（settled=${settled}）`);
       if (!settled) errs.push(`期望状态未落地：${wantFields.join("/")}`);
     }
     const observed = wantFields.length ? snapshot() : {};
-    if (errs.length === 0 && wantFields.length && !matchState(wantLands, observed)) {
+    if (errs.length === 0 && wantFields.length && !matchState(wantState, observed)) {
       errs.push(`实测状态不满足期望：${JSON.stringify(observed)}`);
     }
     steps.push({
       name: step.name, pass: errs.length === 0, failures: errs,
-      state: { lands: observed }, visual: visualSection,
+      // 无声明状态的步保持 {lands:{}} 旧形态（plant 基线零漂移）；
+      // 有声明的步按 snapshot 形态落（lands + 声明过的 task，#108）
+      state: wantFields.length ? observed : { lands: {} }, visual: visualSection,
     });
     log(`${errs.length === 0 ? "PASS" : "FAIL"} step ${step.name}` +
+      `（${((now() - stepT0) / 1000).toFixed(1)}s）` +
       (wantFields.length ? ` state=${JSON.stringify(observed)}` : "") +
       (errs.length ? ` —— ${errs.join("；")}` : ""));
   }
@@ -1197,12 +1384,22 @@ async function cmdRun(args, selfCheckFlag) {
       baseline = null; // 旧基线坏了当没有：本次跑重立
     }
   }
+  // SCENARIO_PROF=<目录>（排障开关，不入交付语义）：子进程带 --cpu-prof 跑，
+  // 死锁/饿死的同步 CPU 栈靠采样说话——信号处理器在 jam 下同样饿死，只有
+  // 采样器（独立线程）看得到
+  const profArgs = process.env.SCENARIO_PROF
+    ? ["--cpu-prof", `--cpu-prof-dir=${process.env.SCENARIO_PROF}`]
+    : [];
   const child = spawn(process.execPath, [
+    ...profArgs,
     NODEBOOT,
     "--drive", fileURLToPath(import.meta.url),
     "--visual",
     "--settle", String(argOf(args, "--settle", 3)),
-    "--drive-timeout", String(argOf(args, "--drive-timeout", 240)),
+    // 预算默认 480s（#108 实证）：node 软件渲染下单场景全链 130-200s 是常态
+    // （哈希走 node crypto 快路后；慢路时代 240s 预算被墙钟方差撞线，伪死锁），
+    // 翻倍余量只影响真死循环的报案延迟，不影响判定语义
+    "--drive-timeout", String(argOf(args, "--drive-timeout", 480)),
     "--timeout", String(argOf(args, "--timeout", 60)),
   ], {
     stdio: "inherit",

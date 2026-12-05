@@ -35,8 +35,11 @@ class AddMoneyFloating extends FloatingBase {
 			// TextField。PORT-NOTE(#177，同 #62 WaterController m_view.x 族)：
 			// Dynamic 裸写 openfl 存取器属性在 hxcpp 按 paccNever 绕过 setter、
 			// 类里又无 width 物理字段，直接抛 Invalid field:width 真机闪退；
-			// html5 因 openfl 只在 openfljs 装了 JS 存取器、裸写照走 setter，
-			// 场景恒绿掩盖了这层。检查型 cast 收强类型后读写（子件非
+			// html5 同样不派发：openfl 只在 openfljs 装 JS 存取器、本构建无，
+			// js 上裸 Dynamic 写＝影子字段，飘字一直显示素材占位文本，而占位
+			// 文本被烤进了基线——场景恒绿掩盖了这层（plant.json desc 的像素级
+			// 定位：水步指纹翻帧 7659557c→5c72db08 即占位 3 字符→真实 "+2"）。
+			// 检查型 cast 收强类型后读写（子件非
 			// TextField 当场抛错＝顺带验证类型判断），width=100 逐字不变
 			var _loc2_:Dynamic = As3.childOf(this._addAddAnimation, "addValueBox");
 			var addValue:TextField = cast(As3.childOf(_loc2_, "addValue"), TextField);

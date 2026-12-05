@@ -2895,14 +2895,18 @@
   `cast(x, TextField)` 收强类型局部、同 #62；`Reflect.setField` 写
   属性改 `setProperty`，AS3 `obj[attr]` 对 sealed 类存取器照样派发
   setter，setField 全目标静默绕过），链外命中登记 PR 说明不动手。
-- **「html5 全绿」对 Dynamic 写这一族没有任何证明力**：openfl html5
-  用 `Object.defineProperties` 在 prototype 上装了真 JS 存取器，裸写
-  `dyn.text`/`dyn.width` 在 js 上照样走 setter——所以这条链在 html5
-  场景门禁（plant/harvest-all 连拍基线）里一直是绿的，真机一次就崩。
-  同理 `Reflect.setField` 的方向相反：js 上它是影子字段静默绕过 setter
-  （钱条动画写了也到不了 goldValue，html5 上就是坏的，只是场景
-  fixture 的 harvest 应答不带 money 键、钱条支根本没进基线视野），
-  cpp 上 paccNever 同样绕过。防：评估「这条链有没有被门禁照到」时
+- **「html5 全绿」对 Dynamic 写这一族没有任何证明力**：openfl 只在
+  openfljs 下才往 prototype 装 JS 存取器，本构建没有——js 上裸写
+  `dyn.text`/`dyn.width` 是影子字段、不派发 setter，飘字一直显示
+  素材占位文本，而占位文本被烤进了基线，所以这条链在 html5 场景
+  门禁（plant/harvest-all 连拍基线）里一直是绿的；真机（cpp）连
+  影子都不给，直接 Invalid field 一次就崩。`Reflect.setField` 同族
+  不派发：js 上同样落影子字段静默绕过 setter（钱条动画写了也到不了
+  goldValue，html5 上就是坏的，只是场景 fixture 的 harvest 应答不带
+  money 键、钱条支根本没进基线视野），cpp 上 paccNever 同样绕过；
+  真正的分界是 `Reflect.setProperty` 才派发（js std 经
+  `__properties__["set_"+field]` 派发 setter，匿名结构目标无存取器、
+  照旧落物理字段）。防：评估「这条链有没有被门禁照到」时
   先问门禁跑在哪个目标、fixture 把哪条支路引到了；目标特异语义
   （js 影子/cpp Invalid field/eval 裸字段）三端账要分开算，html5 绿
   只证 html5。

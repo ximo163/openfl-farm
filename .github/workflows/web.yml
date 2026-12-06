@@ -23,7 +23,12 @@ concurrency:
 jobs:
   web-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 60（2026-12-06 从 20 调，#181 全族登记后双闸全量随清单 3.7× 线性放大：
+    # 实测两次 run 撞 20m14s/20m16s 墙、构建步 11m01s＋双闸 ≥8m13s 未完，外推
+    # job 需 27-49 分钟（自动诊断 #194 量测）；render-gate.md「不够就调」先例、
+    # android.yml:53 同值。#181 落地后 main 每轮 web-build 也按新规模走，20 已
+    # 装不下任何 PR 的 CI——本值是合并 #181 的前置条件，不只是放行它。）
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 

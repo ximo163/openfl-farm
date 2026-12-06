@@ -1,0 +1,88 @@
+# 修复流水线（2026-12-06 所有者指令「诊断流水线具备修复能力，实在修复不了的再递交」）：
+# 自动诊断判 FILE-FIX 时，落点在 agent 写面之外的合同层（.github/ 工作流、引用
+# 数值的手册行）原先只能 NEEDS-OWNER 递所有者手改（#194→PR #197 实证）——本流水线
+# 把这一类收进机器：诊断报告成为修复 issue 的正文（spec），本流水线的 agent 照它
+# 动手，产出恒停人工合并位（Claude 审后合并），合并后被阻塞任务经 依赖 行自动重启。
+# 真正修不了的仍走原路：.orchestrator/、.claude/、.mcp.json 是编排器内置的
+# AlwaysProtected（internal/pipeline/project.go:25，任何流水线配置都开不了），
+# 此类 FILE-FIX 由编排器的写面对照自动落 needs-owner 递所有者。
+#
+# 诊断怎么把修复路由到这里：VERDICT: FILE-FIX pipeline:repair files: <落点>——
+# 编排器拿 files: 对照本仓全部流水线的 agent 写面（diagnose_apply.go 的
+# diagnosisTargetsWritable），本流水线 implement 阶段的 allowed_paths 覆盖
+# .github/ 与 handbook/，故合同层落点判「agent 可写」→ 修复 issue 打
+# agent:ready + pipeline:repair，watch 接走。
+#
+# 没有 suites、没有 preflight（与 diagnose.yaml 同一条「不死于它修的闸」原则）：
+# 修复对象可能正是「main 的检查红了」（test.hxml/工作流坏，任何 agent 在 preflight
+# 就死）——修复流水线不能死在它要修的闸上。真正的验针是 PR 自己的 CI：web.yml
+# on: push 全分支触发，工作流改动以分支副本真跑（语法错秒红、超时改大当轮生效）。
+version: 1
+base: main
+agent_dockerfile: agent.Dockerfile
+required_checks: [web-build, web-smoke]
+
+# 本仓全部容器内存上限同值（所有者定规：行数/文件数/内存调整，同仓各 yml 一起
+# 同步；#181 OOMKilled 后 4096→8192，见 pipeline.yaml 注）。
+resources:
+  memory_mb: 8192
+
+# 注意 .github/ 不在本表——它是本流水线的写面。其余合同层照旧全保：修复任务
+# 不得顺手动源码、规格或验收脚本（allowed_paths 另有一道白名单双保险）。
+protected:
+  - legacy/
+  - spec/
+  - checks/
+  - scripts/
+  - harness/
+  - ci/
+  - Project.xml
+  - "*.hxml"
+  - "/*.md"
+
+budget: { max_runs: 8, max_time: 4h }
+
+stages:
+  - id: implement
+    kind: agent
+    model: strong
+    prompt: prompts/repair.md
+    # 合同层写面（且仅此）：.github/ 工作流 + 引用其数值的 handbook 行。
+    # 修复不动源码/测试——那些归默认与 chore 流水线，本线只收「写面之外」的
+    # 合同层（收进来的正是其它流水线都写不了的那批文件）。
+    allowed_paths: [".github/", "handbook/"]
+    # PR 自己的 CI 用分支副本真跑工作流＝活验针；主验针在场，不烧 attempts
+    # 于容器内复刻（容器里也没有能跑 web.yml 的东西）。
+    ci: true
+    max_turns: 160
+    timeout: 60m
+    attempts: 3
+    escalate: { after: 2, models: [strong2] }
+
+  - id: review
+    kind: review
+    model: judge
+    prompt: prompts/review-repair.md
+    # 串行审核（不带 during_verify——那要求 implement 有容器内 verify 可并行，
+    # 而本线无 suites：合同层修复不能死于它可能要修的闸，diagnose.yaml 同款
+    # 原则）。CI 等待的串行成本（~12 分钟）认了：修复任务低频，正确性优先。
+    max_turns: 120
+    timeout: 60m
+    on_reject: implement
+    max_rejects: 3
+    escalate: { after: 2, models: [judge2] }
+
+  - id: merge
+    kind: merge
+    method: squash
+    # 合并白名单不含 .github/（故意的）：合同层（CI 工作流＝验收标准本体）的
+    # 修复恒停人工合并位，Claude 审后执行（openfl-farm 常规合并授权，人工审
+    # PR 是合同层改动唯一的人类闸）；只有纯 handbook/ 的修复（各流水线本来就
+    # agent 可写可自动合并的层）自动走。与其它流水线的分工因此不同：那些线
+    # 「.github/ 受保护、agent 不可写」，本线「可写、不可自动落地」。
+    allowed_paths: ["handbook/"]
+    require_distinct_reviewer: false
+    # 修复必须是外科手术：合同层改动超过这个规模说明修复夹带/方向不对，停
+    # 人工合并位由人看（修复的验收标准是「恰好是诊断点名的方案」，不是行数）。
+    max_changed_lines: 200
+    max_changed_files: 10

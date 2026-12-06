@@ -2,6 +2,7 @@ package;
 
 import openfl.Lib;
 import shim.DeviceFonts;
+import shim.DiagLog;
 import shim.FlashVars;
 import shim.FrameRateGlue;
 import shim.PlayerBox;
@@ -41,6 +42,10 @@ import shim.SwfUrlBase;
  */
 class Main extends FarmLite {
 	public function new() {
+		// PORT-NOTE: 诊断打点，不改行为（// issue #184）——装在构造最前：
+		// FarmLite 构造链（setup/boot 的 CGI 与素材加载）的 trace 与网络行
+		// 都要进会话日志，晚了就漏启动现场
+		DiagLog.install();
 		SwfUrlBase.install();
 		DeviceFonts.install();
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);

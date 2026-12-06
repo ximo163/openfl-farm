@@ -11,6 +11,7 @@ import module.FarmApplication;
 import openfl.errors.Error;
 import report.EventRecorder;
 import shim.As3.getTimer; // PORT-NOTE: openfl 的 getTimer 在 eval 上纪元溢出为负，见 shim/As3.hx
+import shim.DiagLog;
 
 // framework.base.Module —— Module.as 逐句对应。
 // PORT-NOTE: `x is Object`/hasOwnProperty → Reflect 判空/判键；E4X
@@ -147,6 +148,7 @@ class Module implements IModule {
 		if (url == null || url == "") {
 			return;
 		}
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "moduleLoad " + this.name + " " + url); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		CommonData.rslManager.requestFile(url, this.onDownloadSuccess, this.onDownloadFail);
 		e.target.removeEventListener(e.type, this.onLoadModuleFile);
 		this._loading = true;

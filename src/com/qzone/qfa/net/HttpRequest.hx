@@ -11,6 +11,7 @@ import openfl.net.URLLoader;
 import openfl.net.URLRequest;
 import openfl.net.URLVariables;
 import shim.As3;
+import shim.DiagLog;
 
 // HttpRequest.as 逐句对应。
 class HttpRequest extends URLLoader implements IRequest {
@@ -40,11 +41,13 @@ class HttpRequest extends URLLoader implements IRequest {
 
 	// HttpRequest.as:38-41
 	private function handleComplete(param1:Event):Void {
+		DiagLog.netEnd(this); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		dispatchEvent(new QFAEvent(QFAEvent.COMPLETE, data));
 	}
 
 	// HttpRequest.as:43-55
 	private function handleError(param1:Event):Void {
+		DiagLog.netEnd(this, Std.isOfType(param1, SecurityErrorEvent) ? "securityError" : "ioError"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		this.close();
 		if (Std.isOfType(param1, SecurityErrorEvent)) {
 			dispatchEvent(new QFAEvent(QFAEvent.ERROR, QFAError.ERR_SECURITY));
@@ -58,6 +61,7 @@ class HttpRequest extends URLLoader implements IRequest {
 		var _loc2_:Dynamic = null;
 		var _loc3_:URLVariables = null;
 		var _loc4_:String = null;
+		DiagLog.netBegin(this, this._url); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——CGI 出口汇聚点（android 基址改写在子类 super.send 前，这里记到的已是改写后的最终 URL）
 		this._urlReq = new URLRequest(this._url);
 		// PORT-NOTE: AS3 不校验 method 大小写（线路上浏览器统一大写）；lime 的
 		// html5 后端按 `== "POST"` 判定，小写 "post"（boot 传的值）会把表单体丢
@@ -94,6 +98,7 @@ class HttpRequest extends URLLoader implements IRequest {
 
 	// HttpRequest.as:93-101
 	private function handleStatus(param1:HTTPStatusEvent):Void {
+		DiagLog.netStatus(this, param1.status); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (param1.status > 400 && param1.status < 510) {
 			this.close();
 			dispatchEvent(new QFAEvent(QFAEvent.ERROR, QFAError.ERR_HTTP_STATUS));

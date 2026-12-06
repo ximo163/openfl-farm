@@ -1,5 +1,7 @@
 package tools;
 
+import haxe.Json;
+
 /**
  * issue #182 类型感知机器门——typed AST 扫 Dynamic 写 / Reflect.field 访问
  * openfl 存取器属性（hxcpp 真机闪退族，#177/#178 收口）的判据纯逻辑
@@ -25,9 +27,10 @@ package tools;
  * - 判式（本类，纯逻辑）：DYN-ACCESS 扫描行解析、基线键、差集判定、首跑
  *   登记、注入自检恰等判据、基线 JSON 形状。不读文件、不起进程、不碰
  *   openfl 类型（宏半边的职责不进本类）。
- * - 扫描器（implement，宏半边）：复用 tools/tools/CppTyperPlan.hx 行变换
- *   的 cpp typer 全量 include 配置（classPaths 限 ['src']），同一次 typer
- *   运行挂 --macro，Context.onAfterTyping 遍历 src 下所有模块的 TypedExpr：
+ * - 扫描器（宏半边）：tools/tools/DynAccessMacro.hx——复用
+ *   tools/tools/CppTyperPlan.hx 行变换的 cpp typer 全量 include 配置
+ *   （classPaths 限 ['src']），同一次 typer 运行挂 --macro，
+ *   Context.onAfterTyping 遍历 src 下所有模块的 TypedExpr：
  *   写面 TBinop(OpAssign/OpAssignOp, TField(_, FDynamic(name)), _)、读面
  *   Reflect.field(_, "常量串") 与 Reflect.setField(_, "常量串", _) 调用；
  *   命中判据 name ∈ openfl 存取器属性名集合——集合由宏从 openfl 的类型
@@ -35,8 +38,8 @@ package tools;
  *   write 为 AccCall 的 FVar 字段名），不手写清单，判式模块不持名单。
  *   强类型接收者的访问天然不命中（FInstance 不是 FDynamic——scan_dyn_
  *   writes 的误报问题就此消掉）。宏每命中按 HIT_PREFIX 格式打一行 stdout。
- * - 入口壳（implement）：tools/scan_dyn_access.sh，退出码照 scan_cpp_typer.sh
- *   约定 0 干净 / 1 命中 / 2 环境错。
+ * - 入口壳：tools/scan_dyn_access.sh + 机读胶水 tools/tools/DynAccessScan.hx，
+ *   退出码照 scan_cpp_typer.sh 约定 0 干净 / 1 命中 / 2 环境错。
  *
  * 契约（// issue #182；争议点裁决登记见下）：
  * 1. parseHits(scanOutput)：typer 运行的捕获文本 → 命中清单。只认 trim 后
@@ -75,22 +78,25 @@ package tools;
  *    (file,line,fn,kind,prop) 多重集**恰等**才 pass（顺序无关）。缺红样本
  *    （门没牙）与多命中（绿样本误伤——`cast(addValue, TextField).width =
  *    100` 是强类型 FInstance 写，不该进扫描面）都红。自检样本放扫描器自己
- *    的 fixture 目录（建议 tools/fixtures/dyn-access/：#177/#178 修复前
- *    原形两个红样本 + 一个绿样本），不进 src（issue 原文）。
+ *    的 fixture 目录（tools/fixtures/dyn-access/：#177/#178 修复前原形两个
+ *    红样本 + 一个绿样本），不进 src（issue 原文）。
  *
  * 边界登记（不纳入本门红面的，issue 原文 + agent 裁决）：
  * - Dynamic **读**存取器（`d.width` 右值位）：hxcpp 行为仓内**尚无实证**
- *    （#177 栈只证明了写——AddExpFloating.hx:33 的读与写同一行；#178 证明
- *    的是 Reflect.field 读）——**未实证、未纳入**：宏不发射 dynRead 命中。
- *    仓内已知 dynRead 候选（AddExpFloating 的 `addValue.text`、TabBar.hx
- *    tabClick 的 `param1.target.name`）等真机实证后再扩面；届时只动宏半边
- *    加发射，判式无需改——kind 对判式是不透明键段。
+ *   （#177 栈只证明了写——AddExpFloating.hx:33 的读与写同一行；#178 证明
+ *   的是 Reflect.field 读）——**未实证、未纳入**：宏不发射 dynRead 命中。
+ *   仓内已知 dynRead 候选（AddExpFloating 的 `addValue.text`、TabBar.hx
+ *   tabClick 的 `param1.target.name`）等真机实证后再扩面；届时只动宏半边
+ *   加发射，判式无需改——kind 对判式是不透明键段。
  * - 非存取器名的 Dynamic 写（如 tipText，openfl 没这个属性）：hxcpp 同样
- *    抛 Invalid field，但名字级无法区分「素材剪辑」与「协议匿名对象」（后者
- *    cpp 上写任意字段合法），不纳入本门——scan_dyn_writes.py 保留不删、
- *    仍作 triage 线索（issue 原文边界）。
+ *   抛 Invalid field，但名字级无法区分「素材剪辑」与「协议匿名对象」（后者
+ *   cpp 上写任意字段合法），不纳入本门——scan_dyn_writes.py 保留不删、
+ *   仍作 triage 线索（issue 原文边界）。
+ * - Dynamic 存取器名的 `++`/`--`（TUnop(OpIncrement/OpDecrement)）：同是
+ *   写语义但 issue 点名只收 OpAssign/OpAssignOp 两面，且仓内零此形态
+ *   （2026-12-06 implement 实测）；真出现时再扩面，同 dynRead 的扩面路径。
  * - fn（外层函数名）的取值由宏侧定（函数名/方法名/字段初始化位的归属名，
- *    非空），判式不解释只入键。
+ *   非空），判式不解释只入键。
  *
  * implement 接线注意：typer 未过全量（有 typer 错误、include 没走完）时
  * **不得**进 judge——部分树的命中缺失会把存量键全数推成 stale、剩半棵树的
@@ -103,37 +109,195 @@ class DynAccessVerdict {
 
 	/** typer 运行捕获文本 → 命中清单（契约见类头 1）。 */
 	static public function parseHits(scanOutput:String):Array<DynAccessHit> {
-		throw "not implemented";
+		var hits:Array<DynAccessHit> = [];
+		for (raw in scanOutput.split("\n")) {
+			var line = StringTools.trim(raw);
+			if (!StringTools.startsWith(line, HIT_PREFIX)) continue;
+			var parts = line.split("|");
+			// 通道是宏自己的输出：坏行必须抛，不静默跳过——丢命中＝假绿。
+			// 段数恰 6（前缀 + file/line/fn/kind/prop）：少段是截断、多段是
+			// 段内含竖线（键拼接面会串台），同为通道损坏
+			if (parts.length != 6) {
+				throw new haxe.Exception("DYN-ACCESS 命中行段数不对（须恰 6 段含前缀，段内不得含竖线）：" + line);
+			}
+			var file = parts[1];
+			var fn = parts[3];
+			var kind = parts[4];
+			var prop = parts[5];
+			if (file == "" || fn == "" || kind == "" || prop == "") {
+				throw new haxe.Exception("DYN-ACCESS 命中行有空段（file/fn/kind/prop 均须非空）：" + line);
+			}
+			// Std.parseInt 吃数字前缀（"5x"→5 静默截断），先验全段数字再转——
+			// 1 基行号：0 与负数同弃
+			var lineText = parts[2];
+			var digitsOnly = lineText.length > 0;
+			for (i in 0...lineText.length) {
+				var c = lineText.charCodeAt(i);
+				if (c < "0".code || c > "9".code) {
+					digitsOnly = false;
+					break;
+				}
+			}
+			if (!digitsOnly) {
+				throw new haxe.Exception("DYN-ACCESS 命中行行号不是纯数字（1 基整数）：" + line);
+			}
+			var lineNo = Std.parseInt(lineText);
+			if (lineNo == null || lineNo < 1) {
+				throw new haxe.Exception("DYN-ACCESS 命中行行号越界（须 ≥1）：" + line);
+			}
+			hits.push({file: file, line: lineNo, fn: fn, kind: kind, prop: prop});
+		}
+		return hits;
 	}
 
 	/** 命中 → 基线键 file|fn|kind|prop（契约见类头 2）。 */
 	static public function hitKey(hit:DynAccessHit):String {
-		throw "not implemented";
+		for (seg in [hit.file, hit.fn, hit.kind, hit.prop]) {
+			if (seg.indexOf("|") >= 0) {
+				throw new haxe.Exception("命中段内含竖线，键拼接会串台：" + seg);
+			}
+		}
+		return hit.file + "|" + hit.fn + "|" + hit.kind + "|" + hit.prop;
 	}
 
 	/** 差集判定（契约见类头 3/4）。baselineJson 为基线文件内容原样。 */
 	static public function judge(hits:Array<DynAccessHit>, baselineJson:String):DynAccessJudgement {
-		throw "not implemented";
+		var baseline = parseBaseline(baselineJson); // 语法坏在入口先炸，不静默当空基线
+		// 按键分组当前命中，组内行升序——覆盖配额与喂入序无关（契约 3）
+		var groups = new Map<String, Array<DynAccessHit>>();
+		for (hit in hits) {
+			var key = hitKey(hit);
+			if (!groups.exists(key)) groups.set(key, []);
+			groups.get(key).push(hit);
+		}
+		var newHits:Array<DynAccessHit> = [];
+		var currentCounts = new Map<String, Int>();
+		for (key in groups.keys()) {
+			var group = groups.get(key);
+			group.sort(function(a, b) return a.line - b.line);
+			currentCounts.set(key, group.length);
+			var quota = baseline.entries.exists(key) ? baseline.entries.get(key) : 0;
+			// 前 quota 条算登记覆盖，余者基线外（行序靠后者红——规则跨运行确定）
+			for (i in quota...group.length) newHits.push(group[i]);
+		}
+		// stale：登记数 > 当前出现数（含整键消失 0）——只提示「可摘」不报红
+		var staleKeys:Array<String> = [];
+		var staleCounts = new Map<String, {baseline:Int, current:Int}>();
+		for (key in baseline.entries.keys()) {
+			var baseCount = baseline.entries.get(key);
+			var cur = currentCounts.exists(key) ? currentCounts.get(key) : 0;
+			if (baseCount > cur) {
+				staleKeys.push(key);
+				staleCounts.set(key, {baseline: baseCount, current: cur});
+			}
+		}
+		staleKeys.sort(Reflect.compare);
+		var stale:Array<DynAccessStale> = [
+			for (key in staleKeys) {
+				key: key,
+				baselineCount: staleCounts.get(key).baseline,
+				currentCount: staleCounts.get(key).current,
+			}
+		];
+		// newHits 报告序 (file, line, kind, prop) 升序——跨运行稳定
+		newHits.sort(function(a, b) {
+			if (a.file != b.file) return Reflect.compare(a.file, b.file);
+			if (a.line != b.line) return a.line - b.line;
+			if (a.kind != b.kind) return Reflect.compare(a.kind, b.kind);
+			return Reflect.compare(a.prop, b.prop);
+		});
+		return {pass: newHits.length == 0, newHits: newHits, stale: stale};
 	}
 
 	/** 首跑登记：命中清单 → 基线文档（契约见类头 5）。 */
 	static public function register(hits:Array<DynAccessHit>):DynAccessBaseline {
-		throw "not implemented";
+		var entries = new Map<String, Int>();
+		for (hit in hits) {
+			var key = hitKey(hit);
+			entries.set(key, (entries.exists(key) ? entries.get(key) : 0) + 1);
+		}
+		return {comment: "", entries: entries};
 	}
 
 	/** 基线 JSON → 文档（契约见类头 6）。 */
 	static public function parseBaseline(json:String):DynAccessBaseline {
-		throw "not implemented";
+		var parsed:Dynamic = null;
+		try {
+			parsed = Json.parse(json);
+		} catch (e:Dynamic) {
+			// 语法坏必须炸：静默当空基线比对会全量假红/假绿（BaselineFile 先例）
+			throw new haxe.Exception("dyn-access 基线文件 JSON 损坏: " + Std.string(e));
+		}
+		// eval 上 Reflect.isObject(字符串) 为 true（字符串是对象）——顶层/entries
+		// 的「须是对象」都要显式排 String/Array，否则 '"x"' 这类形状静默放行
+		if (parsed == null || !Reflect.isObject(parsed) || Std.isOfType(parsed, Array) || Std.isOfType(parsed, String)) {
+			throw new haxe.Exception("dyn-access 基线文件 JSON 形状不对：顶层须是对象 {_comment,entries}");
+		}
+		var comment:Dynamic = Reflect.field(parsed, "_comment");
+		if (comment != null && !Std.isOfType(comment, String)) {
+			throw new haxe.Exception("dyn-access 基线文件 JSON 形状不对：_comment 须是字符串");
+		}
+		var entries = new Map<String, Int>();
+		var rawEntries:Dynamic = Reflect.field(parsed, "entries");
+		if (rawEntries != null) {
+			if (!Reflect.isObject(rawEntries) || Std.isOfType(rawEntries, Array)) {
+				throw new haxe.Exception("dyn-access 基线文件 JSON 形状不对：entries 须是对象");
+			}
+			for (key in Reflect.fields(rawEntries)) {
+				var raw:Dynamic = Reflect.field(rawEntries, key);
+				// JsonParser 的数字一律经 parseFloat：字符串键先被 isObject 之外的
+				// 类型检查挡掉，整数值须再判积分性（1.5 是形状坏）与 ≥1
+				if (!Std.isOfType(raw, Float) && !Std.isOfType(raw, Int)) {
+					throw new haxe.Exception('dyn-access 基线文件 JSON 形状不对：条目 ${key} 的计数须是 ≥1 整数');
+				}
+				var asFloat:Float = raw;
+				var asInt = Std.int(asFloat);
+				if (asFloat != asInt || asInt < 1) {
+					throw new haxe.Exception('dyn-access 基线文件 JSON 形状不对：条目 ${key} 的计数须是 ≥1 整数');
+				}
+				entries.set(key, asInt);
+			}
+		}
+		return {comment: comment == null ? "" : cast comment, entries: entries};
 	}
 
 	/** 文档 → 确定性紧凑 JSON（契约见类头 6）。 */
 	static public function stringifyBaseline(doc:DynAccessBaseline):String {
-		throw "not implemented";
+		var keys = [for (key in doc.entries.keys()) key];
+		// 键升序、紧凑无空白：再生成逐字节稳定（不产生假 diff，BaselineFile 先例）
+		keys.sort(Reflect.compare);
+		var parts = [];
+		for (key in keys) {
+			parts.push(Json.stringify(key) + ":" + doc.entries.get(key));
+		}
+		return '{"_comment":' + Json.stringify(doc.comment) + ',"entries":{' + parts.join(",") + "}}";
 	}
 
 	/** 注入自检恰等判据（契约见类头 7）。 */
 	static public function selfCheck(actual:Array<DynAccessHit>, expected:Array<DynAccessHit>):DynAccessSelfCheck {
-		throw "not implemented";
+		// 五元组全等的多重集差：桶化逐条配对——缺红样本（missing）与绿样本
+		// 误伤（extra）各自现形，顺序无关
+		var buckets = new Map<String, Array<DynAccessHit>>();
+		inline function sig(h:DynAccessHit):String {
+			// 桶键要无歧义：段内字符不可信（竖线拼接会串台），JSON 数组编码
+			return Json.stringify([h.file, h.line, h.fn, h.kind, h.prop]);
+		}
+		for (hit in actual) {
+			var key = sig(hit);
+			if (!buckets.exists(key)) buckets.set(key, []);
+			buckets.get(key).push(hit);
+		}
+		var missing:Array<DynAccessHit> = [];
+		for (hit in expected) {
+			var key = sig(hit);
+			var bucket = buckets.exists(key) ? buckets.get(key) : [];
+			if (bucket.length > 0) bucket.shift(); else missing.push(hit);
+		}
+		var extra:Array<DynAccessHit> = [];
+		for (key in buckets.keys()) {
+			for (hit in buckets.get(key)) extra.push(hit);
+		}
+		return {pass: missing.length == 0 && extra.length == 0, missing: missing, extra: extra};
 	}
 }
 

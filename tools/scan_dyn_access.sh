@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# 类型感知机器门（issue #182；hxcpp 真机闪退族 #177/#178 的收口）：
+# typed AST 扫 src 里「经 Dynamic / Reflect 访问 openfl 存取器属性」，
+# 基线差集报红 + 注入自检。
+#
+# 为什么需要：#177（addValue.width = 100，接收者 Dynamic——hxcpp 上写不走
+# setter 抛 Invalid field:width）与 #178（Reflect.field(this.content,
+# "graphics")——hxcpp 上不调 getter 恒 null）同属一族。html5 因 openfljs 的
+# defineProperties 存取器掩盖，eval/html5/web-smoke 全绿、唯真机现形，每轮
+# 复现超 15 分钟。CLAUDE.md 的「禁止 Dynamic 接收者字段裸写」靠自觉照样漏
+# （#9）；scan_dyn_writes.py 无类型信息（强类型接收者误报淹没真问题、只扫
+# 写不扫读）；scan_cpp_typer.sh 只抓 typer 错误（Dynamic 访问类型层合法）。
+# 本门在 cpp typer 全量 include 扫描（#61 同一 recipe）的同一次 typer 运行
+# 挂 --macro，遍历 TypedExpr 判 FDynamic 写 / Reflect.field(常量串) 读写，
+# 命中判据是机械导出的 openfl 存取器名集合（不走类型信息就退化成 grep）。
+#
+# 用法（仓库任意位置）：
+#   bash tools/scan_dyn_access.sh              全量扫描 + 差集判定 + 注入自检
+#   bash tools/scan_dyn_access.sh --self-check 只跑自检（fixture 小扫，快）
+#   bash tools/scan_dyn_access.sh --register   全量扫描后把 src 命中再登记进基线
+#
+# 退出码（scan_cpp_typer.sh 同约定）：0 干净 / 1 基线外命中或自检红 / 2 环境错。
+# 基线在 tools/dyn-access-baseline.json（键 file|fn|kind|prop、计数在值位——
+# 行号漂移稳健）；基线外命中退 1 打 file:line，修掉存量只提示「可摘」不报红。
+# 判据纯逻辑在 tools/tools/DynAccessVerdict.hx（契约 test/tools/DynAccessVerdictTest.hx），
+# 宏扫描器 tools/tools/DynAccessMacro.hx，机读胶水 tools/tools/DynAccessScan.hx——
+# 三层单源同 test-tree-gates 页的「判式单源」形。
+
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT" || exit 2
+
+DEBUG_HXML="export/html5/haxe/debug.hxml"
+BASELINE="tools/dyn-access-baseline.json"
+MODE="judge"
+case "${1:-}" in
+    "") ;;
+    --self-check) MODE="selfcheck" ;;
+    --register) MODE="register" ;;
+    *)
+        echo "scan_dyn_access: 未知参数 $1（用法见脚本头注）" >&2
+        exit 2
+        ;;
+esac
+
+# 1) debug.hxml 不在先跑一次 html5 构建生成（scan_cpp_typer.sh 同一段——
+#    行变换的起点是它，assets 未同步时构建只 warn 缺库文件、hxml 照样产出）
+if [ ! -f "$DEBUG_HXML" ]; then
+    echo "scan_dyn_access: $DEBUG_HXML 不在，先 haxelib run openfl build html5 生成" >&2
+    if ! haxelib run openfl build Project.xml html5 >&2; then
+        echo "scan_dyn_access: openfl build html5 失败，没有 debug.hxml 可扫" >&2
+        exit 2
+    fi
+fi
+
+# 2) 临时件（scan_cpp_typer.sh 同一形：单工作目录、trap 一次清干净）
+WORK="$(mktemp -d /tmp/dynscan.XXXXXX)" || exit 2
+SCAN_HXML="$WORK/scan.hxml"
+OUT_TXT="$WORK/out.txt"
+CPP_OUT="$WORK/cpp"
+mkdir -p "$CPP_OUT" || exit 2
+trap 'rm -rf "$WORK"' EXIT
+
+# 3) 扫描 hxml 装配（CppTyperPlan 行变换 + 本门 include/install 挂载）
+PLAN_EXTRA=""
+if [ "$MODE" = "selfcheck" ]; then
+    PLAN_EXTRA="--self-check-only"
+fi
+if ! haxe -cp tools --run tools.DynAccessScan plan "$DEBUG_HXML" "$CPP_OUT" "$SCAN_HXML" $PLAN_EXTRA >&2; then
+    echo "scan_dyn_access: 扫描 hxml 生成失败" >&2
+    exit 2
+fi
+
+# 4) cpp typer 全量 include 扫描（2>&1 合并捕获；退出码不判——hxcpp 未装时
+#    判据绿 haxe 也退 1，文本判据归判式）
+haxe "$SCAN_HXML" >"$OUT_TXT" 2>&1
+
+# 5) 收尾分派
+case "$MODE" in
+    judge)
+        haxe -cp tools --run tools.DynAccessScan judge "$OUT_TXT" "$BASELINE"
+        exit $?
+        ;;
+    selfcheck)
+        haxe -cp tools --run tools.DynAccessScan selfcheck "$OUT_TXT"
+        exit $?
+        ;;
+    register)
+        # 再登记：写基线前留一眼 diff——登记账被整盘覆盖不是小事（错扫/
+        # 残树登记会把门变哑）。尾巴校验在胶水侧已做（残树直接退 2 不落盘）
+        NEW_JSON="$(haxe -cp tools --run tools.DynAccessScan register "$OUT_TXT")" || exit 2
+        if [ -f "$BASELINE" ]; then
+            echo "scan_dyn_access: 基线 diff（旧 → 新）："
+            diff <(cat "$BASELINE") <(printf '%s\n' "$NEW_JSON") | head -40 || true
+        fi
+        printf '%s\n' "$NEW_JSON" > "$BASELINE"
+        echo "scan_dyn_access: 已登记 $BASELINE（$(printf '%s' "$NEW_JSON" | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("entries",{})))' 2>/dev/null || echo '?') 键）"
+        exit 0
+        ;;
+esac

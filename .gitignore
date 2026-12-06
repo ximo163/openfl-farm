@@ -14,6 +14,10 @@ assets/legacy/
 legacy/deploy/QFarmFlash/www/
 legacy/deploy/QFarmFlash/data/
 
+# scenario 红跑/--self-check 的新鲜记录落盘（<out>.fresh.json）——供检视的
+# 运行残留，不是基线（基线只有 *.record.json），勿入库
+*.fresh.json
+
 # 系统杂物
 .DS_Store
 Thumbs.db

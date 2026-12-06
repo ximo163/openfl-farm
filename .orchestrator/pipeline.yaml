@@ -19,6 +19,13 @@ base: main
 agent_dockerfile: agent.Dockerfile
 required_checks: [web-build, web-smoke]   # .github/workflows/web.yml 的 job；画面门禁在 web-build 内（A 案，#94），无独立 visual-diff check
 
+# 本仓全部容器（agent 各阶段 + suites，凡没单写的）的内存上限。4096 是
+# worker 的 -agent-memory-mb 默认值；#181 implement 阶段 2026-12-05 在默认
+# 值上 OOMKilled（exit 0，非代码问题），抬到 8192——再撞继续上调（先例
+# teamgram pipeline.yaml 16384）。
+resources:
+  memory_mb: 8192
+
 protected:
   - legacy/            # 原版部署包、manifest、反编译结果、行为轨迹：只读
   - spec/              # 规格：由 pipeline:spec 提取、人审核

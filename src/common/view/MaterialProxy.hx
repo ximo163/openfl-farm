@@ -11,11 +11,13 @@ import common.Settings;
 import common.misc.Utils;
 import openfl.display.DisplayObject;
 import openfl.display.Loader;
+import openfl.display.MovieClip;
 import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.net.URLRequest;
 import framework.api.PluginManager;
 import shim.As3;
+import shim.SymbolClass;
 
 /**
  * common.view.MaterialProxy —— MaterialProxy.as 逐句对应（issue #9）。
@@ -80,8 +82,9 @@ class MaterialProxy extends Sprite {
 			this.childObjcet.scaleX = 1;
 			this.childObjcet.scaleY = 1;
 		}
-		this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
-		this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
+		// PORT-NOTE(#180 同族核对)：同 setMaterialByName 的时序窗口，同法修
+		// （见 centerChild）
+		this.centerChild();
 		this.enableChild(this._enable);
 		addChild(this.childObjcet);
 		this._loaded = true;
@@ -283,8 +286,10 @@ class MaterialProxy extends Sprite {
 			this.childObjcet.scaleX = 2;
 			this.childObjcet.scaleY = 2;
 		}
-		this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
-		this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
+		// PORT-NOTE(#180 同族核对)：同 setMaterialByName 的时序窗口，同法修
+		//（getMaterial 缺素材时兜底的裸 Sprite 走 centerChild 的非 MovieClip
+		// 直定位支，行为同前）
+		this.centerChild();
 		this.enableChild(this._enable);
 		addChild(this.childObjcet);
 		this._loaded = true;
@@ -309,8 +314,13 @@ class MaterialProxy extends Sprite {
 				this.childObjcet.scaleX = 1.3;
 				this.childObjcet.scaleY = 1.3;
 			}
-			this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
-			this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
+			// PORT-NOTE(#180)：原版在这里直接量 width/height 居中——Flash 的
+			// requestClass 回调发生在 swf 装载完成之后，类可用即内容就绪；
+			// 移植版符号 shim 类编译期即注册，requestClass 同步短路回调，而
+			// 素材库首次拉起是异步窗口（shim/SymbolClass 头注），此刻量的是
+			// 0 → 种子偏在格子右下（真机背包实测）。经 afterAttach 在时间轴
+			// 挂上后读真实尺寸定位，先例 Crop.hx:213-226 / RefreshButton:84-89
+			this.centerChild();
 			this.enableChild(this._enable);
 			addChild(this.childObjcet);
 		}
@@ -393,8 +403,10 @@ class MaterialProxy extends Sprite {
 			this.childObjcet.scaleX = 1.1;
 			this.childObjcet.scaleY = 1.1;
 		}
-		this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
-		this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
+		// PORT-NOTE(#180)：同 setMaterialByName——childObjcet 经 getMaterial
+		// 喂进来时（setChildObjectByMaterialName）库首次拉起是异步窗口，
+		// 居中须在 attach 后读真实尺寸（见 centerChild）
+		this.centerChild();
 		this.enableChild(this._enable);
 		addChild(this.childObjcet);
 	}
@@ -436,8 +448,10 @@ class MaterialProxy extends Sprite {
 			this.childObjcet.scaleX = 2;
 			this.childObjcet.scaleY = 2;
 		}
-		this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
-		this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
+		// PORT-NOTE(#180 同族核对)：同 setMaterialByName 的时序窗口，同法修
+		//（getMaterial 缺素材时兜底的裸 Sprite 走 centerChild 的非 MovieClip
+		// 直定位支，行为同前）
+		this.centerChild();
 		this.enableChild(this._enable);
 		addChild(this.childObjcet);
 		this._loaded = true;
@@ -452,6 +466,37 @@ class MaterialProxy extends Sprite {
 		if (this._w > 60) {
 			this.itemLoading.x = (this._w - this.itemLoading.width) * 0.5;
 			this.itemLoading.y = (this._h - this.itemLoading.height) * 0.5;
+		}
+	}
+
+	// PORT-NOTE(#180)：childObjcet 的居中算式（(格子-内容)/2，各 set* 的
+	// :83-84/:286-287/:312-313/:396-397/:439-440 原是内联两行）改经本助手。
+	// 为什么：素材经 getMaterial 反射构造，其符号库首次拉起是异步窗口
+	//（shim/SymbolClass 头注的 pending/ensureLibraryLoaded）——构造器返回时
+	// 时间轴还没挂上，此刻量 width/height 得 0，居中落 x=_w/2、y=_h/2，内容
+	// 挂上后左上角停在格子中心（真机背包种子偏右下的根因，issue #180）。
+	// 原版没有这个窗口：Flash 的 requestClass 回调发生在 swf 装载完成之后，
+	// 类可用即内容就绪，量的就是真尺寸。修法照 RefreshButton:84-89 /
+	// Crop.hx:213-226 先例经 SymbolClass.afterAttach：目标在待绑队列 → 登记、
+	// attach 后重放；时间轴已挂上（库已在 Assets、同库第二只起）→ 立即执行，
+	// 与原版同步居中等价，不需要分支。与 Crop 先例的差别：那里显隐值在登记时
+	// 定型，这里**尺寸必须在 fn 里、attach 之后才读**（就绪时刻才是量测时刻）；
+	// 缩放仍在登记前设好（openfl 的 width 含 scaleX/__transform，与 Flash 同
+	// 语义），顺序保持原版「先缩放后居中」；格子尺寸 _w/_h 是构造期常量，按
+	// afterAttach 约定（fn 捕获值登记时定型）就地捕获。非 MovieClip（Loader
+	// 路径不走本助手；getMaterial 缺素材兜底的裸 Sprite）没有待绑窗口，直接
+	// 执行原算式。各调用点均已过 null 门，childObjcet 非空。
+	private function centerChild():Void {
+		if (Std.isOfType(this.childObjcet, MovieClip)) {
+			var w:Int = this._w;
+			var h:Int = this._h;
+			SymbolClass.afterAttach(cast(this.childObjcet, MovieClip), function(mc:MovieClip):Void {
+				mc.x = (w - mc.width) / 2;
+				mc.y = (h - mc.height) / 2;
+			});
+		} else {
+			this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
+			this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
 		}
 	}
 }

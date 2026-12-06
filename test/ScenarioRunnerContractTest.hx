@@ -102,6 +102,14 @@ class ScenarioRunnerContractTest {
 	static final RUNNER_PATH:String = "tools/scenario.mjs";
 	static final SCENARIO_PATH:String = "tools/scenarios/plant.json";
 	static final RECORD_PATH:String = "tools/scenarios/plant.record.json";
+	// issue #108 引导关闭链场景三件套：声明 + 自录基线 + fixtures（echo 形状
+	// 出处逐字抄自对应 php，断言消息里再标一次）
+	static final GUIDE_SCENARIO_PATH:String = "tools/scenarios/guide.json";
+	static final GUIDE_RECORD_PATH:String = "tools/scenarios/guide.record.json";
+	static final GUIDE_FIXTURE_WELCOME:String = "tools/nodeboot/fixtures/mync-user-welcome.json";
+	static final GUIDE_FIXTURE_ACCEPT:String = "tools/nodeboot/fixtures/mync-task-accept.json";
+	static final GUIDE_FIXTURE_UPDATE:String = "tools/nodeboot/fixtures/mync-task-update.json";
+	static final GUIDE_FIXTURE_GIFT:String = "tools/nodeboot/fixtures/mync-Feast-getPackageList.json";
 	// S1 协议清单（issue #14）：dispatch_query 与参数规格的 spec 侧权威
 	static final PROTOCOL_PATH:String = "spec/protocol.json";
 	// 全场景基线所在目录（// issue #113 键集契约的枚举面——当前 plant +
@@ -710,6 +718,237 @@ class ScenarioRunnerContractTest {
 			}
 			Assert.equals(row.v, Reflect.field(landObj, row.field),
 				'基线 step ${row.step} lands.${land}.${row.field} == ${row.v}（${row.src}）');
+		}
+	}
+
+	// ---------------------------------------------------------------- issue #108 引导关闭链
+
+	static function guideScenarioJson():Dynamic {
+		return loadJson(GUIDE_SCENARIO_PATH, "引导场景");
+	}
+
+	static function guideRecordJson():Dynamic {
+		return loadJson(GUIDE_RECORD_PATH, "引导基线记录");
+	}
+
+	// guide 场景声明/基线/四个 fixture 全到位（issue #108 三件套缺一不可）
+	public function test_issue108_guide_deliverables_present() {
+		Assert.isTrue(FileSystem.exists(GUIDE_SCENARIO_PATH), '${GUIDE_SCENARIO_PATH} 缺失：引导关闭链场景声明（issue #108 三件套之一）');
+		Assert.isTrue(FileSystem.exists(GUIDE_RECORD_PATH), '${GUIDE_RECORD_PATH} 缺失：引导场景自录基线（run --update-record 生成入库）');
+		for (f in [GUIDE_FIXTURE_WELCOME, GUIDE_FIXTURE_ACCEPT, GUIDE_FIXTURE_UPDATE, GUIDE_FIXTURE_GIFT]) {
+			Assert.isTrue(FileSystem.exists(f), '${f} 缺失：issue #108 点名的应答 fixture（形状逐字抄 php echo 行）');
+		}
+	}
+
+	// guide 七步 enter→flip1..4→close→accept；执行器原语在词表
+	// （clickGuide kind next|close / clickSymbol className+path，scenario.mjs 头注契约）
+	public function test_guide_scenario_steps_and_actions() {
+		var scenario = guideScenarioJson();
+		Assert.notNull(scenario, "引导场景可加载（issue #108 交付物）");
+		if (scenario == null) {
+			return;
+		}
+		Assert.equals("guide", Reflect.field(scenario, "name"), "场景 name == guide");
+		var steps:Array<Dynamic> = cast Reflect.field(scenario, "steps");
+		Assert.notNull(steps);
+		if (steps == null) {
+			return;
+		}
+		var names = ["enter", "flip1", "flip2", "flip3", "flip4", "close", "accept"];
+		Assert.equals(names.length, steps.length, '七步（翻页 1→5→关闭→接受，issue #108 检查点链），got ${steps.length}');
+		for (i in 0...names.length) {
+			Assert.equals(names[i], Std.string(Reflect.field(steps[i], "name")), '第 ${i} 步 name == ${names[i]}');
+		}
+		var enter = stepByName(steps, "enter");
+		Assert.equals("waitForReady", Std.string(Reflect.field(Reflect.field(enter, "action"), "type")), "enter 步 waitForReady（进场）");
+		for (n in ["flip1", "flip2", "flip3", "flip4"]) {
+			var st = stepByName(steps, n);
+			var action:Dynamic = Reflect.field(st, "action");
+			Assert.equals("clickGuide", Std.string(Reflect.field(action, "type")), '${n} 步用 clickGuide（help 引导原语，page1_9.as:18-26 翻页帧脚本链）');
+			Assert.equals("next", Std.string(Reflect.field(action, "kind")), '${n} 步 kind == next（点当前可见页 nextButton）');
+		}
+		var close = stepByName(steps, "close");
+		Assert.equals("close", Std.string(Reflect.field(Reflect.field(close, "action"), "kind")),
+			"close 步 kind == close（点 page5.closeButton2，page5_1.as:26-29 closeEvent bubbles=true 是全引导唯一冒泡点）");
+		var accept = stepByName(steps, "accept");
+		var acceptAction:Dynamic = Reflect.field(accept, "action");
+		Assert.equals("clickSymbol", Std.string(Reflect.field(acceptAction, "type")), "accept 步用 clickSymbol（点领取任务窗的接受钮）");
+		Assert.equals("module.task.welcome.WelcomeTaskWindow", Std.string(Reflect.field(acceptAction, "className")),
+			"accept 步类名 = WelcomeTaskWindow（WelcomeView.as:164-188 acceptNewTask → winCtrl.open）");
+		var path:Array<Dynamic> = cast Reflect.field(acceptAction, "path");
+		Assert.isTrue(path != null && path.length == 1 && Std.string(path[0]) == "_confirmButton",
+			"accept 步 path == [\"_confirmButton\"]（ConfirmWindow.as:126-134 init 建的确认钮，CLICK 挂 confirmButtonClick :146-157）");
+	}
+
+	// guide 期望请求逐键对表：enter 钉 user/run、close 钉 user/welcome、
+	// accept 钉 task/accept；状态锚 task {taskId,taskFlag} 的期望值随步序
+	// 0/2 → 0/2 → 0/1（WelcomeModel preSetTaskFlag/startNewTask/onAccepted 链）
+	public function test_guide_scenario_requests_and_task_states() {
+		var scenario = guideScenarioJson();
+		Assert.notNull(scenario, "引导场景可加载（issue #108 交付物）");
+		if (scenario == null) {
+			return;
+		}
+		var steps:Array<Dynamic> = cast Reflect.field(scenario, "steps");
+		Assert.notNull(steps);
+		if (steps == null) {
+			return;
+		}
+		var enter = stepByName(steps, "enter");
+		var enterReq = checkpointRequest(enter);
+		Assert.notNull(enterReq, "enter 步声明了期望请求");
+		if (enterReq != null) {
+			Assert.equals("user", Std.string(Reflect.field(enterReq, "mod")), "enter 钉 user/mod（mync.php:94 'user_run'）");
+			Assert.equals("run", Std.string(Reflect.field(enterReq, "act")), "enter 钉 user&act=run");
+		}
+		var close = stepByName(steps, "close");
+		var closeReq = checkpointRequest(close);
+		Assert.notNull(closeReq, "close 步声明了期望请求");
+		if (closeReq != null) {
+			Assert.equals("user", Std.string(Reflect.field(closeReq, "mod")), "close 钉 user/mod");
+			Assert.equals("welcome", Std.string(Reflect.field(closeReq, "act")),
+				"close 钉 user&act=welcome（WelcomeView.as:56-75 onGuideFinished 发 CMD_WELCOME_END，ServerServices.as:123；user_welcome.php:4 echo '' 空响应）");
+		}
+		var accept = stepByName(steps, "accept");
+		var acceptReq = checkpointRequest(accept);
+		Assert.notNull(acceptReq, "accept 步声明了期望请求");
+		if (acceptReq != null) {
+			Assert.equals("task", Std.string(Reflect.field(acceptReq, "mod")), "accept 钉 task/mod（mync.php:76 'task_accept'）");
+			Assert.equals("accept", Std.string(Reflect.field(acceptReq, "act")),
+				"accept 钉 task&act=accept（WelcomeModel.as:123-126 acceptTask 发 CMD_ACCEPT_TASK，ServerServices.as:124）");
+		}
+		// task 状态锚（期望值出处逐条）：
+		//  enter/close {taskId:0, taskFlag:2}——welcome=1 走 showNewGuide 末两行
+		//   preSetTaskFlag（WelcomeModel.as:164-167 直写 2）；startNewTask 装
+		//   {id:0,flag:2}（WelcomeController.as:19-25，close 步值不变）
+		//  accept {taskId:0, taskFlag:1}——onAccepted（WelcomeModel.as:92-104）
+		//   装 taskFlag=1；taskId 回显旧 id 0（task_accept.php:5-6 uid=1 快照
+		//   initialized.sql:5718 taskid=0）
+		for (row in [
+			{step: "enter", taskId: 0, taskFlag: 2},
+			{step: "close", taskId: 0, taskFlag: 2},
+			{step: "accept", taskId: 0, taskFlag: 1}
+		]) {
+			var st = stepByName(steps, row.step);
+			var state:Dynamic = Reflect.field(Reflect.field(st, "checkpoint"), "state");
+			Assert.notNull(state, '${row.step} 步 checkpoint.state 存在');
+			if (state == null) {
+				continue;
+			}
+			var task:Dynamic = Reflect.field(state, "task");
+			Assert.notNull(task, '${row.step} 步声明了 state.task（WelcomeModel 状态锚）');
+			if (task == null) {
+				continue;
+			}
+			Assert.equals(row.taskId, Reflect.field(task, "taskId"),
+				'${row.step} 步期望 taskId == ${row.taskId}（uid=1 快照 taskid=0；startNewTask 装 0，WelcomeController.as:22-23）');
+			Assert.equals(row.taskFlag, Reflect.field(task, "taskFlag"),
+				'${row.step} 步期望 taskFlag == ${row.taskFlag}（WelcomeModel.as:164-167 preSetTaskFlag=2 / :92-104 onAccepted=1）');
+		}
+	}
+
+	// fixture 形状逐字对 php echo 行（issue #108 点名要求）：
+	//  user_welcome.php:4 echo '' —— 空响应（零字节或仅空白）
+	//  task_accept.php:5-6 echo '{"taskId":'.$taskid.'}' —— uid=1 快照 taskid=0
+	//  task_update.php:6-15 —— taskid=0 → upmoney=0、taskFlag=2、item 经验 100 金币 0
+	//  feast_getpackagelist.php:4-8 —— taskid==0 新手礼包分支（title 新手礼包）
+	public function test_guide_fixture_shapes_match_php_echoes() {
+		var welcome = File.getContent(GUIDE_FIXTURE_WELCOME);
+		Assert.isTrue(StringTools.trim(welcome).length == 0,
+			'mync-user-welcome.json 是空响应（user_welcome.php:4 echo "" 后文件直接 ?>，echo 形状逐字）');
+		var acceptResp:Dynamic = Json.parse(File.getContent(GUIDE_FIXTURE_ACCEPT));
+		Assert.equals(0, Reflect.field(acceptResp, "taskId"),
+			'mync-task-accept.json taskId == 0（task_accept.php:5-6 echo {"taskId":$$taskid}；uid=1 快照 initialized.sql:5718 taskid=0）');
+		var update:Dynamic = Json.parse(File.getContent(GUIDE_FIXTURE_UPDATE));
+		var updateTask:Dynamic = Reflect.field(update, "task");
+		Assert.notNull(updateTask, "task_update fixture 带 task 键（task_update.php:15 echo 形状）");
+		if (updateTask != null) {
+			Assert.equals(0, Reflect.field(updateTask, "taskId"), "task_update task.taskId == 0（回显刚完成的旧 id——echo 用未自增的 PHP 变量，DB 自增在 :9，task_update.php:15）");
+			Assert.equals(2, Reflect.field(updateTask, "taskFlag"), "task_update task.taskFlag == 2（task_update.php:10 $taskFlag = 2）");
+		}
+		var items:Array<Dynamic> = cast Reflect.field(update, "item");
+		Assert.notNull(items, "task_update fixture 带 item 键（task_update.php:15 echo 形状）");
+		if (items != null) {
+			Assert.equals(2, items.length, "task_update item 两条：eNum:100 经验 + eNum:$upmoney 金币（task_update.php:15 echo item 数组）");
+			if (items.length == 2) {
+				Assert.equals(7, Reflect.field(items[0], "eType"), "item[0].eType == 7 经验（task_update.php:15 echo eType:7）");
+				Assert.equals(100, Reflect.field(items[0], "eNum"), "item[0].eNum == 100 经验（task_update.php:15 echo eNum:100，与 :9 exp+100 同源）");
+				Assert.equals(6, Reflect.field(items[1], "eType"), "item[1].eType == 6 金币（task_update.php:15 echo eType:6）");
+				Assert.equals(0, Reflect.field(items[1], "eNum"), "item[1].eNum == 0（taskid=0 → $upmoney=0，task_update.php:7 计算、:15 回显）");
+			}
+		}
+		var gift:Dynamic = Json.parse(File.getContent(GUIDE_FIXTURE_GIFT));
+		Assert.equals("新手礼包", Std.string(Reflect.field(gift, "title")),
+			'Feast/getPackageList fixture title == 新手礼包（feast_getpackagelist.php:4-8 taskid==0 新手分支 echo 形状）');
+		var vip:Dynamic = Reflect.field(gift, "vip");
+		Assert.equals(0, vip, "Feast fixture vip == 0（feast_getpackagelist.php:6 非 vip）");
+	}
+
+	// guide 基线记录契约：七步全绿；user/run、user/welcome、task/accept 按序
+	// 出现；实测 task 状态随步序迁移 0/2 → 0/2 → 0/1
+	public function test_guide_record_contract() {
+		var scenario = guideScenarioJson();
+		Assert.notNull(scenario, "引导场景可加载");
+		if (scenario == null) {
+			return;
+		}
+		var record = guideRecordJson();
+		Assert.notNull(record, "引导基线可加载（issue #108 交付物）");
+		if (record == null) {
+			return;
+		}
+		Assert.equals("guide", Reflect.field(record, "scenario"), "基线 scenario == guide");
+		var steps:Array<Dynamic> = cast Reflect.field(record, "steps");
+		Assert.notNull(steps, "基线 steps 是数组");
+		if (steps == null) {
+			return;
+		}
+		Assert.equals(7, steps.length, '基线七步一判，got ${steps.length}');
+		for (st in steps) {
+			Assert.isTrue(Reflect.field(st, "pass") == true,
+				'基线 step ${Reflect.field(st, "name")} pass == true（完成标准「全绿退出」）');
+		}
+		var reqs:Array<Dynamic> = cast Reflect.field(record, "requests");
+		Assert.notNull(reqs, "基线 requests 是数组");
+		if (reqs == null) {
+			return;
+		}
+		var cursor = 0;
+		for (exp in [
+			{mod: "user", act: "run", src: "mync.php:94 'user_run'"},
+			{mod: "user", act: "welcome", src: "WelcomeView.as:56-75 onGuideFinished → CMD_WELCOME_END（user_welcome.php:4）"},
+			{mod: "task", act: "accept", src: "WelcomeModel.as:123-126 acceptTask → CMD_ACCEPT_TASK（task_accept.php:5-6）"}
+		]) {
+			var hit = -1;
+			for (i in cursor...reqs.length) {
+				if (matchReq(reqs[i], exp.mod, exp.act, {})) {
+					hit = i;
+					break;
+				}
+			}
+			Assert.isTrue(hit >= 0, '基线 requests 里 ${exp.mod}/${exp.act} 按序出现（${exp.src}）');
+			if (hit >= 0) {
+				cursor = hit + 1;
+			}
+		}
+		// 实测 task 状态迁移（出处同 test_guide_scenario_requests_and_task_states）
+		for (row in [
+			{step: "enter", taskId: 0, taskFlag: 2},
+			{step: "close", taskId: 0, taskFlag: 2},
+			{step: "accept", taskId: 0, taskFlag: 1}
+		]) {
+			var st = stepByName(steps, row.step);
+			Assert.notNull(st, '基线判定清单里有 ${row.step} 步');
+			if (st == null) {
+				continue;
+			}
+			var task:Dynamic = Reflect.field(Reflect.field(st, "state"), "task");
+			Assert.notNull(task, '基线 step ${row.step} 实测状态里有 task（检查点时刻的 WelcomeModel）');
+			if (task == null) {
+				continue;
+			}
+			Assert.equals(row.taskId, Reflect.field(task, "taskId"), '基线 step ${row.step} task.taskId == ${row.taskId}');
+			Assert.equals(row.taskFlag, Reflect.field(task, "taskFlag"), '基线 step ${row.step} task.taskFlag == ${row.taskFlag}');
 		}
 	}
 

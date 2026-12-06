@@ -43,6 +43,12 @@ WarehouseController`，字符串一字不差）→ `Type.createInstance` + `.mod
   `src/module/Main_EMBED_FONT_A.hx` 的度量补全，探针
   `tools/nodeboot/drive-bagbadge.mjs` + fixture
   `mync-repertory-getUserSeed.json`，勿在 PackItem 加坐标魔数）。
+  背包交互链（开条→点种子→播种）的场景回归是
+  `tools/scenarios/bag-plant.json`（#141，`clickTool`/`clickBagItem`
+  原语与 stageMouse 钉点的机制细节见
+  [scenario-runner.md](scenario-runner.md) 与
+  [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单；瓦片
+  装载门 `PackItem.hx:49-53` 依赖 #139/#167 的 Crop_<id>_Seed shim）。
 - 六页（`module/warehouse/house/widgets/`，BasePage/TileList 形态）：
   `PlantsPage`（蔬果/鲜花两视图切换 + 赠送花束 + 合计的财神爷/仙皇加成
   ——FAIRY_MONEY=92003 是 #36 补进 Consts 的，Consts.as:586）、

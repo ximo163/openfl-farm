@@ -835,6 +835,16 @@ class TestMain {
 		// warehouse.json/warehouse.record.json 都不存在，红；implement 按
 		// issue 交付后转绿。采样契约（t0 样本捕 y=84 起点）见该文件类头
 		runner.addCase(new WarehouseScenarioContractTest());
+		// issue #141（implement 阶段，交付即绿）：[背包种子加载与播种 3/3]
+		// 场景回归：开背包→点种子→点地播种全链路（bag-plant 四步场景 +
+		// scenario.mjs 的 clickTool/clickBagItem 新原语与 stageMouse 钉点
+		// 通道 + repertory/getUserSeed 应答 fixture 的 PHP echo 逐字形状
+		// （#168 交付、本门钉护网）+ 基线记录的请求计数面（背包数据恰
+		// 1 次——播种后本地扣量不 reload——与 planting 恰 1 次 wire 参数
+		// 钉 place=4/cId=2）+ 播种步 burst 曲线非零能量点（--self-check
+		// 有牙前提）。plant.json 的 setCursor 直注绕过背包（#118 盲区），
+		// 本场景是「背包选种→播种」真实链路的机器钉。
+		runner.addCase(new BagPlantScenarioContractTest());
 		// issue #136（write-tests 阶段，对 throw stub 失败）：[新手任务插图
 		// sbr 软换行] WelcomeTaskWindow 任务插图说明文字只显片段——
 		// task_v_2.swf 说明字段 htmlText 带 <sbr />（全库 16 处、仅此 swf），
@@ -858,6 +868,17 @@ class TestMain {
 		// 加载、onCropLoaded 永不回调）：真机 ≥1 档作物本体不可见、0 档种子
 		// 可见
 		runner.addCase(new CropStageLibrariesTest());
+		// issue #182（write-tests 阶段，对 stub 失败）：hxcpp 真机闪退族
+		// （#177 Dynamic 裸写 openfl 存取器属性抛 Invalid field、#178
+		// Reflect.field 读存取器恒 null——html5 被 openfljs 的原型存取器
+		// 掩盖，eval 单测/html5/web-smoke 全绿、唯有真机现形）的类型感知
+		// 机器门——判据纯逻辑（tools.DynAccessVerdict：DYN-ACCESS 扫描行
+		// 解析、file|fn|kind|prop 基线键（行号不进键）与计数差集（基线外
+		// 命中红、登记数缩水只提示可摘）、基线 JSON 形状、注入自检恰等
+		// 判据）。宏半边（typed AST 扫描 + openfl 存取器名集合机械导出）、
+		// 基线登记 tools/dyn-access-baseline.json 与入口
+		// tools/scan_dyn_access.sh 按 issue 走 implement 阶段
+		runner.addCase(new tools.DynAccessVerdictTest());
 		Report.create(runner);
 		runner.run();
 	}

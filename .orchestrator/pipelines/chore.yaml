@@ -4,6 +4,12 @@ version: 1
 base: main
 agent_dockerfile: agent.Dockerfile
 required_checks: [web-build, web-smoke]
+# 本流水线全部容器的内存上限（与默认 pipeline.yaml 同步，2026-12-06 补）：
+# #181 implement 在默认 4096 上 OOMKilled（exit 0，非代码问题），抬到 8192。
+# 2026-12-06 #180 走 chore 发现本文件漏加（所有者定规：行数/文件数/内存
+# 调整，同仓库各 yml 一起同步）。
+resources:
+  memory_mb: 8192
 protected:
   - legacy/
   - spec/
@@ -70,8 +76,13 @@ stages:
   - id: merge
     kind: merge
     method: squash
-    max_changed_lines: 1000
-    max_changed_files: 30
+    # 4000/100（2026-12-05 从 1000/30 调，#179 +1008 压线实证）：场景验收
+    # 三件套（场景 json+自录基线+契约门+handbook/lessons 同 commit 更新）
+    # 天然千行级——近四张同类 PR 全在 1008-1228 行区间（#169/#171/#172/
+    # #179），旧上限每张都停人工合并位，与「场景门禁化」的方向冲突。
+    # 仍是失控保险丝：四倍于场景批实测规模才会停下等人工。
+    max_changed_lines: 4000
+    max_changed_files: 100
     # 同模型审核放行（用户决定 2026-11-17）：单模型 API 下 distinct reviewer 永远
     # 过不了。审查仍是独立会话 + 独立 judge 提示词。
     require_distinct_reviewer: false

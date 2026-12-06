@@ -857,6 +857,17 @@ class TestMain {
 		// 例）。SymbolClass.attach 的 libraryId 闸与早于 :144 首量测的时点
 		// 归 implement + CI 场景，不进单测
 		runner.addCase(new shim.FresherTaskWiringTest());
+		// issue #182（write-tests 阶段，对 stub 失败）：hxcpp 真机闪退族
+		// （#177 Dynamic 裸写 openfl 存取器属性抛 Invalid field、#178
+		// Reflect.field 读存取器恒 null——html5 被 openfljs 的原型存取器
+		// 掩盖，eval 单测/html5/web-smoke 全绿、唯有真机现形）的类型感知
+		// 机器门——判据纯逻辑（tools.DynAccessVerdict：DYN-ACCESS 扫描行
+		// 解析、file|fn|kind|prop 基线键（行号不进键）与计数差集（基线外
+		// 命中红、登记数缩水只提示可摘）、基线 JSON 形状、注入自检恰等
+		// 判据）。宏半边（typed AST 扫描 + openfl 存取器名集合机械导出）、
+		// 基线登记 tools/dyn-access-baseline.json 与入口
+		// tools/scan_dyn_access.sh 按 issue 走 implement 阶段
+		runner.addCase(new tools.DynAccessVerdictTest());
 		Report.create(runner);
 		runner.run();
 	}

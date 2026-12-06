@@ -3172,3 +3172,41 @@
   nodeboot 排障前先 `find assets/legacy -type f | wc -l`，0 就先
   `bash scripts/sync-legacy-assets.sh` 再构建；判「红是不是本片引入」用
   该环境事实对齐（构建警告条数==未同步库数）。
+
+## 2026-12-06 · #181（implement 收尾：#184 诊断打点让 T1 六场景全红——「打点不改行为」止于游戏逻辑，捕获协议对真实时间 I/O 敏感）
+
+- **症状与定性**：#184 的 shim.DiagLog 并进分支（69377b60 合 a872164e）
+  后，六个场景基线**全体红、全部从 steps[0] 起漂**：plant 7 FAIL（能量曲线
+  6123→6122、regionCurve 2113→2112）、bag-plant 12 FAIL（curve 3148→3135）、
+  harvest-all 6 FAIL（curve 4592→4593）、refresh 3 FAIL、warehouse 9 FAIL
+  （windowsTrace alpha 漂到 1e-15 位：0.2604000000000015→0.2603999999999991
+  ——**有真实时间量进了显示值**）、guide 15 FAIL（curve 158617→158611）；
+  其中五个场景 steps[0] 漂移后的新哈希完全相同（8d268da4…→4d0c246a…）
+  ——同内容+同扰动=同漂移，是确定性的系统扰动，不是抖动。归因 A/B（同
+  一棵树只翻一个开关）：DiagLog 全关（install 置 return + ioOn=false，
+  TEMP 标注、验后还原）→ **六场景全绿、基线逐字节复现**（每条漂移值都
+  精确回基线：6123/3148/4592/208920/alpha 逐位稳定）；只关看门狗仍红
+  （armWatchdog 排除）；安静机两次 on 态运行 fresh 逐字节一致、CPU 负载
+  下 fresh 变另一值（md5 5b475dc4→fce27e26、plant steps[3] 2/8→8/8 张）
+  ——**on 态本身负载敏感**。六条基线全录于 #184 进树之前（guide 最近：
+  79acf01d，#184 在其后的 69377b60 才进来），无一条「带钩子录的」。
+- **机理**：T1 驱动协议不是完全闭环——虚拟钟只管游戏内时间与「逐轮至多
+  泵 1 帧」，网络送达是真实时间（BOOT_POLL_MS=25 真实毫秒轮询 + load 回调
+  真实 setTimeout(1)，nodeboot）。一个送达落在第几轮泵送之间取决于每个
+  事件的真实耗时；DiagLog 在 html5 上 ioOn=true，每条 lifecycle/net/
+  asset/debug 事件镜像 console.log（stdout I/O，MaterialProxy 观测链
+  debug 级默认开），就足以挪动这个交错。#184 在 trace 钩子上防了「nodeboot
+  可见输出不能漂移」（CAT_TRACE 不镜像），但**每事件 stdout 的真实耗时**
+  不在它的验证面——PR #199 通篇无场景运行记录。
+- **CI 看不见这层**：web.yml 只有 web-build（T2/T3）+ web-smoke，T1 场景
+  套件不在 CI——#184 合进 main（a872164e）时无人触发；基线是无钩子形态
+  录的、main 上带钩子，**任何本地跑 T1 的下一个 agent 都会撞见全套红**，
+  先照本条归因再排查，别把它当自己的回归追（#181 全族 2780 库在自己的
+  六场景 off 态对拍里逐字节复现，自己的改动是捕获中立的）。
+- **防**：①「每事件写东西」的运行时改动（日志/诊断/埋点/控制台镜像）交付
+  checklist 必须含「T1 六场景 diff 跑过」——T1 不在 CI，没人替你跑；
+  ② 判红先做**嫌疑人禁用 A/B**再动基线：同一棵树只翻一个开关、其余一字
+  不动，全绿才是铁证（#119/#111 先例的推广）；③ 别顺手改别人的交付物：
+  DiagLog 归 #184 域，#181 只登记证据链 + 开 issue 跟踪，钩子与捕获协议
+  怎么两全（限流/场景态关停开关/捕获端容差）归 #184 与 owner 裁决——
+  别重录「带钩子」的基线，那是把负载敏感的抖动焊进基线。

@@ -79,6 +79,65 @@ deviations 候选）；其 `_loading:MovieClip` 与基类 Module
   遮罩+转圈，非空亮错误文案；`event:` 链接点击重派发 `__reload__` 载荷
   再切一次。FarmStage.initTopLayer 建进 LAYER_TOPMOST。
 
+## 启动失败与重试（shim，#185）
+
+原版对启动失败只有一种处理：预加载器 `_text` 写一行错误文案，重试＝用户
+在浏览器刷新页面。手机上没有刷新动作、挂住的请求（lime/curl）也没有浏览器
+兜底超时，后端无响应时启动链黑屏（2026-12-04 所有者真机实测）。所有者裁决
+app 提示「网络异常」并让用户重试——这是原版没有的东西，全部落在 shim：
+
+- `src/shim/BootRetryModel.hx`：纯状态机（触发判定 + 看门狗 + 重试闸），
+  单测 `test/shim/BootRetryModelTest.hx` 表驱动钉死。两只钟的纪律：
+  timerMs（运行毫秒，As3.getTimer）与 wallMs（epoch 毫秒，snowslide cookie
+  同钟，**必须 Float**，Int32 装不下现今 epoch——窄化后 10s 窗永不成立、
+  count>=7 即永久锁死）。
+- `src/shim/BootRetry.hx`：显示层（半透黑罩 + 「网络异常，请检查网络后
+  重试」+ 重试按钮盖 FarmLite 最上层，下层原版错误文案留作诊断）+ 看门狗
+  计时（haxe.Timer 500ms 周期喂 tick——整个启动链本就架在 haxe.Timer 上，
+  同崩同躺）+ 重试点击接线。
+- FarmLite 挂点（各一行，标 PORT-NOTE）：构造器 install；boot() 两道早退
+  闸（openByFlashVar/snowSlide）**之后** notifyBootStart（早退是原版正常
+  形态，不配重试）；六个错误分支（-1/-2/ecode/-3/-5/-6）notifyBootError
+  ——原版文案与 setSnowslide 照写不改；startMain 的 startGame 调用之后
+  notifySceneReady。
+
+要点与裁决：
+
+- **触发两类**：(a) 六错误分支即亮；(b) 看门狗——boot 起跑 25 秒（T 的登记
+  处，issue 建议 20~30s 取中值，变更须带真机证据）没到 startMain 的
+  startGame 视为卡住。场景装配完成即终点态：之后一切事件不再影响输出
+  （进农场后的网络失败原版有自己的弹窗，不在此列）。
+- **重试＝进程内从 boot 起点重来**（不重启 Activity：lime 没有重启原语，
+  html5 也没有对应物）。清半截状态 = `FarmLite.bootRetryRelaunch`（代际号
+  自增 + 清两道超时遥测计时器 + 拆半截 liteUI/liteModel + 复位双条件门 +
+  补建 _text + 重走 boot()）+ **代际闸** `guardBootCallback`。
+- **代际闸是正确性硬需求**：lime/curl 的在飞请求没有取消 API、
+  CommandManager 单例也没有收回命令的出口，「清理挂着的请求」的进程内
+  等价物就是丢弃旧 boot 的迟到回调——原版刷新靠销毁整个播放器实例，同源
+  语义。不丢的话：旧 boot CGI 迟到成功会让 checkStart 再进 startLiteUI
+  一支（removeChild(null) 崩/双 liteUI），迟到失败会在新 boot 健康推进时
+  误亮提示层。原版无重试、单 boot 生命周期内 epoch 恒等，闸对原版行为
+  零改变。
+- **防雪闸照常约束重试**（issue 硬要求）：重试按钮＝原版的刷新页面，点击
+  先过 snowSlide 谓词（逐字照抄 legacy FarmLite.as:316-329，含两个原版
+  坑——复位 cookie 键名 counter≠count、复位后 ++undefined=NaN 毒化——
+  照抄不修）；命中不重走、层改显原版 :344 拦截文案。放行后 boot() 内的
+  原版 snowSlide() 闸还会再跑一遍（双保险，与原版刷新同源）。
+- deviation 候选（所有者已裁决允许，Claude 代登）：「启动失败/卡住时显示
+  网络异常+重试层」——原版无此 UI；(b) 看门狗判定也是原版没有的（原版
+  7 秒 _timeoutStep1 只记遥测不提示）。
+- nodeboot 场景夹具（boot-fail.json）不做，理由在 BootRetryModelTest.hx
+  类头：夹具是静态分档应答，无 5xx/不应答/中途恢复语义，失败启动也不置
+  就绪标记；且交互唯一通道是 __openflFarmDrive（就绪后才挂），失败启动
+  够不到显示对象连合成点击都做不到。本地已验证的探针面（implement 轮
+  实测）：ecode fixture 走通 armed → trigger error → layer shown 全链
+  （DiagLog 行序），正常启动 armed → disarmed scene ready、层从不出现；
+  重试点击后的 relaunch 链是机械面（编译/scans 证 + 真机验收兜底）。
+  真机验收链路归所有者（断开后端启动 → 提示层 → 恢复后端点重试 → 进农场）。
+- 排障口：DiagLog 的 lifecycle 行——bootRetry armed / trigger error
+  <code> / layer shown / blocked by snowslide / relaunch / drop stale
+  callback / disarmed scene ready，真机黑屏复盘先读这几行。
+
 ## 本地无浏览器验证启动链（nodeboot）
 
 `node tools/nodeboot/nodeboot.mjs [--timeout 45] [--settle 3]`：node 里垫

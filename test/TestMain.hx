@@ -887,12 +887,16 @@ class TestMain {
 		// 放行重试清层 + 旧 deadline 丢弃 + 从新 boot 重新武装、重试闸逐字
 		// 照抄原版 snowSlide（legacy FarmLite.as:316-329：阈值 7/10s 窗/恰
 		// 10s 边界/复位 cookie 键名 counter 坑/复位后 ++undefined=NaN 一次
-		// 失败即拦）、7 连败第 7 次重试被拦、窗外再点放行、文案词表（提示/
-		// 按钮/原版拦截文案逐字）。显示层（TextField+重试按钮盖最上层）、
-		// FarmLite 六分支一行钩子、真实计时器归 implement 的
-		// src/shim/BootRetry.hx + CI/真机验收；nodeboot boot-fail 场景不做
-		//（夹具静态分档、无 5xx/挂起/恢复语义，失败启动永不就绪使 runner
-		// 前提不成立——PR 说明登记跳过，issue 明示不强求）。
+		// 失败即拦）、纯看门狗触发的重试同受闸约束（闸与触发解耦）、
+		// 7 连败第 7 次重试被拦、窗外再点放行、文案词表（提示/按钮/原版
+		// 拦截文案逐字）。墙钟通道 Float + 全表真实量级 epoch 毫秒钉死数值
+		// 域（~1.78e12 不过 cpp Int32，窄化回绕后 10s 窗永不成立＝永久锁死，
+		// 教训 lessons「epoch 毫秒不过 Int32」条、先例 DiagLog tsMs:Float）。
+		// 显示层（TextField+重试按钮盖最上层）、FarmLite 六分支一行钩子、
+		// 真实计时器归 implement 的 src/shim/BootRetry.hx + CI/真机验收；
+		// nodeboot boot-fail 场景不做（夹具静态分档、无 5xx/挂起/恢复语义，
+		// 失败启动永不就绪使 runner 前提不成立——PR 说明登记跳过，issue 明示
+		// 不强求）。
 		runner.addCase(new shim.BootRetryModelTest());
 		Report.create(runner);
 		runner.run();

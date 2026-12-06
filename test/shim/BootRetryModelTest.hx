@@ -28,12 +28,25 @@ import utest.Assert;
  *
  * 两只钟（模型不读真实时间，全部由本测试喂合成值——测试不 sleep）：
  * - onBootStart/tick 的 timerMs＝As3.getTimer() 运行毫秒（启动链自身计时
- *   同源，src/FarmLite.hx:408）；
- * - requestRetry 的 wallMs＝Date 墙钟毫秒——snowslide cookie 的 time 字段
- *   同源（legacy FarmLite.as:245/:250），10s 窗比较必须同钟。
+ *   同源，src/FarmLite.hx:408）——运行毫秒量级小，Int 装得下；
+ * - requestRetry 的 wallMs＝Date 墙钟 epoch 毫秒——snowslide cookie 的 time
+ *   字段同源（legacy FarmLite.as:245/:250 的 Date.getTime()，翻译侧
+ *   src/FarmLite.hx:297 写入 Float epoch），10s 窗比较必须同钟。**Float 通道**：
+ *   epoch 毫秒现今 ~1.78e12，cpp 的 32 位 Int 装不下——窄化静默回绕后
+ *   `wallMs - time` 恒负、10s 窗永不成立，count>=7 即永久锁死（原版是 10 秒，
+ *   行为偏离恰落在本 shim 存在的唯一目标 android/cpp 上）。教训
+ *   handbook/lessons/index.md「epoch 毫秒不过 Int32」条（:3102），同族先例
+ *   shim.DiagLog.formatLine 的 tsMs:Float（src/shim/DiagLog.hx:170）。本测试
+ *   一律喂真实量级 epoch 值（EPOCH_2026_01_01）钉死数值域——玩具量级在 eval
+ *   上宽窄都过，测不出窄化陷阱。
  */
 class BootRetryModelTest {
 	public function new() {}
+
+	/** 真实量级 epoch 毫秒（Float，2026-01-01T00:00:00Z）——snowslide cookie 的
+	 * time/wallMs 数值域钉死用（见类头两只钟节）；double 53 位尾数下毫秒级精确，
+	 * ±11000 等窗内偏移无舍入。 */
+	private static final EPOCH_2026_01_01:Float = 1767225600000.0;
 
 	// —— 常量词表（模型承载、显示/打点侧共用防拼写漂移，DiagLog 词表同款纪律）——
 
@@ -145,7 +158,7 @@ class BootRetryModelTest {
 		model.onBootStart(0);
 		model.onBootError("-1");
 		Assert.isTrue(model.shouldShowRetryLayer());
-		Assert.equals(BootRetryDecision.RelaunchBoot, model.requestRetry(1000000, null));
+		Assert.equals(BootRetryDecision.RelaunchBoot, model.requestRetry(EPOCH_2026_01_01, null));
 		Assert.isFalse(model.shouldShowRetryLayer());
 		model.tick(50000); // 旧 deadline(0+10000) 已丢弃，未重新起跑不得亮
 		Assert.isFalse(model.shouldShowRetryLayer());
@@ -162,7 +175,7 @@ class BootRetryModelTest {
 		model.onBootStart(0);
 		model.onBootError("-6");
 		Assert.isTrue(model.shouldShowRetryLayer());
-		Assert.equals(BootRetryDecision.RelaunchBoot, model.requestRetry(1000000, null));
+		Assert.equals(BootRetryDecision.RelaunchBoot, model.requestRetry(EPOCH_2026_01_01, null));
 		model.onBootStart(1000);
 		model.onBootError("-3");
 		Assert.isTrue(model.shouldShowRetryLayer());
@@ -172,9 +185,10 @@ class BootRetryModelTest {
 
 	// 谓词逐字照抄 legacy FarmLite.as:316-329（阈值 7、10s 窗、cookie 缺位
 	// 放行、严格 > 的恰 10s 边界）；复位 cookie 的 counter 键名坑与复位后
-	// ++undefined=NaN 坑都是原版自带，照抄不修
+	// ++undefined=NaN 坑都是原版自带，照抄不修。wallMs/cookie.time 一律真实
+	// 量级 epoch 毫秒（见类头：Float 数值域钉死，玩具量级测不出 Int32 窄化陷阱）
 	public function test_snowslide_gate_table() {
-		var wall:Int = 1000000; // 墙钟毫秒（与 cookie.time 同钟）
+		var wall:Float = EPOCH_2026_01_01; // 墙钟 epoch 毫秒（与 cookie.time 同钟）
 		var cases:Array<{cookie:Null<Dynamic>, expected:BootRetryDecision, why:String}> = [
 			{cookie: null, expected: BootRetryDecision.RelaunchBoot, why: "cookie 缺位放行（legacy FarmLite.as:318-320）"},
 			{cookie: {"count": 1, "time": wall}, expected: BootRetryDecision.RelaunchBoot, why: "count=1<7 放行"},
@@ -200,6 +214,23 @@ class BootRetryModelTest {
 		}
 	}
 
+	// 触发来源独立（agent 裁决，钉死闸与触发解耦）：纯看门狗卡住到点亮的层，
+	// 点重试同样受原版防雪闸约束——重试按钮＝原版的「刷新页面」（issue 硬要求），
+	// 不论层是 (a) 错误分支还是 (b) 看门狗亮的
+	public function test_watchdog_only_trigger_is_also_gated_by_snowslide() {
+		var wall:Float = EPOCH_2026_01_01;
+		var model = new BootRetryModel(10000);
+		model.onBootStart(0);
+		model.tick(10000); // 纯看门狗触发：无错误分支钩子
+		Assert.isTrue(model.shouldShowRetryLayer());
+		Assert.equals(BootRetryDecision.SnowslideBlocked,
+			model.requestRetry(wall, {"count": 7, "time": wall - 1000}));
+		Assert.isTrue(model.shouldShowRetryLayer()); // 命中保持，与 (a) 触发同待遇
+		Assert.equals(BootRetryDecision.RelaunchBoot,
+			model.requestRetry(wall, {"count": 6, "time": wall - 1000}));
+		Assert.isFalse(model.shouldShowRetryLayer());
+	}
+
 	// issue 的原话「7 次失败内 10 秒」端到端：cookie 按 setSnowslide 逐字演进
 	// （legacy FarmLite.as:243-260：无记录 {count:1,time:now}，有记录 ++count、
 	// time=now——真实演进在 FarmLite.setSnowslide/src/FarmLite.hx:292-305，本
@@ -208,9 +239,9 @@ class BootRetryModelTest {
 		var model = new BootRetryModel(60000); // 看门狗不参与本判（T 放大，无 tick）
 		var cookie:Null<Dynamic> = null;
 		for (i in 1...8) {
-			var wall:Int = 1000000 + i * 1000; // 每轮 +1s，7 轮全程在 10s 窗内
+			var wall:Float = EPOCH_2026_01_01 + i * 1000; // 每轮 +1s，7 轮全程在 10s 窗内
 			cookie = evolveSnowslide(cookie, wall); // 本轮失败分支的 setSnowslide（同 wall）
-			model.onBootStart(wall); // 上一轮重试放行后重走 boot
+			model.onBootStart(0); // 上一轮重试放行后重走 boot（对时值不参与本判）
 			model.onBootError("-1"); // 本轮失败
 			var decision = model.requestRetry(wall + 100, cookie);
 			if (i < 7) {
@@ -224,20 +255,23 @@ class BootRetryModelTest {
 	// 拦截不永久：命中不重走 boot、层保持显示，等过 10s 窗再点放行并清层——
 	// 原版拦截文案「过一段时间后再试」的机器面
 	public function test_blocked_retry_keeps_layer_until_window_expires_then_allows() {
+		var wall:Float = EPOCH_2026_01_01;
 		var model = new BootRetryModel(10000);
 		model.onBootStart(0);
 		model.onBootError("-1");
 		Assert.equals(BootRetryDecision.SnowslideBlocked,
-			model.requestRetry(1000000, {"count": 7, "time": 1000000 - 1000}));
+			model.requestRetry(wall, {"count": 7, "time": wall - 1000}));
 		Assert.isTrue(model.shouldShowRetryLayer()); // 命中不重走 boot、层保持
 		Assert.equals(BootRetryDecision.RelaunchBoot,
-			model.requestRetry(1000000 + 11000, {"count": 7, "time": 1000000 - 1000})); // 窗外
+			model.requestRetry(wall + 11000, {"count": 7, "time": wall - 1000})); // 窗外
 		Assert.isFalse(model.shouldShowRetryLayer()); // 放行即清层
 	}
 
-	// setSnowslide 的测试侧复刻（喂闸用；NaN 语义与翻译侧
-	// src/FarmLite.hx:296 的 As3.floatOf(missing)+1 一致）
-	private static function evolveSnowslide(cookie:Null<Dynamic>, wallMs:Int):Dynamic {
+	// setSnowslide 的测试侧复刻（喂闸用；time 字段是 Date.getTime() epoch 毫秒
+	// ——legacy FarmLite.as:245/:250 写入、src/FarmLite.hx:297 写入 Float，故本
+	// 通道 Float；NaN 语义与翻译侧 src/FarmLite.hx:296 的 As3.floatOf(missing)+1
+	// 一致）
+	private static function evolveSnowslide(cookie:Null<Dynamic>, wallMs:Float):Dynamic {
 		if (cookie != null) {
 			return {"count": As3.floatOf(Reflect.field(cookie, "count")) + 1, "time": wallMs};
 		}

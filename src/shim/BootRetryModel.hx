@@ -28,9 +28,15 @@ package shim;
 //
 // 两只钟（模型不取真值，一律调用方喂——单测喂合成值，不 sleep）：
 // - timerMs（onBootStart/tick）＝As3.getTimer() 运行毫秒（启动链自身计时
-//   同源，src/FarmLite.hx:408）；
-// - wallMs（requestRetry）＝Date 墙钟毫秒——snowslide cookie 的 time 字段
-//   同源（legacy FarmLite.as:245/:250），10s 窗比较必须同钟。
+//   同源，src/FarmLite.hx:408）——运行毫秒量级小，Int 装得下；
+// - wallMs（requestRetry）＝Date 墙钟 epoch 毫秒——snowslide cookie 的 time
+//   字段同源（legacy FarmLite.as:245/:250 的 Date.getTime()，翻译侧
+//   src/FarmLite.hx:297 写入 Float epoch），10s 窗比较必须同钟。**必须
+//   Float**：epoch 毫秒现今 ~1.78e12，cpp 的 32 位 Int 装不下、窄化静默
+//   回绕后 `wallMs - time` 恒负、10s 窗永不成立——count>=7 即永久锁死
+//   （行为偏离原版且恰落在本 shim 存在的唯一目标 android/cpp 上）。教训
+//   见 handbook/lessons/index.md「epoch 毫秒不过 Int32」条（:3102），
+//   同族先例 shim.DiagLog.formatLine 的 tsMs:Float（src/shim/DiagLog.hx:170）。
 //
 // onSceneReady＝场景装配完成（startMain 调 startGame，src/FarmLite.hx:435、
 // legacy FarmLite.as:396）：解除看门狗并收层——启动期到此为止，之后的错误/
@@ -117,8 +123,8 @@ class BootRetryModel {
 
 	/** 重试闸。放行＝清层、等下一次 onBootStart 重走 boot；命中＝层保持
 	 * 显示改显 SNOWSLIDE_BLOCK_TEXT、不重走。谓词语义见类头（snowSlide 逐字
-	 * 照抄）。 */
-	public function requestRetry(wallMs:Int, snowslideCookie:Null<Dynamic>):BootRetryDecision {
+	 * 照抄）。wallMs 是 epoch 毫秒，必须 Float（Int32 装不下，见类头两只钟节）。 */
+	public function requestRetry(wallMs:Float, snowslideCookie:Null<Dynamic>):BootRetryDecision {
 		throw new openfl.errors.Error("not implemented");
 	}
 }

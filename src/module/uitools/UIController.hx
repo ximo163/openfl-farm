@@ -37,6 +37,7 @@ import openfl.text.TextFormat;
 import report.ClickReportManager;
 import report.UserActionRecorder;
 import shim.As3;
+import shim.ClipProps;
 import EvtAPI;
 
 /**
@@ -95,8 +96,10 @@ class UIController extends Controller {
 	}
 
 	// UIController.as:71-120（水池容量角标：PoolInfoBtn 素材上挂动态属性
-	// tfSize 的文本；size<0 时整套移除。素材类是 swf 动态类，AS3 里
-	// m_poolInfo["tfSize"] 是动态属性读写 → Reflect）
+	// tfSize 的文本；size<0 时整套移除。AS3 里 m_poolInfo["tfSize"] 是
+	// SimpleButton 上的动态属性——hxcpp 无 tfSize 物理字段，Reflect 通道
+	// 写抛 Invalid field（真机闪退）、读恒 null 断链，按 CLAUDE.md 走
+	// ClipProps 侧表，读写同通道，issue #189）
 	private function onRefreshPoolInfo(param1:CommonEvent):Void {
 		var tfSize:TextField = null;
 		var e:CommonEvent = param1;
@@ -112,7 +115,7 @@ class UIController extends Controller {
 						this.m_module.app.dispatchEvent(new Event(Consts.MSG_SHOW_POOLINFO));
 					});
 				}
-				if (this.m_poolInfo != null && Reflect.field(this.m_poolInfo, "tfSize") == null) {
+				if (this.m_poolInfo != null && ClipProps.get(this.m_poolInfo, "tfSize") == null) {
 					tfSize = new TextField();
 					tfSize.defaultTextFormat = new TextFormat("Arial", 12, 16120557);
 					// 原版 `tfSize.filters = [new GlowFilter(...)]`：GlowFilter[]
@@ -121,20 +124,20 @@ class UIController extends Controller {
 					tfSize.selectable = false;
 					tfSize.multiline = false;
 					tfSize.mouseEnabled = false;
-					Reflect.setField(this.m_poolInfo, "tfSize", tfSize);
+					ClipProps.set(this.m_poolInfo, "tfSize", tfSize);
 					tfSize.x = this.m_poolInfo.x;
 					tfSize.y = this.m_poolInfo.y;
 					this.m_module.container.addChild(tfSize);
 				}
 			}
-			if (this.m_poolInfo != null && Reflect.field(this.m_poolInfo, "tfSize") != null) {
-				cast(Reflect.field(this.m_poolInfo, "tfSize"), TextField).text = Std.string(Reflect.field(data, "size"))
+			if (this.m_poolInfo != null && ClipProps.get(this.m_poolInfo, "tfSize") != null) {
+				cast(ClipProps.get(this.m_poolInfo, "tfSize"), TextField).text = Std.string(Reflect.field(data, "size"))
 					+ "/" + Std.string(Consts.FISH_MAX_SIZE);
 			}
 		} else if (this.m_poolInfo != null) {
-			if (Reflect.field(this.m_poolInfo, "tfSize") != null) {
-				DisplayUtil.removeChild(this.m_module.container, cast(Reflect.field(this.m_poolInfo, "tfSize"), TextField));
-				Reflect.setField(this.m_poolInfo, "tfSize", null);
+			if (ClipProps.get(this.m_poolInfo, "tfSize") != null) {
+				DisplayUtil.removeChild(this.m_module.container, cast(ClipProps.get(this.m_poolInfo, "tfSize"), TextField));
+				ClipProps.set(this.m_poolInfo, "tfSize", null);
 			}
 			DisplayUtil.removeChild(this.m_module.container, this.m_poolInfo);
 			this.m_poolInfo = null;
@@ -505,8 +508,11 @@ class UIController extends Controller {
 			this.m_toolbar.visible = false;
 			if (this.m_poolInfo != null) {
 				this.m_poolInfo.visible = false;
-				if (Reflect.field(this.m_poolInfo, "tfSize") != null) {
-					Reflect.setField(Reflect.field(this.m_poolInfo, "tfSize"), "visible", false);
+				if (ClipProps.get(this.m_poolInfo, "tfSize") != null) {
+					// 原版 `m_poolInfo["tfSize"]["visible"] = false`——tfSize 本体是
+					// 真 TextField，visible 是 openfl 存取器：侧表取出后强类型直写
+					//（Reflect.setField 绕 setter，hxcpp 上还抛 Invalid field，#189）
+					cast(ClipProps.get(this.m_poolInfo, "tfSize"), TextField).visible = false;
 				}
 			}
 			if (this._planeBtn != null) {
@@ -516,8 +522,8 @@ class UIController extends Controller {
 			this.m_toolbar.visible = true;
 			if (this.m_poolInfo != null) {
 				this.m_poolInfo.visible = true;
-				if (Reflect.field(this.m_poolInfo, "tfSize") != null) {
-					Reflect.setField(Reflect.field(this.m_poolInfo, "tfSize"), "visible", true);
+				if (ClipProps.get(this.m_poolInfo, "tfSize") != null) {
+					cast(ClipProps.get(this.m_poolInfo, "tfSize"), TextField).visible = true;
 				}
 			}
 		}

@@ -14,9 +14,14 @@ import shim.As3;
  * 2100000000 超界闸与 stop/end 公开面——两边原文不同，各自逐字）。
  * legacy/decompiled/Master2_v_142/scripts/mc/view/main/head/NumAnimation.as。
  *
- * `aObject[aAttr]` 动态写按 CLAUDE.md 走 Reflect 通道（生产目标是
- * PersonInfo 的 goldValue/rpValue——Reflect.setField 在 openfl 属性上
- * 走 setter，文本刷新链不断；测试目标匿名结构直落物理字段）。
+ * `aObject[aAttr]` 方括号写走 Reflect.setProperty 通道（#189 校正：
+ * 原头注「setField 在 openfl 属性上走 setter」已被 #177 像素级证据证伪
+ * ——AS3 方括号写对 sealed 类存取器照样派发 setter，Reflect.setField
+ * 全目标只写物理字段、静默绕过（js 落影子字段、hxcpp paccNever 旁路），
+ * 生产目标 PersonInfo 的 goldValue/rpValue (get,set) 上文本刷新链会断；
+ * setProperty 才是 obj[attr] 的 Haxe 对应，js std 经
+ * __properties__["set_"+field] 派发；匿名结构目标无存取器、照旧落
+ * 物理字段，测试面不受影响）。
  */
 @:keep
 class NumAnimation {
@@ -61,9 +66,9 @@ class NumAnimation {
 		var _loc1_:Float = this.currentValue;
 		_loc1_ += (this.endValue - _loc1_) * 0.2;
 		this.currentValue = _loc1_;
-		Reflect.setField(this.aObject, this.aAttr, As3.toFixed(_loc1_, 0));
+		Reflect.setProperty(this.aObject, this.aAttr, As3.toFixed(_loc1_, 0));
 		if (Math.abs(this.endValue - _loc1_) < 1) {
-			Reflect.setField(this.aObject, this.aAttr, this.endValue);
+			Reflect.setProperty(this.aObject, this.aAttr, this.endValue);
 			this.timer.stop();
 			this.timer.removeEventListener(TimerEvent.TIMER, this.onTimer);
 			this.aObject = null;
@@ -75,7 +80,7 @@ class NumAnimation {
 	public function distory():Void {
 		if (this.timer != null) {
 			if (this.aObject != null) {
-				Reflect.setField(this.aObject, this.aAttr, this.endValue);
+				Reflect.setProperty(this.aObject, this.aAttr, this.endValue);
 				this.aObject = null;
 				this.aAttr = null;
 			}

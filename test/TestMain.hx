@@ -878,6 +878,22 @@ class TestMain {
 		// （status/ms/error 语法 + 内部必经 sanitizeUrl 的组合面）。I/O 面
 		// （落盘/flush/trace 替换/异常钩子接线）归 implement
 		runner.addCase(new shim.DiagLogTest());
+		// issue #185（write-tests 阶段，对 stub 失败）：启动失败/卡住不再黑屏
+		// ——shim 启动看门狗 + 「网络异常，请重试」层的纯逻辑面
+		// （shim.BootRetryModel：触发判定 + 看门狗状态机 + 重试闸）。钉：
+		// 六错误分支（-1/-2/-3/-5/-6/ecode）即亮且亮后 tick 不收层、看门狗
+		// T=25s 到点亮（>= 边界）/T-1 不亮、场景装配完成（startMain 调
+		// startGame）解除且进农场后错误不归本单、迟到就绪让路（agent 裁决）、
+		// 放行重试清层 + 旧 deadline 丢弃 + 从新 boot 重新武装、重试闸逐字
+		// 照抄原版 snowSlide（legacy FarmLite.as:316-329：阈值 7/10s 窗/恰
+		// 10s 边界/复位 cookie 键名 counter 坑/复位后 ++undefined=NaN 一次
+		// 失败即拦）、7 连败第 7 次重试被拦、窗外再点放行、文案词表（提示/
+		// 按钮/原版拦截文案逐字）。显示层（TextField+重试按钮盖最上层）、
+		// FarmLite 六分支一行钩子、真实计时器归 implement 的
+		// src/shim/BootRetry.hx + CI/真机验收；nodeboot boot-fail 场景不做
+		//（夹具静态分档、无 5xx/挂起/恢复语义，失败启动永不就绪使 runner
+		// 前提不成立——PR 说明登记跳过，issue 明示不强求）。
+		runner.addCase(new shim.BootRetryModelTest());
 		Report.create(runner);
 		runner.run();
 	}

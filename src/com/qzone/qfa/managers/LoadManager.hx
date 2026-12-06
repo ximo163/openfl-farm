@@ -22,6 +22,7 @@ import openfl.system.SecurityDomain;
 import openfl.utils.Dictionary;
 import openfl.Lib.getTimer;
 import shim.As3;
+import shim.DiagLog;
 import shim.LocalSwfLoader;
 
 // LoadManager.as 逐句对应。
@@ -208,6 +209,7 @@ class LoadManager extends EventDispatcher {
 					this.setListeners(_loc5_);
 					// PORT-NOTE(open-sync)：同上——登记提前到 load() 之前
 					this._map.set(_loc5_, _loc1_);
+					DiagLog.netBegin(_loc5_, _loc2_.url); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——文本/二进制分支是 LoadManager 的真 HTTP 出口（xml.php 配置）；swf 分支走 Assets 本地库、由 LocalSwfLoader 的 asset 打点覆盖
 					cast(_loc5_, URLLoader).load(_loc3_);
 				}
 				_loc6_++;
@@ -256,6 +258,7 @@ class LoadManager extends EventDispatcher {
 	// LoadManager.as:241-248
 	private function errorHandler(param1:Dynamic):Void {
 		var _loc2_:LoadItem = this._map.get(param1.target);
+		DiagLog.netEnd(param1.target, "ioError"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——swf 分支未 netBegin，netEnd 查无条目即无操作
 		// 同 unknownErrorHandler：percent(Number) → int 形参的隐式截断；
 		// getTimer()-loadTime 在 loadTime 未设值时 AS3 得 NaN→0（As3.intSub）
 		dispatchEvent(this.packageEvent(LoaderEvent.ERROR, this, Std.int(_loc2_.percent),
@@ -400,6 +403,7 @@ class LoadManager extends EventDispatcher {
 
 	// LoadManager.as:392-402
 	private function completeHandler(param1:Event = null):Void {
+		DiagLog.netEnd(param1.target); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		var _loc2_:LoadItem = this._map.get(param1.target);
 		_loc2_.loadTime = As3.intSub(getTimer(), _loc2_.loadTime);
 		this.processFile(param1);
@@ -486,6 +490,7 @@ class LoadManager extends EventDispatcher {
 
 	// LoadManager.as:485-487
 	private function httpstatusHandler(param1:HTTPStatusEvent):Void {
+		DiagLog.netStatus(param1.target, param1.status); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——原方法体为空（LoadManager.as:488-489），失败行里的 HTTP 状态码来自这里
 	}
 
 	// LoadManager.as:489-492

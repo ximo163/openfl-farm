@@ -1,0 +1,124 @@
+# 真机诊断会话日志（#184，shim 平台件，原版没有）
+
+所有者真机测试的定位通道：app 自己把「交给 Claude 定位所需的信息」持续写进
+自己的私有目录，崩溃/黑屏/卡死之后**一条免 root 命令导出**，替代旧链路
+（口述现象 → 读代码猜 → 所有者开 adb logcat 重现）。全部新代码在
+`src/shim/DiagLog.hx`（打点面与 I/O 面）+ `src/shim/DiagBuild.hx`（编译期
+烧 git sha/构建时间），翻译类里只加一行打点（调用处标
+`// PORT-NOTE: 诊断打点，不改行为（// issue #184）`，不属于 deviations）。
+
+为什么必须有它（issue #184 三个硬伤）：闪退之外的问题 logcat 什么都没有
+（仓库果实「加载中」/重开黑屏 2026-12-04 各查半小时收不拢）；偶发问题复现
+不了现场即丢；全量 logcat 带整机其他应用的敏感信息，所有者明确不让 Claude
+接触手机。
+
+## 导出命令（交付物本体，勿改动语义）
+
+```sh
+adb exec-out run-as com.qfarm.openflfarm sh -c 'cat files/diag/session-*.log' > farm-diag.log
+```
+
+debug APK 的 `run-as` 免 root 可达 `/data/data/com.qfarm.openflfarm/files/diag/`。
+通配一次带出全部保留会话：**崩溃现场在旧会话文件、复现动作在新会话文件**，
+两个都要。会话文件名 `session-<UTC id>.log`，id 定宽（`YYYYMMDD-HHMMSS-mmm`，
+UTC，字典序==时间序），保留最近 **5** 个（闪退后重开，闪掉的那个会话还在）。
+
+## 行格式与读法
+
+`[<UTC 时间戳>] [<级别>] [<类别>] <消息>`，时间戳 UTC `YYYY-MM-DD
+HH:MM:SS.mmmZ`（Z 显式声明时区；与所有者口述时间的时差由读日志方换算）。
+html5 同格式镜像到 console（一律 console.log——console.error 任一条即
+web-smoke FAIL）；eval 单测整体关停（ioOn=false，无 I/O 副作用）。
+真机 html5 同款 nodeboot 实录：
+
+```
+[2026-12-06 04:06:24.842Z] [INFO] [session] start target=html5 sha=c81d8a7144d6 build=2026-12-06 04:03:07
+[2026-12-06 04:06:24.844Z] [INFO] [session] device=unknown os=unknown
+[2026-12-06 04:06:24.855Z] [INFO] [lifecycle] boot
+[2026-12-06 04:06:24.937Z] [INFO] [net] xml.php?mod=load_main_v_20120905.xml status=200 ms=72
+[2026-12-06 04:06:24.960Z] [WARN] [lifecycle] onFilesLoadFailed -6 ms=84
+[2026-12-06 04:06:25.063Z] [INFO] [net] mync.php?mod=user&act=run status=200 ms=4
+[2026-12-06 04:06:25.067Z] [INFO] [lifecycle] onIndexPageSuccess ok ms=-8
+[2026-12-06 04:06:25.068Z] [INFO] [lifecycle] checkStart bootData=ready mainXML=missing
+```
+
+级别 `DEBUG/INFO/WARN/ERROR`，类别六枚（词表常量在 DiagLog，打点侧不许
+手拼字符串）：`session`（会话头）/`crash`（未捕获异常+全栈）/`net`（每个
+CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命中/miss/
+素材链）/`lifecycle`（启动阶段时间戳、模块懒加载、开窗名）/`trace`
+（haxe.Log.trace 转录）。
+
+两类**看门狗 WARN**（补回调看不到的形态）：`net` 卡死——请求开始后 30s
+无任何收口（黑屏现场常见形态是「最后一个请求没有回音」，完成/错误回调都
+不会来）；`asset` 待绑卡死——SymbolClass pending 超 10s 未 attach
+（issue 验收样例 1「图标永远加载中」的形态）。各报一次即摘除，不刷屏。
+
+## 脱敏（硬要求，单测钉死：test/shim/DiagLogTest.hx）
+
+日志要交给 Claude，不能带出账号凭据：URL 查询串里**只保留 mod/act/
+ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写），其余一律
+`key=***`——键名照记、值永不落盘，空值（`flag=`）也打码（空/非空本身是
+信息）。这样 farmKey/g_tk/gtoken/cookie/uinY/pastureKey 等所有凭据族
+（`framework/net/protocol/Protocol.hx`、`mc/fBridge/FRequest.hx`）统一被盖住。
+打点处**永远不要**把请求参数原样拼进消息；要带 URL 就走 `netMessage`/
+`sanitizeUrl`（trace 钩子转录的文本也过 sanitizeUrl，防御纵深）。新增
+白名单键=新增泄露面，必须过 issue 裁决，不许顺手加。
+
+## 打点规则（给往后要加打点的人）
+
+1. **只在汇聚点加**，不在翻译类里到处插桩：一类事一个收口点。
+2. 调用处标 `// PORT-NOTE: 诊断打点，不改行为（// issue #184）`，
+   属平台胶水配套，不进 `spec/deviations.json`。
+3. 级别/类别用 DiagLog 词表常量；消息里不许出现参数值（见上）。
+4. DEBUG 级受 `DiagLog.debugEnabled` 静态开关控制（**默认开**——验收
+   链的可观测点全在 DEBUG 级，关掉等于砍掉验收点；量级由 512K 上限兜底）。
+
+## 已挂汇聚点（本轮接线清单）
+
+| 汇聚点 | 位置 |
+|---|---|
+| 安装（会话打开+trace 钩子+异常钩子+会话头） | `Main.hx` 构造最前一行 `DiagLog.install()`（FarmLite 构造链的 CGI/素材行也要进会话，装晚了漏启动现场） |
+| 启动阶段/黑屏定位 | `FarmLite.hx`：boot 入口、openByFlashVar/snowslide 止走、onIndexPageSuccess 三种失败码 + ok（带 ms）、onFilesLoadFailed -6、onIndexPageError -3、startLiteUI、onFilesLoadCompleted（ok 与 config 缺失 -5）、onMainFailed -8、onMainLoaded（ok 与 module.Main 空 -7）、checkStart（bootData/mainXML 就绪位）、startMain |
+| 模块懒加载/开窗 | `framework/base/Module.hx` onLoadModuleFile（模块名+URL）；`module/FarmApplication.hx` startup、openWindowByName |
+| 网络（CGI 出口） | `com/qzone/qfa/net/HttpRequest.hx` send/handleComplete/handleError/handleStatus（android 基址改写在 super.send 前，记到的已是最终 URL）；`com/qzone/qfa/managers/operation/HttpOperation.hx` send/handleComplete/handleError（GET 改写完 _urlReq.url 后记）；`framework/net/core/HttpOperationEx.hx` 超时双分支/handleComplete/httpStatus/ioerror（超时须在 clearAll 置空 _urlLoader **前**记）；`com/qzone/qfa/managers/LoadManager.hx` 文本/二进制分片 begin、三收口（httpstatusHandler 原是空函数，netStatus 挂它身上让失败行带 HTTP 码） |
+| 素材 | `com/qzone/corelib/net/RSLManager.hx` requestClass hit/miss（miss 的无 URL 静默早退分支也留痕）；`shim/SymbolClass.hx` assetPending（bind 异步入队）/assetAttach（attach 销项）/assetLibraryLoaded/assetLibraryFailed（原 trace 保留）；`common/view/MaterialProxy.hx` setContent 入口（**仓库果实链收口点**：set_data → FrameTimer.setTimeout → onTimeout → setContent → requestClass，链路停在哪一环从日志读出） |
+
+计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
+`As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。
+
+## 裁决登记（agent 自决项，PR 说明同步）
+
+- 目录 `applicationStorageDirectory/diag/`、N=5、单会话 512K 字符上限
+  （超限**丢最老行保尾巴**——闪退前最后几行最关键；不做会话内多文件轮转）。
+- debug 开关默认 ON（见打点规则 4）。
+- 仓库果实链打点选 MaterialProxy.setContent 入口而非 FrameTimer.setTimeout
+  触发处（FrameTimer 是全场共用热点，逐帧噪音大；setContent 直见 type/id）。
+  **只打农场副本** `src/common/view/MaterialProxy.hx`；牧场副本
+  `src/mc/view/common/MaterialProxy.hx` 未打（牧场不在本轮真机验收面）。
+- 未汇聚的 URLLoader 出口（后续要覆盖时照 HttpRequest 四点模式补）：
+  ShopModel postUrl、GetCropID.getMPXMl、ToolCommand、Master2/mc.fBridge
+  网栈、LoadManager 的 swf 分片（走 LocalSwfLoader/Assets，由 SymbolClass
+  的 asset 行覆盖）。Bitmap 待绑分片（bindBitmap pending）未挂看门狗。
+- 每行立即 flush（open→write→flush→close，不持句柄）；崩溃处理器同步
+  flush 后再让进程死（不 preventDefault，崩溃语义不变）。
+- 超限重写整文件（appendCapped 内存镜像 `sessionLines` 为准）。
+
+## 覆盖缺口（这两类仍只能 adb logcat）
+
+- **As3.setTimeout 的 haxe.Timer 通道**与**原生 SIGSEGV**不在异常钩子内
+  （hxcpp 无从 Haxe 注册的全局异常钩子）。
+- crash 钩子= `Lib.current.loaderInfo.uncaughtErrorEvents`
+  （UNCAUGHT_ERROR，openfl 9.5.2 LoaderInfo 有此物理字段，
+  openfl/display/LoaderInfo.hx:362/:408——**FarmLite.hx:455「openfl 没有
+  uncaughtErrorEvents」的注释已过时**，但 FarmLite 是翻译类没改它；钩子在
+  DiagLog.hookCrashes，处理器整体吞异常防 html5 双 pageerror）。覆盖面=
+  openfl 事件通道（ENTER_FRAME、openfl Timer 回调）。
+
+## DiagBuild（会话头里的 sha/build 从哪来）
+
+`src/shim/DiagBuild.hx` 两个宏（`sha()`/`stamp()`）在**编译期**读 `.git/HEAD`
+（支持 worktree 的 gitdir: 指针）与当前时间，烧进产物；读不到一律
+`unknown`，不碰工程文件。会话头的 backend 基址行按目标取
+`AndroidBackend.resolveBase`（android）/`SwfUrlBase.envBaseUrl`（linux cpp）。
+单测编译图外的打点改动，`haxelib run openfl build Project.xml html5` 全量
+编译才是真正的红绿门。

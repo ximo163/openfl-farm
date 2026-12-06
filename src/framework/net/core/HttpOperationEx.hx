@@ -4,6 +4,7 @@ import com.qzone.qfa.managers.events.RequestEvent;
 import com.qzone.qfa.managers.operation.HttpOperation;
 import framework.net.CommandDefs;
 import shim.As3.getTimer; // PORT-NOTE: 同 CommonData——eval 上 openfl getTimer 为负
+import shim.DiagLog;
 import openfl.events.Event;
 import openfl.events.HTTPStatusEvent;
 import openfl.events.IOErrorEvent;
@@ -42,6 +43,7 @@ class HttpOperationEx extends HttpOperation {
 	// HttpOperationEx.as:44-55
 	private override function handleComplete(param1:Event):Void {
 		var _loc2_:Dynamic = null;
+		DiagLog.netEnd(param1.currentTarget); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (m_isHandled == false) {
 			_loc2_ = Reflect.field(param1.currentTarget, "data");
 			dispatchEvent(new RequestEvent(RequestEvent.RESULT, _loc2_));
@@ -108,6 +110,7 @@ class HttpOperationEx extends HttpOperation {
 						"errorType": CommandDefs.HTTP_ERR_TIMEOUT,
 						"content": ""
 					};
+					DiagLog.netEnd(this._urlLoader, "timeout"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——须在 clearAll 置空 _urlLoader 前记录
 					dispatchEvent(new RequestEvent(RequestEvent.FAULT, _loc3_));
 					m_isHandled = true;
 				}
@@ -119,6 +122,7 @@ class HttpOperationEx extends HttpOperation {
 					"errorType": CommandDefs.HTTP_ERR_TIMEOUT,
 					"content": ""
 				};
+				DiagLog.netEnd(this._urlLoader, "timeout"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——须在 clearAll 置空 _urlLoader 前记录
 				dispatchEvent(new RequestEvent(RequestEvent.FAULT, _loc3_));
 				m_isHandled = true;
 			}
@@ -129,6 +133,7 @@ class HttpOperationEx extends HttpOperation {
 	// HttpOperationEx.as:148-174
 	private function httpStatusHandler(param1:HTTPStatusEvent):Void {
 		var _loc2_:Dynamic = null;
+		DiagLog.netStatus(param1.currentTarget, param1.status); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (param1.status > 400 && param1.status <= 510) {
 			if (m_isHandled == false) {
 				_loc2_ = {
@@ -169,6 +174,7 @@ class HttpOperationEx extends HttpOperation {
 	// HttpOperationEx.as:191-204
 	private function ioerrorHandler(param1:IOErrorEvent):Void {
 		var _loc2_:Dynamic = null;
+		DiagLog.netEnd(param1.currentTarget, "ioError"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (m_isHandled == false) {
 			_loc2_ = {
 				"errorType": CommandDefs.HTTP_ERR_IOERROR,

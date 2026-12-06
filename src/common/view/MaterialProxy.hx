@@ -17,6 +17,7 @@ import openfl.events.Event;
 import openfl.net.URLRequest;
 import framework.api.PluginManager;
 import shim.As3;
+import shim.DiagLog;
 import shim.SymbolClass;
 
 /**
@@ -110,6 +111,7 @@ class MaterialProxy extends Sprite {
 		var _loc13_:String = null;
 		var _loc14_:IPluginProxy = null;
 		var _loc15_:Class<Dynamic> = null;
+		DiagLog.debug(DiagLog.CAT_ASSET, "setContent type=" + param1 + " id=" + param2); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——仓库果实链收口点（issue 验收样例 1：set_data → FrameTimer.setTimeout → onTimeout → setContent → requestClass），链路停在哪一环从此可从日志读出；只打农场副本，牧场 mc 副本未打（登记见 PR）
 		if (this.currentType == param1 && this.currentId == param2 && param3 == this._enable) {
 			return;
 		}

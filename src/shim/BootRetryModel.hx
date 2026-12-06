@@ -69,8 +69,11 @@ package shim;
 //   之后，src/FarmLite.hx:385 起）：openByFlashVar 停走是原版的正常形态不该
 //   配「重试」，snowSlide 早退本就由闸拦、重走 boot 也会在原版闸前被拦。
 //
-// write-tests 阶段 stub：只立单测消费面（状态机六件 + 常量词表），方法体抛
-// not implemented；契约由 test/shim/BootRetryModelTest.hx 钉死。
+// 状态机内核（implement 落地）：sceneDone 是终点态——场景装配完成后启动期
+// 永久结束，此后一切事件不再影响输出（迟到就绪让路裁决的对偶：就绪之后
+// 没有「重启中的 boot」可言，重试入口本身只在层亮时可点、层亮又要求
+// !sceneDone，闭环）。watchdog 到点只置层、不消费武装——层亮是粘性的，
+// 唯一收口是 onSceneReady 或 requestRetry 放行。
 class BootRetryModel {
 	// —— 常量词表（显示/打点侧与测试共用，防拼写漂移；DiagLog 词表同款纪律）——
 
@@ -89,43 +92,95 @@ class BootRetryModel {
 
 	// —— 状态机（事件进、查询出；时序由调用方喂，见类头两只钟）——
 
+	private var _watchdogMs:Int;
+
+	// 看门狗武装位与死线（deadline 只在 armed==true 时有意义）
+	private var _armed:Bool;
+	private var _deadline:Int;
+
+	// 提示层可见性（唯一的输出之一；亮是粘性的，见类头）
+	private var _layer:Bool;
+
+	// 终点态：场景装配完成过，启动期永久结束（见类头 sceneDone 节）
+	private var _sceneDone:Bool;
+
 	public function new(watchdogMs:Int) {
-		throw new openfl.errors.Error("not implemented");
+		this._watchdogMs = watchdogMs;
+		this._armed = false;
+		this._deadline = 0;
+		this._layer = false;
+		this._sceneDone = false;
 	}
 
 	/** boot 链起跑（含重试后的重走）：清失败态，按 timerMs+watchdogMs 武装
 	 * 看门狗。挂点见类头裁决项（两道早退闸之后）。 */
 	public function onBootStart(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this._sceneDone) {
+			return;
+		}
+		this._layer = false;
+		this._armed = true;
+		this._deadline = timerMs + this._watchdogMs;
 	}
 
 	/** (a) 触发：FarmLite 错误分支的钩子（code 仅作诊断标签；触发集由挂点
 	 * 定，见类头）。 */
 	public function onBootError(code:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this._sceneDone) {
+			return;
+		}
+		this._layer = true;
 	}
 
 	/** 场景装配完成（startMain 调 startGame）：解除看门狗、收层（含看门狗
 	 * 亮后的迟到完成）；启动期到此为止。 */
 	public function onSceneReady():Void {
-		throw new openfl.errors.Error("not implemented");
+		this._sceneDone = true;
+		this._armed = false;
+		this._layer = false;
 	}
 
 	/** 看门狗对时（implement 用 Timer/ENTER_FRAME 喂 getTimer()）。 */
 	public function tick(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this._sceneDone) {
+			return;
+		}
+		if (this._armed && timerMs >= this._deadline) {
+			this._layer = true;
+		}
 	}
 
 	/** 提示层是否该显示。 */
 	public function shouldShowRetryLayer():Bool {
-		throw new openfl.errors.Error("not implemented");
+		return this._layer;
 	}
 
 	/** 重试闸。放行＝清层、等下一次 onBootStart 重走 boot；命中＝层保持
 	 * 显示改显 SNOWSLIDE_BLOCK_TEXT、不重走。谓词语义见类头（snowSlide 逐字
 	 * 照抄）。wallMs 是 epoch 毫秒，必须 Float（Int32 装不下，见类头两只钟节）。 */
 	public function requestRetry(wallMs:Float, snowslideCookie:Null<Dynamic>):BootRetryDecision {
-		throw new openfl.errors.Error("not implemented");
+		// snowSlide 谓词逐字照抄（legacy FarmLite.as:316-329、翻译侧
+		// src/FarmLite.hx:355-365）：cookie 缺位放行；count<7 或距上次失败
+		// 超 10s 放行；否则拦。缺位字段经 As3.floatOf 读（NaN 语义——原版
+		// undefined 参与比较照抄的两个坑见类头；静态目标不做 Dynamic 裸比较）。
+		var allow:Bool = true;
+		if (snowslideCookie != null) {
+			var count:Float = As3.floatOf(Reflect.field(snowslideCookie, "count"));
+			var time:Float = As3.floatOf(Reflect.field(snowslideCookie, "time"));
+			if (count < 7 || wallMs - time > 10 * 1000) {
+				allow = true;
+			} else {
+				allow = false;
+			}
+		}
+		if (allow) {
+			// 放行即清层并丢弃旧 deadline：新死线只由下一次 onBootStart
+			// 武装（agent 裁决，见类头）
+			this._layer = false;
+			this._armed = false;
+			return BootRetryDecision.RelaunchBoot;
+		}
+		return BootRetryDecision.SnowslideBlocked;
 	}
 }
 

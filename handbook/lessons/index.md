@@ -3119,3 +3119,23 @@
   nodeboot 排障前先 `find assets/legacy -type f | wc -l`，0 就先
   `bash scripts/sync-legacy-assets.sh` 再构建；判「红是不是本片引入」用
   该环境事实对齐（构建警告条数==未同步库数）。
+
+## 2026-12-06 · #185（implement：export 增量坏态的第三形态——截断 zip 条目）
+
+- **被 timeout/信号杀掉的构建会留下截断的 lib/*.zip，增量重建不修复**：
+  openfl 的库 zip 是流式写（本地头先行、中央目录在最后），构建进程死在
+  写 zip 中途 → 该 zip 条目数据不完整；后续的增量构建看到文件存在就跳过
+  重处理，**截断状态被当成品**。症状与 #145 双包裹同样诡异但不同栈：
+  nodeboot 在任何游戏日志之前直接 uncaughtException `Error: Eof`（
+  haxe_zip_Reader.readZip 扫第一个条目就撞文件尾）。判别：
+  `python3 -c` 扫 zip 尾有没有 `PK\x05\x06`（EOCD）——874/892 缺 EOCD
+  即此形态（zlib 流式解压能得前半截字节但 eof=False 实锤截断，不是
+  「zip 格式差异」）。修法同族：`rm -rf export/html5` 后**让构建跑完**
+  （892 库的全量构建在容器里要 10 分钟以上，前台 timeout 给足或直接
+  后台跑）；防：被打断过的 export 一律当脏态，别在半成品上判红绿——
+  与 lessons #111（lib 空）、#145（双包裹）同一族训：基建态先用 plant/
+  裸 nodeboot 验证再修代码。
+- **打包类（package shim.xxx）可以直接引用根包类型（FarmLite 等）**：
+  Haxe 的类型查找对根包类型全局可见，shim 层回调 host 文档类实例不需要
+  import 技巧（eval 实测编译通过）。私有方法仍能跨模块调——
+  `@:privateAccess host.method()` 是表达式级元数据，编译期访问旁路。

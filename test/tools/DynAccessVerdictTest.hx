@@ -407,6 +407,12 @@ class DynAccessVerdictTest {
 	function test_judge_newHits_sorted_by_file_line_kind_prop() {
 		// 报告序确定性：(file, line, kind, prop) 升序——跨运行稳定，人工
 		// 核对与脚本对账都靠它。喂入序全乱着给
+		// changed for #182: 原五条断言借 hitKey 断报告序、期望值带行号段
+		// （src/A.hx|5|start|…），与本文件 test_hitKey_format /
+		// test_hitKey_stable_under_line_drift 钉死的「行号不进键」（issue
+		// 原文「键要对行号漂移稳健」）自相矛盾，任何实现无法同时通过。
+		// 行号在报告序里、不在键里——改为直接断 hits 的四元组字段（fn 不
+		// 在报告序里，不断）
 		var j = DynAccessVerdict.judge([
 			hit("src/B.hx", 1, "show", "dynWrite", "width"),
 			hit("src/A.hx", 99, "show", "dynWrite", "width"),
@@ -418,11 +424,13 @@ class DynAccessVerdictTest {
 		Assert.equals(5, j.newHits.length);
 		// 同 file+line 组内 kind 升序（dynWrite < reflectGet）、同 kind 内
 		// prop 升序（alpha < zeta）
-		Assert.equals("src/A.hx|5|start|dynWrite|alpha", DynAccessVerdict.hitKey(j.newHits[0]));
-		Assert.equals("src/A.hx|5|start|dynWrite|zeta", DynAccessVerdict.hitKey(j.newHits[1]));
-		Assert.equals("src/A.hx|5|start|reflectGet|graphics", DynAccessVerdict.hitKey(j.newHits[2]));
-		Assert.equals("src/A.hx|99|show|dynWrite|width", DynAccessVerdict.hitKey(j.newHits[3]));
-		Assert.equals("src/B.hx|1|show|dynWrite|width", DynAccessVerdict.hitKey(j.newHits[4]));
+		Assert.same([
+			{file: "src/A.hx", line: 5, kind: "dynWrite", prop: "alpha"},
+			{file: "src/A.hx", line: 5, kind: "dynWrite", prop: "zeta"},
+			{file: "src/A.hx", line: 5, kind: "reflectGet", prop: "graphics"},
+			{file: "src/A.hx", line: 99, kind: "dynWrite", prop: "width"},
+			{file: "src/B.hx", line: 1, kind: "dynWrite", prop: "width"}
+		], [for (h in j.newHits) {file: h.file, line: h.line, kind: h.kind, prop: h.prop}]);
 	}
 
 	function test_judge_empty_baseline_reds_everything() {

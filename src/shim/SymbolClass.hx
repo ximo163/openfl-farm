@@ -918,6 +918,7 @@ class SymbolClass {
 			return;
 		}
 		pending.push({libraryId: libraryId, symbolName: symbolName, target: target, after: []});
+		DiagLog.assetPending(libraryId, symbolName); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——待绑入队（RSLManager.hx:126 的 issue 验收样例）
 		ensureLibraryLoaded(libraryId);
 #end
 	}
@@ -934,6 +935,7 @@ class SymbolClass {
 		}
 		loadingLibraries.push(libraryId);
 		Assets.loadLibrary(libraryId).onComplete(function(lib:AssetLibrary):Void {
+			DiagLog.assetLibraryLoaded(libraryId); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			loadingLibraries = [for (id in loadingLibraries) if (id != libraryId) id];
 			// 该库这一批等绑的目标全部挂上；再进来的 bind 走上面的同步路径
 			var stillQueued:Array<{libraryId:String, symbolName:String, target:DisplayObject, after:Array<MovieClip->Void>}> = [];
@@ -963,6 +965,7 @@ class SymbolClass {
 			// 库拉不起来（未声明/文件缺失）：按原版「类不存在」处理，留痕不抛；
 			// 空剪辑上登记的写无对象可作用，随条目一并丢弃
 			trace("SymbolClass: 库加载失败 " + libraryId + " (" + Std.string(err) + ")");
+			DiagLog.assetLibraryFailed(libraryId, err); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——原 trace 保留（trace 钩子会另记一行 CAT_TRACE）
 			loadingLibraries = [for (id in loadingLibraries) if (id != libraryId) id];
 			pending = [for (entry in pending) if (entry.libraryId != libraryId) entry];
 			pendingBitmaps = [for (entry in pendingBitmaps) if (entry.libraryId != libraryId) entry];
@@ -970,6 +973,7 @@ class SymbolClass {
 	}
 
 	private static function attach(library:AssetLibrary, libraryId:String, symbolName:String, target:DisplayObject):Void {
+		DiagLog.assetAttach(libraryId, symbolName); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——attach 即看门狗销项点
 #if !eval
 		if (Std.isOfType(target, MovieClip)) {
 			var mc:MovieClip = cast target;

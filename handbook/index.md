@@ -44,6 +44,7 @@
 | cpp 目标基址改写与启动冒烟（QFARM_BASE_URL、tools/cpp-boot-smoke.sh、三断言判定 BootSmokeVerdict） | [architecture/net.md](architecture/net.md)（cpp 目标的基址改写节） | `src/shim/SwfUrlBase.hx`、`src/shim/FlashVars.hx`、`src/shim/AndroidHttpRequest.hx` |
 | 农场刷新悬浮按钮（port 层有意偏差，原版无此 UI：shim.RefreshButton 两条 dispatch 分支/m_backToHost 陷阱/UserChangingBar 死链不许修/位置锚定 + refresh 场景对拍） | [architecture/refresh-button.md](architecture/refresh-button.md) | 无 legacy 对应物（#120 产品决定）；重载链出处 `decompiled main3 module/FarmApplication.as`、`module/load/UserChangingBar.as` |
 | swf-inventory 手写增补保留与接线（再生成时同 path 条目的 code/triage 等手写键逐字存活：SwfInventoryMerge 纯逻辑、机器键闭集、位置扫描器逐字搬运；#95 接线 runner MergeRun + 对账判式 Reconcile——人管 scripts/checks/.github 接线落地前的活体锚点语义） | [architecture/swf-inventory-merge.md](architecture/swf-inventory-merge.md) | 判式契约 `test/tools/SwfInventoryMergeTest.hx`/`SwfInventoryReconcileTest.hx`/`SwfInventoryMergeRunTest.hx`（原版没有的工具，出处 issue #83/#95；84c203bb 手写形态出处） |
+| 真机诊断会话日志（shim.DiagLog：一条 adb 导出的崩溃/黑屏/卡死现场，脱敏白名单 mod/act/ownerId/cId、六类别词表、看门狗 WARN、打点规则与接线清单——#184） | [architecture/diag-log.md](architecture/diag-log.md) | 无 legacy 对应物（平台胶水）；纯逻辑契约 `test/shim/DiagLogTest.hx` |
 | 环境、工具、反直觉的坑 | [lessons/index.md](lessons/index.md) | — |
 
 还没有页面的子系统：翻译完成时由实现 agent 建页并在表里加一行。

@@ -12,6 +12,7 @@ import openfl.system.ApplicationDomain;
 import openfl.system.LoaderContext;
 import openfl.utils.Dictionary;
 import shim.As3;
+import shim.DiagLog;
 import shim.LocalSwfLoader;
 
 // RSLManager.as 逐句对应。
@@ -130,6 +131,7 @@ class RSLManager {
 		var data:Dynamic = param4;
 		// AS3 把 Class 引用当布尔（非 null 恒真）→ 非空判断
 		if (getClass(name) != null) {
+			DiagLog.debug(DiagLog.CAT_ASSET, "requestClass " + name + " [hit]"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——仓库果实链（issue 验收样例 1）的 requestClass 段
 			if (data != null) {
 				if (As3.truthy(callback)) {
 					callback(data);
@@ -141,8 +143,10 @@ class RSLManager {
 			}
 		} else {
 			if (url == null || url == "") {
+				DiagLog.debug(DiagLog.CAT_ASSET, "requestClass " + name + " [miss] no-url"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——静默早退分支是「图标永远加载中」的一类现场，必须留痕
 				return;
 			}
+			DiagLog.debug(DiagLog.CAT_ASSET, "requestClass " + name + " [miss] " + url); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			var completeHandler:Dynamic = null;
 			completeHandler = function(param1:Event):Void {
 				param1.currentTarget.removeEventListener(Event.COMPLETE, completeHandler);

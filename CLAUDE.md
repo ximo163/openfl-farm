@@ -30,7 +30,7 @@
 | `checks/`、`scripts/`、`harness/` | 校验脚本、反编译/资产同步脚本、自动验收 | 人，只读 |
 | `libraries.xml` | 原版资产库声明（`<library>` 一行一库），被 `Project.xml` include | agent（和 legacy-assets.txt 同 commit 改） |
 | `Project.xml`、`test.hxml` | OpenFL 工程与测试编译配置 | 人，只读 |
-| `.github/workflows/` | CI：反编译、html5 构建+冒烟（`web-build`/`web-smoke`）、Android APK | 人，只读 |
+| `.github/workflows/` | CI：反编译、html5 构建+冒烟（`web-build`/`web-smoke`）、Android APK | 人，或 `pipeline:repair` 修复任务（写面唯一开在此流水线；PR 恒停人工合并，合同层改动不自动落地） |
 
 ## 动手前先读 handbook
 

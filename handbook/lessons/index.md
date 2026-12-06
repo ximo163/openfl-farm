@@ -3129,3 +3129,46 @@
   240s 超时同族（重跑即绿）。防：长场景别与全量闸并发跑；单轮先红
   先看是「检查点红」还是「驱动超时/引导未就绪」，后者原样重跑一次
   再排查，别把环境假阳性当回归追。
+
+## 2026-12-06 · #184（真机问题先导日志再读代码——诊断通道本身就是交付物）
+
+- **真机问题（非闪退的卡死/黑屏、偶发闪过、复现不了的现场）先拿会话日志
+  再读代码**：旧链路（所有者口述现象 → Claude 读代码猜 → 所有者开 adb
+  logcat 重现）对非闪退问题零产出（仓库果实「加载中」/重开黑屏 2026-12-04
+  各查半小时收不拢）、对偶发问题丢现场、对全量 logcat 有越权面（所有者明确
+  不让 Claude 接触手机——敏感信息）。防：app 自记
+  `shim.DiagLog`（#184）——启动即开会话文件（保留 5 个、512K 丢老保尾），
+  六类别持续打点，事后一条
+  `adb exec-out run-as com.qfarm.openflfarm sh -c 'cat files/diag/session-*.log' > farm-diag.log`
+  免 root 导出（命令与读法见
+  [../architecture/diag-log.md](../architecture/diag-log.md)）。判「这问题
+  从日志能不能定位」先于判「代码哪错了」：黑屏=看 lifecycle 停在哪阶段 +
+  net 最后一条（状态/耗时/30s 无收口的卡死 WARN）；图标永远加载中=asset
+  行的 pendingStall WARN 与 setContent→requestClass miss 链。
+- **给 Claude 的日志=凭据出口，脱敏是硬需求不是加分项**：请求参数的值
+  永不落盘（白名单 mod/act/ownerId/cId 之外一律 `key=***`，空值也打码——
+  空/非空本身是信息），farmKey/g_tk/cookie/uinY/pastureKey 全族靠「白名单
+  之外无幸存者」盖住，键名匹配不区分大小写。防：打点消息里永远不拼参数
+  原值，带 URL 就过 sanitizeUrl/netMessage；白名单收键=扩大泄露面，必须
+  过 issue 裁决不许顺手加；行为被 test/shim/DiagLogTest.hx 钉死，改脱敏
+  语义先过测试。
+- **epoch 毫秒不过 Int32**：Math.floor 直接吃 1.7e12 毫秒在 eval 上静默
+  回绕（实测 Math.floor(1767274822123.9) → 2043263467，日期错到 1970）；
+  Haxe 的 Date 也没有 getUTCMilliseconds（cpp typer 红、eval/html5 容忍）。
+  防：秒=Math.floor(ts/1000.0)、毫秒残量=ts-秒×1000.0、Date.fromTime 收
+  Float；收工必跑 tools/scan_cpp_typer.sh——本条就是它抓出来的（DiagLog
+  会话 id 首版用 getUTCMilliseconds，单测/html5 全绿、扫描红）。
+- **打点不进 deviations 但必须留 PORT-NOTE**：诊断打点是平台胶水配套
+  （shim.DiagLog），翻译类里一行 `DiagLog.xxx(...)` + `// PORT-NOTE: 诊断
+  打点，不改行为（// issue #184）`。防：只在汇聚点加（一类事一个收口），
+  级别/类别用词表常量防拼写漂移；html5 侧一律 console.log（console.error
+  任一条即 web-smoke FAIL）、CAT_TRACE 不镜像（trace 钩子保留原输出已算
+  一份，再镜像=可见输出翻倍，nodeboot 的 [CmdLoadFile] 计数会漂）。
+- **assets/legacy 没同步时 nodeboot 必然卡死启动**：容器里
+  `export/html5/bin` 起得来但首个 `<library>` 拉取 404（nodeboot 静态回
+  bin 目录）→ onFilesLoadFailed -6 → checkStart 停在 mainXML=missing、
+  60s 不到 __openflFarmReady。这不是代码回归——892 条 "Could not find
+  library file" 构建警告与 bin 里没有库文件都是同一环境事实。防：跑
+  nodeboot 排障前先 `find assets/legacy -type f | wc -l`，0 就先
+  `bash scripts/sync-legacy-assets.sh` 再构建；判「红是不是本片引入」用
+  该环境事实对齐（构建警告条数==未同步库数）。

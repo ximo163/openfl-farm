@@ -879,6 +879,16 @@ class TestMain {
 		// 基线登记 tools/dyn-access-baseline.json 与入口
 		// tools/scan_dyn_access.sh 按 issue 走 implement 阶段
 		runner.addCase(new tools.DynAccessVerdictTest());
+		// issue #184（write-tests 阶段，对 stub 失败）：真机诊断会话日志
+		// shim.DiagLog 的纯逻辑面——脱敏硬要求（farmKey/g_tk/cookie/uinY
+		// 与任何形如 key/token/sign 的字段一律 ***、白名单 mod/act/ownerId/
+		// cId 值保留、大小写不敏感、boot wire 原样打码）、行格式（UTC
+		// 时间戳/级别/类别/消息 + 词表常量，含 Math.floor Int32 回绕陷阱
+		// 样例）、会话轮转（保留 N 个、闪退后重开上一会话必须还在、杂文件
+		// 不占名额）与大小上限（丢最老行、新行永不丢）、网络行消息
+		// （status/ms/error 语法 + 内部必经 sanitizeUrl 的组合面）。I/O 面
+		// （落盘/flush/trace 替换/异常钩子接线）归 implement
+		runner.addCase(new shim.DiagLogTest());
 		Report.create(runner);
 		runner.run();
 	}

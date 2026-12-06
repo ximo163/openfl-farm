@@ -11,6 +11,7 @@ import openfl.net.URLLoaderDataFormat;
 import openfl.net.URLRequest;
 import openfl.net.URLVariables;
 import shim.As3;
+import shim.DiagLog;
 
 // com.qzone.qfa.managers.operation.HttpOperation —— HttpOperation.as 逐句对应。
 // PORT-NOTE: AS3 protected 字段/方法按 CLAUDE.md 落 Haxe 默认可见性
@@ -40,6 +41,7 @@ class HttpOperation extends Operation implements IOperation {
 
 	// HttpOperation.as:38-48
 	private function handleError(param1:Event):Void {
+		DiagLog.netEnd(param1.currentTarget, Std.isOfType(param1, SecurityErrorEvent) ? "securityError" : "ioError"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (Std.isOfType(param1, SecurityErrorEvent)) {
 			dispatchEvent(new RequestEvent(RequestEvent.FAULT, ConnectionError.ERR_SECURITY));
 		} else {
@@ -49,6 +51,7 @@ class HttpOperation extends Operation implements IOperation {
 
 	// HttpOperation.as:50-53
 	private function handleComplete(param1:Event):Void {
+		DiagLog.netEnd(param1.currentTarget); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		dispatchEvent(new RequestEvent(RequestEvent.RESULT, _urlLoader.data));
 	}
 
@@ -98,6 +101,7 @@ class HttpOperation extends Operation implements IOperation {
 				_urlReq.data = null;
 			}
 		}
+		DiagLog.netBegin(_urlLoader, _urlReq.url); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——GET 分支改写完 _urlReq.url 后记录，查询串会进 netMessage 的脱敏通道
 		_urlLoader.load(_urlReq);
 	}
 

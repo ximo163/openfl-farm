@@ -65,6 +65,7 @@ import report.EventRecorder;
 import report.UserActionRecorder;
 import shim.As3;
 import shim.As3.getTimer;
+import shim.DiagLog;
 
 // module.FarmApplication —— FarmApplication.as 逐句对应（应用本体：自有
 // m_dispatcher 转发事件、startup 建 FarmStage/13 个模块、reloadGameData/
@@ -885,6 +886,7 @@ class FarmApplication extends Application implements IMsgCenter {
 		if (param1 == null || param1.length == 0) {
 			return;
 		}
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "openWindowByName " + param1); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (this.farmView != null && this.farmView.winCtrl != null) {
 			this.farmView.winCtrl.openForName(param1, param2);
 		}
@@ -901,6 +903,7 @@ class FarmApplication extends Application implements IMsgCenter {
 		var addonRes:Resource = null;
 		var m:Module = null;
 		var container:BaseLayer = null;
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "FarmApplication startup"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		this.hookFarmStage();
 		this.farmView.init();
 		this.m_farmAPI = new FarmAPI(this);

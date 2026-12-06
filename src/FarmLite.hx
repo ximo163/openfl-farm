@@ -32,6 +32,7 @@ import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import report.EventRecorder;
 import shim.As3;
+import shim.DiagLog;
 import shim.QQOutlets;
 
 // FarmLite.as 逐句对应（预加载器文档类）。原 [SWF(...)] 元数据由 Project.xml
@@ -103,17 +104,20 @@ class FarmLite extends Sprite {
 		var _loc2_:String = Std.isOfType(param1.data, String) ? cast(param1.data, String) : null;
 		if (_loc2_ == null || _loc2_ == "") {
 			this._text.text = "加载农场游戏数据失败(-1)";
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess fail -1 empty data"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			this.setSnowslide();
 			return;
 		}
 		this._bootData = JSON.decode(_loc2_);
 		if (this._bootData == null) {
 			this._text.text = "加载农场游戏数据失败(-2)";
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess fail -2 decode null"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			this.setSnowslide();
 			return;
 		}
 		if (Reflect.hasField(this._bootData, "ecode")) {
 			this._text.text = "加载农场游戏数据失败: " + Reflect.field(this._bootData, "direction");
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess fail ecode " + Reflect.field(this._bootData, "direction")); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			this.setSnowslide();
 			return;
 		}
@@ -122,6 +126,7 @@ class FarmLite extends Sprite {
 			"time": 0
 		}, 0, true);
 		this._indexTime = Std.int(getTimer() - (this._timeStamp + 200));
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess ok ms=" + this._indexTime); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		EventRecorder.recordSueecssEvent(EventRecorder.HF_CGI_ENTER, this._indexTime, "mync.php?mod=user&act=run");
 		this.checkStart();
 	}
@@ -130,6 +135,7 @@ class FarmLite extends Sprite {
 	private function onFilesLoadFailed(param1:CommandEvent):Void {
 		this._text.text = "加载农场游戏数据失败(-6)，请稍后再刷新！";
 		this._stepTime1 = Std.int(getTimer() - this._timeStamp);
+		DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onFilesLoadFailed -6 ms=" + this._stepTime1); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		EventRecorder.recordErrorEvent(EventRecorder.HF_SWFLOAD, this._stepTime1, -1, "第1步素材加载失败");
 	}
 
@@ -137,6 +143,7 @@ class FarmLite extends Sprite {
 	private function onIndexPageError(param1:QFAEvent):Void {
 		this._text.text = "加载农场游戏数据失败(-3)";
 		this._indexTime = Std.int(getTimer() - this._timeStamp);
+		DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageError -3 ms=" + this._indexTime); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		var _loc2_:Int = As3.intOf(param1.data);
 		EventRecorder.recordErrorEvent(EventRecorder.HF_CGI_ENTER, this._indexTime, _loc2_, "mync.php?mod=user&act=run");
 		this.setSnowslide();
@@ -146,6 +153,7 @@ class FarmLite extends Sprite {
 	private function startLiteUI():Void {
 		var loader:CmdLoadFile;
 		var timeout:Int = 0;
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "startLiteUI"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		// E4X：moduleList 下 module[@name=="main"] 的 material[i].@url / @url
 		var materialUrl = function(idx:Int):String {
 			for (moduleList in this._mainXML.elements()) {
@@ -203,6 +211,7 @@ class FarmLite extends Sprite {
 		var xml:Xml = null;
 		var e:CommandEvent = param1;
 		this._stepTime1 = Std.int(getTimer() - this._timeStamp);
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "onFilesLoadCompleted ms=" + this._stepTime1); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		url = this._settings.getStringAttribute("config_url");
 		res = ResourceManager.gi().getResource(url);
 		if (res != null && res.loaded == true) {
@@ -220,6 +229,7 @@ class FarmLite extends Sprite {
 		}
 		if (this._mainXML == null) {
 			this._text.text = "加载农场主配置文件错误(-5)";
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onFilesLoadCompleted fail -5 config missing"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			QzoneJSAPI.reportError("加载农场主配置文件错误！", 3);
 			return;
 		}
@@ -230,6 +240,7 @@ class FarmLite extends Sprite {
 	private function onMainFailed(param1:CommandEvent):Void {
 		QzoneJSAPI.reportError("加载游戏主模块出错(-8)", 1);
 		var _loc2_:Float = getTimer() - this._timeStamp;
+		DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onMainFailed -8 ms=" + Std.int(_loc2_)); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		EventRecorder.recordErrorEvent(EventRecorder.HF_SWFLOAD, _loc2_, -2, "第2步素材加载失败");
 	}
 
@@ -245,6 +256,7 @@ class FarmLite extends Sprite {
 		this._timeout = 0;
 		var _loc2_:Float = getTimer();
 		this._stepTime2 = Std.int(_loc2_ - this._timeStamp);
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "onMainLoaded ms=" + this._stepTime2); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (this._stepTime2 < 10 * 1000) {
 			EventRecorder.recordSueecssEvent("160738", this._stepTime2, null);
 		}
@@ -253,6 +265,7 @@ class FarmLite extends Sprite {
 			: null;
 		if (_loc3_ == null) {
 			QzoneJSAPI.reportError("游戏主模块启动失败(-7)", 1);
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onMainLoaded fail -7 module.Main null"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			EventRecorder.recordErrorEvent(EventRecorder.HF_SWFLOAD, this._stepTime2, -3, "主模块启动失败");
 		} else {
 			EventRecorder.recordSueecssEvent(EventRecorder.HF_SWFLOAD, this._stepTime2, "全部加载成功");
@@ -359,13 +372,16 @@ class FarmLite extends Sprite {
 		var timeout:Int = 0;
 		if (this.openByFlashVar()) {
 			this._text.text = this._settings.getStringAttribute("index_tips");
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "boot stop: openByFlashVar"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			return;
 		}
 		if (this.snowSlide() == false) {
 			this._text.text = "尊敬的用户：由于当前网络请求失败次数过多，建议您过一段时间后再试。";
 			EventRecorder.recordErrorEvent("160514", 0, 3);
+			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "boot stop: snowslide"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			return;
 		}
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "boot"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		As3.setTimeout(function():Void {
 			var _loc1_:CmdHttpRequest = new CmdHttpRequest();
 			CommandManager.getInstance().run(_loc1_, {
@@ -398,6 +414,10 @@ class FarmLite extends Sprite {
 
 	// FarmLite.as:380-387
 	private function checkStart():Void {
+		// 两个就绪条件的状态直接进日志——重开黑屏场景要能读出哪个条件永远没满足
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE,
+			"checkStart bootData=" + (this._bootData != null ? "ready" : "missing")
+			+ " mainXML=" + (this._mainXML != null ? "ready" : "missing")); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (this._bootData != null && this._mainXML != null) {
 			this.startLiteUI();
 			return;
@@ -407,6 +427,7 @@ class FarmLite extends Sprite {
 	// FarmLite.as:389-402
 	private function startMain(param1:Sprite):Void {
 		var main:Sprite = param1;
+		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "startMain"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		this._liteUI.destroy();
 		this._liteModel.finalize();
 		this._liteModel = null;

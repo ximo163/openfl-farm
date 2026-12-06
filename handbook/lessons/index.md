@@ -3048,3 +3048,32 @@
   注意瞬时窗：异步首用的素材在 attach 前停在 (0,0)（修复后 fn 还没
   跑）而不是病灶态的 (_w/2,_h/2)——连拍中段帧的「跳变」是按需加载
   的固有瞬态，终态对就算修复正确。
+
+## 2026-12-06 · #182（类型感知机器门：typed AST 扫 Dynamic/Reflect 存取器访问）
+
+- **hxcpp 上经 Dynamic/Reflect.field 访问 openfl 存取器 = 写抛 Invalid
+  field、读恒 null，html5 因 openfljs 存取器掩盖**（#177/#178 一族的
+  机制面）：Dynamic 接收者的字段写在 cpp 上按类字段表查找，不走
+  setter——openfl 有的属性（width/graphics/…）也抛 `Invalid field`；
+  Reflect.field 读不调 getter 恒 null。html5 上两者都不炸是因为 openfl
+  只在 `#if openfljs` 下给原型装 JS 存取器（display/DisplayObject.hx:
+  1031-1033、text/TextField.hx:732-734、display/Sprite.hx:142-149），
+  eval 单测/html5 构建/web-smoke 全绿、唯真机现形。防线机械化在
+  `bash tools/scan_dyn_access.sh`（typed AST 判 FDynamic 写/Reflect 常量串
+  读写 × openfl 存取器名集合，基线差集报红 + 注入自检——结构与用法见
+  [../architecture/dyn-access-gate.md](../architecture/dyn-access-gate.md)）。
+  非存取器名的 Dynamic 写不在本门（名字级无法区分素材剪辑与协议匿名
+  对象），scan_dyn_writes.py 保留作 triage 线索。
+- **Reflect 读在 cpp 上对协议数据对象是好公民、对 openfl 实例是地雷，
+  名字级不可分**：src 全量首扫 189 键里约九成是 `Reflect.field(data,
+  "type"/"text"/"name")` 读协议匿名对象——读的是数据对象自带的物理
+  字段，cpp 上完全合法。但 type/text/name 又恰是 openfl 存取器名，名字
+  级无法区分两类接收者（issue 边界自决），所以这些存量全进基线、门
+  只拦新增。教训：翻译里要读协议键就照原版用 Reflect.field（合法），
+  要碰 openfl 实例的存取器就走强类型（cast 后 FInstance）——本门的
+  差集正是逼你二选一，别为躲门把合法的数据读也改掉。
+- **eval 上 `Reflect.isObject(字符串)` 为 true**——JSON 形状校验
+  「须是对象」必须显式排 String/Array（BaselineFile 只排了 Array，
+  顶层 `'"x"'` 在那款判式里静默放行；DynAccessVerdict 初版照搬踩中，
+  单测当场抓出）。写 JSON 形状校验时三个排除（null/Array/String）
+  一个不能少。

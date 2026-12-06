@@ -13,8 +13,9 @@
 #
 # recipe（lessons #18/#29/#44 已验证，固化时别偏离）：
 #   - 起点：export/html5/haxe/debug.hxml（不在先 haxelib run openfl build
-#     html5 生成）的 classpath 与**前三个** --macro
-#     （ExtraParams/DefineMacro/AssetsMacro，#18）。
+#     Project.xml html5 生成——工程文件必须显式点名：裸 build 扫目录翻到
+#     根目录 libraries.xml 就 must have a project.xml exit 2，#190）的
+#     classpath 与**前三个** --macro（ExtraParams/DefineMacro/AssetsMacro，#18）。
 #   - 去掉 html5 专属 -D（lime-webgl/lime-dom/howlerjs/lime-html5/
 #     no-compilation——#18/#29；2026-11-25 容器实测补齐 html5/web/
 #     openfl-html5/lime-howlerjs/lime-canvas：留任一都会把 js 包 import 拉进
@@ -52,9 +53,9 @@ DEBUG_HXML="export/html5/haxe/debug.hxml"
 #    assets/legacy 未同步时构建只 warn 缺库文件、debug.hxml 照样产出——两种形状
 #    的 classpath 都能扫，write-tests 的 fixture 即无资产形状）
 if [ ! -f "$DEBUG_HXML" ]; then
-    echo "scan_cpp_typer: $DEBUG_HXML 不在，先 haxelib run openfl build html5 生成" >&2
-    if ! haxelib run openfl build html5 >&2; then
-        echo "scan_cpp_typer: openfl build html5 失败，没有 debug.hxml 可扫" >&2
+    echo "scan_cpp_typer: $DEBUG_HXML 不在，先 haxelib run openfl build Project.xml html5 生成" >&2
+    if ! haxelib run openfl build Project.xml html5 >&2; then
+        echo "scan_cpp_typer: openfl build Project.xml html5 失败，没有 debug.hxml 可扫" >&2
         exit 2
     fi
 fi

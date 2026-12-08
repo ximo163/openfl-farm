@@ -286,3 +286,136 @@ prompts/write-tests.md:15-17、web.yml:31、test.hxml:27、test/shim/DiagLogTest
 17 方法、PR 非豁免文件 2786、diff 总量 2790 文件/+69004/−19。）
 
 VERDICT: FILE-FIX pipeline:repair files: .orchestrator/pipeline.yaml
+
+---
+
+# issue #181 第三次诊断（2026-12-08，诊断任务 issue-208）：交付全绿，死在编排器 merge 阶段自家活动——2795 文件 PR 的文件统计负载超引擎错误上限（TMPRL1103），连设计中的「停人工合并位」都没走到
+
+- 诊断对象：同前两节（#181 全族生长档 shim）。本轮为 #200 判 FILE-FIX → #202 →
+  #206（`.orchestrator/pipeline.yaml` +6 行纯插入窄门，2026-12-08 13:58:44 UTC
+  合入 main，`git show 6506cc78 --stat` 本轮核实）之后的重跑：14:03:50 从
+  implement on ee4bbbc2 起跑（#208 正文 History），与合入仅隔 5 分钟——死锁已解、
+  窄门放行后的「只剩 CI＋合并」轮。
+- 计数说明：本文按本文件既有编号记第三次诊断 issue；#208 正文按机器动作计数标
+  「第二次诊断」——此前唯一已执行机器动作是 #200 的 FILE-FIX（#194 判
+  NEEDS-OWNER 只问不消耗）。
+- 结束方式：**stage merge**——第一步要读 PR 全量改动文件集的活动即死（#208 正文
+  「为什么结束」原文）：activity error (type: PRFileStats, scheduledEventID: 299,
+  startedEventID: 300, identity: 1@843c26c1ffdd@): [TMPRL1103] Attempted to
+  upload payloads with size that exceeded the error limit. (type:
+  payloadSizeError, retryable: true)。
+- 结论先行：**任务侧没有任何未竟工作，也没有任何 agent 可修的东西**。本轮
+  implement×2、review-impl round 1 approve×2、wait CI×2 全绿，sync 后与 main up
+  to date；GitHub 侧 PR #192 open、mergeable clean、三检查全 success（本轮 API
+  实查）。死点在编排器引擎自家：PRFileStats 活动传 2795 个文件的统计负载，超
+  引擎后端错误负载上限（TMPRL 系错误码族）。而这张 PR 按保险丝（250 文件/
+  20000 行，豁免 test/handbook）**设计终点本来就是停人工合并位**
+  （pipeline.yaml:172-174 注释「超出范围的 PR 留着并说明原因，不强行合并」
+  「超限只是停下等人工合并，不烧模型轮次」；#194 §四.2 与 #200 §四.2 已两次
+  预告）——引擎崩溃只是把「设计好的干净停」变成错误形态的 needs-human，多烧
+  了本轮诊断。
+
+## 一、本轮跑到哪（#208 正文 History/Timeline + GitHub API 实查）
+
+| 步骤 | 结果（来源） |
+|---|---|
+| implement visit 1 → c0ede1e2（14:30:30 passed） | 3 文件 +504：test/TestMain.hx +30（:891 带回 #200 判据要求的 DiagLogTest 注册块、:911 增 BootRetryModelTest 注册——窄门 #206 放行）＋ src/shim/BootRetryModel.hx、test/shim/BootRetryModelTest.hx（#203 的 main 侧内容，分支基线早于 #203、随注册并集一并带入，与 main 现内容逐字节一致——`git diff c0ede1e2 origin/main -- <两文件>` 空，故不出现在 PR diff） |
+| review-impl round 1 | approved（History） |
+| open PR | exists：**PR #192**，2026-12-05 08:20:12Z 由首轮开出（API created_at） |
+| wait CI | passed 13m47s（History） |
+| sync（15:07:08） | conflict：handbook/lessons/index.md——main 窗口内前进（#203/#204/#205） |
+| implement visit 2 → b704d57a（19:20:51 passed） | `Merge: c0ede1e2 6506cc78`（本轮核实）：并入 main 侧全部内容＋lessons 冲突并集解 |
+| review-impl round 1 | approved（History） |
+| wait CI | passed 1m4s；head b704d57a 三检查全 success：audit 19:20:52→19:21:04、web-build 19:20:49→20:02:51（**42m02s**）、web-smoke 20:02:54→20:05:07（check-run 起止时刻本轮 API 实查） |
+| sync（20:05:43） | up to date（PR base=main@6506cc78＝当前 main tip，API 实查） |
+| **merge** | **PRFileStats TMPRL1103 payloadSizeError——任务以此收 needs-human** |
+
+## 二、死点机械分析：PRFileStats 在这张 PR 上必死、重跑必复现
+
+- 体量三源一致：PR #192 changed_files=2795、+69129/−74（GitHub API）＝本地
+  `git diff --stat origin/main...origin/task/issue-181`（2795 files, 69129(+),
+  74(-)）。文件名清单裸 50,289 字节（`--name-only | wc -c` 实测）。
+- merge 阶段要按 pipeline.yaml:183-184 的上限（20000 行/250 文件）先算全量统计，
+  PRFileStats 的天然数据源是 GitHub PR files 列表：实测每 100 条一页 186,446
+  字节、98/100 条带 patch 字段 ⇒ 全量 2795 条约 **5.2MB**；即便只传路径＋增删
+  计数也是数百 KB 量级。无论引擎取哪种口径，负载随文件数线性、由 PR 本身决定
+  ——错误标 retryable: true，但重试不改变负载大小，重跑确定性复现（与 #194
+  §二「两次 run 同点位死」同构：结构性、非瞬态）。
+- 引擎不在此仓：`.orchestrator/` 仅配置（agent.Dockerfile、pipeline.yaml、
+  pipelines/、prompts/，本轮 ls 实查，无任何引擎代码），PRFileStats 的实现在
+  编排器引擎里（repair.yaml:7 注明 AlwaysProtected 引引擎仓路径
+  internal/pipeline/project.go:25）——本仓任何流水线写面都开不了，FILE-FIX
+  无处落（#200 §六 同款结论）。
+
+## 三、按设计本该停在哪（前两节已两次预告的终点）
+
+- 本 PR 非豁免口径 **2791 文件 / +68201 行**（本地 `git diff` 带 exclude 实算）
+  ＝保险丝（250/20000）的 **11.2× / 3.4×**——保险丝设计为「停下等人工合并，
+  不烧模型轮次」，自动合并自始不在计划内。
+- #194 §四.2 与 #200 §四.2 均已预告：全绿后停人工合并位，「届时分支 TestMain
+  已含并集，所有者直接合并即可」。#200 警告的 squash 陷阱（ee4bbbc2 缺注册、
+  squash 会静默摘掉 #184 测试）对当前 head 不成立：b704d57a:891 已含注册块
+  （本轮核实）。**交付物已处于预期终态，缺的只是编排器永远无权执行的那个
+  动作：人工合并。**
+
+## 四、为什么不是 RERUN、不是 FILE-FIX
+
+- RERUN：同一张 PR、同一文件数、同一负载——merge 阶段确定性复现 TMPRL1103，
+  只会再烧一轮 6 小时级运行费复现同一错误（本轮实测 6h3m34s / $46.36，#208
+  正文 Usage）。且 #208 正文标「第二次诊断」——本轮按规矩只问不动。
+- FILE-FIX：修复落点在引擎仓（本仓外、.orchestrator/ AlwaysProtected），FILE-FIX
+  的写面对照会自动落 needs-owner（#200 §六）；且 FILE-FIX 每任务只执行一次，
+  配额已耗在 #202 上（#208 正文「第二次诊断」节）。
+- NEEDS-OWNER：#181 的设计终点（人工合并）只能由所有者执行；引擎侧修复只能由
+  引擎维护方执行。双归所有者。
+
+## 五、给所有者的合并前清单（全部本轮已验，可直接手合 PR #192）
+
+- PR #192（https://github.com/ximo163/openfl-farm/pull/192）：open、
+  mergeable=True、mergeable_state=clean、base=main@6506cc78（当前 main tip）——
+  与 sync「up to date」一致，合并前无需再并 main。
+- 检查（head b704d57a）：audit / web-build / web-smoke 全 success。web-build
+  实跑 42m02s，落在 #197 裁定的 60 分钟内（余约 30%）——#194 §四.1 的稳态
+  提醒合并后依然成立（web.yml:13 `on: push: ["**"]`，main 每次推送按 3672
+  资产跑）。
+- #200 判据要求的注册并集在位：b704d57a:test/TestMain.hx:891（DiagLogTest）、
+  :911（BootRetryModelTest），squash 不会丢任何 main 侧注册；#181 自身交付物
+  两轮 review 均判「全部正确」（#194 §一、#200 §一）。
+- 合并方式按保险丝设计为 squash（pipeline.yaml:177）——保险丝超限只是拒绝
+  编排器自动合并，不阻碍人工合并（设计注释原文）。
+- 随 PR 一并落 main 的还有本轮两条 lessons（b704d57a:handbook/lessons/index.md
+  :3234 obj 缓存双写、:3265 boot-stall flake 证据链）；#207（repair）另行同步
+  handbook 三处旧文，不依赖本 PR。
+- 合并后按 #181 issue 归属做真机验收（android CI APK，非白萝卜作物在地可见）。
+
+## 六、引擎侧可选修复（不阻塞 #181，防未来同形假红）
+
+未来任何 ≥250 文件的 PR（牧场模块、任何族级 shim 登记——本仓方法论决定了
+这种 PR 会再来）都会在 merge 阶段确定性撞同一堵墙：保险丝本想让它们「干净停
+人工合并位」，现状是 PRFileStats 先死、以 needs-human 假红形态结束＋烧一轮
+诊断。建议引擎侧给 PRFileStats 加分页/截断/超限时只传计数不传明细；落点
+internal/pipeline/（引擎仓），.orchestrator/ 侧现无旋钮（本轮 grep 无相关
+配置项）。同族次级项：wait-CI 等待窗 30m < 本 PR CI 实测 42m——若 review 先于
+CI 完成，窗口会先到期（#200 §四.1 已记；本轮查 open issues 无工单）。
+
+（本次诊断仅在本文件追加第三节；未动任何其他文件；未提交未推送，由编排器
+收口。/task-logs 未挂载（worker 未配置或已清理），日志证据＝#208 正文摘要
+（History/Timeline/结束原因原文）；克隆与 GitHub API 侧本轮逐一实查：分支
+diff 计数（2795/+69129/−74、非豁免 2791/+68201、文件名 50,289 字节）、PR #192
+状态与三检查起止时刻、files 列表每页 186,446 字节/98 带 patch、c0ede1e2 与
+b704d57a 两笔提交结构（stat/合并双亲/首父 diff）、TestMain :891/:911、
+BootRetryModel 两文件与 main 逐字节一致、pipeline.yaml:172-184、repair.yaml:7、
+#206 合入时刻与重跑起点仅隔 5 分钟、分支版 lessons 2026-12-08 两条、open issues
+清单（#207 在册；boot-stall/wait-CI/PRFileStats 无工单）。）
+
+UNVERIFIED: 编排器引擎内部——PRFileStats 活动的实现、负载构成与 TMPRL1103 所指错误负载上限的具体数值 | 引擎代码不在本仓库（.orchestrator/ 仅配置，repair.yaml:7 指向引擎仓 internal/pipeline/）、/task-logs 未挂载；只能凭 #208 正文错误原文＋GitHub 侧体量实测定性
+
+UNVERIFIED: 合并 #192 后 main 的稳态 CI 时长与真机表现 | 容器无浏览器/无旧后端/无 Android SDK；b704d57a 上 web-build 42m02s 是 PR merge ref 实测，main 合入后首推需 GitHub 侧观察；真机验收归 #181 原有安排
+
+FOLLOW-UP: boot-stall 场景启动卡死 flake（14+ 次场景运行遇 2 次：CmdLoadFile 已发起 farmui_full_v_40.swf 但 zip 请求未发、muls 冻结 20，安静串行也复现） | 证据链在 PR #192 的分支版 handbook/lessons/index.md:3265（合并后才落 main）；任务报告要求独立修复 issue，本轮查 open issues 未见工单
+
+FOLLOW-UP: 编排器 merge 阶段 PRFileStats 对大 PR 负载超限（TMPRL1103） | 未来 ≥250 文件 PR（牧场模块、族级 shim）将确定性以 needs-human 假红死在 merge 而非设计中的干净停人工位；修复落点在引擎仓 internal/pipeline/（分页/截断），本仓无旋钮
+
+FOLLOW-UP: wait-CI 等待窗 30m 与 web.yml 已升的 60m/实测 42m 不对齐 | #200 §四.1 与 #208 正文 FOLLOW-UP 节均已录、裁决随修复单走 repair 写面，open issues 未见工单
+
+VERDICT: NEEDS-OWNER PR #192（task/issue-181@b704d57a，2795 文件/+69129，三检查全绿、mergeable clean、注册并集在 TestMain:891）按保险丝本就该停你手合，但编排器 merge 阶段 PRFileStats 读它时超引擎错误负载上限（TMPRL1103，确定性、重跑必复现）——请人工合并 #192 完成 #181，并裁决是否在引擎侧修 PRFileStats（分页/截断）让未来超限 PR 干净停人工位？

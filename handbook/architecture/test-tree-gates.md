@@ -11,7 +11,12 @@ issue #70）。动 test/、tools/ 下的 .hx 文件，或被这两个门拦下�
   test/tools/TimelineSpec.hx / TimelineDiff.hx）。规则已落地（「stub 放它
   完工后所属的树」，write-tests 提示词 + test.hxml 的 -cp tools 注释），
   本门把规则变成差集报警：错放的 stub 在 write-tests 的 verify 当场红，
-  而不是靠记忆。
+  而不是靠记忆。现状注记（避免把 2026-11-25 时的门当作现状）：上文
+  「implement 被 test/** append-only 驳回」叙述的是窄门落地前的状态；
+  #202（2026-12-08）起 implement 对 `test/TestMain.hx` 有纯插入注册
+  窄门——只允许插入形状为 `^\t\trunner\.addCase\(new [A-Za-z_][A-Za-z0-9_.]*\(\)\);$`
+  的注册行，`//` 注释行与空行自动放行，删行、改行或插入不合形状的行
+  照拒；其余 test/** 既有文件仍 append-only。
 - **门二（跨树重复模块路径）**：-cp tools 之后 test/、tools/、src/ 三棵树
   共享包空间，Haxe 对同名模块**静默按 -cp 顺序取先者**、不报错——
   import.hx 事件证明这种遮蔽能同时骗过 agent、review 和 verify。同一个

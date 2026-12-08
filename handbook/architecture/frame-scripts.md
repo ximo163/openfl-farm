@@ -95,8 +95,12 @@ Timeline 已挂上之后（`addFrameScript` 在无 Timeline 的实例上静默�
    （FrameScriptCompensationTest）；批次 2 靠行内注释 + 清查报告钉出处。
    后续 write-tests 轮动到本表时，把行内注释的出处逐条升格为期望值
    断言（出处写在期望值上方注释，CLAUDE.md 测试规则）。implement 阶段
-   别试往 `test/TestMain.hx` 加注册行——append-only 门直接整单驳回
-   （#58 attempt-1，2026-11-25）。
+   对 `test/TestMain.hx` 有纯插入注册窄门（#202，2026-12-08）：只允许
+   插入形状为 `^\t\trunner\.addCase\(new [A-Za-z_][A-Za-z0-9_.]*\(\)\);$`
+   的注册行（`//` 注释行与空行自动放行）；删行、改行或插入不合形状的
+   行照旧整单驳回，其余 test/** 既有文件仍 append-only。#58 attempt-1
+   被该门整单驳回（2026-11-25）是豁免落地前的旧状态，事故与教训本身
+   仍为真。
 
 ## 分工（别踩别人的田）
 

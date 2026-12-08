@@ -22,13 +22,17 @@
   场景窗口内会 `Loader.load` 的 module swf 都必须入库（uid=1 快照数据实际
   触发的集合），缺一个 = html5 运行期对未声明库 404 → CI web-smoke
   console.error FAIL。表格式门三个（新窗口接入新 URL 时照式加条目，别等
-  CI）：`test/StartupModuleLibrariesTest.hx`（#7 启动窗口，已注册在
-  TestMain 里跑批）、`test/SceneDecorLibrariesTest.hx`（#8 场景装饰窗口，
-  **尚未注册**）与 `test/CropLifecycleLibrariesTest.hx`（#8 作物生命周期 +
-  看板窗口，**尚未注册**）。implement 阶段对 test/ 既有文件 append-only，
-  注册行只能由 write-tests 阶段补 `runner.addCase(new …())`；注册前这两
-  片的不变量由 CI web-smoke 的 404 计数兜底（两文件各用 /tmp 侧 harness
-  对当前树跑过全绿，见 lessons 的 append-only 条目）。作物窗口的数据链
+  CI）：`test/StartupModuleLibrariesTest.hx`（#7 启动窗口）、
+  `test/SceneDecorLibrariesTest.hx`（#8 场景装饰窗口）与
+  `test/CropLifecycleLibrariesTest.hx`（#8 作物生命周期 + 看板窗口），
+  三门现均注册在 TestMain 里跑批（后两门注册前曾靠 CI web-smoke 的
+  404 计数兜底、各用 /tmp 侧 harness 对当前树跑过全绿，见 lessons 的
+  append-only 条目）。implement 阶段对 test/ 既有文件 append-only；
+  其中 `test/TestMain.hx` 有纯插入注册窄门（#202，2026-12-08）——只
+  允许插入形状为 `^\t\trunner\.addCase\(new [A-Za-z_][A-Za-z0-9_.]*\(\)\);$`
+  的注册行，`//` 注释行与空行自动放行，删行、改行或插入不合形状的行
+  照旧整单驳回；其余 test/** 既有文件不变（仍 append-only）。
+  作物窗口的数据链
   从 farmlandstatus 字母协议起读（a=作物号，b=cropStatus——见 lessons 的
   字母协议条目），别按字母猜。
 - **加载**：原版运行期网络加载的库**不** `preload`（只有 V1 探路样本

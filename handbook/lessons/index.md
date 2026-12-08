@@ -3210,3 +3210,83 @@
   DiagLog 归 #184 域，#181 只登记证据链 + 开 issue 跟踪，钩子与捕获协议
   怎么两全（限流/场景态关停开关/捕获端容差）归 #184 与 owner 裁决——
   别重录「带钩子」的基线，那是把负载敏感的抖动焊进基线。
+
+## 2026-12-06 · #185（implement：export 增量坏态的第三形态——截断 zip 条目）
+
+- **被 timeout/信号杀掉的构建会留下截断的 lib/*.zip，增量重建不修复**：
+  openfl 的库 zip 是流式写（本地头先行、中央目录在最后），构建进程死在
+  写 zip 中途 → 该 zip 条目数据不完整；后续的增量构建看到文件存在就跳过
+  重处理，**截断状态被当成品**。症状与 #145 双包裹同样诡异但不同栈：
+  nodeboot 在任何游戏日志之前直接 uncaughtException `Error: Eof`（
+  haxe_zip_Reader.readZip 扫第一个条目就撞文件尾）。判别：
+  `python3 -c` 扫 zip 尾有没有 `PK\x05\x06`（EOCD）——874/892 缺 EOCD
+  即此形态（zlib 流式解压能得前半截字节但 eof=False 实锤截断，不是
+  「zip 格式差异」）。修法同族：`rm -rf export/html5` 后**让构建跑完**
+  （892 库的全量构建在容器里要 10 分钟以上，前台 timeout 给足或直接
+  后台跑）；防：被打断过的 export 一律当脏态，别在半成品上判红绿——
+  与 lessons #111（lib 空）、#145（双包裹）同一族训：基建态先用 plant/
+  裸 nodeboot 验证再修代码。
+- **打包类（package shim.xxx）可以直接引用根包类型（FarmLite 等）**：
+  Haxe 的类型查找对根包类型全局可见，shim 层回调 host 文档类实例不需要
+  import 技巧（eval 实测编译通过）。私有方法仍能跨模块调——
+  `@:privateAccess host.method()` 是表达式级元数据，编译期访问旁路。
+
+## 2026-12-08 · #181（implement 收尾：扫描类工具与手动构建并发 = obj 缓存双写，截断 zip 跨构建传染）
+
+- **scan_dyn_access/scan_cpp_typer 在 export 缺位时会自动拉起自己的 html5
+  构建，与手动构建并发 = 共享 `export/html5/obj/libraries` 缓存双写**：
+  #181 本轮在手动全量构建期间把 scan_dyn_access 起进后台，它发现
+  debug.hxml 不在、自动开第二个 `openfl build html5`——两个 `swf process`
+  用同一 targetDirectory 写同一 obj 缓存。scan 任务被后台时限杀掉时
+  正在写的 zip 截断（恰好 4096 字节单缓冲页、226 个 Seed 家族 + 6 个
+  fish_seed 共 232 个）；手动构建后到、看到缓存文件存在跳过重处理，
+  把截断品拷贝进 bin/lib——#185 第三形态（截断被当成品）经缓存层的
+  跨进程传染版。判别同族：zipfile/EOCD 扫两层（obj/libraries 与
+  bin/lib 同 232 个 byte-identical 实锤拷贝链，mtime 全是最终写入
+  时刻、认不出肇事时间——**坏态判别靠 EOCD，不靠 mtime**）；修法：
+  删两层坏 zip 后增量重建只重处理这 232 个（分钟级），不用全量重来。
+- **EOCD 只是第一关：并发双写的交织污染是「结构完好、内容 CRC 坏」
+  的第二形态**：截断修完后 nodeboot 仍 `uncaughtException: Invalid
+  Zip Data`（readEntryHeader——区别于截断的 `Error: Eof`），全量
+  `zipfile.testzip` 扫出 121 个 CRC 坏 zip（EOCD 全绿、obj/bin 两层
+  同集），截断集之外再藏一批——交织写把两个构建者的字节流混进同一
+  文件，长度/目录都合法、解压校验才现形。全量检测链：EOCD（截断）
+  → testzip（CRC 污染）→ nodeboot bare-boot（端到端）；修完每一层
+  都复扫全量再进下一步，别把「修了 232」当成「修完了」。并发写污染
+  不出 CRC 合法但内容串库的 zip（逐文件交织只在同路径写者间发生），
+  所以 testzip 全绿即内容可信，不需要逐资产对账。
+- **防**：scan_cpp_typer/scan_dyn_access（与任何「debug.hxml 不在就
+  自动构建」的工具）必须等手动构建跑完再启动——export 缺位时它们
+  不是纯扫描而是隐身构建者；反过来手动构建前也别让旧 export 里混进
+  别的构建产物。并发事故后别信「构建 exit 0」，先 EOCD 扫
+  obj/libraries 再判绿——exit 0 只证明编译器没报错，不证明磁盘上
+  的 zip 完整（本例构建全绿、232 个坏 zip 静默落盘）。
+
+## 2026-12-08 · #181（implement 收尾：T1 基线重采的归因 A/B 法 + boot-stall flake 与视觉红分层）
+
+- **merge 后六场景全红的归因法＝嫌疑人还原 A/B**：合并进来的改动把捕获
+  时序/渲染面动了（#203 BootRetry 的 haxe.Timer(500) 看门狗往虚拟钟队列
+  插周期事件、#204 NumAnimation Reflect.setProperty 让金币文本按原版逐帧
+  动起来），全场景逐帧哈希翻但 requests/state/指纹逐键全同。归因不要猜：
+  `git show <merge-base>:<path> > <path>` 把嫌疑人文件还原到 merge-base
+  （**只动 worktree 别动 index**——merge 开着时 `git checkout <ref> --`
+  会污染暂存区），增量重编（分钟级）跑一个探针场景：回到基线哈希＝分叉
+  全部来自这些已合并改动（「预期内的渲染面演进」，可重采）；回不去＝有
+  未登记跑偏，不许重采。guide 这类纯 UI 场景 step0 也翻 = 捕获时序扰动
+  的特征（看门狗定时器改网络应答落帧位置），别只盯着「哪张图像素不同」。
+- **重采执行三件套**（scenario-visual-gate.md 协议的实操补）：①
+  `--update-record` 跳过新旧比对直接重写，没有「收获曲线逐点 >0」的机器
+  闸——重采后必须手工校验（curve 全非零、steps/pass 完整）才算落盘合法；
+  ②重采必须在**最终交付态**跑（本轮差点把诊断用 hook-off 态烤进基线）；
+  ③无旗标复跑验稳：绿＝复跑记录与基线逐字节同（每事件 console 镜像在本
+  轮 plant 实测不影响捕获内容——hook-on 重采与 hook-off 观测逐哈希同，
+  与 #184 条的负载敏感教训互补：单场景单机的实证，别当普遍结论）。
+- **boot-stall flake 与视觉红分层**：`引导 N 轮仍未完成：inFlight=0
+  muts=20 ready=undefined`（muts 冻结、ready 永远 undefined、drive 480s
+  超时、fresh 不落盘）是驱动级 flake——死在第一个场景步骤之前，与基线
+  内容无关，重跑到绿是合法处置（不是「烤不稳定基线」）。判别要点：视觉
+  红有 fresh 落盘 + 逐步对比报告；boot-stall 是 ENOENT no fresh。本轮
+  10+ 次全场景运行中遇 2 次（warehouse/plant 各一），安静串行下也复现，
+  不只 CPU 竞争——CmdLoadFile 已发 farmui_full_v_40.swf 但 zip 请求从未
+  发出、done 事件的游戏侧处理链无声断裂，成因未查明，独立修复 issue
+  跟进（勿在本轮顺手修）。

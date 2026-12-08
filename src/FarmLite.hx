@@ -32,6 +32,7 @@ import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import report.EventRecorder;
 import shim.As3;
+import shim.BootRetry;
 import shim.DiagLog;
 import shim.QQOutlets;
 
@@ -81,6 +82,11 @@ class FarmLite extends Sprite {
 	// FarmLite.as:60
 	private var _timeStamp:Float;
 
+	// PORT-NOTE: issue #185 启动重试 shim 的代际号——原版无此物（原版没有重试、
+	// 单 boot 生命周期）。bootRetryRelaunch 自增它使旧 boot 的在飞请求回调全部
+	// 经 guardBootCallback 丢弃；不重试时恒等比较永真，对原版行为零改变
+	private var _bootEpoch:Int = 0;
+
 	// FarmLite.as:62-78
 	public function new() {
 		super();
@@ -95,6 +101,7 @@ class FarmLite extends Sprite {
 		this._text.x = 40;
 		this._text.y = 200;
 		addChild(this._text);
+		BootRetry.install(this); // PORT-NOTE: issue #185 启动重试 shim 挂载（提示层+看门狗），不改原版行为
 		this.setup();
 		this.boot();
 	}
@@ -105,6 +112,7 @@ class FarmLite extends Sprite {
 		if (_loc2_ == null || _loc2_ == "") {
 			this._text.text = "加载农场游戏数据失败(-1)";
 			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess fail -1 empty data"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+			BootRetry.notifyBootError("-1"); // PORT-NOTE: issue #185 启动重试 shim 钩子，原版文案与流程照写不改
 			this.setSnowslide();
 			return;
 		}
@@ -112,12 +120,14 @@ class FarmLite extends Sprite {
 		if (this._bootData == null) {
 			this._text.text = "加载农场游戏数据失败(-2)";
 			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess fail -2 decode null"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+			BootRetry.notifyBootError("-2"); // PORT-NOTE: issue #185 启动重试 shim 钩子，原版文案与流程照写不改
 			this.setSnowslide();
 			return;
 		}
 		if (Reflect.hasField(this._bootData, "ecode")) {
 			this._text.text = "加载农场游戏数据失败: " + Reflect.field(this._bootData, "direction");
 			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess fail ecode " + Reflect.field(this._bootData, "direction")); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+			BootRetry.notifyBootError("ecode"); // PORT-NOTE: issue #185 启动重试 shim 钩子，原版文案与流程照写不改
 			this.setSnowslide();
 			return;
 		}
@@ -136,6 +146,7 @@ class FarmLite extends Sprite {
 		this._text.text = "加载农场游戏数据失败(-6)，请稍后再刷新！";
 		this._stepTime1 = Std.int(getTimer() - this._timeStamp);
 		DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onFilesLoadFailed -6 ms=" + this._stepTime1); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+		BootRetry.notifyBootError("-6"); // PORT-NOTE: issue #185 启动重试 shim 钩子，原版文案与流程照写不改
 		EventRecorder.recordErrorEvent(EventRecorder.HF_SWFLOAD, this._stepTime1, -1, "第1步素材加载失败");
 	}
 
@@ -144,6 +155,7 @@ class FarmLite extends Sprite {
 		this._text.text = "加载农场游戏数据失败(-3)";
 		this._indexTime = Std.int(getTimer() - this._timeStamp);
 		DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onIndexPageError -3 ms=" + this._indexTime); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+		BootRetry.notifyBootError("-3"); // PORT-NOTE: issue #185 启动重试 shim 钩子，原版文案与流程照写不改
 		var _loc2_:Int = As3.intOf(param1.data);
 		EventRecorder.recordErrorEvent(EventRecorder.HF_CGI_ENTER, this._indexTime, _loc2_, "mync.php?mod=user&act=run");
 		this.setSnowslide();
@@ -153,6 +165,9 @@ class FarmLite extends Sprite {
 	private function startLiteUI():Void {
 		var loader:CmdLoadFile;
 		var timeout:Int = 0;
+		// PORT-NOTE: issue #185 代际闸——回调注册时捕获 boot 代际号，重试后旧 boot
+		// 的迟到回调整支丢弃（原版无重试、单 boot 内 epoch 恒等，闸不改变原版行为）
+		var epoch:Int = this._bootEpoch;
 		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "startLiteUI"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		// E4X：moduleList 下 module[@name=="main"] 的 material[i].@url / @url
 		var materialUrl = function(idx:Int):String {
@@ -196,7 +211,7 @@ class FarmLite extends Sprite {
 			"res2": this._settings.replaceAppImg(materialUrl(1)),
 			"water": this._settings.replaceAppImg(materialUrl(2)),
 			"main": this._settings.replaceAppImg(mainUrl())
-		}, this.onMainLoaded, this.onMainFailed);
+		}, guardBootCallback(epoch, this.onMainLoaded), guardBootCallback(epoch, this.onMainFailed));
 		this._timeStamp = getTimer();
 		timeout = 10 * 1000;
 		this._timeout = As3.setTimeout(function():Void {
@@ -230,6 +245,7 @@ class FarmLite extends Sprite {
 		if (this._mainXML == null) {
 			this._text.text = "加载农场主配置文件错误(-5)";
 			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "onFilesLoadCompleted fail -5 config missing"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+			BootRetry.notifyBootError("-5"); // PORT-NOTE: issue #185 启动重试 shim 钩子，原版文案与流程照写不改
 			QzoneJSAPI.reportError("加载农场主配置文件错误！", 3);
 			return;
 		}
@@ -370,6 +386,8 @@ class FarmLite extends Sprite {
 		var uiResUrl:String;
 		var load_files:CmdLoadFile;
 		var timeout:Int = 0;
+		// PORT-NOTE: issue #185 代际闸——回调注册时捕获 boot 代际号（同 startLiteUI 注）
+		var epoch:Int = this._bootEpoch;
 		if (this.openByFlashVar()) {
 			this._text.text = this._settings.getStringAttribute("index_tips");
 			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "boot stop: openByFlashVar"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
@@ -381,8 +399,12 @@ class FarmLite extends Sprite {
 			DiagLog.log(DiagLog.LEVEL_WARN, DiagLog.CAT_LIFECYCLE, "boot stop: snowslide"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 			return;
 		}
+		BootRetry.notifyBootStart(); // PORT-NOTE: issue #185 启动重试 shim 钩子（两道早退闸之后才武装看门狗），不改原版行为
 		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "boot"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		As3.setTimeout(function():Void {
+			if (epoch != this._bootEpoch) {
+				return; // PORT-NOTE: issue #185 代际闸——重试后旧 boot 的待触发 CGI 不再发
+			}
 			var _loc1_:CmdHttpRequest = new CmdHttpRequest();
 			CommandManager.getInstance().run(_loc1_, {
 				"url": this.startCGIUrl,
@@ -393,8 +415,8 @@ class FarmLite extends Sprite {
 					"uIdx": "",
 					"uinY": ""
 				},
-				"complete": this.onIndexPageSuccess,
-				"error": this.onIndexPageError
+				"complete": guardBootCallback(epoch, this.onIndexPageSuccess),
+				"error": guardBootCallback(epoch, this.onIndexPageError)
 			});
 		}, 200);
 		load_files = new CmdLoadFile();
@@ -404,7 +426,7 @@ class FarmLite extends Sprite {
 			"load_main": mainXMLUrl,
 			"lite_ui": uiResUrl,
 			"config_data": this._settings.dataConfigUrl
-		}, this.onFilesLoadCompleted, this.onFilesLoadFailed);
+		}, guardBootCallback(epoch, this.onFilesLoadCompleted), guardBootCallback(epoch, this.onFilesLoadFailed));
 		this._timeStamp = getTimer();
 		timeout = 7 * 1000;
 		this._timeoutStep1 = As3.setTimeout(function():Void {
@@ -433,6 +455,7 @@ class FarmLite extends Sprite {
 		this._liteModel = null;
 		addChild(main);
 		Reflect.callMethod(main, Reflect.field(main, "startGame"), [this._bootData]);
+		BootRetry.notifySceneReady(); // PORT-NOTE: issue #185 启动重试 shim 钩子（场景装配完成解除看门狗），不改原版行为
 		As3.setTimeout(function():Void {
 			removeChild(this._liteUI);
 			this._liteUI = null;
@@ -485,5 +508,71 @@ class FarmLite extends Sprite {
 		var _loc1_:String = Settings.getInstance().getStringAttribute("useflag");
 		var _loc2_:Int = As3.intOf((As3.floatOf(_loc1_) / 1000) % 10);
 		return !As3.truthy(_loc2_);
+	}
+
+	// —— 以下两件是 issue #185 启动重试 shim 的机器件，原版没有对应物 ——
+
+	// PORT-NOTE: issue #185 代际闸——包装 boot 链的完成/错误回调：回调所属的
+	// boot 代际与当前代际不一致（期间发生过重试）时整支丢弃。lime/curl 的在飞
+	// 请求没有取消 API、CommandManager 单例也没有收回命令的出口，「清理挂着的
+	// 请求」的进程内等价物就是丢弃它们的迟到回调——原版「刷新页面」靠销毁整个
+	// 播放器实例丢弃在飞请求，同源语义。不丢弃的正确性后果（不只是洁癖）：
+	// 旧 boot CGI 的迟到成功会让 checkStart 再进 startLiteUI 一支
+	// （removeChild(null)/双 liteUI/双 bootData），迟到失败会在新 boot 健康
+	// 推进时误亮提示层。原版无重试、单 boot 生命周期内 epoch 恒等，闸对原版
+	// 行为零改变。
+	private function guardBootCallback(epoch:Int, f:Dynamic):Dynamic {
+		return function(param1:Dynamic):Void {
+			if (epoch != this._bootEpoch) {
+				DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "bootRetry drop stale callback epoch=" + epoch); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+				return;
+			}
+			f(param1);
+		};
+	}
+
+	// PORT-NOTE: issue #185 进程内重走 boot 起点（shim.BootRetry 的重试动作，
+	// 选进程内重来而非重启 Activity 的理由见该文件头）。清理半截状态（issue
+	// 点名三件）：挂着的请求——代际号自增使旧 boot 回调全部经闸丢弃（在飞
+	// socket 无取消 API，见 guardBootCallback 注）；看门狗计时器——boot() 的
+	// notifyBootStart 重新武装（shim 侧周期对时器进程寿命常驻，无清理对象）；
+	// 已加的子显示对象——拆半截 liteUI/liteModel、补建 _text。两道超时遥测
+	// 计时器一并清掉（原版它们只记事件，但重试叠 boot 后旧计时器会顶着错的
+	// _timeStamp 误记）。双条件门数据复位：重试语义是「boot 重来」，持 stale
+	// 的 _bootData/_mainXML 会让 checkStart 拿旧数据抢跑。之后重走 boot()——
+	// 原版的 snowSlide() 闸在 boot() 内照跑（与原版刷新同源的双保险）。
+	private function bootRetryRelaunch():Void {
+		this._bootEpoch += 1;
+		As3.clearTimeout(this._timeoutStep1);
+		this._timeoutStep1 = 0;
+		As3.clearTimeout(this._timeout);
+		this._timeout = 0;
+		if (this._liteUI != null) {
+			this._liteUI.destroy();
+			if (this._liteUI.parent == this) {
+				removeChild(this._liteUI);
+			}
+			this._liteUI = null;
+		}
+		if (this._liteModel != null) {
+			this._liteModel.finalize();
+			this._liteModel = null;
+		}
+		this._bootData = null;
+		this._mainXML = null;
+		if (this._text == null) {
+			// startLiteUI 已 removeChild+null 的回补：按构造器原样重建
+			this._text = new TextField();
+			this._text.defaultTextFormat = new TextFormat(null, 18, 0, false, false, false, null, null, TextFormatAlign.CENTER);
+			this._text.width = 800;
+			this._text.height = 100;
+			this._text.multiline = true;
+			this._text.x = 40;
+			this._text.y = 200;
+		}
+		if (this._text.parent == null) {
+			addChild(this._text);
+		}
+		this.boot();
 	}
 }

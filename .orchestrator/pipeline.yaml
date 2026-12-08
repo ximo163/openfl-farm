@@ -133,6 +133,12 @@ stages:
     timeout: 420m
     protect_since: write-tests
     append_only: ["test/**"]
+    # #202（#181 死锁）：sync 并入 main 的新注册块（如 #184 的 DiagLogTest）
+    # 在 append-only 下整单被拒、丢掉它又被 review 驳——放行 TestMain 的纯插入
+    # 注册行（编排器 #347 的窄门：只许插入，// 注释与空行自动放行，删改照拒）
+    append_only_insert:
+      - pattern: test/TestMain.hx
+        allow: '^\t\trunner\.addCase\(new [A-Za-z_][A-Za-z0-9_.]*\(\)\);$'
     protected: ["test/fixtures/"]
     verify: [compile, test, json-facade, test-stub-scan, module-path-scan]   # 后两个：#70 机器门
     ci: true    # 开 PR 并等 required_checks：html5 构建和冒烟在 GitHub 上

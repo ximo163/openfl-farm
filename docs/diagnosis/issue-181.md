@@ -121,3 +121,168 @@ pipelines/ 五份、ci-gates.sh、render-gate.md、分支 diff 计数（清单/�
 shim 样本头注、保险提交 stat。）
 
 VERDICT: NEEDS-OWNER web-build 的 timeout-minutes: 20（.github/workflows/web.yml:26；.github/ 在五份流水线 protected＋diagnose 写面之外、合同层只读，agent 不可改）实测装不下 #181 要求的 4.1× 资产清单（run #516/#523 两次撞墙取消：构建步 11m01s＋双闸 ≥8m13s 未完，外推 job 需 27-49 分钟）——可否按 render-gate.md「不够就调」上调至 ≥60（或裁决改门禁覆盖面/缩入库面），随后从 implement 重跑 #181（代码侧已全绿，task/issue-181@7b95a2c2）？
+
+---
+
+# issue #181 第二次诊断（2026-12-06，诊断任务 issue-200）：review 要求的修复恰是 append-only 写面门禁止的——两道机器门互斥，任何 agent 树都过不了
+
+- 诊断对象：同上（#181 全族生长档 shim）。本轮为 #194 诊断→所有者按其裁决升
+  timeout（#197）后的 12h 重跑（04:58:08 起，从 implement on 141d8730），结束于
+  budget.max_time：「would have continued with: implement: attempt 3, visit 3」。
+  总耗 13h3m48s / $54.88（implement 6 轮 618 turns $45.52＋review-impl 271
+  turns $9.36）。
+- 结束方式：visit 3 attempt 2（ee4bbbc2）本地 verify 全绿，但 wait-CI 30m 未果
+  （18:01:50「CI did not report a result within 30m0s」），budget 耗尽转
+  needs-human。visit 3 的 review round 1 与 verify 并行启动（约 17:30）后被
+  budget 一并杀停、**未出判定**——全部记录里 review 判定恰两次（visit 1
+  approve 10:19:34、visit 2 reject 15:31:37；Usage 表 review-impl 恰 2 runs /
+  1h9m0s＝16m30s＋52m30s 严丝合缝，容不下第三次）。停点解码所引的驳回文本是
+  visit 3 的**开轮指令**（15:31:37 对 4ef86948 那次驳回的原文），不是对
+  ee4bbbc2 的新判定。
+- 结论先行：**这次不是成本墙，是合同层的门与门互斥。review-impl 唯一一次有记录
+  的驳回（15:31:37）要求把 #199 已合入 main 的 `runner.addCase(new
+  shim.DiagLogTest())` 注册块带进分支；而 implement 写面门（`append_only:
+  ["test/**"]`＋`protect_since: write-tests`，.orchestrator/pipeline.yaml:134-135）
+  对同一改动整单拒绝。agent 能 push 的每棵树要么被写面门毙（带注册，3 次），要么
+  过门后撞 review 的驳回判据（不带注册：4ef86948 已被驳一次，ee4bbbc2 与之树
+  全等、判据确定性同适用）——可行域为空。#181 交付物本身两轮 review 均判「全部
+  正确」，卡死的不是工作是合同；修复落点 .orchestrator/（AlwaysProtected，任何
+  流水线写面开不了），属 FILE-FIX 的「全部落点在写面之外」类。**
+
+## 一、死锁的机械证明（git 逐提交核实；/task-logs 未挂载，日志证据=issue #200 正文摘要）
+
+七棵树的 TestMain.hx 注册态与两道门的结果（`git show <sha>:test/TestMain.hx |
+grep -n DiagLogTest`、`git diff --stat` 本轮逐一核实）：
+
+| 提交 | #199 注册块 | 写面门（push 前拒） | review-impl |
+|---|---|---|---|
+| 141d8730 stage 入口（**人工**合并 7b95a2c2+main@#197，04:44 UTC，注记「TestMain 双注册并集」；并集=CropStage＋BagPlant(#141)＋DynAccess(#182)，#198/#199 于 04:54/04:57 才落 main、都晚于这次人工合并） | 无 | —（非 agent push） | — |
+| 79acf01d visit1 a1 | 无（TestMain 与 stage 入口逐字节同） | 过 | **approve** 10:19:34；PR 开出、CI 19m10s 绿 |
+| 69377b60 visit2 a1（同步合并 79acf01d＋main@a872164e，并集带入 main 侧块） | **有**（:891；即 review 要求的原文） | **整单驳回** 11:10:33 | 未跑到 |
+| cfdd9de4 visit2 a2 | **有** | **整单驳回** 13:50:28 | 未跑到 |
+| 4ef86948 visit2 a3 | 无（丢 main 注册） | 过；verify 绿 | **驳回** 15:31:37（唯一有记录的驳回） |
+| 8d022dd8 visit3 a1 | **有**（照 review 要求恢复） | **整单驳回** 16:10:16 | 未跑到 |
+| ee4bbbc2 visit3 a2（停止点） | 无（树与 4ef86948 **全等**，`git diff` 空） | 过；verify 绿 | **未出判定**（round 1 约 17:30 随 verify 并行启动，18:01:50 被 budget 杀停——任何记录无其 verdict；实际死因＝wait-CI 30m 未果＋budget 耗尽） |
+
+写面门三次拒绝原文（History）：「rejected before any check ran … test/TestMain.hx
+(modified; existing files are append-only)」。review 唯一一次有记录的驳回
+（15:31:37，对 4ef86948）驳点唯一：「commit 4ef86948 deletes origin/main's
+`runner.addCase(new shim.DiagLogTest());` registration — the 10-line block from
+issue #184 / PR #199 … Required fix: restore the deleted 10-line registration
+block — verified zero-risk … All #181 deliverables themselves are correct; only
+this unrelated deletion blocks.」判据文字确定，ee4bbbc2 与 4ef86948 树全等
+（`git diff 4ef86948 ee4bbbc2` 空，本轮核实）——同一判据钉死同一棵树，只是
+budget 在 review 出判定前杀停，未及留下第二次驳回记录。
+
+即：**review 要求的树＝被写面门毙过 3 次的并集树；写面门放行的树＝已被 review
+驳过的树（4ef86948）或与之树全等的树（ee4bbbc2）。** ee4bbbc2 是 agent 被逼出的
+「最优解」——树全等于已驳回的 4ef86948，收尾
+消息自认「唯一需要的修复＝恢复 stage-entry 基线」：它已无合法着法。若机器采信其
+done，squash 合并将静默摘掉 #184 的 DiagLogTest（`test/shim/DiagLogTest.hx` 在、
+17 个 test 方法，本轮核实；`-main TestMain` 只编译可达用例，verify/CI 照样全绿）
+——是 review 拦下的静默回归，review 没有错。
+
+## 二、怎么走进死锁的
+
+1. 12-05 03:01 run 1 的 write-tests 186a4cd6 定稿 test/**（TestMain 0 处
+   DiagLog——#199 尚未存在）。本轮「earlier stages taken as passed」从 implement
+   重启，append-only 保护随之锚在**本轮 stage 入口树（141d8730）**上，不是
+   186a4cd6：4ef86948 的 TestMain 与 186a4cd6 差 BagPlant/DynAccess 两块（那两块
+   是 04:44 人工并集从 main 侧带进 stage 入口的，186a4cd6 没有）却过门，而全部
+   过门树（79acf01d/4ef86948/ee4bbbc2）的 TestMain 与 141d8730 逐字节相同
+   （`git diff 141d8730 <sha> -- test/TestMain.hx` 全空，本轮核实）——只有
+   stage 入口基线能同时解释过门与被拒。
+2. 12-06 04:58 任务从 implement 重启（141d8730，人工合并 stage 入口；#199 于
+   04:57 落 main、比人工合并晚 13 分钟，stage 入口里没有 DiagLog 注册）。visit 1
+   一路全绿：79acf01d → review approve → PR → CI 19m10s 绿。**#181 全部交付物
+   到此已完成并获批准。**
+3. 10:19 sync：main 在窗口内前进两笔（9e7859cc/#198、a872164e/#199），#199 给
+   main 的 test/TestMain.hx 加了 10 行注册块（:880）→ sync 冲突（History 记
+   lessons 冲突为表象，TestMain 同需解并）。merge-base 随并入跳到 a872164e
+   （本轮 `git merge-base` 核实；visit 1 审核时还是 3cb62124，注册块在 diff 里
+   尚不存在——review 的驳回判据自此才可见）。
+4. 此后约 8h 全烧在夹缝里：并集解×3（69377b60/cfdd9de4/8d022dd8）被写面门整单
+   毙；弃注册解×2 过门——4ef86948 被 review 驳（15:31:37，唯一有记录的驳回），
+   ee4bbbc2 与之树全等、同一判据确定性适用（review 被 budget 抢先杀停未及出
+   判定）；模型 cheap→strong→strong2 亦无解——不是能力问题，是可行域为空。
+
+## 三、根因：append_only 对「sync 带入他任务注册」零豁免
+
+- 规则本体：`.orchestrator/pipeline.yaml:134-135`。设计意图正当（`prompts/
+  write-tests.md:15-17`「implement 阶段 append_only 挡着它补这个」，#8/#56 防改
+  定稿），但基线（本轮＝stage 入口树 141d8730，见 §二.1）**没为「main 在任务
+  运行中给 test/** 加了新内容、sync 必须带入」留任何通道**。
+- 人工在 141d8730 做过一次正确解（注记「TestMain 双注册并集」，该树后被编排器
+  接受为本轮 stage 入口）；agent 对 #199 的新块复用同一解法（注册并集）三次全被
+  机器毙——**这道门否决的正是它自己的 stage 入口所依据的人工先例**。
+- review 侧无错：merge-base=origin/main（a872164e，本轮 `git merge-base` 核实），
+  分支 diff 相对 main 就是删注册——squash 合并会把删除带进 main，#184 的 17 个
+  测试方法静默消失。
+
+## 四、次级墙两堵（同属所有者层，随同一张修复单一并裁决）
+
+1. **wait-CI 窗 30m < job 实测**：#197 已把 web-build timeout 升到 60
+   （`.github/workflows/web.yml:31` 本轮核实），编排器等待窗仍 30m（本仓 yaml 查
+   无该旋钮——本轮 grep 核实，疑为引擎默认；review 旧默认 30m 同源，
+   pipeline.yaml:157 注记）。实测带证：visit 1 CI 19m10s 绿（10:00:25-10:19:35）、
+   visit 3 的 wait-CI 30m 到期无结果（17:31:50-18:01:50）；#194 外推 27-49m。job
+   不再被 GitHub 杀、编排器却先放弃——每轮重跑约半概率白烧 30m＋一个 attempt。
+2. **merge 保险丝必停人工**（非缺陷，预期终点）：PR 非豁免文件 2786 个（2781 src
+   ＋3 tools＋libraries.xml＋assets 清单，本轮 `git diff --name-only` 计数）>>
+   `max_changed_files: 250`，+69004/−19 行 >> 20000（本轮 `--stat` 核实；
+   pipeline.yaml:177-178，exclude 仅 test/handbook）。全绿后按设计停人工合并
+   位——第一份诊断 §四.2 已预期；届时分支 TestMain 已含并集，所有者直接合并即可。
+
+## 五、为什么不是 RERUN
+
+- **from implement（History 停点）**：机械死循环——review 的驳回与写面门的判据都
+  是确定性的，唯一能过写面门的树就是被 review 驳的树（`git diff 4ef86948
+  ee4bbbc2` 为空）。重跑＝再烧一轮预算复现同一夹缝，本轮后 8h/$40 即实证。
+- **from write-tests（唯一可合法写 test/TestMain.hx 的阶段）**：两重不可验赌注——
+  ① 其 prompt 写死「只写这个任务的测试」「只有 issue 改变了某个已有测试检查的行为
+  时，才能改那个测试」：#181 不改 DiagLogTest 的行为，照 prompt 它无权动那 10 行；
+  ② write-tests 的 verify 带 `{ suite: test, expect: fail }`（pipeline.yaml:99）：
+  重启时实现已在，新测试无法红、不写新测试则该判据语义在引擎内部不可查。赌错＝
+  再烧半天。且结构性缺陷留着，下一个「main 动了 test/**」的 sync 必再咬人
+  （编排器常态合 main——#199 就是任务运行中合进来的）。
+
+## 六、修复规格（fix issue 正文用；落点全部在 agent 写面之外）
+
+**落点：`.orchestrator/pipeline.yaml`（append_only 语义），files: 唯一点名它。**
+.orchestrator/ 是编排器 AlwaysProtected（repair.yaml 头注引 internal/pipeline/
+project.go:25：任何流水线配置开不了；FILE-FIX 的写面对照会把本单自动落
+needs-owner 递所有者）。语义要求三选一（均消除死锁，推荐 A）：
+
+- **A（语义最小，推荐）**：写面门对 test/** 的 append-only 判据加「main 携带豁免」
+  ——与 origin/main 当前内容一致的 hunk（纯 sync 并入）不算修改。等效于把
+  141d8730 人工并集解合法化。
+- **B**：sync 步骤遇 test/** 冲突由编排器按并集自解（注册块皆纯追加、无重叠行），
+  把解完的树交 implement，agent 只处理其余冲突。与 141d8730 先例同构。
+- **C（最窄，不推荐）**：per-file 豁免 test/TestMain.hx 允许携带 main 侧内容——
+  只治本文件，下一个 test/** 既有文件冲突仍死。
+
+**验收判据**：修复后，含 `runner.addCase(new shim.DiagLogTest());` 的
+test/TestMain.hx 变更须过 implement 写面门；#181 从 implement 重跑后 review-impl
+唯一驳回点消失（交付物两轮已判「全部正确，仅此一处无关删除」）。
+**重启路径**：修复合入后从 implement 重跑（分支 head ee4bbbc2；首个动作＝把
+#199 注册块带回，修复后的门应放行）；预期终点＝全绿后停人工合并位（§四.2）。
+**同单一并裁决（非阻塞）**：wait-CI 窗 30m 与 web.yml 已升的 60m 对齐；handbook
+描述该门的行（frame-scripts.md:98、test-tree-gates.md:9、assets.md:28）随所选
+语义补一句——handbook 在 repair 写面内，可另开 repair 单跟进，不入本 files:。
+
+（本次诊断为第二节的重写重提：首轮被 review-diagnosis 以「断言了 History 里不
+存在的 review 驳回」驳回，本版只改 review 点名的该处误差与基线树归属等精度项，
+其余经 review 核实为真的结论未动；第一节历史诊断未动。未提交未推送，由编排器
+收口。/task-logs 未挂载，日志证据以诊断 issue #200 正文摘要为准——History/
+时间线/停点解码、review-impl 唯一一次驳回原文（15:31:37）、写面门三次拒绝原文、
+visit3 attempt2 收尾消息；克隆侧本轮逐一核实：七提交 TestMain.hx 注册态
+（69377b60/cfdd9de4/8d022dd8 有、在 :891，其余无；origin/main 在 :880）、
+`git diff 4ef86948 ee4bbbc2` 空、全部过门树 TestMain 与 141d8730 逐字节同、
+merge-base(4ef86948, main)=a872164e 而 merge-base(79acf01d, main)=3cb62124、
+186a4cd6 零 DiagLog、141d8730 人工合并注记与并集内容（BagPlant/DynAccess 自
+main 侧）、pipeline.yaml:20/:65/:99/:134-135/:138/:157/:177-178、repair.yaml 头注
+（.orchestrator/ AlwaysProtected，FILE-FIX 写面对照自动落 needs-owner）、
+prompts/write-tests.md:15-17、web.yml:31、test.hxml:27、test/shim/DiagLogTest.hx
+17 方法、PR 非豁免文件 2786、diff 总量 2790 文件/+69004/−19。）
+
+VERDICT: FILE-FIX pipeline:repair files: .orchestrator/pipeline.yaml

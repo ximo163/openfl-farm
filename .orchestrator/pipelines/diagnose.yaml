@@ -28,8 +28,12 @@ stages:
     # mount_logs 鍵）。掛載缺席（env 未配 / diagnoses: 標籤被摘 / 目錄被 retention
     # 清了）時降級照跑，任務歷史記一行。
     mount_logs: subject
-    max_turns: 160
-    timeout: 90m
+    # 1000/420m（2026-12-09 所有者裁決「限制時間沒有好處，按默認流水線調大」，
+    # 對齊默認 pipeline.yaml implement 口徑）：舊值 160/90m 按 #376 首跑量校準
+    # （15-22m 常態）——按默認口徑統一調大後只在撞到時才有意義；診斷要深讀
+    # /task-logs 全量樹時不再被 90m 切斷。
+    max_turns: 1000
+    timeout: 420m
     # 診斷只寫報告台賬：證據在 /task-logs 與克隆裡，讀完寫一份 md。代碼一行不碰
     # ——RERUN/FILE-FIX 的修復都走各自的流水線，診斷自己不修。
     allowed_paths: ["docs/diagnosis/"]
@@ -41,7 +45,10 @@ stages:
     kind: review
     model: judge
     prompt: prompts/review-diagnosis.md
-    max_turns: 120
+    # 250/60m（2026-12-09 所有者裁決「限制時間沒有好處，按默認流水線調大」，
+    # 對齊默認 pipeline.yaml review 口徑——review-tests 250/60m，兩處 review
+    # 裡的大值）：舊值 120/60m 按 #376 首跑量校準（實測 5m49s）。
+    max_turns: 250
     timeout: 60m
     on_reject: diagnose
     max_rejects: 3

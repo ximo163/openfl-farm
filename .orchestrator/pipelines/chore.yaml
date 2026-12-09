@@ -61,6 +61,9 @@ stages:
     timeout: 420m
     verify: [compile, test, json-facade]
     ci: true
+    # CI 等待窗对齐默认 implement 的 60m（#222 接线；上限类同仓 yml 一起同步
+    # 的规矩）：chore 的 PR 同样等 web-build/web-smoke，30m 默认窗同撞。
+    ci_timeout: 60m
     attempts: 4
     escalate: { after: 2, models: [strong2] }
   - id: review

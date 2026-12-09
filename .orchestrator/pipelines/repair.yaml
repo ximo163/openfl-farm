@@ -56,6 +56,10 @@ stages:
     # PR 自己的 CI 用分支副本真跑工作流＝活验针；主验针在场，不烧 attempts
     # 于容器内复刻（容器里也没有能跑 web.yml 的东西）。
     ci: true
+    # CI 等待窗对齐默认 implement 的 60m（#222 接线；上限类同仓 yml 一起同步
+    # 的规矩）：repair 的 PR 以分支副本真跑工作流为活验针，等的是同一套
+    # web-build 的时长面（timeout-minutes 60）。
+    ci_timeout: 60m
     # 1000/420m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
     # 对齐默认 pipeline.yaml implement 口径）：旧值 160/60m 按首例 #194→PR #197
     # 量级校准——按默认口径统一调大后不再逐线精算，上限只在撞到时才有意义。

@@ -104,8 +104,9 @@ source=self，报告头会提示这一立场。
 - **js 上 `Bytes.get` 被内联进 `.b[i]`**：像素读出来要静态定型
   `var px:haxe.io.Bytes` 再 `px.get()`——Dynamic 接收者找不到运行时方法
   （DCE 不发射）。
-- **注入目标选「首个有可见画面的」**：空渲染目标（Crop_1056_3 主轴 0×0）
-  缩放后仍空，注入不红造成自检假阴——`getBounds` 先筛。
+- **注入目标选「首个有可见画面的」**：空渲染目标（Crop_1056_3 主轴 0×0
+  ——该资产本身是 #212 清理掉的零消费点孤儿，此处仅作「空渲染目标」的
+  历史实例）缩放后仍空，注入不红造成自检假阴——`getBounds` 先筛。
 - 基线两侧序列化（probe 的 BaselineFile.stringify / gate 的 writeBaseline）
   必须逐字节同构，否则二次重建自产生假 diff。
 - **T2 拍不到 LocalSwfLoader 库级接线的修复**（#128 实证，2026-12-02）：

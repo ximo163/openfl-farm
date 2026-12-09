@@ -10,8 +10,8 @@
      id 全局唯一，用 swf 文件名去 .swf 后的原名。 -->
 <project>
 
-    <!-- V1 探路样本（issue #1） -->
-    <library path="assets/legacy/source/core/module/ui/allcrops/Crop_1056_3.swf" id="Crop_1056_3" preload="true" />
+    <!-- V1 探路样本（issue #1；Crop_1056_3 已于 issue #212 移除：cId=1056 不在
+         nc_data crops 表、零消费点，preload 白拉 zip——四样本只剩三个） -->
     <library path="assets/legacy/source/core/module/mc/farm/aswf/a6291_1.swf" id="a6291_1" preload="true" />
     <library path="assets/legacy/source/core/module/ui/shop_v_7.swf" id="shop_v_7" preload="true" />
     <library path="assets/legacy/source/core/module/ui/dogs/FDog100_v_1.swf" id="FDog100_v_1" preload="true" />

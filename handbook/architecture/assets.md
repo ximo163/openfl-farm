@@ -36,7 +36,8 @@
   从 farmlandstatus 字母协议起读（a=作物号，b=cropStatus——见 lessons 的
   字母协议条目），别按字母猜。
 - **加载**：原版运行期网络加载的库**不** `preload`（只有 V1 探路样本
-  preload="true"）；代码里的 `Loader.load(远端URL)` 只在加载器类里换成
+  preload="true"——其中 Crop_1056_3 是零消费点孤儿，#212 已移除，preload
+  样本剩 a6291_1/shop_v_7/FDog100_v_1 三个）；代码里的 `Loader.load(远端URL)` 只在加载器类里换成
   `src/shim/LocalSwfLoader.hx`（`libraryIdForUrl` 按 URL 尾段映射库名），
   其余代码保持原调用形态。文件名做库名的约定遇**同名文件撞库**时（已发生：
   `diy/board/1.swf` vs `diy/1.swf`，nc_data.php:2260/:51）以目录前缀消歧

@@ -56,8 +56,9 @@ ls export/html5/bin/lib/*.zip >/dev/null 2>&1 \
 
 # ---- 1/3 注入自检（// issue #94 完成标准：注入红过闸的 CI 同跑） ----
 # T3 自检目标用 fish_01.swf（多帧剪辑、注入必红——handbook/architecture/
-# timeline-gate.md「用法」节的原例）；T2 用缺省 assets[0]（Crop_1056_3——注入
-# 目标选「首个有可见画面的」，主轴 0×0 也能选到符号，render-gate.md 先例）。
+# timeline-gate.md「用法」节的原例）；T2 用缺省 assets[0]（注入目标选「首个
+# 有可见画面的」，目标资产是谁不敏感——#212 移除清单首行 Crop_1056_3 后
+# 落 a6291_1 同样满足，render-gate.md 先例）。
 # 自检报告 --out 分流到 self-check.txt：两闸的 --out 缺省就是全量报告路径，
 # 不分流的话自检文本会覆盖全量报告（judge 半边读的是全量报告）。
 echo "[1/3] 注入自检（两闸 --self-check——门禁有牙齿的证明）"

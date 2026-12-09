@@ -16,16 +16,20 @@ resources:
 protected: [legacy/, spec/, checks/, scripts/, harness/, ci/, .github/, "*.md", Project.xml, "*.hxml"]
 suites: {}
 preflight: []
-budget: { max_runs: 8, max_time: 4h }   # 同 plan.yaml 口径：200/90m × 默认 3 attempts 的最坏情况
+# 12h（2026-12-09 所有者裁决「限制时间并没有什么好处，流水线都按默认流水线
+# 口径调大」，对齐默认 pipeline.yaml；旧值 4h 同 plan.yaml 口径的算术一并失效）。
+budget: { max_runs: 8, max_time: 12h }
 stages:
   - id: plan
     kind: plan
     model: strong
     prompt: prompts/research.md
-    # 200/90m（对齐 plan.yaml 的 #22 校准）：调研读全仓 + handbook/spec 台账
-    # 再产出至多 8 条 spec 级正文，读量与 #22 牧场拆分（350 类清单）同级。
-    max_turns: 200
-    timeout: 90m
+    # 1000/420m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml implement 口径）：旧值 200/90m 对齐的是 plan.yaml
+    # 的 #22 校准（调研读全仓 + handbook/spec 台账再产出至多 8 条 spec 级正文，
+    # 读量与 #22 牧场拆分同级）——按默认口径统一调大后不再逐线精算。
+    max_turns: 1000
+    timeout: 420m
     # max_issues 不写走默认 8（DefaultMaxIssues）；一次拆不够的需求由所有者
     # 再发一条 /new，不靠单次调研放大上限。
     # 子 issue 生而带 ready：watch 下一轮按依赖顺序接走实现。子任务是普通

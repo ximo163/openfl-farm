@@ -40,7 +40,9 @@ protected:
   - "*.hxml"
   - "/*.md"
 
-budget: { max_runs: 8, max_time: 4h }
+# 12h（2026-12-09 所有者裁决「限制时间并没有什么好处，流水线都按默认流水线
+# 口径调大」，对齐默认 pipeline.yaml；旧值 4h 自流水线立起未实测过）。
+budget: { max_runs: 8, max_time: 12h }
 
 stages:
   - id: implement
@@ -54,8 +56,11 @@ stages:
     # PR 自己的 CI 用分支副本真跑工作流＝活验针；主验针在场，不烧 attempts
     # 于容器内复刻（容器里也没有能跑 web.yml 的东西）。
     ci: true
-    max_turns: 160
-    timeout: 60m
+    # 1000/420m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml implement 口径）：旧值 160/60m 按首例 #194→PR #197
+    # 量级校准——按默认口径统一调大后不再逐线精算，上限只在撞到时才有意义。
+    max_turns: 1000
+    timeout: 420m
     attempts: 3
     escalate: { after: 2, models: [strong2] }
 
@@ -66,7 +71,10 @@ stages:
     # 串行审核（不带 during_verify——那要求 implement 有容器内 verify 可并行，
     # 而本线无 suites：合同层修复不能死于它可能要修的闸，diagnose.yaml 同款
     # 原则）。CI 等待的串行成本（~12 分钟）认了：修复任务低频，正确性优先。
-    max_turns: 120
+    # 250/60m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml review 口径——review-tests 250/60m，两处 review
+    # 里的大值；旧值 120/60m）。
+    max_turns: 250
     timeout: 60m
     on_reject: implement
     max_rejects: 3

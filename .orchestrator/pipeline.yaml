@@ -76,14 +76,6 @@ suites:
   # pipeline.yaml 的 protected: 不含它，两层以合同层为准），agent 不可写。
   test-stub-scan: { cmd: "python3 tools/scan_test_stubs.py", timeout: 1m }
   module-path-scan: { cmd: "python3 tools/scan_module_paths.py", timeout: 1m }
-  # 大小门（过渡层，引擎级标准在编排器 #645）：只拦**本任务新增**的 >10MB
-  # 文件（git diff --diff-filter=A 对 merge-base）。仓内既有大件全绿——
-  # legacy 反编译 swf.xml 最大 8.4MB 且由 CI 落 main、不在任务 diff 里；
-  # 游戏资产 swf 本就不入库（构建时按清单同步）。全仓扫描会误伤未来大模块
-  # 的 swf.xml（每个任务全红），故必须按「新增」收窄。触发形状＝任务把
-  # 产物/sweep 的大文件扫进提交（#638 形）。merge-base 解析失败则空 diff
-  # 放行（fail-open：引擎级提交面硬门才是真强制）。
-  blobs: { cmd: "base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD); git diff --name-only --diff-filter=A -z \"$base\" -- | xargs -0 -r stat -c '%s %n' 2>/dev/null | awk '$1 > 10485760 {print $1, $2; bad=1} END {exit bad+0}' && echo 'no new file over 10 MB'", timeout: 2m }
 
 preflight: [manifest, compile, test, json-facade]   # test 无 junit，靠退出码做 expect: fail 基线
 
@@ -106,7 +98,6 @@ stages:
       - json-facade                   # 测试引入的 src 改动也不许绕过 JSON 门面
       - { suite: test, expect: fail } # 新测试在实现之前失败（靠退出码判定）
       - test-stub-scan                # #70 机器门：stub 错放 test/ 当场拦（#56 教训）
-      - blobs                         # 大小门：产物/sweep 进来的大文件当场拦
       - module-path-scan              # #70 机器门：跨树重复模块路径即遮蔽风险
     attempts: 4
     escalate: { after: 2, models: [strong2] }
@@ -149,7 +140,7 @@ stages:
       - pattern: test/TestMain.hx
         allow: '^\t\trunner\.addCase\(new [A-Za-z_][A-Za-z0-9_.]*\(\)\);$'
     protected: ["test/fixtures/"]
-    verify: [compile, test, json-facade, test-stub-scan, module-path-scan, blobs]   # 后两个：#70 机器门
+    verify: [compile, test, json-facade, test-stub-scan, module-path-scan]   # 后两个：#70 机器门
     ci: true    # 开 PR 并等 required_checks：html5 构建和冒烟在 GitHub 上
     # CI 等待窗 60m（#222 接线，键由编排器 #611/#620 提供，2026-12-09 所有者
     # 升级编排器后授权接线）：web-build 的 timeout-minutes 已按诊断 #194 升到

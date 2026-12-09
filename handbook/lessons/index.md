@@ -3403,3 +3403,35 @@
   负载档做，极端档只能证明「boot 包络外无捕获」。muts=22 是 #211
   家族的新冻结值（farmui2 zip 双端 done、swf 注册链内断），但发生在
   极端负载下，只能算负载放大变体不是有机捕获，不作成因证据。
+
+## 2026-12-09 · #213（implement attempt 2：被截断的 openfl 资产嵌入会把空 zip 当「最新」传给增量构建——捕获前 zip 完整性要验 + attempt 2 复核七轮逐字节绿）
+
+- **harness 杀掉资产嵌入中的 openfl 构建 = export/html5/bin/lib 留下空
+  zip，且增量构建不救你**（attempt 2 环境踩坑实录）：全量 html5 构建
+  在本容器（6 核）要 25 分钟以上（资产已同步时逐库嵌 zip，CI 上同工作
+  11 分钟），撞 harness 默认 10 分钟后台时限被 kill。被 kill 时还没写到
+  的库 zip 以**0 字节文件**留在 bin/lib/（实测 1461/3671 个空）——
+  重跑构建时 openfl 按时间戳判它们「最新」跳过重写，exit 0 干净收尾，
+  运行时 `AssetBundle.loadFromBytes` 在首个 zip 上 EOF 秒崩（
+  `haxe_zip_Reader.read` → uncaughtException，boot 未到 ready）。
+  症状极其误导：六场景全部 4 秒即崩、形态像 boot 级内容回归，实为构建
+  产物残缺。**处置**：`rm -rf export/html5` 干净重建（必须给足时限，
+  后台跑要用不限时的最长窗），或至少
+  `for f in export/html5/bin/lib/*.zip; do [ -s "$f" ] || echo BAD; done`
+  验一遍零字节。**防**：容器里全量构建永远按 30 分钟以上的预算起后台
+  任务；跑场景前 zip 空检一行顺手带上。之后复核验证七轮（六场景
+  off 态 + plant on 态 SCENARIO_DIAG_MIRROR=1）全部 exit 0 且对提交
+  基线**逐字节一致**（cmp 字节门，git 确认 record 零改动），四象限数字
+  与 attempt 1 逐字复现（off 态 0 条镜像行/on 态 49 条、关停与保留
+  宣告各按态打印、非 visual 裸 nodeboot 36 条镜像行零宣告）——同 commit
+  复核级证据，#213 落地位稳。
+- **web-smoke 红的归属先看死在哪个步骤**：attempt 1 的 CI 红死在
+  `npx playwright install --with-deps chromium` 的 apt 环节（runner 镜像
+  换代 26.04，playwright ^1.49 的 --with-deps 包单里 fonts-unifont/
+  xfonts-cyrillic/fonts-freefont-ttf 在新镜像已不存在，E: Unable to
+  locate package exit 100）——死在**任何项目代码被下载执行之前**，与
+  分支内容零关系（web-build 同分支绿）。修法（升 playwright 版本 /
+  钉 runner OS 版本 / 拆 --with-deps 手装依赖）三选一都落在
+  `harness/package.json` 或 `.github/workflows/web.yml`——agent 写面外，
+  归 pipeline:repair 立项。判别法：CI 红先读「红在哪步」，死在环境
+  装载步（setup-node/install/apt）的红不要进代码归因。

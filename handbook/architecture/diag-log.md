@@ -103,6 +103,53 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
   flush 后再让进程死（不 preventDefault，崩溃语义不变）。
 - 超限重写整文件（appendCapped 内存镜像 `sessionLines` 为准）。
 
+## 捕获态关停 console 镜像（#213 场景态开关，裁决登记）
+
+**只关 html5 的 console 镜像，且只在 nodeboot `--visual`（T1 确定性捕获）
+宿主里**：nodeboot 执行游戏 bundle 前置 `window.__openflFarmDiagMirrorOff=true`，
+`DiagLog.log()` 的 html5 分支读到即整体早退（连 formatLine 都跳过）。
+sys/android 的 `files/diag/session-*.log` 落盘通道**与此开关无关、永远开**——
+真机诊断交付本体一字未动。
+
+为什么关（为什么关是对的，issue #213 三选一里选场景态开关）：
+
+- 镜像输出在捕获里**无人消费**：T1 判定只读帧哈希/能量曲线/请求序列，
+  stdout 里的 DiagLog 行进不了任何判定面；而每条 lifecycle/net/asset/debug
+  事件的 `console.log` 真实 I/O 耗时是实证过的负载敏感漂移源（lessons
+  2026-12-06 #181 条：on 态六场景全红、CPU 负载下 fresh 变值、同树翻一个
+  开关即逐字节复现）。为无人读的输出付漂移税，是纯粹的负资产。
+- 选项 1（限流/缓冲）被否：它优化的是错误目标——真实浏览器没有确定性
+  需求，而缓冲会把崩溃/卡死现场最关键的尾巴行关在 buffer 里（卡死永不
+  flush），恰恰削弱本页存在的意义；即使 timer 定期 flush，成本又落回
+  泵内/事件处理器的真实耗时，漂移税照付。
+- 选项 3（捕获端容差）被否：动门禁语义影响所有场景，而砍掉成本后逐字节
+  复现即可达，不需要放宽判定。
+
+为什么不是「默认静默」（issue 登记要求——为什么关、何时开）：
+
+- 关停**只发生在视觉捕获宿主显式置标的环境**：浏览器 devtools、web-smoke
+  （playwright 真浏览器）、非 visual 的裸 nodeboot/排障探针镜像照旧——
+  交互排障时 DiagLog 行与探针行时间序交错有定位价值，那些环境也没有
+  确定性要求。主机侧每次视觉捕获启动时打一行
+  `[nodeboot] DiagLog console 镜像已关停（#213…）` 宣告，跑捕获的人能
+  从日志直接看到本环境镜像在哪。
+- 排障 override：`SCENARIO_DIAG_MIRROR=1` 恢复镜像（关停宣告照常打，
+  标 override）——要复刻 lessons #181 的「嫌疑人禁用 A/B」（on/off 同树
+  对拍）时用它。
+- 簿记面不关：`netInFlight`/pendingAssets 的 Map 簿记与 5s 看门狗照常
+  运行——它们与交付形态一致属捕获中立（基线在「看门狗在」终态录的，
+  砍掉越少的面离基线录制形态越近），且成本是纳秒级内存操作不是 I/O。
+
+验证面（#213 收口标准，2026-12-09 落地实证）：成立的前提「console
+镜像成本在安静机上不跨 REAL_IDLE 窗」（lessons 2026-12-08 #181 条
+末节预言）按六场景全体复验通过——关停态六场景连跑两轮（12 次）+
+镜像保留态（SCENARIO_DIAG_MIRROR=1）六场景一轮（6 次），全部对既有
+基线（hook-on 终态所录）跑绿且**逐字节一致**（备份+cmp 字节门，无
+重录）；3/6 核负载下 on/off 两腿同逐字节绿（漂移是负载×概率，静默
+窗吸收设计内）；机制四象限实证：抑制态 stdout 零 DiagLog 行、恢复态
+49 条，关停/保留宣告各按态打印，非 visual 裸 nodeboot 36 条镜像行
+照旧。负载判别实验的红分层与负载档结论见 lessons 2026-12-09 #213 条。
+
 ## 覆盖缺口（这两类仍只能 adb logcat）
 
 - **As3.setTimeout 的 haxe.Timer 通道**与**原生 SIGSEGV**不在异常钩子内

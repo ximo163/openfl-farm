@@ -125,6 +125,17 @@ package shim;
  *   只打农场副本 src/common/view/MaterialProxy.hx（BaseTileItem._material
  *   即它，PlantRenderItem 经 BaseTileItem 用它）；牧场副本 src/mc/view/
  *   common/MaterialProxy.hx 未打（牧场不在本轮真机验收面，见 PR 说明）。
+ * - **捕获环境关停 console 镜像**（// issue #213，三选一方向里的「场景态
+ *   开关」，选定理由与登记全文在 handbook/architecture/diag-log.md 末条）：
+ *   nodeboot --visual（T1 确定性捕获）执行 bundle 前置
+ *   window.__openflFarmDiagMirrorOff=true，html5 镜像在此整体早退。为什么
+ *   关：镜像在捕获里无人消费（判定只读帧哈希/曲线/请求序列），每事件
+ *   stdout I/O 是负载敏感漂移源（lessons 2026-12-06 #181 条）。为什么不
+ *   是静默默认：关停只发生在视觉捕获宿主显式置标的环境——浏览器、非
+ *   visual nodeboot、web-smoke 镜像照旧；sys/android 的 files/diag 落盘
+ *   通道（真机诊断交付本体）与此开关无关、永远开。簿记面（netInFlight/
+ *   看门狗）不关——它们与交付形态一致属捕获中立，基线即在「看门狗在、
+ *   镜像在」终态录的，砍面越少离基线录制形态越近。
  *
  * write-tests 阶段 stub：只立单测消费面（本类纯逻辑六件 + 常量词表），对
  * stub 抛 not implemented 失败；I/O 面归 implement 在这些签名之外自行补。
@@ -351,6 +362,20 @@ class DiagLog {
 		if (!ioOn) {
 			return;
 		}
+#if html5
+		// 确定性捕获环境（nodeboot --visual，T1 场景驱动）里 console 镜像整体
+		// 关停（// issue #213，裁决登记见类头「implement 补录」末条）：镜像
+		// 输出在捕获里无人消费（判定只读帧哈希/曲线/请求序列，stdout 的
+		// DiagLog 行不进任何判定面），而每事件 stdout 的真实 I/O 耗时是
+		// 负载敏感漂移源（lessons 2026-12-06 #181 条：on 态六场景全红、
+		// CPU 负载下 fresh 变值）。早退在 formatLine 之前——格式化的
+		// 字符串/Date 成本一并消掉。sys（android 真机 files/diag 落盘通道）
+		// 不在此分支，逐字不受影响；浏览器与非 visual nodeboot 无关停标记，
+		// 镜像照旧。
+		if (mirrorSuppressed()) {
+			return;
+		}
+#end
 		var line:String = formatLine(Date.now().getTime(), level, category, message);
 #if (sys && !eval)
 		writeLine(line);
@@ -370,6 +395,23 @@ class DiagLog {
 			return;
 		}
 		log(LEVEL_DEBUG, category, message);
+	}
+
+	/**
+	 * html5 console 镜像是否被捕获环境关停（// issue #213）：nodeboot --visual
+	 * 在执行游戏 bundle 前把 window.__openflFarmDiagMirrorOff 置 true
+	 * （过桥惯例同 LoadForensics 的 __scenarioSwallowLib/Harness 的导出位，
+	 * bundle 闭包里读不到 process.env）。逐次读取不缓存——值在 bundle 执行
+	 * 前已由宿主写好，且保留运行时排障翻面（置 false 即恢复镜像）的可能；
+	 * 单次读取是一次对象属性命中，成本可忽略。非 html5 恒 false（编译期
+	 * 消掉），sys 落盘通道永远不受此开关影响。
+	 */
+	private static function mirrorSuppressed():Bool {
+#if html5
+		return Reflect.field(js.Browser.window, "__openflFarmDiagMirrorOff") == true;
+#else
+		return false;
+#end
 	}
 
 	// —— 网络（issue「记什么」：每个 CGI 的 mod/act、HTTP 状态、耗时、失败与超时）——

@@ -115,9 +115,23 @@ const xmlBodies = await renderXmls();
 // 与 CI web-smoke 的失败条件对齐（console.error 任一条即 FAIL），就绪后
 // settle 窗口内新增的也计入，非零退出。
 const missing = [];
+// #211 boot-stall 取证注入（第二种形态）：SCENARIO_HOLD_PATH=<pathname 精确>
+// 命中时 mock 服务端永远不应答该请求（连接挂着不结算）——复现「zip 请求已
+// 发出、应答永不到」的 inFlight>0 stall 形态（#111 借连接未收到家族在 boot
+// 期的同构），与 SCENARIO_SWALLOW_LIB 的「请求从未发出」（inFlight=0）形态
+// 互补：两者都要能被驱动的 60s 疑似取证报告捕获，前者正是检验「lastNetAt
+// 只在网络动作落地时重置」的用例（曾在此被 inFlight>0 轮询无条件刷掉，
+// #211 review）。正常跑不设即无痕；与 SWALLOW 同时设是未定义行为（同一 zip
+// 要么没发要么挂着，演示用不到）。
+const holdPath = process.env.SCENARIO_HOLD_PATH || "";
 const server = createServer(async (req, res) => {
   const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const path = decodeURIComponent(u.pathname);
+  if (holdPath && path === holdPath) {
+    // 永不应答：不写头不 end，连接挂到进程退出。客户端 XHR 恒在途
+    // （inFlight>0、mutations 只涨了 send 那一次）
+    return;
+  }
   try {
     if (path.endsWith(".php")) {
       let body = null, type = "text/html; charset=utf-8";
@@ -514,6 +528,12 @@ if (visual) {
     finish(2);
   }
 }
+// #211 boot-stall 注入开关过桥：bundle 闭包里是浏览器语义读不到 process.env，
+// 在执行 bundle 前把环境变量落到 globalThis（空串 = 关）。SCENARIO_SWALLOW_LIB=
+// <libraryId>：shim/LoadForensics 按 id 吞掉那次 Assets.loadLibrary——不发请求、
+// 不派 IOError，确定性复现「已发起、请求层从未见过」的 boot-stall 形态，演示
+// 取证报告的产出形态用（#211 完成标准 a）；正常跑不设即无痕。
+globalThis.__scenarioSwallowLib = process.env.SCENARIO_SWALLOW_LIB || "";
 const bundleCode = await readFile(join(BIN, "OpenflFarm.js"), "utf8");
 vm.runInThisContext(bundleCode, { filename: "OpenflFarm.js" });
 const lime = globalThis.lime;
@@ -574,9 +594,42 @@ if (!visual) {
 // runInThisContext 落进来，openfl_Lib/$hxClasses 等全可及）。驱动抛异常或超时
 // 都按 FAIL 退；正常结束打 PASS。ctx 附 realDateNow（驱动的等待计时走真实钟，
 // 同 sleep 的理由）与 net（引导协议的网络静默判定）。
+// 交互链驱动收尾时的引导取证（#211）：drive 超时是 boot-stall flake 在日志里的
+// 唯一现场（此前只打一行超时、无任何状态——ENOENT 无 fresh 记录无从归因）。
+// 三源合一：游戏侧注册表 __openflFarmLoadReport（shim/LoadForensics 经
+// LocalSwfLoader 记 module swf 发起/终态 + lime html5 请求层探针）+ 本进程 net
+// 计数/recent + missing[]（#185 环境损坏形态排除）。处置语义见
+// handbook/architecture/scenario-visual-gate.md「CI 误红处置」。
+function dumpBootForensics(why) {
+  console.log(`[nodeboot] ${why}：引导取证（#211）ready=${globalThis.__openflFarmReady} inFlight=${net.inFlight} muts=${net.mutations} missing=${missing.length}`);
+  console.log(`[nodeboot]   net.recent（尾 12）：${net.recent.slice(-12).join(" | ") || "（无）"}`);
+  const rep = globalThis.__openflFarmLoadReport;
+  if (typeof rep !== "function") {
+    console.log(`[nodeboot]   swf 加载注册表不可用（首个 module swf 加载前就停了——卡点在 xml.php 配置/CGI，非 swf 加载）`);
+    return;
+  }
+  try {
+    const r = rep();
+    const t = r.now != null ? r.now : realDateNow();
+    const loads = (r && r.loads) || [];
+    for (const l of loads.filter((l) => l.endAt == null)) {
+      console.log(`[nodeboot]   未完成 swf：${l.id}（${l.url}）已发起 ${((t - l.startAt) / 1000).toFixed(1)}s${l.swallowed ? "（SCENARIO_SWALLOW_LIB 注入）" : ""}`);
+    }
+    for (const l of loads.filter((l) => l.endAt != null).slice(-2)) {
+      console.log(`[nodeboot]   已落定：${l.id} ${l.error ? `报错(${l.error})` : "完成"} ${((t - l.endAt) / 1000).toFixed(1)}s 前`);
+    }
+    if (r.limeQueue) {
+      console.log(`[nodeboot]   lime html5 请求层：activeRequests=${r.limeQueue.activeRequests}/${r.limeQueue.requestLimit} 队列=${r.limeQueue.queueLength} 项${r.limeQueue.queueLength ? `：${r.limeQueue.queuedUris.join(" | ")}` : ""}`);
+    }
+  } catch (e) {
+    console.log(`[nodeboot]   引导取证读取抛错：${e && (e.stack || e.message)}`);
+  }
+}
+
 async function drive() {
   const driverWatch = realSetTimeout(() => {
     console.log(`[nodeboot] drive ${driveTimeoutSec}s 超时`);
+    dumpBootForensics("drive 超时（web-smoke 该形态 = 驱动级 boot-stall flake：重跑；见 handbook/architecture/scenario-visual-gate.md「CI 误红处置」）");
     finish(1);
   }, driveTimeoutSec * 1000);
   driverWatch.unref?.();

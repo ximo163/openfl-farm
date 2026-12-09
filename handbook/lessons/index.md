@@ -3290,3 +3290,62 @@
   不只 CPU 竞争——CmdLoadFile 已发 farmui_full_v_40.swf 但 zip 请求从未
   发出、done 事件的游戏侧处理链无声断裂，成因未查明，独立修复 issue
   跟进（勿在本轮顺手修）。
+
+## 2026-12-09 · #211（boot-stall 取证链：注入必须自证生效 + inFlight>0 轮询重置陷阱 + 成因静态排查结论）
+
+- **注入复现必须自证生效，证明形式是报告里的标记，不是「我设了变量」**：
+  SCENARIO_SWALLOW_LIB 与注册表 id **全等比较**——`farmui` 不等于
+  `farmui_full_v_40`，错 id 注入空转，整场跑就是一次普通运行，它的任何
+  观察（zip 有没有 send、注册表有什么）都不能当「注入演示」的证据。
+  判别钉：recordStart 是**先入表再吞**（LoadForensics.hx），注入真轮到
+  ⇒ 注册表必有该 id 的 pending 条目**带注入标记**；报告里没有这条 =
+  注入从未生效，整场作废重来（本单前一版手册把一场注入空转的运行写成
+  「注入演示活体实锤」，review 驳回——机制上互斥的叙述必然是证据读错）。
+  对照演示：错误 id（`farmui`）应跑出健康零输出——若反而 stall，那是又
+  撞上有机 flake，不是注入的证明也不是注入的反证。
+- **「在途即活跃」的无条件计时重置会废掉发出未答形态的 stall 检测**：
+  引导轮询的活动分支 `inFlight>0 || muts 变化` 里若无条件刷新静默计时，
+  「send 已见、应答永不到」（#111 借连接家族 boot 同构）形态 inFlight
+  恒 >0、muts 冻结——每轮都被当活跃，60s 疑似阈值永远到不了，取证报告
+  对该形态不存在。防：计时只随网络动作真正落地（mutations 变化）重置；
+  inFlight 只决定「能不能泵」，不参与「网络死没死」的判定。检验手段：
+  SCENARIO_HOLD_PATH 注入（mock 服务端永不应答单路径）确定性复现该形态，
+  报告必须在 60s 量级出现——没有这条注入，这类逻辑错误只能靠有机 flake
+  偶发验证，而 flake 两周才撞一两次。
+- **muts 冻结值是断点位置的机器读数（注入对照实证，2026-12-09）**：
+  mutations 计 send+done 双端，串行链上断点位置直接映射冻结值——注入
+  吞 farmui（zip 未发）冻 20、hold farmui zip（send 已计无答）冻 21，
+  恰差 1。#181 有机 flake 冻在 20 ⇒ **断点在 farmui zip send 之前**
+  （addon done → completeHandler → loadItem 段内），传输层丢包族（#111
+  借连接）在 boot 期会以含 send 的冻结值出现——游戏侧断链与传输挂死
+  从此按「冻结值含不含那次 send」可分。读法以最近网络事件尾条为准
+  （尾条 done ⇒ 断在下一环发起前；尾条 send ⇒ 断在应答/交付），不以
+  20/21 字面值为准——绝对值随 boot 前置链平移。
+- **成因静态排查结论（#211 登记，未定位，供下次有机捕获后接续）**。
+  已知约束（都核实过）：①flake 现场 inFlight=0 ⇒ 排除 nodeboot FIFO
+  释放队列的「更早请求黑洞压住一切」死锁（那样 inFlight 恒 ≥1）；
+  ②addon→farmui 链端到端同步（lime readyStateChange → promise.complete
+  → openfl COMPLETE 派发 → completeHandler → loadItem，逐层读过
+  lime 8.3.2 / openfl 9.5.2 源码）⇒ 健康跑同 drain 跟出 farmui send 是
+  结构使然（对照演示实证：网络动作 #21 = send farmui zip、#23 = 同 drain
+  内 done+send farmui2），断点在链内部的形态只能是**逻辑性短路**
+  （无声，异于异常的 uncaughtException 有声死）——但同步代码两次运行
+  输入相同不可能间歇失败，间歇性 ⇒ 必有时序敏感段参与，嫌疑收敛到
+  「虚拟化定时器（ImageShim 解码/图片加载完成）与真实 XHR 交付的相位差」
+  喂进某个状态分支；③lime 8.3.2 实锤缺陷：HTML5HTTPRequest 图片走 XHR
+  的 error 分支漏 activeRequests--/processQueue——出错一张图永久漏一格
+  17 并发槽（nodeboot 里头像等 off-origin 图片必走这条），槽位单调
+  漏损 + 并发突发是间歇性拥堵的候选燃料，但 nodeboot 图片完成走
+  setTimeout 虚拟化、泵帧照走会排空，**拥堵不能构成永久 stall**，
+  只能当放大器不是栓子；④BootRetry 看门狗排除：健康 boot 仅 ~90-150
+  泵帧（4-6 虚拟秒），25s 阈值在正常路径到不了，stall 后触发只是装
+  饰层显示、无行为分支（不重启不清状态），既非栓子也非放大器。
+  下一枚钩子位置不变：LoadManager completeHandler 入口 / afterComplete /
+  loadItem 三处定点 DiagLog 心跳（「completeHandler 进没进」一层二分），
+  但须先想清楚预期捕获什么再立项——静态能确认的都确认了，缺的是有机
+  捕获的注册表/recent/lime 探针三源现场（取证链就是为此交付的）。
+- **验证方法论补一条**：怀疑「某条链是同步的」别靠读代码印象——
+  lime Promise.complete 的监听器同步跑、openfl COMPLETE 同步派发，
+  但 lime Promise 是**一次性栓**（complete 在 error 之后静默 no-op，
+  反之亦然），事件双发或误发会把后续终态静默吞掉；排「无声断裂」时
+  先问「有没有一次性栓在链上」再问「链哪环依赖时序」。

@@ -122,23 +122,142 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 `SCENARIO_LOG_TEXT=1`（// issue #113）：每次 fillText 打 `TEXTLOG 字符串|x|y|font`
 行——fillTextCalls 只有计数答不了「哪条文字消失/新增」，字符串级对拍才是
 文本漂移的定性锚点（两组 run 的 TEXTLOG diff 直接给出消失串的归属场景）。
+boot-stall 取证专用（#211，零常态输出——引导 ready 前网络静默 60s 才打，
+此后每 120s 复报）：报告行 `[scenario] boot-stall 取证（#211）` + 引导
+注册表/lime 请求层探针/缺失资源四问，见下节「CI 误红处置」。两种
+确定性复现注入（正常跑都不设即无痕）：
+`SCENARIO_SWALLOW_LIB=<libraryId>`（nodeboot 过桥到游戏侧，
+shim/LoadForensics 按 id 吞掉那次 Assets.loadLibrary——不发请求、不派
+IOError）复现「已发起、请求层从未见过」形态（inFlight=0 族）；
+`SCENARIO_HOLD_PATH=<pathname 精确>`（nodeboot mock 服务端对该路径永不
+应答，如 `/lib/farmui_full_v_40.zip`）复现「send 已见、应答永不到」
+形态（inFlight>0 族）。libraryId 是**全等比较**——
+`farmui` 不等于 `farmui_full_v_40`，写错 id 注入空转、跑出来的只是
+又一次普通运行（lessons #211 首条教训）；注入是否真的轮到，看报告里
+pending 条目有没有「注入吞掉」标记。演示实证见「CI 误红处置」末节。
 scenario 同时只允许跑**一个**（nodeboot mock 服务器钉死 127.0.0.1:8123，
 并行即 EADDRINUSE）。
 
 跑前环境前提：`ls export/html5/bin/lib/ | wc -l` 应与 libraries.xml 的
-`<library>` 行数一致（当前 131）。lib/ 空说明 export/ 增量状态坏过
-（库部署被跳过），此时必卡在引导 240s 超时（`/lite_ui_v_0?<cache.version>`
+`<library>` 行数一致（2026-12 现状 3672——#181 作物 shim 全族入库后的
+量级，会随入库继续涨，判读用「两数一致」本身不是这个常数）。lib/ 空说明 export/ 增量状态坏过
+（库部署被跳过），此时必卡在引导驱动超时（默认 480s）
+（`/lite_ui_v_0?<cache.version>`
 404 → onFilesLoadFailed → `__openflFarmReady` 永不置位），重跑多少次都不会
 自己好——先 `rm -rf export/html5` 重建再跑。取证链见 lessons #111
 「export 增量状态坏一次」条。
 
-240s 超时另有一个**一过性**形态（#111 attempt 2 观测 1/3 次，机制未定位，
+超时另有一个**一过性**形态（#111 attempt 2 观测 1/3 次，机制未定位，
 重跑即绿）：lib/ 正常、引导正常、前面步骤全 PASS，某步的请求「已借连接
 （http connection N）但 mock 服务端始终没收到」——runner 停在等应答直到
-watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判别特征：
-该 run 已落盘的逐帧 dump 与基线字节一致（状态没分叉，纯交付挂起）。
-先原样重跑一次再排查；重跑仍红才往下挖。与上面 export 态不同：那是环境
-态必红，这是瞬时态自愈。
+watchdog（驱动超时默认 480s，#108 起翻倍），报「FAIL(复验) 记录不可读
+（ENOENT …fresh.json）」。判别特征：该 run 已落盘的逐帧 dump 与基线字节
+一致（状态没分叉，纯交付挂起）。先原样重跑一次再排查；重跑仍红才往下挖。
+与上面 export 态不同：那是环境态必红，这是瞬时态自愈。
+
+## CI 误红处置（boot-stall flake 形态，#211）
+
+web-smoke 场景 job 的 log 满足以下全部特征 = **驱动级 boot-stall flake**，
+处置是**重跑**，不是内容回归、不要照着画面基线排查：
+
+1. 出现 `drive 480s 超时`（或自定义 `--drive-timeout` 到点）与紧随的
+   `FAIL(复验) 记录不可读（ENOENT …fresh.json）`（驱动没跑到落盘步骤，
+   fresh 记录不存在）；
+2. log 中「引导 N 轮仍未完成：inFlight=0 muts=<冻结值> ready=undefined」
+   多行重复、N 只涨、muts 不动（区别于正常引导期该行偶现——正常引导
+   网络计数在动，几行内就「引导完成」）；
+3. **没有任何视觉 diff 报告**（`FAIL(视觉)` 行不存在）——boot 没完成，
+   连基线对拍的输入都没产生，红不在画面层。
+
+超时行后面跟着 `引导取证（#211）` 段与 `[scenario] boot-stall 取证（#211）`
+行（驱动在 ready 前网络静默 60s 即首次报告，此后每 120s 复报）：报出**哪个
+swf、发起多久、请求层（nodeboot net.recent）是否见过它的 `lib/<id>.zip`、
+最后一次 load 相关事件**，另有 lime html5 请求层探针
+（activeRequests/17 并发队列）与缺失资源计数。据此分形态：
+
+- `缺失资源 N 条` 有内容（404/出网）= **环境损坏**（#185 家族：zip 截断/
+  缺文件），修 export/资产，重跑不会好；
+- 注册表有未完成 swf 且 `请求层见过：否` = zip 请求根本没发出——lime
+  探针队列非空佐证 17 并发排队（请求层断点），队列空则是 loadLibrary
+  链断在请求前。**「SCENARIO_SWALLOW_LIB 注入吞掉」标记在 = 演示形态，
+  不是 flake**（标记本身就是注入生效的机器钉——recordStart 先入表再吞，
+  注册表没有该 id 的条目注入就没轮到，那场的任何观察都不能算注入证据，
+  lessons #211 首条）；
+- 注册表有未完成 swf 且 `请求层见过：是` 再按在途分两型：报告行后跟
+  `在途恒不清零（inFlight>0）` = send 已见、应答根本没回来（传输/服务端
+  挂死，#111「借连接未收到」家族在 boot 期的同构——SCENARIO_HOLD_PATH
+  注入复现的就是这型）；`在途已清零` = 应答已交付、完成回调链断
+  （游戏侧没续跑，最后一跳见 `最近网络事件` 尾）；
+- 注册表无未完成项/不可用 = 卡点在非 swf 加载项（xml.php 配置/CGI 走
+  URLLoader 不入册）或 **LoadManager 没轮到下一个 swf**（完成回调链断点，
+  连 load() 都没进）。这型的注册表读法：batch-2 串行链是
+  addon(xml)→farmui_full_v_40→farmui2_v_58→water_ui_v_0→main3_v_221，
+  注册表里 lite_ui_v_0 已落定、**farmui 及其后全部缺席** = 断点在
+  farmui 发起**之前**。读报告时注意：`[CmdLoadFile]load <swf>` 行只证明
+  **入队**不证明发起（execute 全量打印、LoadManager maxThreadCount=1
+  串行逐项才真发），「farmui 已发起但 zip 未发」的正确读法是「farmui
+  已入队、其前项的完成链没续跑」。单次捕获断层方向性登记见 lessons #211
+  （证据强度与复跑须知都写在那条，别当定论引）。
+
+探针读法一条纪律：lime `activeRequests` 在 nodeboot 里是**滞后噪声表**
+（图片完成走虚拟化的 setTimeout、随泵帧节奏浮动），非满读数不作任何
+结论依据；只有**打满 17 + 排队 uri 列表非空**才是排队实锤。
+
+### 注入演示实证（2026-12-09 #211 实跑，两形态 + 对照）
+
+两形态各跑一次（`--drive-timeout 240` 只为演示加速，处置协议不按这个值），
+产出形态逐条核对：
+
+**A：`SCENARIO_SWALLOW_LIB=farmui_full_v_40`（未发出形态，plant）**——
+60.3s 静默即首报（此后 120s 复报），关键行：
+
+```
+[scenario] boot-stall 取证（#211）：引导未就绪、网络已静默 60.3s（inFlight=0 muts=20 ready=undefined）
+[scenario]   swf farmui_full_v_40（…）已发起 60.3s 未完成（SCENARIO_SWALLOW_LIB 注入吞掉——取证演示形态，非 flake），请求层见过 lib/farmui_full_v_40.zip：否
+[scenario]   完成于 64.5s 前：lite_ui_v_0
+[scenario]   完成于 60.6s 前：1
+[scenario]   lime html5 请求层：activeRequests=0/17 队列=0 项
+```
+
+到点后完整复刻 CI flake 三连：`[nodeboot] drive 240s 超时` →
+`引导取证（#211）ready=undefined inFlight=0 muts=20` →
+`FAIL(复验) 记录不可读（ENOENT …fresh.json）`。注册表三形态同框可见：
+lite_ui_v_0/1 已落定、farmui pending（带注入标记）、**farmui2/water_ui/
+main3 全部缺席**——「连 load() 都没进」的读法实景。
+
+**B：`SCENARIO_HOLD_PATH=/lib/farmui_full_v_40.zip`（发出未答形态，warehouse）**——
+**60.0s 静默即首报**（inFlight=1 muts=21；这是 review 修复点的端到端验证：
+修复前 inFlight>0 每轮无条件刷 lastNetAt，该形态永远到不了 60s 阈值），
+判读行正确分流：`send 已见但在途恒不清零（inFlight=1）：应答根本没回来
+（传输/服务端挂死，#111 借连接家族 boot 同构），断点不在游戏回调链`。
+复报节奏 180s（60+120）实测命中。
+
+**C：对照 `SCENARIO_SWALLOW_LIB=farmui`（错误 id）**——注入空转、全程
+健康零取证输出、基线零漂：错误 id 的演示**什么都演示不了**，且它若
+反而 stall 那是又撞了有机 flake，不能反推「注入有问题」（lessons #211
+首条）。
+
+**muts 冻结值是断点位置的机器读数**（本轮实证的最硬一条）：串行链上每个
+send/done 都计 mutations——注入吞 farmui（zip 未发）冻结在 **20**，
+hold farmui zip（send 已计）冻结在 **21**，恰差 1。#181 有机 flake 冻结
+在 **20**（issue 正文记载）⇒ 有机断点在 **farmui zip send 之前**——即
+`addon done → completeHandler → afterComplete → loadItem → load()` 段内
+（「已入队未发起」形态），**不是**传输层丢包（那样 send 已计、会冻结
+在 21）。这条判别把断点定位从「单次捕获的方向性叙述」升级为
+「mutations 计数语义 + 注入对照」的结构性结论：游戏侧断链（未发起）
+与 #111 借连接家族（发出未答）从此**按冻结值含不含那次 send 可分**。
+判别以「冻结值对应链上位置」为准、不以 20/21 字面值为准——绝对值随
+boot 前置链走（插一张图片加载就整体平移），读法是拿最近网络事件尾的
+最后一条动作对照 frozen 值：尾条是 done ⇒ 断在下一环发起之前；尾条是
+send ⇒ 断在应答/交付。
+
+成因仍未定位（机制层）：muts=20 的断点段是**端到端同步代码**（lime
+readyStateChange → promise.complete → openfl COMPLETE 派发 →
+completeHandler → loadItem 逐层读过源码核实），同步代码输入相同不可能
+间歇失败——必有时序敏感段参与（虚拟化定时器与真实 XHR 交付的相位差
+喂进状态分支，lessons #211 静态排查全结论）。**取证链即本 issue 交付物**：
+下次有机发生时按上面四形态+muts 奇偶直接读出断点层，再立项修复；
+重跑绿了就先归 flake，同一 PR 连续两次命中才升级排查。
 
 ## 确定性协议（本页核心，动前必读）
 

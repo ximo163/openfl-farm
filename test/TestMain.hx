@@ -909,6 +909,12 @@ class TestMain {
 		// 失败启动永不就绪使 runner 前提不成立——PR 说明登记跳过，issue 明示
 		// 不强求）。
 		runner.addCase(new shim.BootRetryModelTest());
+		// issue #211（implement，#202 的纯插入注册窄门）：boot-stall 取证
+		// 注册表（shim/LoadForensics，#181 登记的 flake 的取证链）——
+		// pending/终态判定、终态只闭未闭项、同 id 顺序两次加载互不串扰、
+		// bootReport 拷贝语义。注入形态（SCENARIO_SWALLOW_LIB）是场景跑
+		// 演示，不进单测（见测试类头）。
+		runner.addCase(new LoadForensicsTest());
 		Report.create(runner);
 		runner.run();
 	}

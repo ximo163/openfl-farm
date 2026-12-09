@@ -70,7 +70,14 @@ class LocalSwfLoader extends Loader {
 			super.load(request, context);
 			return;
 		}
+		// #211 boot-stall 取证：module swf 加载的「已发起」记进注册表
+		// （shim/LoadForensics，详见其头注）；注入命中时就此返回、不发起
+		// Assets.loadLibrary——确定性复现「已发起、请求层从未见过」的 stall 形态
+		if (LoadForensics.recordStart(libraryId, request.url)) {
+			return;
+		}
 		Assets.loadLibrary(libraryId).onComplete(function(lib) {
+			LoadForensics.recordEnd(libraryId);
 			var content = lib.getMovieClip("");
 			// contentLoaderInfo 上补齐 LoadManager.processFile 读取的字段
 			//（这些是 (default,null) 物理字段，各目标 Reflect 可写）
@@ -91,6 +98,8 @@ class LocalSwfLoader extends Loader {
 			// 改名会编译红在这里（shim 定位就是这类版本胶水）。
 			attachContent(content, libraryId);
 		}).onError(function(e) {
+			// #211：加载报错也是注册表终态（与完成区分，报告侧能看出 IOError 路径）
+			LoadForensics.recordError(libraryId, e);
 			this.contentLoaderInfo.dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, Std.string(e)));
 		});
 	}

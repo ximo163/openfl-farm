@@ -122,23 +122,82 @@ node tools/scenario.mjs diff a.record.json b.record.json          # 两份记录
 `SCENARIO_LOG_TEXT=1`（// issue #113）：每次 fillText 打 `TEXTLOG 字符串|x|y|font`
 行——fillTextCalls 只有计数答不了「哪条文字消失/新增」，字符串级对拍才是
 文本漂移的定性锚点（两组 run 的 TEXTLOG diff 直接给出消失串的归属场景）。
+boot-stall 取证专用（#211，零常态输出——引导 ready 前网络静默 60s 才打，
+此后每 120s 复报）：报告行 `[scenario] boot-stall 取证（#211）` + 引导
+注册表/lime 请求层探针/缺失资源四问，见下节「CI 误红处置」；
+`SCENARIO_SWALLOW_LIB=<libraryId>` 注入（nodeboot 过桥到游戏侧，
+shim/LoadForensics 按 id 吞掉那次 Assets.loadLibrary——不发请求、不派
+IOError）用来确定性复现「已发起、请求层从未见过」的 stall 形态、演示
+报告产出形态，正常跑不设即无痕。
 scenario 同时只允许跑**一个**（nodeboot mock 服务器钉死 127.0.0.1:8123，
 并行即 EADDRINUSE）。
 
 跑前环境前提：`ls export/html5/bin/lib/ | wc -l` 应与 libraries.xml 的
 `<library>` 行数一致（当前 131）。lib/ 空说明 export/ 增量状态坏过
-（库部署被跳过），此时必卡在引导 240s 超时（`/lite_ui_v_0?<cache.version>`
+（库部署被跳过），此时必卡在引导驱动超时（默认 480s）
+（`/lite_ui_v_0?<cache.version>`
 404 → onFilesLoadFailed → `__openflFarmReady` 永不置位），重跑多少次都不会
 自己好——先 `rm -rf export/html5` 重建再跑。取证链见 lessons #111
 「export 增量状态坏一次」条。
 
-240s 超时另有一个**一过性**形态（#111 attempt 2 观测 1/3 次，机制未定位，
+超时另有一个**一过性**形态（#111 attempt 2 观测 1/3 次，机制未定位，
 重跑即绿）：lib/ 正常、引导正常、前面步骤全 PASS，某步的请求「已借连接
 （http connection N）但 mock 服务端始终没收到」——runner 停在等应答直到
-watchdog，报「FAIL(复验) 记录不可读（ENOENT …fresh.json）」。判别特征：
-该 run 已落盘的逐帧 dump 与基线字节一致（状态没分叉，纯交付挂起）。
-先原样重跑一次再排查；重跑仍红才往下挖。与上面 export 态不同：那是环境
-态必红，这是瞬时态自愈。
+watchdog（驱动超时默认 480s，#108 起翻倍），报「FAIL(复验) 记录不可读
+（ENOENT …fresh.json）」。判别特征：该 run 已落盘的逐帧 dump 与基线字节
+一致（状态没分叉，纯交付挂起）。先原样重跑一次再排查；重跑仍红才往下挖。
+与上面 export 态不同：那是环境态必红，这是瞬时态自愈。
+
+## CI 误红处置（boot-stall flake 形态，#211）
+
+web-smoke 场景 job 的 log 满足以下全部特征 = **驱动级 boot-stall flake**，
+处置是**重跑**，不是内容回归、不要照着画面基线排查：
+
+1. 出现 `drive 480s 超时`（或自定义 `--drive-timeout` 到点）与紧随的
+   `FAIL(复验) 记录不可读（ENOENT …fresh.json）`（驱动没跑到落盘步骤，
+   fresh 记录不存在）；
+2. log 中「引导 N 轮仍未完成：inFlight=0 muts=<冻结值> ready=undefined」
+   多行重复、N 只涨、muts 不动（区别于正常引导期该行偶现——正常引导
+   网络计数在动，几行内就「引导完成」）；
+3. **没有任何视觉 diff 报告**（`FAIL(视觉)` 行不存在）——boot 没完成，
+   连基线对拍的输入都没产生，红不在画面层。
+
+超时行后面跟着 `引导取证（#211）` 段与 `[scenario] boot-stall 取证（#211）`
+行（驱动在 ready 前网络静默 60s 即首次报告，此后每 120s 复报）：报出**哪个
+swf、发起多久、请求层（nodeboot net.recent）是否见过它的 `lib/<id>.zip`、
+最后一次 load 相关事件**，另有 lime html5 请求层探针
+（activeRequests/17 并发队列）与缺失资源计数。据此分形态：
+
+- `缺失资源 N 条` 有内容（404/出网）= **环境损坏**（#185 家族：zip 截断/
+  缺文件），修 export/资产，重跑不会好；
+- 注册表有未完成 swf 且 `请求层见过：否` + lime 探针队列非空 = zip 请求
+  排在 lime 并发上限后没发出（请求层断点）；
+- 注册表有未完成 swf 且 `请求层见过：是` = 交付后完成回调链断（最后一跳
+  见 `最近网络事件` 尾）；
+- 注册表不可用/无未完成项 = 卡点在非 swf 加载项（xml.php 配置/CGI）或
+  LoadManager 没轮到下一个 swf（完成回调链断点）。**此形态已被 #211 的
+  注入演示跑活体实锤**（SCENARIO_SWALLOW_LIB=farmui 的演示里注册表反而
+  无 farmui 条目——断点在它上游，注入没轮到）：与健康跑逐行对拍，断口
+  在 addon xml（batch-2 首项）done 之后——健康跑同一 drain 内同步跟出
+  `send /lib/farmui_full_v_40.zip`（串行 LoadManager 完成→loadItem 是
+  同步链），flake 跑断口恰在此处。即断点在 **addon 完成处理内部**
+  （lime readyStateChange 早退 / LoadManager completeHandler→loadItem
+  的逻辑性短路），该链端到端无异步无 catch——抛异常必 uncaughtException
+  有声死，无声 stall ⇒ 逻辑短路。读报告时注意：
+  `[CmdLoadFile]load <swf>` 行只证明**入队**不证明发起（execute 全量打印、
+  LoadManager 串行逐项才真发），「farmui 已发起但 zip 未发」的正确读法
+  是「farmui 已入队、其前项的完成链没续跑」。
+
+探针读法一条纪律：lime `activeRequests` 在 nodeboot 里是**滞后噪声表**
+（图片完成走虚拟化的 setTimeout、随泵帧节奏浮动），非满读数不作任何
+结论依据；只有**打满 17 + 排队 uri 列表非空**才是排队实锤。
+
+成因至 #211 仍未定位（2/14+ 偶发、安静串行也复现；断点定位收窄如上）：
+取证链就是本 issue 的交付物——下次有机发生时上面四选一的报告行直接
+给出断点层，再立项修复（下一枚钩子的正确位置：LoadManager completeHandler
+入口/afterComplete/loadItem 三处定点 DiagLog 心跳，先证或否证
+「completeHandler 进没进」一层二分，见 lessons #211 条）。
+重跑绿了就先归 flake；同一 PR 连续两次命中才升级排查。
 
 ## 确定性协议（本页核心，动前必读）
 

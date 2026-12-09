@@ -199,6 +199,15 @@ const BOOT_IDLE_STREAK = 24; // 就绪 + 网络静默连续轮数（引导 settl
 // 200ms 静默后，任何 ≤200ms 的真实异步收尾恒在「触发它的那泵」与「下一泵」之
 // 间落地，泵上的画面状态退化为泵计数的纯函数。
 const REAL_IDLE_BEFORE_PUMP_MS = 200;
+// #211 boot-stall 疑似判定与取证（真毫秒）：引导未就绪 + 上次网络动作落地后
+// 持续静默超过 SUSPECT（含 inFlight>0 的「发出未答」形态）→ 驱动打取证报告。
+// 健康引导的最长静默段是「真实异步收尾 → 下一请求」的交接窗（毫秒～秒级，
+// 见 REAL_IDLE_BEFORE_PUMP_MS 注释），60s 只可能是链已断——远小于 480s 驱动
+// 预算，复报留足空间。报告只在疑似 stall 分支出现（正常引导零输出，lessons
+// #184：逐事件镜像会挪交付时序红基线）；第一份后每 REPEAT 再报一份，防
+// 日志截断丢证。
+const BOOT_STALL_SUSPECT_MS = 60_000;
+const BOOT_STALL_REPORT_EVERY_MS = 120_000;
 const SETTLE_SHOT_FRAMES = 6; // 单张检查点前置泵帧（应答后的动画走到的定格点）
 const SETTLE_BURST_PRE = 1; // 连拍检查点前置泵帧（渲染应答里刚生成的动画首帧）
 // 捕获前排干网络（issue #108 协议修复）：boot 的静默协议只管到就绪为止；
@@ -579,7 +588,7 @@ function buildSelfCheck(stepName, normal, frozen, visual) {
 }
 
 async function drive(ctx) {
-  const { myncLog, sleep, net, realDateNow } = ctx;
+  const { missing, myncLog, sleep, net, realDateNow } = ctx;
   // 视觉模式下全局 Date.now 已是虚拟钟（本模块在 visual-boot 补丁之后才被
   // import，顶层捕获也会拿到虚拟钟）——等待计时必须用 nodeboot 传的真实引用
   const now = realDateNow || Date.now;
@@ -593,6 +602,61 @@ async function drive(ctx) {
   // SCENARIO_DUMP_SHOTS：每张快照另存原始 RGBA（排障用，见步骤 4 的注释）
   const dumpDir = visual && process.env.SCENARIO_DUMP_SHOTS ? process.env.SCENARIO_DUMP_SHOTS : "";
   if (dumpDir) mkdirSync(dumpDir, { recursive: true });
+
+  // #211 boot-stall 取证报告：只在疑似 stall 分支打（正常引导零输出——lessons
+  // #184 逐事件镜像会挪交付时序红基线）。三源合一回答 issue 要的四问
+  // （哪个 swf / 发起多久 / 请求层见过它吗 / 最后一次 load 相关事件）：
+  //  ① 游戏侧注册表 window.__openflFarmLoadReport（shim/LoadForensics 经
+  //     LocalSwfLoader 记 module swf 的发起/完成/报错，附 lime html5 请求层
+  //     探针：17 并发上限的 activeRequests/排队 uri——「已发起但从未发出」的
+  //     唯一请求层嫌疑）；注册表只覆盖 module swf，xml.php 配置/CGI 走
+  //     URLLoader 不在内（注册表空 = 卡在那条链上，报告显式说）。
+  //  ② nodeboot net：inFlight/mutations/recent——请求层视角的「见过没有」；
+  //    pending swf 在 recent 里搜不到 lib/<id>.zip = zip 请求从未发出
+  //   （#211 实测 flake 的形态），搜得到 = 交付/完成回调链断。
+  //  ③ missing[]：404/出网（#185 环境损坏家族）——有缺失先修 export/资产，
+  //    不是 flake。
+  const reportBootStall = (idleMs) => {
+    const t = now();
+    log(`boot-stall 取证（#211）：引导未就绪、网络已静默 ${(idleMs / 1000).toFixed(1)}s（inFlight=${net.inFlight} muts=${net.mutations} ready=${globalThis.__openflFarmReady}）`);
+    let rep = null;
+    if (typeof globalThis.__openflFarmLoadReport === "function") {
+      try { rep = globalThis.__openflFarmLoadReport(); }
+      catch (e) { log(`  注册表读取抛错：${e && e.message}`); }
+    }
+    if (!rep) {
+      log(`  swf 加载注册表不可用（首个 module swf 加载前就停了——卡点在 xml.php 配置/CGI，非 swf 加载，见下方最后一跳）`);
+    } else {
+      const loads = rep.loads || [];
+      const pending = loads.filter((l) => l.endAt == null);
+      const settled = loads.filter((l) => l.endAt != null);
+      if (!pending.length) {
+        log(`  注册表无未完成 swf（已发起 ${settled.length} 个、全部落定）——LoadManager 没轮到下一个 swf，或卡在非 swf 项（xml.php 配置/CGI/addon）：断点在完成回调链，不在请求层`);
+      }
+      for (const l of pending) {
+        const seen = (net.recent || []).some((r) => r.includes(`lib/${l.id}.zip`));
+        log(`  swf ${l.id}（${l.url}）已发起 ${((t - l.startAt) / 1000).toFixed(1)}s 未完成${l.swallowed ? "（SCENARIO_SWALLOW_LIB 注入吞掉——取证演示形态，非 flake）" : ""}，请求层见过 lib/${l.id}.zip：${seen ? "是" : "否"}`);
+        if (seen) {
+          log(`    → 请求层见过它：交付或完成回调链断（应答已到但游戏侧没续跑），看下方最近网络事件的最后一跳`);
+        } else {
+          log(`    → 请求层从未见过它：zip 请求根本没发出（lime html5 17 并发上限排队 / loadLibrary 链断在请求前），看下方 lime 探针`);
+        }
+      }
+      for (const l of settled.slice(-3)) {
+        log(`  ${l.error ? `报错(${l.error})` : "完成"}于 ${((t - l.endAt) / 1000).toFixed(1)}s 前：${l.id}`);
+      }
+      const q = rep.limeQueue;
+      if (q) {
+        log(`  lime html5 请求层：activeRequests=${q.activeRequests}/${q.requestLimit} 队列=${q.queueLength} 项${q.queueLength ? `：${q.queuedUris.join(" | ")}` : ""}${q.activeRequests >= q.requestLimit ? "（并发上限打满——排队就是断点）" : ""}`);
+      }
+    }
+    log(`  最近网络事件（尾 8）：${(net.recent || []).slice(-8).join(" | ") || "（无）"}`);
+    if (missing.length) {
+      log(`  缺失资源 ${missing.length} 条（#185 环境损坏家族）：${missing.slice(-3).join(" | ")}——先修 export/资产再跑，不是 flake`);
+    } else {
+      log(`  缺失资源 0 —— 排除缺文件/出网，按驱动级 boot-stall flake 处置：重跑即可，不算内容回归（handbook scenario-visual-gate「CI 误红处置」）`);
+    }
+  };
 
   // 视觉模式引导协议（#59 确定性虚拟钟的入口，规则见文件头「判定语义」）：
   // 时钟已冻结；真实等待在 sleep（真实毫秒）里发生，游戏无感。网络静默才泵
@@ -611,10 +675,23 @@ async function drive(ctx) {
     let rounds = 0;
     let mainAt = -1;
     let lastActivityAt = now(); // 最近一次网络动作/泵帧的真实时刻（静默窗起算点）
+    // #211 boot-stall 疑似判定的计时：lastNetAt = 上次网络动作落地的真实时刻
+    //（泵帧不重置它——stall 形态恰恰是「泵照走、网络永不动」）；ready 前静默
+    // 满 BOOT_STALL_SUSPECT_MS 报取证，此后按 BOOT_STALL_REPORT_EVERY_MS 复报
+    let lastNetAt = now();
+    let nextStallReportAt = lastNetAt + BOOT_STALL_SUSPECT_MS;
     while (!globalThis.__openflFarmReady || streak < BOOT_IDLE_STREAK) {
       ++rounds;
       await sleep(BOOT_POLL_MS);
       const muts = net.mutations;
+      // #211 疑似判定放在活动分支之前：inFlight>0 的「发出未答」形态也要能报
+      //（该轮走 continue，放后面就永远测不到）。muts === lastMuts = 本轮静默。
+      const stallIdleMs = now() - lastNetAt;
+      if (!globalThis.__openflFarmReady && muts === lastMuts
+        && stallIdleMs >= BOOT_STALL_SUSPECT_MS && now() >= nextStallReportAt) {
+        nextStallReportAt = now() + BOOT_STALL_REPORT_EVERY_MS;
+        reportBootStall(stallIdleMs);
+      }
       if (net.inFlight > 0 || muts !== lastMuts) {
         if (muts !== lastMuts) {
           // 排障日志：每次网络动作落地时的泵帧计数。两次运行逐条对齐——分叉
@@ -625,6 +702,7 @@ async function drive(ctx) {
         }
         lastMuts = muts;
         lastActivityAt = now();
+        lastNetAt = now();
         streak = 0;
         continue;
       }

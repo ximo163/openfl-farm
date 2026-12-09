@@ -38,20 +38,32 @@ suites:
   # FlashVars/config 解析，#7 裸控制字符红两轮 CI 的坑对 chore 同样存在。
   json-facade: { cmd: "bash checks/json-facade-only.sh", timeout: 2m }
 preflight: [manifest, compile, test, json-facade]
-budget: { max_runs: 15, max_time: 6h }   # ≥ 4 attempts × 120m 的最坏情况（2026-11-21 与 turn 上限配套调）
+# 12h（2026-12-09 所有者裁决「限制时间并没有什么好处，流水线都按默认流水线
+# 口径调大」，对齐默认 pipeline.yaml）：此前 #211 已实证 6h 装不下「干净一遍过
+# 3.5-4.2h + 一次合法驳回返工 2.5-3.5h」（诊断 #217 / docs/diagnosis/
+# issue-211.md §三；#181 资产 4.1× 后每容器先付 ~20m 构建税），6h39m 死在
+# review verdict 前。旧注记「≥ 4 attempts × 120m」的算术随阶段预算对齐默认
+# 一并失效，不再套用。
+budget: { max_runs: 15, max_time: 12h }
 stages:
   - id: implement
     kind: agent
     model: strong
     prompt: prompts/chore.md
-    # 300/120m（2026-11-21）：V1 在旧值 160/60m 内过，但上限只在撞到时才有
-    # 意义——#10（android config 接线）起无人值守连跑，等撞 error_max_turns
-    # 再调就白烧一轮（#7 教训）。chore 本分内还是小任务，300 不是放任失控
-    # （远低于默认流水线 implement 的 1000，那个是 cheap 模型整模块翻译）。
-    max_turns: 300
-    timeout: 120m
+    # 1000/420m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml implement 口径）：旧值 300/120m（2026-11-21）按
+    # 「chore 本分内是小任务」校准——#211 实证该假设对验证型 chore 不成立：
+    # 两轮 implement 全部打满 120m cap 且结束时仍在推进（零余量，诊断 #217
+    # §五.2；208 调用/120m 的节奏在 420m 下也会越 300 turns），#181 后场景
+    # 活体演示进门前先付 ~20m 构建税。两处一起对齐默认，别让墙从 timeout
+    # 挪到 turns。
+    max_turns: 1000
+    timeout: 420m
     verify: [compile, test, json-facade]
     ci: true
+    # CI 等待窗对齐默认 implement 的 60m（#222 接线；上限类同仓 yml 一起同步
+    # 的规矩）：chore 的 PR 同样等 web-build/web-smoke，30m 默认窗同撞。
+    ci_timeout: 60m
     attempts: 4
     escalate: { after: 2, models: [strong2] }
   - id: review
@@ -68,8 +80,15 @@ stages:
     # 工具等待，最后一轮离出口差 2-5 分钟），max_rejects 烧尽停 needs-human。
     # 对齐默认流水线 review-tests 的 #88 口径（250/60m，190d220f）；chore 审核
     # 面小，200 turns 给足。
-    max_turns: 200
-    timeout: 60m
+    # 400/120m（2026-12-09 从 200/60m 调，诊断 #217 §二/§五.1）：#211 两轮 review
+    # round 2 均在「活着干活」中被 60m 硬切（最后一响应距超时 17-24s，死时验证
+    # 清单还剩三件，实证缺口 15-25m）；attempt 2 实测 60m 内已 213 个调用——只抬
+    # timeout 不抬 turns，墙只是从 60m 挪到 200 turns（按该节奏全程外推 ~300 调用）。
+    # #181 后审核要真跑场景复验就得先付 ~20m 构建税（docs/diagnosis/issue-211.md §三）。
+    # （2026-12-09 所有者「按默认流水线调大」裁决下保留：已高于默认 review 的
+    # 60m/200-250，#211 实证所需，只升不降。）
+    max_turns: 400
+    timeout: 120m
     on_reject: implement
     max_rejects: 4
     escalate: { after: 2, models: [judge2] }

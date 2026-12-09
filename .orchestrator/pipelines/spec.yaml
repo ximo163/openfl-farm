@@ -14,19 +14,21 @@ suites:
   spec: { cmd: "bash checks/spec-valid.sh", timeout: 2m }
   manifest: { cmd: "bash checks/manifest-valid.sh", timeout: 2m }
 preflight: [manifest]
-budget: { max_runs: 12, max_time: 6h }
+# 12h（2026-12-09 所有者裁决「限制时间并没有什么好处，流水线都按默认流水线
+# 口径调大」，对齐默认 pipeline.yaml；旧值 6h 自骨架起未实测过）。
+budget: { max_runs: 12, max_time: 12h }
 stages:
   - id: extract
     kind: agent
     model: strong
     prompt: prompts/spec.md
-    # 300/90m（2026-11-21 对齐默认流水线 write-tests 的证据口径）：同为 strong
-    # 模型的大读大写阶段，#7 实测 174 calls 贴 160 上限后调的 300。S4 在旧值
-    # 200/60m 内过，但 S1（全部 mod 的参数/字段）/S3（两 swf 全部监听）的
-    # 提取量不低于 write-tests 大模块的写作量——无人值守连跑等撞墙再调就是
-    # 白烧一轮（#7 教训）。
-    max_turns: 300
-    timeout: 90m
+    # 1000/420m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml implement 口径）：旧值 300/90m 按 write-tests 的
+    # 大读大写量校准（#7 实测 174 calls 贴 160 上限后调的 300）——S1/S3 的
+    # 提取量与 write-tests 大模块同级，但按默认口径统一调大后不再逐线精算，
+    # 上限只在撞到时才有意义。
+    max_turns: 1000
+    timeout: 420m
     allowed_paths: ["spec/"]
     verify: [spec]
     ci: local
@@ -36,7 +38,11 @@ stages:
     kind: review
     model: judge
     prompt: prompts/review-spec.md
-    max_turns: 120
+    # 250/60m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml review 口径——review-tests 250/60m，两处 review
+    # 里的大值）：旧值 120 turns 无显式 timeout（吃引擎默认 30m）。
+    max_turns: 250
+    timeout: 60m
     on_reject: extract
     max_rejects: 4
     escalate: { after: 2, models: [judge2] }

@@ -11,18 +11,21 @@ resources:
 protected: [legacy/, spec/, checks/, scripts/, harness/, ci/, .github/, "*.md", Project.xml, "*.hxml"]
 suites: {}
 preflight: []
-budget: { max_runs: 8, max_time: 4h }   # ≥ 3 attempts × 90m 的最坏情况（2026-11-21 与 turn 上限配套调）
+# 12h（2026-12-09 所有者裁决「限制时间并没有什么好处，流水线都按默认流水线
+# 口径调大」，对齐默认 pipeline.yaml；旧值 4h＝「≥ 3 attempts × 90m」的算术
+# 随阶段预算对齐默认一并失效）。
+budget: { max_runs: 8, max_time: 12h }
 stages:
   - id: plan
     kind: plan
     model: strong
     prompt: prompts/plan.md
-    # 200/90m（2026-11-21）：#22 pasture 拆分要读 350 类的 spec/modules/
-    # pasture.json 全清单再产出拆分评论，读量与默认流水线 write-tests 的大
-    # 模块同级（那里 300/90m 是 #7 实测调出来的）。旧值 120/60m 从未跑过，
-    # 无人值守下不留未校准的短板。
-    max_turns: 200
-    timeout: 90m
+    # 1000/420m（2026-12-09 所有者裁决「限制时间没有好处，按默认流水线调大」，
+    # 对齐默认 pipeline.yaml implement 口径）：旧值 200/90m 按 #22 拆分读量
+    # 校准（350 类清单，读量与 write-tests 大模块同级）——按默认口径统一调大
+    # 后不再逐线精算。
+    max_turns: 1000
+    timeout: 420m
     # confirm（teamgram plan.yaml 同款，orchestrator-agent issue #64 语义）：
     # 拆分评论先落伞 issue、任务停 needs-approval，/agent approve 后才建子
     # issue。默认 false=直接建。骨架期漏装：2026-11-26 #22 首跑跳过审核直接

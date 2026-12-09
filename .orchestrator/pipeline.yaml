@@ -142,6 +142,11 @@ stages:
     protected: ["test/fixtures/"]
     verify: [compile, test, json-facade, test-stub-scan, module-path-scan]   # 后两个：#70 机器门
     ci: true    # 开 PR 并等 required_checks：html5 构建和冒烟在 GitHub 上
+    # CI 等待窗 60m（#222 接线，键由编排器 #611/#620 提供，2026-12-09 所有者
+    # 升级编排器后授权接线）：web-build 的 timeout-minutes 已按诊断 #194 升到
+    # 60（实测单次 19m10s 起步、外推 27-49m），默认 30m 窗把 #181 visit 3
+    # 烧成 needs-human（$54.88/13h）。不写该键时行为回落启动旗标/默认。
+    ci_timeout: 60m
     attempts: 4
     escalate: { after: 2, models: [strong, strong2] }
     on_exhausted: write-tests

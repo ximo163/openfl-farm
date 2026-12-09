@@ -3,8 +3,8 @@
 # （module/ui/... → assets/legacy/module/ui/...）。流水线在每次 agent 运行后自动同步。
 # agent 按模块需要增删；目录则整目录拷贝。以 # 开头是注释。
 #
-# V1 探路样本（issue #1，四类代表性资产）：
-source/core/module/ui/allcrops/Crop_1056_3.swf
+# V1 探路样本（issue #1，四类代表性资产；Crop_1056_3 于 issue #212 移除：
+# cId=1056 不在 nc_data crops 表、零消费点，preload 白拉 zip）：
 source/core/module/mc/farm/aswf/a6291_1.swf
 source/core/module/ui/shop_v_7.swf
 source/core/module/ui/dogs/FDog100_v_1.swf

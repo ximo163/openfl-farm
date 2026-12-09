@@ -115,9 +115,23 @@ const xmlBodies = await renderXmls();
 // 与 CI web-smoke 的失败条件对齐（console.error 任一条即 FAIL），就绪后
 // settle 窗口内新增的也计入，非零退出。
 const missing = [];
+// #211 boot-stall 取证注入（第二种形态）：SCENARIO_HOLD_PATH=<pathname 精确>
+// 命中时 mock 服务端永远不应答该请求（连接挂着不结算）——复现「zip 请求已
+// 发出、应答永不到」的 inFlight>0 stall 形态（#111 借连接未收到家族在 boot
+// 期的同构），与 SCENARIO_SWALLOW_LIB 的「请求从未发出」（inFlight=0）形态
+// 互补：两者都要能被驱动的 60s 疑似取证报告捕获，前者正是检验「lastNetAt
+// 只在网络动作落地时重置」的用例（曾在此被 inFlight>0 轮询无条件刷掉，
+// #211 review）。正常跑不设即无痕；与 SWALLOW 同时设是未定义行为（同一 zip
+// 要么没发要么挂着，演示用不到）。
+const holdPath = process.env.SCENARIO_HOLD_PATH || "";
 const server = createServer(async (req, res) => {
   const u = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const path = decodeURIComponent(u.pathname);
+  if (holdPath && path === holdPath) {
+    // 永不应答：不写头不 end，连接挂到进程退出。客户端 XHR 恒在途
+    // （inFlight>0、mutations 只涨了 send 那一次）
+    return;
+  }
   try {
     if (path.endsWith(".php")) {
       let body = null, type = "text/html; charset=utf-8";

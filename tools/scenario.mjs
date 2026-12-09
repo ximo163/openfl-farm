@@ -636,8 +636,14 @@ async function drive(ctx) {
       for (const l of pending) {
         const seen = (net.recent || []).some((r) => r.includes(`lib/${l.id}.zip`));
         log(`  swf ${l.id}（${l.url}）已发起 ${((t - l.startAt) / 1000).toFixed(1)}s 未完成${l.swallowed ? "（SCENARIO_SWALLOW_LIB 注入吞掉——取证演示形态，非 flake）" : ""}，请求层见过 lib/${l.id}.zip：${seen ? "是" : "否"}`);
-        if (seen) {
-          log(`    → 请求层见过它：交付或完成回调链断（应答已到但游戏侧没续跑），看下方最近网络事件的最后一跳`);
+        if (seen && net.inFlight > 0) {
+          // send 在 recent 里、在途却恒不清零 = 应答根本没回来（挂死在传输/
+          // 服务端——#111「借连接未收到」家族在 boot 期的同构形态），断点不在
+          // 游戏回调链。在途计数是全局的（可能是别的请求），stall 终态下挂起
+          // 的通常就是它，方向性结论
+          log(`    → send 已见但在途恒不清零（inFlight=${net.inFlight}）：应答根本没回来（传输/服务端挂死，#111 借连接家族 boot 同构），断点不在游戏回调链`);
+        } else if (seen) {
+          log(`    → 请求层见过它且在途已清零：应答已交付、完成回调链断（游戏侧没续跑），看下方最近网络事件的最后一跳`);
         } else {
           log(`    → 请求层从未见过它：zip 请求根本没发出（lime html5 17 并发上限排队 / loadLibrary 链断在请求前），看下方 lime 探针`);
         }
@@ -699,10 +705,17 @@ async function drive(ctx) {
           const acts = (net.recent || []).slice(lastRecent).join(" | ");
           lastRecent = (net.recent || []).length;
           log(`网络动作 #${muts} 于第 ${rounds} 轮（已泵 ${visual.stats().pumpedFrames} 帧，inFlight=${net.inFlight}）：${acts}`);
+          // lastNetAt 只在网络动作真正落地（send/done 计入 mutations）时重置，
+          // 与其头注「上次网络动作落地」的定义一致。**不能**随 inFlight>0 无条件
+          // 重置：「发出未答」形态（#111 借连接未收到家族在 boot 期的同构形态）
+          // inFlight 恒 >0 而 muts 冻结，无条件重置会把 stallIdleMs 永远刷回
+          // ~BOOT_POLL_MS，60s 疑似阈值永远到不了——该形态的取证报告就此废掉
+          //（#211 review 实证）。泵帧/静默窗计时（lastActivityAt）不受影响：
+          // 它只管「什么时候可以泵」，inFlight>0 时本来就要继续等。
+          lastNetAt = now();
         }
         lastMuts = muts;
         lastActivityAt = now();
-        lastNetAt = now();
         streak = 0;
         continue;
       }

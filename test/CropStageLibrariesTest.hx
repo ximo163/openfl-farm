@@ -64,20 +64,29 @@ import utest.Assert;
  * 【逐条四件套断言（照 SeedMaterialLibrariesTest #139 同形）】对 2783 个
  * 非异常条目断言：(a) src/<类名>.hx 存在且 ctor 里
  * SymbolClass.bind(this, "<库 id>", "<类名>")——符号名=类名：requestClass/
- * getClass 按类名查定义，导出里找得到的一定就叫类名；(b) src/shim/
- * SymbolClass.hx 的 dceAnchor 表有类引用（-dce full 下零引用的 @:keep 类
- * 会被裁剪，表现与没翻一样）；(c) libraries.xml 有 <library>（id=库名、
- * path 指 assets/legacy/ 同步落点、不 preload——原版按需网络加载）；(d)
+ * getClass 按类名查定义，导出里找得到的一定就叫类名；(b) 生长档族的 dce
+ * 锚（-dce full 下零引用的 @:keep 类会被裁剪，表现与没翻一样）——
+ * changed for #215：锚住处从 src/shim/SymbolClass.hx 的单数组改为
+ * src/shim/DceAnchorCropStage*.hx 分块锚类。3918 条单锚的 SymbolClass.cpp
+ * 巨型 TU 让 NDK clang-17 确定性段错误、android CI 红（// issue #215 实证：
+ * 1138 条时代 green、3918 条 segv），族锚 2785 条（非异常 2783 + 公共分支
+ * Crop_1_0/Crop_1_6 两个手写先行件）分块每块 ≤800；种子族 Crop_<id>_Seed
+ * 与其余锚留在 SymbolClass.hx 原位不动（SeedMaterialLibrariesTest 的种子
+ * 断言不受影响）。对账形状：块文件存在、条目包在 #if !eval、每块 ≤800、
+ * 族名跨块恰一次（不漏不重）、SymbolClass 侧引用块锚类、SymbolClass 自身
+ * 零族条目残留；(c) libraries.xml 有 <library>（id=库名、path 指
+ * assets/legacy/ 同步落点、不 preload——原版按需网络加载）；(d)
  * assets/legacy-assets.txt 有行（按行精确比对而非子串包含：清单的分组
  * 注释会提到 swf 文件名，子串判定会误绿）。为何文件文本扫描而非反射：
- * dceAnchor 表是 #if !eval，且全族 shim 在 eval 上编译期零引用、不进类型
- * 表（SeedMaterialLibrariesTest 同论）。库 id 取 asset src 的 swf 文件名
- * 去 .swf（libraries.xml 约定）。
+ * dce 锚（单数组与块锚同形）是 #if !eval，且全族 shim 在 eval 上编译期零
+ * 引用、不进类型表（SeedMaterialLibrariesTest 同论）。库 id 取 asset src
+ * 的 swf 文件名去 .swf（libraries.xml 约定）。
  *
- * 现状（write-tests 阶段）：生长档 shim 只有 Crop_1_0/Crop_1_6（公共分支）
- * 与 Crop_2_1/2/3（#8 手写）5 个——四件套断言对缺位全红；implement 按
- * issue #181 交付生成器（数据推导 + dump 实测符号 + 跳过 ANOMALIES）后
- * 转绿。
+ * 现状（issue #215 write-tests 阶段）：块锚文件尚不存在、族条目全部还在
+ * SymbolClass.hx 单数组里——不变式 9-12 全红；implement 按 issue #215 把
+ * 族锚拆进分块锚类（生成器 tools/gen_crop_stage_shims.py 的
+ * update_dce_anchor 改写块文件、SymbolClass 侧引用块类）后转绿。#181 原
+ * write-tests 阶段的四件套缺位记录见版本库历史。
  */
 class CropStageLibrariesTest {
 	// 权威数据源：<crops> JSON 载荷 + <asset> 表都在这一个文件里
@@ -99,6 +108,16 @@ class CropStageLibrariesTest {
 	static final STAGE6_CLASS_NAMES:Int = 247;
 	static final DISTINCT_LIBRARIES:Int = 2790;
 	static final ANOMALY_CLASS_NAMES:Int = 34;
+
+	// 分块锚常量（// issue #215）：生长档族锚进 src/shim/ 下的
+	// DceAnchorCropStage*.hx 独立分块锚类（每类一个 Array<Class<Dynamic>>），
+	// 不再进 SymbolClass.hx 的单数组。3918 条单锚的 SymbolClass.cpp 巨型 TU
+	// 让 NDK clang-17 编 ~60s 后确定性段错误（run 48199072919 首跑+重跑同形，
+	// issue #215 已核实）；1138 条时代（#181 合并前）green——每块 ≤800 留足
+	// 裕量，2785 条族锚（非异常 2783 + 公共分支 Crop_1_0/Crop_1_6）拆 4 块左右
+	static final CHUNK_DIR:String = "src/shim";
+	static final CHUNK_PREFIX:String = "DceAnchorCropStage";
+	static final CHUNK_CAP:Int = 800;
 
 	// 34 个异常类名（升序；全集里仅有的拿不到同名符号导出的条目）。
 	// 分组原因（dump/nc_data 实测逐条核对，2026-12-05）：
@@ -295,25 +314,226 @@ class CropStageLibrariesTest {
 		return names.length > 10 ? head + " 等（仅列前 10，共 " + names.length + " 个）" : head;
 	}
 
-	// 词边界内的标识符出现检查（gen_seed_shims.py 的 dceAnchor 追加判据
-	// 同款）：裸 indexOf 会把 Crop_2_1 误认成 Crop_2_16 这类长名片段。
-	// 注释里的提及也算（生成器同款语义：已提及即不重复追加）。
-	static function hasIdentifier(source:String, name:String):Bool {
+	static function isWordChar(code:Int):Bool {
+		return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 95;
+	}
+
+	static function isDigit(code:Int):Bool {
+		return code >= 48 && code <= 57;
+	}
+
+	// ------------------------------------------------------------------
+	// 分块锚扫描助手（// issue #215）：锚是代码不是注释——块文件的头注释/分组
+	// 注释提及类名（生成器惯例，#181 块注释就有 "Crop_1_0/Crop_1_6"）不参与
+	// 计数，也不能替 SymbolClass 凑「对块类的引用」，所以先剥注释再扫
+	// ------------------------------------------------------------------
+
+	// 剥掉 Haxe 行注释/块注释，字符串字面量内容保留原样（字面量里的 //、/*
+	// 不当注释起点）。手写状态机：EReg 的 \s\S 跨行匹配在 eval 上有坑
+	//（assetSrcMap 头注记过全局 matchSub 的语义陷阱），本助手的输入只有
+	// 几千行的源码文件，逐字符扫描足够快且语义直白。
+	static function stripHaxeComments(source:String):String {
+		var out = new StringBuf();
+		var i = 0;
+		var n = source.length;
+		var state = 0; // 0=代码 1=行注释 2=块注释 3=双引号串 4=单引号串
+		while (i < n) {
+			var c = source.charCodeAt(i);
+			var d = i + 1 < n ? source.charCodeAt(i + 1) : -1;
+			if (state == 0) {
+				if (c == 47 && d == 47) { // "//"
+					state = 1;
+					i += 2;
+				} else if (c == 47 && d == 42) { // "/*"
+					state = 2;
+					i += 2;
+				} else if (c == 34) {
+					state = 3;
+					out.addChar(c);
+					i++;
+				} else if (c == 39) {
+					state = 4;
+					out.addChar(c);
+					i++;
+				} else {
+					out.addChar(c);
+					i++;
+				}
+			} else if (state == 1) {
+				if (c == 10) {
+					state = 0;
+					out.addChar(c);
+				}
+				i++;
+			} else if (state == 2) {
+				if (c == 10) {
+					out.addChar(c); // 换行保留：剥完注释行列不塌，报错可读
+				}
+				if (c == 42 && d == 47) { // "*/"
+					state = 0;
+					i += 2;
+				} else {
+					i++;
+				}
+			} else {
+				var quote = state == 3 ? 34 : 39;
+				if (c == 92 && i + 1 < n) { // 转义对原样吞掉，\" 不当串终点
+					out.addChar(c);
+					out.addChar(d);
+					i += 2;
+				} else {
+					if (c == quote) {
+						state = 0;
+					}
+					out.addChar(c);
+					i++;
+				}
+			}
+		}
+		return out.toString();
+	}
+
+	// 扫出全部词边界完整的 Crop_<数字>_<数字> 裸标识符（生长档族锚条目的
+	// 形状；出现序、允许重复——重复检测由不变式 10 做）。手工扫描而非 EReg
+	// 全局匹配：界符归组会吃掉相邻两目共享的分隔符（"Crop_1_0, Crop_1_6" 的
+	// ", " 是前一目的右界、后一目的左界），漏报一半；词边界语义与
+	// gen_seed_shims.py 的锚追加判据同款（防 Crop_2_1 误中 Crop_2_16 的
+	// 片段）。Crop_<id>_Seed 第二段非纯数字天然不中——种子锚不进生长档分块。
+	static function scanStageTokens(text:String):Array<String> {
+		var tokens:Array<String> = [];
+		var pos = text.indexOf("Crop_");
+		while (pos != -1) {
+			var matchLen = stageTokenLength(text, pos);
+			if (matchLen > 0) {
+				tokens.push(text.substr(pos, matchLen));
+				pos = text.indexOf("Crop_", pos + matchLen);
+			} else {
+				pos = text.indexOf("Crop_", pos + 1);
+			}
+		}
+		return tokens;
+	}
+
+	// pos 处 "Crop_" 起试配 <数字>_<数字>，命中返回整目长度，否则 0
+	static function stageTokenLength(text:String, pos:Int):Int {
+		if (pos > 0 && isWordChar(text.charCodeAt(pos - 1))) {
+			return 0;
+		}
+		var i = pos + "Crop_".length;
+		var d1 = 0;
+		while (i < text.length && isDigit(text.charCodeAt(i))) {
+			i++;
+			d1++;
+		}
+		if (d1 == 0 || i >= text.length || text.charCodeAt(i) != 95) {
+			return 0;
+		}
+		i++;
+		var d2 = 0;
+		while (i < text.length && isDigit(text.charCodeAt(i))) {
+			i++;
+			d2++;
+		}
+		if (d2 == 0) {
+			return 0;
+		}
+		if (i < text.length && isWordChar(text.charCodeAt(i))) {
+			return 0;
+		}
+		return i - pos;
+	}
+
+	// 词边界内的标识符出现次数（gen_seed_shims.py 锚追加判据同款边界语义的
+	// 计数版：裸 indexOf 计数会把 Crop_2_1 误并进 Crop_2_16 这类长名片段）
+	static function countIdentifier(source:String, name:String):Int {
+		var count = 0;
 		var pos = source.indexOf(name);
 		while (pos != -1) {
 			var beforeOk = pos == 0 || !isWordChar(source.charCodeAt(pos - 1));
 			var after = pos + name.length;
 			var afterOk = after == source.length || !isWordChar(source.charCodeAt(after));
 			if (beforeOk && afterOk) {
-				return true;
+				count++;
 			}
 			pos = source.indexOf(name, pos + 1);
 		}
-		return false;
+		return count;
 	}
 
-	static function isWordChar(code:Int):Bool {
-		return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code == 95;
+	// src/shim/ 下文件名形如 DceAnchorCropStage*.hx 的分块锚文件（文件名序
+	// 确定——readDirectory 的 fs 序不可依赖，失败报告要确定）。目录读不到
+	// 抛错，由各用例 catch 转 Assert.fail（SeedMaterialLibrariesTest 同款）
+	static function chunkFiles():Array<String> {
+		var files:Array<String> = [];
+		for (file in FileSystem.readDirectory(CHUNK_DIR)) {
+			if (!StringTools.startsWith(file, CHUNK_PREFIX) || !StringTools.endsWith(file, ".hx")) {
+				continue;
+			}
+			var rel = CHUNK_DIR + "/" + file;
+			if (FileSystem.isDirectory(rel)) {
+				continue;
+			}
+			files.push(rel);
+		}
+		files.sort(function(a, b) return a < b ? -1 : a > b ? 1 : 0);
+		return files;
+	}
+
+	// 读入块锚文件集（剥完注释的文本随行给出）；空集/读不到即 Assert.fail
+	// + return null（后续断言跳过）
+	static function requireChunkSources():Array<{path:String, name:String, text:String}> {
+		var files:Array<String> = null;
+		try {
+			files = chunkFiles();
+		} catch (e:Dynamic) {
+			Assert.fail("读不到 " + CHUNK_DIR + "（测试须从仓库根目录跑）：" + e);
+			return null;
+		}
+		if (files.length == 0) {
+			Assert.fail(CHUNK_DIR + "/ 下没有任何 " + CHUNK_PREFIX + "*.hx 分块锚文件——生长档族锚必须拆出 "
+				+ "SymbolClass.hx 进独立分块锚类（3918 条单锚的 SymbolClass.cpp 巨型 TU 让 NDK clang 确定性段"
+				+ "错误、android CI 红；2785 条拆 4 块左右、每块 ≤" + CHUNK_CAP + "，// issue #215）");
+			return null;
+		}
+		var chunks:Array<{path:String, name:String, text:String}> = [];
+		for (path in files) {
+			try {
+				chunks.push({
+					path: path,
+					name: path.substr(CHUNK_DIR.length + 1, path.length - CHUNK_DIR.length - 1 - ".hx".length),
+					text: stripHaxeComments(File.getContent(path))
+				});
+			} catch (e:Dynamic) {
+				Assert.fail("读不到 " + path + "：" + e);
+				return null;
+			}
+		}
+		return chunks;
+	}
+
+	// 生长档族锚名全集（// issue #215）：非异常推导条目 2783 + 公共分支
+	// Crop_1_0/Crop_1_6 两个手写先行件 = 2785。族 = 全部 Crop_<数字>_<数字>
+	// 形状的可构造 shim 类；种子族 Crop_<id>_Seed 不属于本族（留 SymbolClass
+	// 原位，SeedMaterialLibrariesTest 钉着）
+	static function familyNames(entries:Array<{className:String, library:String, path:String}>):Array<String> {
+		var anomalies = anomalySet();
+		var names:Array<String> = [];
+		var seen = new Map<String, Bool>();
+		for (entry in entries) {
+			if (anomalies.exists(entry.className) || seen.exists(entry.className)) {
+				continue;
+			}
+			seen.set(entry.className, true);
+			names.push(entry.className);
+		}
+		for (publicClass in ["Crop_1_0", "Crop_1_6"]) {
+			if (!seen.exists(publicClass)) {
+				seen.set(publicClass, true);
+				names.push(publicClass);
+			}
+		}
+		names.sort(function(a, b) return a < b ? -1 : a > b ? 1 : 0);
+		return names;
 	}
 
 	// 推导入口，各用例共用；失败即 Assert.fail + return null（后续断言跳过）
@@ -508,35 +728,12 @@ class CropStageLibrariesTest {
 			+ "Crop_1_4 先例）：" + headOf(noBind));
 	}
 
-	// 不变式 3（四件套之 b）：全部非异常 shim 类引用进 src/shim/SymbolClass.hx
-	// 的 dceAnchor 表。-dce full 下零引用的 @:keep 类会被裁剪，漏锚的表现与
-	// 没翻译一样。表是 #if !eval、eval 反射探不到（类头），按文件文本扫描钉。
-	public function test_every_resolvable_stage_shim_is_in_dce_anchor() {
-		var entries = requireDerived();
-		if (entries == null) {
-			return;
-		}
-		var anchorSource:String = null;
-		try {
-			anchorSource = File.getContent("src/shim/SymbolClass.hx");
-		} catch (e:Dynamic) {
-			Assert.fail("读不到 src/shim/SymbolClass.hx（测试须从仓库根目录跑）：" + e);
-			return;
-		}
-		var anomalies = anomalySet();
-		var noAnchor:Array<String> = [];
-		for (entry in entries) {
-			if (anomalies.exists(entry.className)) {
-				continue;
-			}
-			if (!hasIdentifier(anchorSource, entry.className)) {
-				noAnchor.push(entry.className);
-			}
-		}
-		Assert.equals(0, noAnchor.length,
-			"src/shim/SymbolClass.hx 的 dceAnchor 表缺类引用（-dce full 下零引用 shim 被裁剪，"
-			+ "表现与没翻译一样）：" + headOf(noAnchor));
-	}
+	// 不变式 3（四件套之 b）changed for #215：原「全部非异常 shim 类引用进
+	// src/shim/SymbolClass.hx 的 dceAnchor 表」断言整体移除——issue #215 把
+	// 生长档族锚拆出 SymbolClass.hx 进独立分块锚类，继续断言它会在实现落地
+	// 后恒红。新 (b) 形状由本文件尾部的不变式 9-12 承接（块锚文件存在/每块
+	// ≤800/#if !eval 包裹、族名跨块恰一次、SymbolClass 侧引用块类、
+	// SymbolClass 零族条目残留）。
 
 	// 不变式 4（四件套之 c）：每个非异常条目的库在 libraries.xml 声明——
 	// id=库名、path 指 assets/legacy/ 同步落点、不 preload（原版按需网络
@@ -685,11 +882,9 @@ class CropStageLibrariesTest {
 				path: "source/core/module/ui/allcrops/Crop_1_4.swf"}
 		];
 		var manifest:String = null;
-		var anchorSource:String = null;
 		var declared = new Map<String, {path:String, preload:String}>();
 		try {
 			manifest = File.getContent("assets/legacy-assets.txt");
-			anchorSource = File.getContent("src/shim/SymbolClass.hx");
 			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), {path: library.get("path"), preload: library.get("preload")});
@@ -716,8 +911,9 @@ class CropStageLibrariesTest {
 					expect.className + " 的 bind 应为 (\"" + expect.library + "\", \"" + expect.symbol
 					+ "\")（dump 实测）");
 			}
-			Assert.isTrue(hasIdentifier(anchorSource, expect.className),
-				"src/shim/SymbolClass.hx 的 dceAnchor 表缺 " + expect.className + " 引用");
+			// changed for #215：原「src/shim/SymbolClass.hx 的 dceAnchor 表含
+			// 公共分支类引用」两断言移除——公共分支类属生长档族，锚随族进分块
+			// 锚类（不漏不重由不变式 10 钉），继续断言 SymbolClass 残留会恒红。
 			Assert.isTrue(declared.exists(expect.library),
 				"libraries.xml 缺公共分支库 <library id=\"" + expect.library + "\">");
 			if (declared.exists(expect.library)) {
@@ -729,5 +925,171 @@ class CropStageLibrariesTest {
 			Assert.isTrue(lineSet.exists(expect.path),
 				"assets/legacy-assets.txt 缺 " + expect.path);
 		}
+	}
+
+	// ------------------------------------------------------------------
+	// 不变式 9-12（// issue #215）：四件套 (b) 的分块锚新形状
+	// ------------------------------------------------------------------
+
+	// 不变式 9（b1）：块锚文件存在、每块族条目 ≤800、条目包在 #if !eval
+	// 内。3918 条单锚的 SymbolClass.cpp 让 NDK clang-17 编 ~60s 后确定性段
+	// 错误（issue #215 实证：1138 条 green、3918 条 segv ×2）——族锚单堆一
+	// 块等于没修，2785 条必须拆 4 块左右；块锚照抄单数组的 #if !eval 形状
+	//（eval 无资源环境的前提不能翻掉，见类头）。族条目计数按剥注释后的
+	// Crop_<数字>_<数字> 裸标识符出现次数——头注释/分组注释提及类名是
+	// 生成器惯例，不算条目（出现多次也只算出现，不漏不重由不变式 10 钉）。
+	public function test_stage_anchor_chunk_files_exist_capped_and_eval_guarded() {
+		var chunks = requireChunkSources();
+		if (chunks == null) {
+			return;
+		}
+		var guardRe = new EReg("#[ \t]*if[ \t]+!eval", "");
+		for (chunk in chunks) {
+			var tokens = scanStageTokens(chunk.text);
+			Assert.isTrue(tokens.length <= CHUNK_CAP,
+				chunk.path + " 有 " + tokens.length + " 条族锚条目，超单块上限 " + CHUNK_CAP + "——单块过大="
+				+ "巨型 TU 段错误形态没修掉（// issue #215：2785 条拆 4 块左右，每块 ≤" + CHUNK_CAP + "），"
+				+ "须继续分块");
+			if (!guardRe.match(chunk.text)) {
+				Assert.fail(chunk.path + " 缺 #if !eval 包裹——eval 是无资源环境（LandItemRenderTest 等以素材"
+					+ "缺失为前提），族锚进 eval 类型表会翻掉该前提；块锚照抄原 dceAnchor 的 #if !eval 形状"
+					+ "（// issue #215）");
+				continue;
+			}
+			if (tokens.length == 0) {
+				continue;
+			}
+			var guardAt = chunk.text.indexOf("#if");
+			var endAt = chunk.text.lastIndexOf("#end");
+			var firstTokenAt = chunk.text.indexOf(tokens[0]);
+			var lastTokenAt = chunk.text.lastIndexOf(tokens[tokens.length - 1]);
+			Assert.isTrue(guardAt != -1 && guardAt < firstTokenAt,
+				chunk.path + " 的 #if !eval 必须在首条族条目之前（块锚照抄原 dceAnchor 的 eval 排除形状，"
+				+ "// issue #215）");
+			Assert.isTrue(endAt != -1 && endAt > lastTokenAt,
+				chunk.path + " 的 #end 必须在末条族条目之后（块锚照抄原 dceAnchor 的 eval 排除形状，"
+				+ "// issue #215）");
+		}
+	}
+
+	// 不变式 10（b2）：族名（非异常 2783 + 公共分支 Crop_1_0/Crop_1_6 = 2785）
+	// 在块锚文件集里一处不漏、一处不重——漏锚 = -dce full 下该类被裁剪，表现
+	// 与没翻译一样（≥1 档作物本体不可见的 #181 症状回归）；重锚 = 生成器幂等
+	// 补差集逻辑失灵或手工复制事故。块外的族名（异常/不可达名）不许出现。
+	public function test_every_stage_family_anchor_appears_exactly_once_across_chunks() {
+		var entries = requireDerived();
+		if (entries == null) {
+			return;
+		}
+		var chunks = requireChunkSources();
+		if (chunks == null) {
+			return;
+		}
+		var family = familyNames(entries);
+		// 自洽钉（// issue #215 的族规模口径：2780 生成 + 5 手写 = 2785）
+		Assert.equals(REACHABLE_CLASS_NAMES - ANOMALY_CLASS_NAMES + 2, family.length,
+			"族锚全集应 " + (REACHABLE_CLASS_NAMES - ANOMALY_CLASS_NAMES + 2) + " 个（2817 可达 - 34 异常 + "
+			+ "公共分支 Crop_1_0/Crop_1_6 两个手写先行件），实际推得 " + family.length + " 个");
+		var occurrences = new Map<String, Array<String>>(); // 类名 → 所在块文件
+		var extra:Array<String> = [];
+		var familySet = new Map<String, Bool>();
+		for (name in family) {
+			familySet.set(name, true);
+		}
+		for (chunk in chunks) {
+			var seenInChunk = new Map<String, Bool>();
+			for (token in scanStageTokens(chunk.text)) {
+				if (!familySet.exists(token)) {
+					extra.push(token + "（" + chunk.path + "）");
+					continue;
+				}
+				if (!occurrences.exists(token)) {
+					occurrences.set(token, []);
+				}
+				if (!seenInChunk.exists(token)) {
+					occurrences.get(token).push(chunk.path);
+					seenInChunk.set(token, true);
+				} else {
+					// 同一块内同名两次也按重锚报（occurrences 只记块维度，这里单独计）
+					occurrences.get(token).push(chunk.path + "（块内重复）");
+				}
+			}
+		}
+		var missing:Array<String> = [];
+		var duplicated:Array<String> = [];
+		for (name in family) {
+			var places = occurrences.exists(name) ? occurrences.get(name) : [];
+			if (places.length == 0) {
+				missing.push(name);
+			} else if (places.length > 1) {
+				duplicated.push(name + "（" + places.join("、") + "）");
+			}
+		}
+		Assert.equals(0, missing.length,
+			"块锚文件集缺族锚条目（漏锚 = -dce full 下该类被裁剪，表现与没翻译一样——// issue #215 的"
+			+ "「族内条目一处不漏」）：" + headOf(missing));
+		Assert.equals(0, duplicated.length,
+			"族锚条目在块锚文件集里重复（一处不重——重复锚是生成器幂等补差集失灵或手工复制事故）："
+			+ headOf(duplicated));
+		Assert.equals(0, extra.length,
+			"块锚文件集里出现族外条目（异常集成员原版同样拿不到类、不可达名根本无 shim 类可锚——都不该"
+			+ "进锚）：" + headOf(extra));
+	}
+
+	// 不变式 11（b3）：SymbolClass 侧引用块锚类——静态引用链与单数组时代同形
+	// 只是分层（// issue #215：SymbolClass 引块类、块类锚全族）。漏引 = 块锚
+	// 类自身零引用被 dce 裁剪，族锚跟着失效。按剥注释后的文本钉：注释提及
+	// 不构成代码引用，不能算数。
+	public function test_symbol_class_references_chunk_anchor_classes() {
+		var chunks = requireChunkSources();
+		if (chunks == null) {
+			return;
+		}
+		var anchorSource:String = null;
+		try {
+			anchorSource = stripHaxeComments(File.getContent("src/shim/SymbolClass.hx"));
+		} catch (e:Dynamic) {
+			Assert.fail("读不到 src/shim/SymbolClass.hx（测试须从仓库根目录跑）：" + e);
+			return;
+		}
+		var unreferenced:Array<String> = [];
+		for (chunk in chunks) {
+			if (countIdentifier(anchorSource, chunk.name) == 0) {
+				unreferenced.push(chunk.name);
+			}
+		}
+		Assert.equals(0, unreferenced.length,
+			"src/shim/SymbolClass.hx 缺对块锚类的引用（注释提及不算——剥注释后按词边界扫描；静态引用链"
+			+ "与单数组时代同形只是分层：SymbolClass 引块类、块类锚全族，漏引 = 块类自身被 dce 裁剪，"
+			+ "// issue #215）：" + headOf(unreferenced));
+	}
+
+	// 不变式 12（b4）：src/shim/SymbolClass.hx 自身零族条目残留（剥注释后按
+	// Crop_<数字>_<数字> 裸标识符扫描）。族锚全数挪进块文件；种子族
+	// Crop_<id>_Seed 第二段非纯数字天然不中本扫描——种子与其余锚留原位不动
+	//（// issue #215 边界，SeedMaterialLibrariesTest 原位断言不受影响）。
+	// 残留 = 巨型 TU 没拆小，分块白做。
+	public function test_no_crop_stage_entries_remain_in_symbol_class() {
+		var anchorSource:String = null;
+		try {
+			anchorSource = stripHaxeComments(File.getContent("src/shim/SymbolClass.hx"));
+		} catch (e:Dynamic) {
+			Assert.fail("读不到 src/shim/SymbolClass.hx（测试须从仓库根目录跑）：" + e);
+			return;
+		}
+		var tokens = scanStageTokens(anchorSource);
+		var dedup = new Map<String, Bool>();
+		var residue:Array<String> = [];
+		for (token in tokens) {
+			if (!dedup.exists(token)) {
+				dedup.set(token, true);
+				residue.push(token);
+			}
+		}
+		Assert.equals(0, residue.length,
+			"src/shim/SymbolClass.hx 残留生长档族锚条目（剥注释后的 Crop_<数字>_<数字> 裸标识符）："
+			+ headOf(residue) + "——族锚必须全数挪进 " + CHUNK_PREFIX + "*.hx 分块文件，残留 = 巨型 TU "
+			+ "没拆小、android CI 段错误形态依旧（// issue #215）；种子族 Crop_<id>_Seed 不属于本扫描"
+			+ "形状，留原位不受影响");
 	}
 }

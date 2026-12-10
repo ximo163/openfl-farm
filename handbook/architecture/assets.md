@@ -61,7 +61,9 @@
   跑清查、按需进 `shim/FrameScriptCompensation` 登记表（接线在
   SymbolClass.attach 里，符号侧零额外代码）。**三个登记义务**：① 新符号 shim 必须同步加进
   `SymbolClass.dceAnchor` 数组（仅生产目标，`#if !eval`）——零引用的
-  `@:keep` 类不进 `-dce full` 产物（见 lessons）；② 符号名小写开头的
+  `@:keep` 类不进 `-dce full` 产物（见 lessons）；生长档族是例外——族锚
+  分块进 `DceAnchorCropStage*.hx`（见下节，#215），别往单数组里并；
+  ② 符号名小写开头的
   （如 canPickIcon）类名大写 + `@:native("原名")` 回键——**仅限「代码
   直构/getMaterial 直查符号」的消费形态**；若符号是被**时间轴放置**、由
   库实例化（AnimateSpriteSymbol.__createObject 经
@@ -166,6 +168,17 @@
   四件套同发；手写先行件 Crop_1_0/Crop_1_6/Crop_2_1/2/3 保留不覆盖只对账），
   对账门 `test/CropStageLibrariesTest.hx`（推导规则在测试里重写了一份
   Haxe 版——生成器改推导规则必须两边同步）。
+- **族锚分块（#215，2026-12-10）**：生长档族的 dce 锚**不进**
+  `SymbolClass.dceAnchor` 单数组——全族并进后该数组锚 3918 个类引用，
+  SymbolClass.cpp 成为巨型 TU，NDK clang-17 编 ~60s 后确定性段错误
+  （android CI 红；1138 条时代 green，实证阈值在两者之间）。族锚 2785
+  条（非异常 2783 + 公共分支 Crop_1_0/Crop_1_6）按类名序拆进
+  `src/shim/DceAnchorCropStage*.hx` 分块锚类，**每块 ≤800、块满另开**
+  （生成器自动管：补差集进尾块、开新块时同步在 SymbolClass.bindAny 的
+  合并循环补 `entries()` 引用）；链同形分层：bindAny（启动链必达）→
+  块类.entries() → 族内 shim（各自 @:keep）——锚数组字面量放在被调用
+  的静态方法体内才保证不进 dce full 产物。种子族与其余 1133 条锚留
+  SymbolClass 原位（gen_seed_shims.py 的单数组机制不变）。
 
 ## 音效（#86 R12 探针结论：时间轴 StartSound 全链缺位，但牧场音频不依赖它）
 

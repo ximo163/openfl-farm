@@ -861,12 +861,16 @@ class TestMain {
 		// 一致性门——由 nc_data 作物表 + assets 表推导可达三元组全集（2817 个
 		// 类名 = 753×3 档 + 311 个 m0 可解 0 档 + 247 个 m4 可解 6 档；目录有
 		// 文件 ≠ 可达，以 asset_id 为准），逐条断言 src/Crop_<cId>_<n>.hx 四件套
-		//（bind 库/符号、SymbolClass.dceAnchor、libraries.xml 非 preload 声明、
-		// legacy-assets.txt 行）；34 个 dump 实测异常（公共回退/悬空/零导出/换
-		// 名导出）钉死跳过集 + 公共分支 Crop_1_0/Crop_1_6 回归钉。shim 缺席 =
-		// requestClass 只认的编译期类表 miss（RSLLoader._urls 去重吞掉二次
-		// 加载、onCropLoaded 永不回调）：真机 ≥1 档作物本体不可见、0 档种子
-		// 可见
+		//（bind 库/符号、dce 锚、libraries.xml 非 preload 声明、legacy-assets.txt
+		// 行）；34 个 dump 实测异常（公共回退/悬空/零导出/换名导出）钉死跳过集
+		// + 公共分支 Crop_1_0/Crop_1_6 回归钉。shim 缺席 = requestClass 只认的
+		// 编译期类表 miss（RSLLoader._urls 去重吞掉二次加载、onCropLoaded 永不
+		// 回调）：真机 ≥1 档作物本体不可见、0 档种子可见。
+		// changed for #215：四件套的 dce 锚件改钉分块形状——族锚 2785 条拆进
+		// src/shim/DceAnchorCropStage*.hx（每块 ≤800、#if !eval 包裹、族名跨块
+		// 恰一次不漏不重）、SymbolClass 侧引用块类且自身零族条目残留；3918 条
+		// 单锚的 SymbolClass.cpp 巨型 TU 让 NDK clang 确定性段错误、android CI
+		// 红，分块是修复方向。write-tests 阶段块文件尚不存在，四断言红
 		runner.addCase(new CropStageLibrariesTest());
 		// issue #182（write-tests 阶段，对 stub 失败）：hxcpp 真机闪退族
 		// （#177 Dynamic 裸写 openfl 存取器属性抛 Invalid field、#178

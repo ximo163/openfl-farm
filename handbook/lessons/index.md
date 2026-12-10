@@ -3435,3 +3435,25 @@
   `harness/package.json` 或 `.github/workflows/web.yml`——agent 写面外，
   归 pipeline:repair 立项。判别法：CI 红先读「红在哪步」，死在环境
   装载步（setup-node/install/apt）的红不要进代码归因。
+
+## 2026-12-10 · #215（android CI 红：dce 锚规模超千后 hxcpp 单 TU 段错误——族级锚一律分块）
+
+- **锚规模超千后 hxcpp 单 TU 会段错误，族级锚一律分块**。#181 生长档族
+  2780 个符号 shim 并进 SymbolClass.dceAnchor 后，单数组锚着 **3918 个类
+  引用**，SymbolClass.cpp 成为引用近四千个类结构的巨型 TU——NDK clang-17
+  （hxcpp 6.0.0-rc.2，android-debug-v7）编 ~60s 后编译进程被 signal 11
+  杀，首跑+手动 rerun 同形（run 48199072919）；web 侧全绿（编译列表
+  2400→5208 个 cpp、各 Crop_*.cpp 小文件都编过，**唯独 SymbolClass.cpp
+  这一个 TU 死**——web CI 看不出这一层，android 绿才是真验收）。实证
+  阈值：1138 条（#181 合并前）green，3918 条确定性 segv。修法：族锚
+  2785 条按类名序拆进 `src/shim/DceAnchorCropStage*.hx` 分块锚类、每块
+  ≤800（对 green 实证留裕量），SymbolClass.bindAny 的合并循环消费各块
+  `entries()`——链同形分层（bindAny（启动链必达）→ 块类.entries() →
+  族内 shim 各自 @:keep）；**种子族与其余 1133 条锚留 SymbolClass 原位**
+  （1138 green 实证形状，最小扰动）。教训：往 dceAnchor 里并族条目时不只
+  要算 dce 语义，还要算 **TU 尺寸**——反射查名的符号族（作物分档、鱼
+  动画这类上千成员的族）并进前先算类引用总数，超千就分块；生成器
+  （tools/gen_crop_stage_shims.py，幂等只补差集、块满开新块）与对账门
+  同步把「每块 ≤800、跨块不漏不重、主锚零族条目残留、块类被主锚引用」
+  钉进断言（test/CropStageLibrariesTest.hx 不变式 9-12，剥注释词边界扫描
+  ——块/主锚的注释提及类名不算数）。

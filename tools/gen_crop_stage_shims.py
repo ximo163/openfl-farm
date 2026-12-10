@@ -44,8 +44,12 @@ cId=2，从未暴露。
   2. assets/legacy-assets.txt 追加缺行（按库去重——公共回退库被多条目共享）。
   3. libraries.xml 追加缺 <library> 声明（不 preload：原版按需网络加载，
      2790 库全量预载会改启动行为）。
-  4. src/shim/SymbolClass.hx 的 dceAnchor 表追加缺类引用（-dce full 下零
-     引用的 @:keep shim 不进产物，表现与没翻译一样）。
+  4. 生长档族 dce 锚写分块锚类 src/shim/DceAnchorCropStage*.hx（// issue
+     #215：族锚不进 SymbolClass.dceAnchor 单数组——全族并进后 3918 条类
+     引用让 SymbolClass.cpp 成为巨型 TU，NDK clang-17 确定性段错误、
+     android CI 红；1138 条时代 green）；每块 ≤800、当前块满开新块，
+     SymbolClass.hx bindAny 的合并循环同步补新块引用。种子族与其余锚留
+     SymbolClass 原位（gen_seed_shims.py 的单数组追加机制不受影响）。
 
 2/3 必须同 commit 生效（libraries.xml 指向的文件不存在时构建红）；四件套
 逐条对账的门是 test/CropStageLibrariesTest.hx（先于本脚本写好，红→绿即
@@ -337,45 +341,221 @@ def update_libraries(libs):
     return len(missing)
 
 
-def update_dce_anchor(normal):
-    """SymbolClass.hx 的 dceAnchor 数组尾插入缺类引用（既有名跳过——含注释提及）。"""
-    path = os.path.join(ROOT, "src", "shim", "SymbolClass.hx")
+# 公共分支两个手写先行件（cId=1 无 m0/m4，0/6 档走 requestClass 拼出的公共
+# 类名 Crop_1_0/Crop_1_6，不经 crops 表推导）——族锚全集要收进块文件（对账
+# 门 familyNames 同款补集，test/CropStageLibrariesTest.hx）
+PUBLIC_BRANCH_STAGE = ["Crop_1_0", "Crop_1_6"]
+
+# 单块族锚条目上限（// issue #215）：SymbolClass.dceAnchor 单数组 1138 条
+# 时代 green、并进生长档全族后 3918 条时 SymbolClass.cpp 巨型 TU 让 NDK
+# clang-17 确定性段错误（run 48199072919 首跑+重跑同形）；800 对 green 实证
+# 留裕量
+CHUNK_CAP = 800
+CHUNK_PREFIX = "DceAnchorCropStage"
+SHIM_DIR = os.path.join(ROOT, "src", "shim")
+SYMBOL_CLASS = os.path.join(ROOT, "src", "shim", "SymbolClass.hx")
+
+
+def strip_haxe_comments(source):
+    """剥 Haxe 行/块注释（字符串字面量保留）。
+
+    块内「是否已锚」、SymbolClass「是否已引块类」的判据都走它：与对账门
+    stripHaxeComments 同口径——注释提及类名不算锚/不算引用，否则生成器
+    误判已补、对账门恒红。
+    """
+    out = []
+    i, n, state = 0, len(source), 0  # 0代码 1行注释 2块注释 3双引号 4单引号
+    while i < n:
+        c = source[i]
+        d = source[i + 1] if i + 1 < n else ""
+        if state == 0:
+            if c == "/" and d == "/":
+                state = 1
+                i += 2
+            elif c == "/" and d == "*":
+                state = 2
+                i += 2
+            elif c == '"':
+                state = 3
+                out.append(c)
+                i += 1
+            elif c == "'":
+                state = 4
+                out.append(c)
+                i += 1
+            else:
+                out.append(c)
+                i += 1
+        elif state == 1:
+            if c == "\n":
+                state = 0
+                out.append(c)
+            i += 1
+        elif state == 2:
+            if c == "\n":
+                out.append(c)
+            if c == "*" and d == "/":
+                state = 0
+                i += 2
+            else:
+                i += 1
+        else:
+            quote = '"' if state == 3 else "'"
+            if c == "\\" and d:
+                out.append(c)
+                out.append(d)
+                i += 2
+            else:
+                if c == quote:
+                    state = 0
+                out.append(c)
+                i += 1
+    return "".join(out)
+
+
+STAGE_NAME_RE = re.compile(r"(?<![A-Za-z0-9_])Crop_\d+_\d+(?![A-Za-z0-9_])")
+
+
+def existing_chunks():
+    """src/shim/ 下既有块锚文件 (块号, 文件名)，按块号升序。"""
+    out = []
+    for name in os.listdir(SHIM_DIR):
+        m = re.match(re.escape(CHUNK_PREFIX) + r"(\d+)\.hx$", name)
+        if m:
+            out.append((int(m.group(1)), name))
+    out.sort()
+    return out
+
+
+def chunk_class_name(index):
+    return "%s%d" % (CHUNK_PREFIX, index)
+
+
+def chunk_entry_lines(names):
+    """6 个一行、行尾带逗号（SymbolClass.dceAnchor 同款排法）——元素行恒带
+    尾逗号，补差集追加时旧行永不改动。"""
+    return ["\t\t\t\t" + ", ".join(names[i:i + 6]) + ","
+            for i in range(0, len(names), 6)]
+
+
+def chunk_source(index, names):
+    """新块文件全文（块号只出现在类名/文件名里，头注释与块数无关——重跑
+    增块不改动既有块文件）。"""
+    lines = [
+        "package shim;",
+        "",
+        "// 生长档族 dce 锚块（// issue #215，机械生成：tools/gen_crop_stage_shims.py，",
+        "// 幂等只补差集）。为什么不在 SymbolClass.dceAnchor 单数组里：族并进后",
+        "// 单数组 3918 条类引用让 SymbolClass.cpp 成为巨型 TU，NDK clang-17（hxcpp",
+        "// 6.0.0-rc.2）编 ~60s 后确定性段错误、android CI 红（run 48199072919 首跑",
+        "// +重跑同形；1138 条时代 green）——族级锚一律分块，每块 ≤800（生成器",
+        "// CHUNK_CAP），当前块满另开新块。块内条目 = 非异常可达类名全集",
+        "// （nc_data.php crops 表 × asset_id 推导）+ 公共分支两个手写先行件，",
+        "// 按类名序切块；dump 实测异常条目不建 shim 也不锚（原版同样拿不到类，",
+        "// test/CropStageLibrariesTest.hx 的 ANOMALIES 钉死）。",
+        "// 锚机制与 SymbolClass.dceAnchor 同形：Haxe 只编译从 main 可达的类型，",
+        "// 符号 shim 只经反射字符串取用（requestClass → Type.resolveClass），",
+        "// 零引用的 @:keep 类不进 -dce full 产物——锚数组字面量必须放在被调用",
+        "// 的静态方法体内（entries() 的返回值被 SymbolClass.bindAny 的合并循环",
+        "// 消费，链：bindAny（启动链必达）→ 本类 entries() → 族内 shim 类），",
+        "// 裸静态数组零读取时可能连初始化一起被裁。eval 是「无资源」环境（单测",
+        "// 以素材缺失为前提断言），整类按 dceAnchor 同款条件编译排除，族锚不进",
+        "// eval 类型表。对账门：test/CropStageLibrariesTest.hx 不变式 9-12。",
+        "#if !eval",
+        "class %s {" % chunk_class_name(index),
+        "",
+        "\tprivate static var anchor:Array<Class<Dynamic>>;",
+        "",
+        "\tpublic static function entries():Array<Class<Dynamic>> {",
+        "\t\tif (anchor == null) {",
+        "\t\t\tanchor = [",
+    ]
+    lines += chunk_entry_lines(names)
+    lines += [
+        "\t\t\t];",
+        "\t\t}",
+        "\t\treturn anchor;",
+        "\t}",
+        "}",
+        "#end",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def append_to_chunk(path, names):
+    """既有块文件尾补缺名（数组收尾 \\n\\t\\t\\t]; 唯一锚，插在收尾前）。"""
     text = open(path, encoding="utf-8").read()
-    missing = []
-    for e in normal:
-        cls = e["className"]
-        if not re.search(r"(?<![A-Za-z0-9_])" + re.escape(cls) + r"(?![A-Za-z0-9_])", text):
-            missing.append(cls)
-    if not missing:
-        return 0
     anchor = "\n\t\t\t];"
     if text.count(anchor) != 1:
-        fail("SymbolClass.hx 的 dceAnchor 收尾锚不唯一（\\n\\t\\t\\t]; 出现 %d 次）"
-             % text.count(anchor))
-    # 数组字面量跨行元素之间要逗号：既有末条目没有尾逗号，往后追加前先补上；
-    # 重跑时末行已带尾逗号则不动
-    head = text[:text.index(anchor)]
-    last_nl = head.rindex("\n")
-    last_line = head[last_nl + 1:]
-    if not last_line.rstrip().endswith(","):
-        text = head[:last_nl + 1] + last_line.rstrip() + "," + text[len(head):]
-    block = ["\t\t\t\t// #181 作物生长档全族：nc_data.php crops 表 × asset_id 推导的",
-             "\t\t\t\t// 可达类名全集（0 档 ⟺ m0 可解、6 档 ⟺ m4 可解、1/2/3 档恒自家；",
-             "\t\t\t\t// 公共分支 Crop_1_0/Crop_1_6 是先行条目不重复）。Crop.setState 经",
-             "\t\t\t\t// requestClass(_cropName + \"_\" + _classStep) 反射构造（Crop.hx:108），",
-             "\t\t\t\t// 编译期零引用，必须锚进来——缺哪个 shim，那个作物 ≥1 档的本体就",
-             "\t\t\t\t// 不可见（issue #181 真机「可摘、看不见」）。dump 实测异常条目不",
-             "\t\t\t\t// 建 shim（原版同样拿不到类）。三件套对账门",
-             "\t\t\t\t// test/CropStageLibrariesTest.hx，生成器 tools/gen_crop_stage_shims.py"]
-    per_line = 6
-    for i in range(0, len(missing), per_line):
-        chunk = missing[i:i + per_line]
-        block.append("\t\t\t\t" + ", ".join(chunk) + ",")
-    block.append("\t\t\t];")
-    text = text.replace(anchor, "\n" + "\n".join(block), 1)
+        fail("块文件 %s 的数组收尾锚不唯一" % path)
+    text = text.replace(anchor, "\n" + "\n".join(chunk_entry_lines(names)) + anchor, 1)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
-    return len(missing)
+
+
+def update_dce_anchor(normal):
+    """生长档族锚写分块锚类 src/shim/DceAnchorCropStage*.hx（// issue #215）。
+
+    旧版把缺类引用追加进 SymbolClass.hx 的 dceAnchor 单数组——全族并进后
+    3918 条，SymbolClass.cpp 巨型 TU 让 NDK clang-17 确定性段错误（1138 条
+    时代 green）。现改为：族锚全集（非异常推导条目 + 公共分支两个手写先行件）
+    按类名序拆进块文件，每块 ≤CHUNK_CAP；幂等只补差集——剥注释后词边界
+    已存在的名跳过，尾块有余量先续尾块、满了按块号顺延开新块。
+    SymbolClass 侧不再进族条目，块类引用走 bindAny 的合并循环：新块类缺
+    引用时重写循环头（唯一锚）补上——只引用块类不消费 entries() 返回值时，
+    块内锚数组可能被 dce full 裁掉，链就断了。
+    返回 (补写条目数, 新开块数, 补块类引用数)。
+    """
+    family = sorted(set([e["className"] for e in normal] + PUBLIC_BRANCH_STAGE))
+    chunks = existing_chunks()
+    present = set()
+    for _, name in chunks:
+        code = strip_haxe_comments(open(os.path.join(SHIM_DIR, name), encoding="utf-8").read())
+        present.update(STAGE_NAME_RE.findall(code))
+    pending = [cls for cls in family if cls not in present]
+    added, new_chunks = 0, 0
+    while pending:
+        if chunks:
+            last = os.path.join(SHIM_DIR, chunks[-1][1])
+            code = strip_haxe_comments(open(last, encoding="utf-8").read())
+            room = CHUNK_CAP - len(STAGE_NAME_RE.findall(code))
+            if room > 0:
+                take = pending[:room]
+                append_to_chunk(last, take)
+                pending = pending[len(take):]
+                added += len(take)
+                continue
+        index = (chunks[-1][0] if chunks else 0) + 1
+        take = pending[:CHUNK_CAP]
+        with open(os.path.join(SHIM_DIR, "%s.hx" % chunk_class_name(index)),
+                  "w", encoding="utf-8") as fh:
+            fh.write(chunk_source(index, take))
+        chunks.append((index, "%s.hx" % chunk_class_name(index)))
+        pending = pending[len(take):]
+        added += len(take)
+        new_chunks += 1
+
+    # SymbolClass 侧：每个块文件都在 bindAny 合并循环里有 entries() 引用
+    sc_text = open(SYMBOL_CLASS, encoding="utf-8").read()
+    sc_code = strip_haxe_comments(sc_text)
+    referenced = set(int(n) for n in re.findall(
+        r"(?<![A-Za-z0-9_])%s(\d+)\.entries\(\)" % re.escape(CHUNK_PREFIX), sc_code))
+    missing_refs = [idx for idx, _ in chunks if idx not in referenced]
+    if missing_refs:
+        loop_re = re.compile(r"for \(chunkEntries in \[[^\]]*\]\) \{")
+        if len(loop_re.findall(sc_text)) != 1:
+            fail("SymbolClass.hx 的合并循环锚不唯一（须恰好一个 "
+                 "「for (chunkEntries in [ … ]) {」——块锚文件与该循环是一对，"
+                 "循环被删时按 issue #215 的分块形状恢复后再重跑本生成器）")
+        header = ("for (chunkEntries in [\n\t\t\t\t"
+                  + ",\n\t\t\t\t".join("%s.entries()" % chunk_class_name(idx)
+                                       for idx, _ in chunks)
+                  + "\n\t\t\t]) {")
+        sc_text = loop_re.sub(lambda m: header, sc_text, count=1)
+        with open(SYMBOL_CLASS, "w", encoding="utf-8") as fh:
+            fh.write(sc_text)
+    return added, new_chunks, len(missing_refs)
 
 
 def main():
@@ -388,7 +568,7 @@ def main():
     written, kept, bad = write_shims(normal)
     manifest_added = update_manifest(libs)
     libraries_added = update_libraries(libs)
-    anchored = update_dce_anchor(normal)
+    anchored, new_chunks, refs_added = update_dce_anchor(normal)
 
     print("gen_crop_stage_shims: 可达类名 %d 个（%d 行作物）" % (len(entries), len(rows)))
     print("  正常条目：%d 个；异常条目：%d 个（跳过不建 shim——原版同样拿不到类）"
@@ -404,7 +584,8 @@ def main():
     print("  涉及库（去重）：%d 个" % len(libs))
     print("  legacy-assets.txt 追加：%d 行" % manifest_added)
     print("  libraries.xml 追加：%d 条" % libraries_added)
-    print("  dceAnchor 追加：%d 个类引用" % anchored)
+    print("  块锚补写：%d 个族条目（新开块 %d 个，块文件共 %d 个；SymbolClass 补块类引用 %d 个）"
+          % (anchored, new_chunks, len(existing_chunks()), refs_added))
     if bad:
         print("!! 对账不符 %d 个：" % len(bad))
         for cls, why in bad:

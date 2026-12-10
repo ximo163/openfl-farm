@@ -3349,3 +3349,89 @@
   但 lime Promise 是**一次性栓**（complete 在 error 之后静默 no-op，
   反之亦然），事件双发或误发会把后续终态静默吞掉；排「无声断裂」时
   先问「有没有一次性栓在链上」再问「链哪环依赖时序」。
+
+## 2026-12-09 · #213（implement：捕获态关停 DiagLog console 镜像——无人消费的输出不进捕获环境 + 负载判别实验的三层分类）
+
+- **「在捕获里无人消费的每事件输出」不该付它的真实耗时税**：T1 判定
+  三个面（帧哈希/能量曲线/请求序列）里，请求序列来自 mock 服务侧
+  myncLog、帧哈希来自游戏内视觉模块、TEXTLOG 明记不进记录——stdout
+  里的 DiagLog 行进不了任何判定面（逐行核实过 scenario.mjs 的记录
+  装配），但它的 console.log 真实 I/O 耗时（pre-measure：p50
+  0.016ms/行、尖峰 24.8ms/行）会挪动真实网络交付与泵帧边界的交错，
+  CPU 负载下放大成漂移（lessons 2026-12-06 #181 条实证）。处置不是
+  限流/缓冲（它把崩溃现场最关键的尾巴行关进 buffer——卡死永不
+  flush，恰恰削弱诊断通道存在的意义；且 flush 成本只是移位不是消除），
+  是**场景态开关**：宿主（nodeboot --visual）执行 bundle 前置
+  window.__openflFarmDiagMirrorOff=true，DiagLog.log() 在 formatLine
+  之前整体早退。簿记/看门狗（netInFlight/pendingAssets/5s Timer）
+  不关——它们与交付形态一致属捕获中立，基线就在「看门狗在」终态录的；
+  sys/android 的 files/diag 落盘通道（#184 真机诊断交付本体）与此开关
+  无关、永远开。给捕获环境加「每事件写东西」的运行时行为前先问一句：
+  这个输出在捕获里有人读吗？
+- **关停开关三件套，缺一就是暗坑**（issue 登记要求「为什么关、何时
+  开、不许默认静默」）：①只有视觉捕获宿主显式置标——浏览器
+  devtools、web-smoke（playwright 真浏览器，核实过 harness/smoke.mjs
+  走 chromium 不经 nodeboot）、非 visual 裸 nodeboot 镜像照旧（本单
+  实证：裸跑 36 条镜像行、零关停宣告）；②宿主每次捕获启动打一行
+  关停宣告进 stdout（`[nodeboot] DiagLog console 镜像已关停/保留`），
+  跑捕获的人从日志直接看到本环境镜像在哪；③排障 override
+  `SCENARIO_DIAG_MIRROR=1` 恢复镜像——复刻「嫌疑人禁用 A/B」
+  （lessons #181 条同款方法）时必须能回到 on 态。机制四象限全部实证：
+  抑制态 0 条 DiagLog 行/恢复态 49 条，安静机与负载下一致。
+- **验证方向选在「on/off 两态都逐字节复现」**：基线录于 hook-on 终态
+  （镜像在），on 态逐字节一致只证明「没动形态」；off 态（本单落地位）
+  也逐字节一致才是「关停后仍是基线录制时那台机器」的实证——安静机
+  上每事件成本被 REAL_IDLE 窗吸收、不跨窗（lessons #181 末节预言）。
+  本单落定：off 态六场景连跑两轮（12 次捕获）+ on 态六场景一轮
+  （6 次，另加早前 A/B 单场景 1 次），全部跑绿且对提交基线逐字节
+  一致（曲线逐点回原值：plant harvest [6122,4015,3271,1996,668,
+  2100,1922]、warehouse [208919,205552,204169,188287,2858]）。
+  防「静默重录」用备份+cmp 字节门——跑绿不够，落盘记录必须和基线
+  逐字节同，不一致即判红并恢复基线。
+- **负载判别实验先把红分三层再下结论**——三种红机制完全不同：
+  ①boot-stall flake（引导未竟、fresh ENOENT，#211 族，驱动级，处置=
+  重跑）；②预算耗尽型超时（`ready=true`、步骤在推进只是慢——480s
+  预算按安静机校准，3/6 核负载把单场景拖到 10 分钟+，必然撞线；
+  `--drive-timeout` 是按墙钟的预算不是判定语义（泵计数确定性不受
+  影响），负载实验合法放大到 900s）；③视觉漂移（capture 完成但
+  FAIL 行在——唯一的内容级红）。混为一谈会把环境层证据当内容回归
+  追、或反过来漏掉真漂移。本单实证：3 burners/6 核 + 900s 预算下
+  on/off 两腿都逐字节绿——漂移是负载乘概率（静默窗本就是吸收设计），
+  单样本不漂不构成反证也不构成证明，修复的立足点是「零消费+削边际」
+  而非「必现漂移」；10 burners 超额订阅档 boot 链本身即断（muts=10/
+  muts=22 各见一次、on/off 无差别）——判别实验必须在 boot 能完成的
+  负载档做，极端档只能证明「boot 包络外无捕获」。muts=22 是 #211
+  家族的新冻结值（farmui2 zip 双端 done、swf 注册链内断），但发生在
+  极端负载下，只能算负载放大变体不是有机捕获，不作成因证据。
+
+## 2026-12-09 · #213（implement attempt 2：被截断的 openfl 资产嵌入会把空 zip 当「最新」传给增量构建——捕获前 zip 完整性要验 + attempt 2 复核七轮逐字节绿）
+
+- **harness 杀掉资产嵌入中的 openfl 构建 = export/html5/bin/lib 留下空
+  zip，且增量构建不救你**（attempt 2 环境踩坑实录）：全量 html5 构建
+  在本容器（6 核）要 25 分钟以上（资产已同步时逐库嵌 zip，CI 上同工作
+  11 分钟），撞 harness 默认 10 分钟后台时限被 kill。被 kill 时还没写到
+  的库 zip 以**0 字节文件**留在 bin/lib/（实测 1461/3671 个空）——
+  重跑构建时 openfl 按时间戳判它们「最新」跳过重写，exit 0 干净收尾，
+  运行时 `AssetBundle.loadFromBytes` 在首个 zip 上 EOF 秒崩（
+  `haxe_zip_Reader.read` → uncaughtException，boot 未到 ready）。
+  症状极其误导：六场景全部 4 秒即崩、形态像 boot 级内容回归，实为构建
+  产物残缺。**处置**：`rm -rf export/html5` 干净重建（必须给足时限，
+  后台跑要用不限时的最长窗），或至少
+  `for f in export/html5/bin/lib/*.zip; do [ -s "$f" ] || echo BAD; done`
+  验一遍零字节。**防**：容器里全量构建永远按 30 分钟以上的预算起后台
+  任务；跑场景前 zip 空检一行顺手带上。之后复核验证七轮（六场景
+  off 态 + plant on 态 SCENARIO_DIAG_MIRROR=1）全部 exit 0 且对提交
+  基线**逐字节一致**（cmp 字节门，git 确认 record 零改动），四象限数字
+  与 attempt 1 逐字复现（off 态 0 条镜像行/on 态 49 条、关停与保留
+  宣告各按态打印、非 visual 裸 nodeboot 36 条镜像行零宣告）——同 commit
+  复核级证据，#213 落地位稳。
+- **web-smoke 红的归属先看死在哪个步骤**：attempt 1 的 CI 红死在
+  `npx playwright install --with-deps chromium` 的 apt 环节（runner 镜像
+  换代 26.04，playwright ^1.49 的 --with-deps 包单里 fonts-unifont/
+  xfonts-cyrillic/fonts-freefont-ttf 在新镜像已不存在，E: Unable to
+  locate package exit 100）——死在**任何项目代码被下载执行之前**，与
+  分支内容零关系（web-build 同分支绿）。修法（升 playwright 版本 /
+  钉 runner OS 版本 / 拆 --with-deps 手装依赖）三选一都落在
+  `harness/package.json` 或 `.github/workflows/web.yml`——agent 写面外，
+  归 pipeline:repair 立项。判别法：CI 红先读「红在哪步」，死在环境
+  装载步（setup-node/install/apt）的红不要进代码归因。

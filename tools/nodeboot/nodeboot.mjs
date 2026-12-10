@@ -534,6 +534,23 @@ if (visual) {
 // 不派 IOError，确定性复现「已发起、请求层从未见过」的 boot-stall 形态，演示
 // 取证报告的产出形态用（#211 完成标准 a）；正常跑不设即无痕。
 globalThis.__scenarioSwallowLib = process.env.SCENARIO_SWALLOW_LIB || "";
+// #213 捕获态关停 DiagLog 的 html5 console 镜像（场景态开关方向，裁决登记
+// 在 handbook/architecture/diag-log.md 末条）：--visual 确定性捕获里每事件
+// stdout I/O 是负载敏感漂移源（lessons 2026-12-06 #181 条：on 态六场景全红、
+// CPU 负载下 fresh 变值），而镜像输出在捕获里无人消费——判定只读帧哈希/曲线/
+// 请求序列，stdout 的 DiagLog 行不进任何判定面。只关镜像：netInFlight 簿记与
+// 看门狗照常（它们与交付形态一致属捕获中立，基线在「看门狗在」终态录的）。
+// 非 visual 跑（裸 nodeboot、drive 排障探针）镜像照旧——交互排障时 DiagLog 行
+// 与探针行时间序交错有定位价值，且无确定性要求。显式打印一行关停宣告：
+// 「关掉诊断别变成默认静默」（issue #213 登记要求），跑捕获的人能从日志看到
+// 本环境镜像在哪。SCENARIO_DIAG_MIRROR=1 排障 override：要复刻「镜像在」的
+// A/B（lessons #181 嫌疑人禁用同款）时置它，镜像恢复、关停宣告照常打。
+globalThis.__openflFarmDiagMirrorOff = visual && process.env.SCENARIO_DIAG_MIRROR !== "1";
+if (visual) {
+  console.log(globalThis.__openflFarmDiagMirrorOff
+    ? "[nodeboot] DiagLog console 镜像已关停（#213 捕获态开关；SCENARIO_DIAG_MIRROR=1 可恢复）"
+    : "[nodeboot] DiagLog console 镜像保留（SCENARIO_DIAG_MIRROR=1 排障 override）");
+}
 const bundleCode = await readFile(join(BIN, "OpenflFarm.js"), "utf8");
 vm.runInThisContext(bundleCode, { filename: "OpenflFarm.js" });
 const lime = globalThis.lime;

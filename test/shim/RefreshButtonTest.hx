@@ -5,6 +5,7 @@ import common.Session;
 import entities.Player;
 import entities.StartupData;
 import events.CommonEvent;
+import module.FarmApplication;
 import openfl.events.MouseEvent;
 import support.FakeMsgCenter;
 import utest.Assert;
@@ -81,16 +82,50 @@ import utest.Assert;
  * updateHostAccount 形参是 Int，转换先例 FarmLandController.hx:289 /
  * ShopController.hx:73 的 int 形参 ToInt32 语义，测试输入全部整数值不钉
  * 截断族）；onGameDataReloaded 实例层走真 Session 单例钉端到端（点击置
- * 标志 → 应答消费标志 → host._money 精确落服务器值）。FB/元宝等其它账户
- * 字段是否一并同步是 // issue #230 留给 implement 自决的面，不钉——实例
- * 断言只看 _money。
+ * 标志 → 应答消费标志 → host._money 精确落服务器值），并钉「调用
+ * updateHostAccount」的机制面：给 Session 装真 FarmApplication（ctor
+ * 初始化 m_dispatcher，FarmApplication.hx:126；addEventListener 转发
+ * :510-512；Session.set_app 是纯存字段——DecorateModelTest/NPCModelTest
+ * 同款钉法，setup/teardown 存还）捕获 MSG_HOST_CHANGED——updateHostAccount
+ * 在 money 差值非零时恰派一条、data 即 m_host（Session.hx:380-384），直接
+ * 赋值 `host._money = …` 的实现终值算式完全相同却一条都不派：顶栏不重绘、
+ * 「±N」飘字不起，正是 #230 真机症状本身，终值断言拦不住它。零差的派发
+ * 语义在实例层不可观测（updateHostAccount(0,…) 自带 param1 != 0 闸、什么
+ * 都不派，Session.hx:342-345/:380-384），零差由纯函数行的「返回 0 而非
+ * null」钉，实例层不做零差行的派发断言。FB/元宝等其它账户字段是否一并
+ * 同步是 // issue #230 留给 implement 自决的面，不钉——实例断言只看
+ * _money。
  */
 @:access(shim.RefreshButton)
 class RefreshButtonTest {
 	public function new() {}
 
+	// Session 单例跨用例共享：app 存还（DecorateModelTest setup/teardown
+	// 同款先例）——updateHostAccount 的 MSG_HOST_CHANGED 经 Session.m_app
+	// 派发（Session.hx:380-384），要捕获就得装真 FarmApplication；
+	// host/currentUser 各用例重钉，本来就逐用例覆写
+	var savedApp:FarmApplication;
+
+	// 捕获的 MSG_HOST_CHANGED 事件序列（data 即 m_host，Session.hx:383）
+	var hostChangedEvents:Array<Dynamic>;
+
+	public function setup() {
+		savedApp = Session.getInstance().app;
+		var app = new FarmApplication();
+		Session.getInstance().app = app;
+		hostChangedEvents = [];
+		app.addEventListener(Consts.MSG_HOST_CHANGED, function(e) hostChangedEvents.push(e));
+	}
+
+	public function teardown() {
+		Session.getInstance().app = savedApp;
+	}
+
 	// 空实例 + 显式钉两字段（Type.createEmptyInstance 不跑 ctor，eval 上未
-	// 赋值基元是 null 不是 false——UserChangingBarTest.makeBar 同款纪律）
+	// 赋值基元是 null 不是 false——UserChangingBarTest.makeBar 同款纪律）。
+	// 注意按钮自己的 m_app 仍是 FakeMsgCenter（MSG_SWITCH_USER 派发面不变）；
+	// MSG_HOST_CHANGED 不走这条总线——它由 Session.updateHostAccount 经
+	// Session.m_app（setup 注入的真 FarmApplication）派发
 	private function makeButton():{button:RefreshButton, bus:FakeMsgCenter} {
 		var button = Type.createEmptyInstance(RefreshButton);
 		var bus = new FakeMsgCenter();
@@ -301,8 +336,12 @@ class RefreshButtonTest {
 	// 端到端实例层：在家点击刷新 → 收到重载应答 → host._money 经差值增量
 	// 精确落服务器值（负差/正差两行；// issue #230「调用 updateHostAccount，
 	// 差值 = 服务器 money − 本地 money」——增量链 Session.hx:342 的正确性
-	// 终判是 host._money == server）。零差在实例层不可观测（差 0 加不加
-	// 结果一样），零差语义由纯函数行钉
+	// 终判是 host._money == server），且机制面钉死：恰一条 MSG_HOST_CHANGED、
+	// data 即 host——updateHostAccount 非零 money 差值的派发契约
+	//（Session.hx:380-384）；只直接赋值 host._money 的实现终值相同却零派发
+	//（顶栏不重绘、「−N」飘字不起，正是本 issue 的真机症状），两行断言合
+	// 起来才钉住「调用 updateHostAccount」。零差在实例层不可观测（差 0
+	// 加不加结果一样，updateHostAccount(0,…) 也不派发），零差语义由纯函数行钉
 	public function test_refreshClickAtOwnFarmBackfillsServerMoneyOnReloadResult() {
 		var rows:Array<{label:String, local:Float, server:Float}> = [
 			{label: "负差（PC 花金币后服务器更低，issue 账目 121706 vs 123948）", local: 123948, server: 121706},
@@ -315,13 +354,18 @@ class RefreshButtonTest {
 			t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(row.server)));
 			Assert.equals(row.server, host._money,
 				'${row.label}：点击刷新后收到重载应答，host._money 精确落服务器值 ${row.server}（差值 ${row.server - row.local} 经 updateHostAccount 增量，Session.hx:342；// issue #230）');
+			Assert.equals(1, hostChangedEvents.length,
+				'${row.label}：恰派发一条 MSG_HOST_CHANGED——updateHostAccount 的派发契约（Session.hx:380-384 非零 money 差值恰派一条）；直接赋值的实现零派发，顶栏与「±N」飘字不起（// issue #230 真机验收要点）');
+			Assert.isTrue(hostChangedEvents.length == 1 && hostChangedEvents[0].data == host,
+				'${row.label}：MSG_HOST_CHANGED 的 data 即 host Player 实例（Session.hx:383 `dispatchEvent(new CommonEvent(Consts.MSG_HOST_CHANGED, this.m_host))`）');
+			hostChangedEvents = [];
 		}
 	}
 
-	// 没有刷新点击的重载（普通回家/往返好友）：不回填，host._money 原样——
-	// 保持原版行为（原版 onReloadGameSuccess 回家分支从不赋 _money，
-	// FarmApplication.as:669-770；// issue #230「没有刷新点击的重载（例如
-	// 普通回家）：不回填」）
+	// 没有刷新点击的重载（普通回家/往返好友）：不回填，host._money 原样、
+	// 零条 MSG_HOST_CHANGED——保持原版行为（原版 onReloadGameSuccess 回家
+	// 分支从不赋 _money，FarmApplication.as:669-770；// issue #230「没有
+	// 刷新点击的重载（例如普通回家）：不回填」）
 	public function test_reloadResultWithoutRefreshClickDoesNotBackfill() {
 		var host = pinOwnFarmWithMoney(123948);
 		var t = makeButton();
@@ -329,12 +373,15 @@ class RefreshButtonTest {
 		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(121706)));
 		Assert.equals(123948, host._money,
 			"无刷新点击的重载应答不回填：host._money 保持 123948 原样（原版重载链盲区原样保留，只在刷新点击后才扩展回填；// issue #230）");
+		Assert.equals(0, hostChangedEvents.length,
+			"无刷新点击的重载应答零条 MSG_HOST_CHANGED——账户未被触碰（// issue #230「保持原版行为」：原版重载链整条不动 host 账户）");
 	}
 
 	// 好友农场分支：点击发的是 __reload__ 原地重进（应答 user 块是好友
 	// 账户——onReloadGameSuccess 非回家分支建的是好友 Player，
-	// FarmApplication.hx:651-674），不回填 host._money（// issue #230
-	//「好友农场分支：不回填」——「仅在家分支」点击才置标志）
+	// FarmApplication.hx:651-674），不回填 host._money、零条
+	// MSG_HOST_CHANGED（// issue #230「好友农场分支：不回填」——「仅在家
+	// 分支」点击才置标志）
 	public function test_friendFarmRefreshDoesNotBackfillHostMoney() {
 		pinFriendFarm();
 		var host = Session.getInstance().host;
@@ -345,13 +392,16 @@ class RefreshButtonTest {
 		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(88888)));
 		Assert.equals(123948, host._money,
 			"好友农场刷新应答的 user 块是好友账户，回填它会拿好友的钱改 host 的账——不回填（// issue #230「好友农场分支：不回填」）");
+		Assert.equals(0, hostChangedEvents.length,
+			"好友农场刷新应答零条 MSG_HOST_CHANGED——host 账户未被触碰（// issue #230「好友农场分支：不回填」）");
 	}
 
 	// 在飞闸与连点 + 同一逻辑的第二条应答：只回填一次（// issue #230「在
 	// 飞闸与连点：只回填一次」）。序列（同一实例）：
 	//  1) 在飞闸关闭时连点两下：都被吞、零派发、标志不置——其后的应答不回填
 	//     （被闸吞掉的点击是无效点击，置了标志会污染下一次不相干的回家重载）
-	//  2) 一次有效点击 + 应答：回填一次，host._money 落服务器值
+	//  2) 一次有效点击 + 应答：回填一次，host._money 落服务器值、恰一条
+	//     MSG_HOST_CHANGED
 	//  3) 同一逻辑的第二条应答（未再点击）：标志已消费，不再回填——
 	//     正好盖住「连点各发了一发请求、两条应答先后回来」的双应答形态
 	//  4) 再次有效点击重新武装：应答照常回填（可重复刷新的产品语义）
@@ -369,20 +419,32 @@ class RefreshButtonTest {
 		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(100000)));
 		Assert.equals(123948, host._money,
 			"在飞闸吞掉的点击不武装回填标志——其后应答（非刷新发起）不回填（// issue #230「在飞闸与连点：只回填一次」的连点面）");
+		Assert.equals(0, hostChangedEvents.length,
+			"被吞点击不武装：其后应答零条 MSG_HOST_CHANGED（账户未被触碰）");
 
-		// 2) 一次有效点击 + 应答：回填，落 121706
+		// 2) 一次有效点击 + 应答：回填，落 121706，恰一条派发
 		t.button.onRefreshClicked(click());
 		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(121706)));
 		Assert.equals(121706, host._money, "有效点击后的第一条应答回填一次（121706 − 123948 = −2242，// issue #230 账目）");
+		Assert.equals(1, hostChangedEvents.length,
+			"有效点击后的第一条应答恰派一条 MSG_HOST_CHANGED（updateHostAccount 增量 −2242 非零，Session.hx:380-384）");
+		Assert.isTrue(hostChangedEvents[0].data == host,
+			"MSG_HOST_CHANGED 的 data 即 host Player 实例（Session.hx:383）");
 
 		// 3) 第二条应答（同一逻辑的重复落地/连点各一发的第二发）：标志已消费
 		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(100000)));
 		Assert.equals(121706, host._money,
 			"第二条应答不再回填（标志消费即清，// issue #230「只回填一次」——连点各发一发的双应答形态下第二条会把账改飞）");
+		Assert.equals(1, hostChangedEvents.length,
+			"第二条应答不再派发（仍累计 1 条）——「只回填一次」在派发面上的镜像：多派一条顶栏会多跳一次「±N」飘字");
 
 		// 4) 再次有效点击重新武装：应答照常回填
 		t.button.onRefreshClicked(click());
 		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupData(100000)));
 		Assert.equals(100000, host._money, "再次点击重新武装后应答照常回填（刷新可重复使用的产品语义，// issue #230）");
+		Assert.equals(2, hostChangedEvents.length,
+			"重新武装后的应答恰再派一条（累计 2 条）——每次有效点击的回填各派一条，不多不少");
+		Assert.isTrue(hostChangedEvents[1].data == host,
+			"第二条 MSG_HOST_CHANGED 的 data 同为 host Player 实例（Session.hx:383）");
 	}
 }

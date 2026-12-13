@@ -519,16 +519,23 @@
   （LevelAndExperience.init 不调 super），基类初始化整段静默丢失。防：
   AS3 源里的 `super.方法()` 一律照抄成 `super.方法()`，别顺手改
   this.；Haxe 的 private 对子类可见、super 可调，编得过。
-- **AS3 String + Number 是拼接不是加**：TileList.as:134
-  `_data[_loc2_ + _loc3_ * maxGrop]`，for-in 键是 String，"1"+12 得
-  "112"——字符串键取 AS3 Array：正则数字串（无前导零、≤2^32-2）按下标
-  （多数错位）、"00"/"012" 这类非正则串得 undefined，原版绑定本来就是
-  坏的。防：`shim/As3.arrayIndex` 复刻该取值（表驱动测试
-  test/shim/As3ArrayIndexTest.hx 钉死；TestMain.hx 是 append-only、
-  implement 阶段碰不得，注册行已由 write-tests 轮补进 TestMain.hx
-  issue #18 块（review-impl 驳回点），`haxe test.hxml` 编译并跑绿全 21 断言）；
-  「顺手修好原版 bug」必须停在 deviations
-  （人维护），代码照抄坏语义。
+- **推演出「原版本来就坏」之前，先拿原版运行画面核对**（#228 复盘：
+  「AS3 String + Number 是拼接」那条结论是推演、不是事实，已废）：
+  TileList.as:134 `_data[_loc2_ + _loc3_ * maxGrop]` 曾被推演成字符串拼接
+  （「for-in 键是 String」），进而定成「原版绑定本来就是坏的」照抄了拼接
+  语义（As3.arrayIndex）。真机现象（商店/仓库全格沙漏「加载中」）反推
+  才发现推演错了：AVM2 的 for-in 键**保持写入时的形态**（TileList.as:92
+  按 int 写入 groupChild → 键就是 int），`+` 是数值加 → 行主序平铺绑定，
+  原版 PC 商店/仓库的完整有序画面即行为证据。CLAUDE.md 的依据序
+  （legacy 运行行为 > 语言推演）在此具体化：**语言律师式推演只能立假设，
+  能拿原版运行画面/录迹核对的必须先核对**，推演与现象打架时以现象为准、
+  推演退位并回改译文与教训两条。防的具体件：#228 修复只改取值表达式
+  （TileList.hx:144-145，键 As3.intOf 转回 int + As3.arrAt 越界 null），
+  回归门是场景对拍侧的 tilesObserved（WarehouseScenarioContractTest 三侧
+  合同 + warehouse.json 重建基线），单测表（As3ArrayIndexTest）不动——
+  arrayIndex 本体仍服务真字符串键调用点（FarmCommand/Profile*/FriendsModel），
+  其头注里援引 TileList.as:134 当动机的一句已失实（issue 禁碰本体，另行
+  登记 FOLLOW-UP）。
 - **openfl Dictionary 的 multiType 按 K 解析，`Dictionary<Dynamic,…>` 是
   StringMap**：K=Dynamic 撞上 @:to 首选 `toStringMap<K:String>`，对象键
   `.set` 在 eval 直接抛 "Unexpected value VObject(...), expected string"

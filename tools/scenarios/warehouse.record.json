@@ -41,7 +41,7 @@
       "png": 78,
       "jpg": 54,
       "decodeFail": [],
-      "fillTextCalls": 47,
+      "fillTextCalls": 59,
       "fallbackImageSources": 0
     }
   },
@@ -111,12 +111,12 @@
             "height": 500
           },
           {
-            "hash": "acc2d8f422565ffddc60674ef0c73e3c",
+            "hash": "87cdac21ebc0dc3a28c350ea5fac34ec",
             "width": 860,
             "height": 500
           },
           {
-            "hash": "9f4fabf8b3835ce136e27cdbffeb8ce1",
+            "hash": "81b6d97eb2d9300124bdc4aeb42a4028",
             "width": 860,
             "height": 500
           }
@@ -125,8 +125,8 @@
           208919,
           205552,
           204169,
-          188287,
-          2858
+          186369,
+          2853
         ],
         "windows": [
           "warehouse"
@@ -207,6 +207,74 @@
               "visible": true
             },
             "bmp": null
+          }
+        ],
+        "tiles": [
+          "module.warehouse.house.widgets.PlantRenderItem"
+        ],
+        "tilesObserved": [
+          {
+            "x": 30,
+            "y": 10,
+            "data": {
+              "id": 2,
+              "lvl": 0,
+              "amount": 64
+            }
+          },
+          {
+            "x": 120,
+            "y": 10,
+            "data": {
+              "id": 3,
+              "lvl": 0,
+              "amount": 12
+            }
+          },
+          {
+            "x": 210,
+            "y": 10,
+            "data": {
+              "id": 4,
+              "lvl": 3,
+              "amount": 33
+            }
+          },
+          {
+            "x": 300,
+            "y": 10,
+            "data": {
+              "id": 5,
+              "lvl": 4,
+              "amount": 5
+            }
+          },
+          {
+            "x": 390,
+            "y": 10,
+            "data": {
+              "id": 6,
+              "lvl": 5,
+              "amount": 40
+            }
+          },
+          {
+            "x": 30,
+            "y": 100,
+            "data": {
+              "id": 7,
+              "lvl": 6,
+              "amount": 21
+            }
+          },
+          {
+            "x": 120,
+            "y": 100,
+            "data": {
+              "id": 8,
+              "lvl": 7,
+              "amount": 8
+            }
           }
         ]
       }

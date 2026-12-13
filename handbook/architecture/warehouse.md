@@ -126,6 +126,24 @@ nodeboot 应答走 `mync-cgi_farm_getusercrop.json` 整名 fixture 层）+
 （应答屏障后 settle 泵前）窗已在层、位图在场的结构前提——改这处顺序
 场景会红在 t0 条目。
 
+**#228 增量：TileList 绑定回归门。** 真机形态（商店/仓库全格沙漏「加载
+中」）的根因是 TileList.hx:144-145 把 `_data[_loc2_ + _loc3_ * maxGrop]`
+（TileList.as:134）误译成字符串拼接——AVM2 的 for-in 键**保持写入时的
+int 形态**（:92 按 int 写入 groupChild），`+` 是数值加、行主序平铺绑定；
+原版 PC 完整有序画面即行为证据（教训已改写：lessons「推演出『原版本来
+就坏』之前，先拿原版运行画面核对」）。修复只改取值表达式（键
+`As3.intOf` 转回 int、`As3.arrAt` 越界 null）。回归门两件套：场景顶层
+`modFixtures` 把应答覆盖到 7 件非空果实变体
+`mync-cgi_farm_getusercrop-7crops.json`（共享件 crop:[] 是 uid=1
+fruit=NULL 诚实快照，不动；变体 (level,cId) 升序预排 = sort :552-558 对
+已序表恒等，格子 i 直连夹具序）+ openWarehouse 步 `checkpoint.tiles =
+["module.warehouse.house.widgets.PlantRenderItem"]`——屏障后单次采样
+`tilesObserved`：7 格恰 7 条、格 i 坐标 (x=30+90*列, y=10+90*行)
+（maxGrop=floor((494-30)/90)=5）、`data={id,lvl,amount}` 绑第 i 个数据
+（null ⇔ set_data 未触发的误译形态）。三侧合同在
+`test/WarehouseScenarioContractTest.hx`（场景声明、执行器通道、重建后
+基线逐格钉）。
+
 ## 原版死路/怪癖（照抄不修，PR 说明列过的疑点）
 
 - `WarehouseModel.onLoadDataError`：`:318` 恒真门 `_loc3_ != 0 ||

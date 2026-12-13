@@ -19,11 +19,16 @@ import shim.As3;
  * PORT-NOTE:
  * - `_loc6_.x = ...` 瓦片可能是 Point（占位）或 DisplayObject，按名写统一走
  *   Reflect.setProperty（js 裸 Dynamic 写只落影子字段）。
- * - `_data[_loc2_ + _loc3_ * this.maxGrop]`：AS3 里 for-in 键 _loc2_ 是
- *   String，String + Number 是**拼接**不是数值加（"1"+12→"112"），再按
- *   字符串键取数组——"00"/"012" 这类非正则数字串落 undefined、"112" 这类
- *   正则串落错位元素，原版数据绑定本来就是坏的，照译不修（偏差只进
- *   spec/deviations.json，人维护）。As3.arrayIndex 复刻该取值语义。
+ * - `_data[_loc2_ + _loc3_ * this.maxGrop]`：for-in 拿到的键在 AVM2 里保持
+ *   写入时的 int 形态（groupChild 的键 :92 按 int 写入），+ 是**数值加**——
+ *   取第 列+行×列数 个元素，行主序平铺绑定。原版 PC 商店/仓库的完整有序画面
+ *   即行为证据（issue #228：真机全格「加载中」恰是按字符串拼接误译的产物——
+ *   legacy 运行行为优先于「String+Number 是拼接」的推演，该推演曾把本处
+ *   定成「原版绑定本来就是坏的」）。Haxe 侧 groupChild 键落成数字串（rebuild
+ *   按 Std.string(int) 写），译文用 As3.intOf 转回 int（AS3 int() 强制语义）
+ *   再相加、越界读按 As3.arrAt 的 undefined→null；As3.arrayIndex 只用于真
+ *   字符串键的调用点（FarmCommand、ProfileCost、ProfileLog、ProfileMsg、
+ *   FriendsModel），本处不经它。
  * - `for(_loc3_ in this.groupInfo)`：AS3 for-in 按现存下标升序枚举（分组建
  *   表按行号顺序写满），等价 0...length 索引遍历。
  */
@@ -138,11 +143,12 @@ class TileList extends TileBase {
 						}
 					}
 					if (_loc1_.parent == null) {
-						// TileList.as:134 `_data[_loc2_ + _loc3_ * this.maxGrop]`：
-						// String 键 + Number 是 AS3 拼接，字符串键按
-						// As3.arrayIndex 取（PORT-NOTE 见类头）——照译不修
+						// TileList.as:134 `_data[_loc2_ + _loc3_ * this.maxGrop]`：for-in 键在 AVM2
+						// 里保持写入时的 int 形态（:92 按 int 写入），+ 是数值加 → 取第 列+行×列数
+						// 个元素（行主序平铺）。Haxe 侧键落数字串，As3.intOf 转回 int、越界走
+						// As3.arrAt 的 undefined→null（PORT-NOTE 见类头）
 						Reflect.setProperty(_loc1_, this.dataField,
-							As3.arrayIndex(this._data, _loc2_ + Std.string(_loc3_ * this.maxGrop)));
+							As3.arrAt(this._data, As3.intOf(_loc2_) + _loc3_ * this.maxGrop));
 						eventHandle(_loc1_);
 						this.content.addChild(_loc1_);
 					}

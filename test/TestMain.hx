@@ -84,8 +84,12 @@ class TestMain {
 		runner.addCase(new module.levelup.LevelUpModelTest());
 		// issue #18（review-impl 要求补的注册行，lessons 条目同 #8 先例：
 		// implement 阶段新增测试文件只能由本阶段注册）——As3.arrayIndex
-		// 字符串键取 AS3 Array 语义：TileList 拼接键绑定、正则下标边界表、
+		// 字符串键取 AS3 Array 语义：多位数字串下标表、正则下标边界表、
 		// ViewStack Dictionary 混键种死门
+		// changed for #228: 原描述列的「TileList 拼接键绑定」已失实——#228 证明
+		// TileList.as:134 是数值加（for-in 键保持写入时的 int 形态），TileList.hx:151
+		// 改走 As3.intOf + As3.arrAt 不经 arrayIndex；对应测试已重命名/重注出处
+		// （test/shim/As3ArrayIndexTest.hx 类头）
 		runner.addCase(new shim.As3ArrayIndexTest());
 		// issue #19：messages 模块（write-tests 阶段，对 stub 失败）——
 		// MessageModel 纯逻辑：getAllInfo 旗标表与已读门（loadData 各页签

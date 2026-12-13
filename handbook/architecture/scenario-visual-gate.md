@@ -374,6 +374,11 @@ A/B 用 `SCENARIO_DIAG_MIRROR=1`。给捕获环境加「每事件写东西」的
   x/y/visible 逐帧观察——数值断言钉在 WarehouseScenarioContractTest，
   基线侧这里是「变了就红」的漂移门；用途是把开窗的居中落点/滑入轨迹/
   位图代位可见性从人眼审查降级为机器断言）。
+  checkpoint 声明 `tiles`（#228 起，opt-in）时再加两条：tiles 数组**回声**
+  逐字一致、`tilesObserved` 逐条深比（应答屏障后**单次**采样每格
+  `{x,y,data}`——不逐帧：瓦片物料图延迟挂载、像素对绑定错位不敏感，钉
+  data 才钉得住 TileList 绑定；用途是把「格子 i 绑第 i 个数据」从真机
+  截图人眼审查降级为机器断言，judgeRecord 对声明的步缺 tilesObserved 即红）。
 - 整份判红还包括：请求序列（操作计数/白名单）、视觉环境指纹（协议常量 +
   `stats()` 采集计数：泵帧数、帧时长、PNG/JPEG 解码覆盖、fillText 调用数）。
   解码覆盖计数掉了（比如 JPEG 兜底口径变了）会红在环境指纹，不用等画面猜。

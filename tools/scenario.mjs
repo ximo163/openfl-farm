@@ -44,6 +44,12 @@
 //       // user_run 变体文件名；uid=1 快照初始态不满足场景前提时用（一键
 //       // 收获需要多块成熟地），共享 fixture 不动
 //       "userRunFixture": "mync-user-run-<variant>.json",
+//       // 可选：整名 mod 应答的场景级覆盖（// issue #228）——{ mod →
+//       // fixtures/ 文件名 }；runner 按 mod 透传 MYNC_MOD_FIXTURE_<mod>，
+//       // nodeboot 无 act 的整名层里覆盖文件优先于共享 mync-<mod>.json 命中
+//       //（userRunFixture #112 立场向整名 mod 的推广：共享快照不动，场景
+//       // 必需的非空数据走变体——仓库 7 件果实夹具即此形态）
+//       "modFixtures": { "<mod>": "mync-<mod>-<variant>.json" },
 //       "steps": [ {
 //       "name": "...",
 //       // 操作步骤：执行器原语词表——waitForReady（等启动链就绪）| clickLand
@@ -99,6 +105,17 @@
 //         // 离场复位，Move.hx:23-49）；bmp 关联 = 窗的父容器（PopUpLayer，
 //         // modal 遮罩是 Sprite 不误中）里 openfl.display.Bitmap 的最新一个
 //         "windows": ["warehouse"],
+//         // checkpoint 顶层可选键 tiles（// issue #228，opt-in——缺省不进
+//         // 声明也不进记录，windows 同款）= [瓦件渲染器全类名, ...]：按类名
+//         // 沿显示树收集实例（clickSymbol/clickBagItem 的定位通道同款），
+//         // 应答处理屏障后单次采样——数据绑定随应答同步落地，而瓦片物料图
+//         // 走 FrameTimer setIconDelay 延迟挂载、拍点未必落在挂载后，所以
+//         // 钉 data 不钉像素、不做逐帧采样。记录侧 visual 段带 tiles 回声 +
+//         // tilesObserved（每格一条 {x,y,data}，data={"id","lvl","amount"|
+//         // null}——瓦件绑定对象（BaseTileItem.data → _item）的观察名，
+//         // null ⇔ set_data 未触发），按 (y,x) 升序 = 行主序 = 平铺绑定序；
+//         // 多类名时各按 (y,x) 排、按声明序拼接
+//         "tiles": ["module.warehouse.house.widgets.PlantRenderItem"],
 //         "screenshot": true | "burst": { "intervalMs": 200, "count": 8,
 //             "region": { "x": 80, "y": 10, "width": 340, "height": 70 } } } } ] }
 //   record   = { "scenario": "...",
@@ -146,7 +163,17 @@
 //                                "windows": ["<窗口名>", ...],
 //                                "windowsTrace": [ { "win": { "x": <数>, "y": <数>,
 //                                    "visible": <布尔> }|null, "bmp": { "x": <数>,
-//                                    "y": <数>, "alpha": <数> }|null }, ... ] } } ] }
+//                                    "y": <数>, "alpha": <数> }|null }, ... ],
+//                                // 声明了 tiles 的步（// issue #228）再带 tiles
+//                                // 回声（逐字）+ tilesObserved（每格
+//                                // {x,y,data:{"id","lvl","amount"}|null}，按
+//                                // (y,x) 升序）——TileList 绑定的机器钉：
+//                                // 格子 i 绑第 i 个数据（#228 行主序平铺），
+//                                // 键串拼接误译形态下全格 data null 逐格必红
+//                                "tiles": ["<渲染器全类名>", ...],
+//                                "tilesObserved": [ { "x": <数>, "y": <数>,
+//                                    "data": { "id": <数>, "lvl": <数>,
+//                                    "amount": <数> }|null }, ... ] } } ] }
 //
 // 判定语义（离线复验与驱动内判定同款，ScenarioRunnerContractTest 交叉复验）：
 //   - 每步期望请求在记录 requests 里按步序出现（子序列，游标只进不退），期望
@@ -385,6 +412,19 @@ export function judgeRecord(scenario, record, opts) {
             errs.push(`step ${st.name} 的 windowsTrace 缺失或长度不对（${Array.isArray(trace) ? trace.length : "缺失"}/${wantCount + 1} = 拍数+1：t0 样本 + 每拍一采样）`);
           }
         }
+        // 瓦片数据观察通道（// issue #228）：声明了 tiles 的步，记录侧必须带
+        // tiles 回声（两侧同构逐字）+ tilesObserved（数组）。条数由数据量/视口
+        // 实例化决定、不由拍法推导——长度门不在此设（合同测试按夹具钉）
+        const tileDecl = (st.checkpoint || {}).tiles || null;
+        if (tileDecl != null) {
+          const echoT = firstDiff(tileDecl, v.tiles || null, `step ${st.name} visual.tiles`);
+          if (echoT) {
+            errs.push(`step ${st.name} 的 tiles 回声与声明不一致（${echoT}）`);
+          }
+          if (!Array.isArray(v.tilesObserved)) {
+            errs.push(`step ${st.name} 的 tilesObserved 缺失或非数组（TileList 绑定的观察没录上——不许静默绿，与 visual 段同一条规则）`);
+          }
+        }
       }
     }
   }
@@ -546,6 +586,35 @@ function compareVisualBaseline(baseline, fresh) {
       const td = firstDiff(at, bt, "windowsTrace");
       if (td) {
         errs.push(`steps[${i}].visual.windowsTrace 漂移：${td}`);
+        stepErr = true;
+      }
+    }
+    // 瓦片数据观察通道（// issue #228）：tiles 回声与 tilesObserved 同 windows
+    // 一条规则进自回归（opt-in 感知——null-vs-null 跳过，缺失漂移红）。
+    // tilesObserved 逐条深比——格子 x/y 几何与 data.id/lvl/amount 是
+    // 「格子 i 绑第 i 个数据」（#228 TileList 行主序平铺）的机器钉，绑定
+    // 错位/断链（data null）即真漂移
+    const avt = av.tiles || null;
+    const bvt = bv.tiles || null;
+    if ((avt == null) !== (bvt == null)) {
+      errs.push(`steps[${i}].visual.tiles 回声缺失漂移（旧 ${avt ? "有" : "无"}、新 ${bvt ? "有" : "无"}）`);
+      stepErr = true;
+    } else if (avt && bvt) {
+      const ted = firstDiff(avt, bvt, "tiles");
+      if (ted) {
+        errs.push(`steps[${i}].visual.tiles 回声漂移：${ted}`);
+        stepErr = true;
+      }
+    }
+    const ato = av.tilesObserved || null;
+    const bto = bv.tilesObserved || null;
+    if ((ato == null) !== (bto == null)) {
+      errs.push(`steps[${i}].visual.tilesObserved 缺失漂移（旧 ${ato ? "有" : "无"}、新 ${bto ? "有" : "无"}）`);
+      stepErr = true;
+    } else if (ato && bto) {
+      const tod = firstDiff(ato, bto, "tilesObserved");
+      if (tod) {
+        errs.push(`steps[${i}].visual.tilesObserved 漂移：${tod}`);
         stepErr = true;
       }
     }
@@ -877,6 +946,44 @@ async function drive(ctx) {
       }
     }
     return entry;
+  };
+  // 瓦片数据观察通道（// issue #228）：checkpoint.tiles 声明的渲染器类名 →
+  // 按类名沿显示树收集实例（findByClassName 同一通道，clickBagItem 找
+  // PackItem 同款），逐件采 {x, y, data}。x/y 走 acc() 存取器通道
+  // （#144 同款坑，缺位即炸不许静默落盘）；data 走 acc() 先调 get_data()
+  // （BaseTileItem 的 _item get/set 对），null ⇔ set_data 未触发（#228
+  // 误译形态的格停构造态——null 本身就是判定材料，照录不判错），非 null 时
+  // 读 WarehouseCrop 公开物理字段 _id/_lvl/_amount（importObject :43-48 的
+  // cId/level/amount 三向）。每类内按 (y,x) 升序 = 行主序 = TileList 平铺
+  // 绑定序（rebuild 瓦位公式 x=paddingH+tileWidth*列、y=paddingV+
+  // tileHeight*行），多类各排各的、按声明序拼接。单次采样语义（不逐帧）见
+  // visual 步的调用点注
+  const sampleTiles = (names) => {
+    const out = [];
+    for (const cls of names) {
+      const found = findByClassName(cls).map((o) => {
+        const tx = acc(o, "x");
+        const ty = acc(o, "y");
+        if (typeof tx !== "number" || typeof ty !== "number") {
+          throw new Error(`瓦件 ${cls} 的 x/y 存取器读取缺位（x=${tx} y=${ty}）——通道坏了不许静默落盘`);
+        }
+        const item = acc(o, "data");
+        let data = null;
+        if (item != null) {
+          const id = item._id;
+          const lvl = item._lvl;
+          const amount = item._amount;
+          if (typeof id !== "number" || typeof lvl !== "number" || typeof amount !== "number") {
+            throw new Error(`瓦件 ${cls} 绑定对象缺 _id/_lvl/_amount（WarehouseCrop 公开字段——不是 WarehouseCrop 即通道接错，读到的 ${JSON.stringify(item)} 截头去尾）`);
+          }
+          data = { id: id, lvl: lvl, amount: amount };
+        }
+        return { x: tx, y: ty, data: data };
+      });
+      found.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
+      out.push(...found);
+    }
+    return out;
   };
   const landsView = findByClassName("module.mainScene.farmLand.FarmLandsView")[0];
   const toolBar = findByClassName("module.uitools.widgets.ToolBar")[0];
@@ -1306,6 +1413,18 @@ async function drive(ctx) {
           }
           winNames = w;
         }
+        // 瓦片数据观察（// issue #228，opt-in 同 windows）：checkpoint.tiles =
+        // 瓦件渲染器全类名数组，错形态按步失败炸（显式声明的错值不静默当无
+        // 声明——静默 = 门禁缺拍）
+        let tileNames = null;
+        if (step.checkpoint && Object.prototype.hasOwnProperty.call(step.checkpoint, "tiles")) {
+          const t = step.checkpoint.tiles;
+          if (!Array.isArray(t) || t.length === 0 || t.some((n) => typeof n !== "string" || n === "")) {
+            throw new Error(`tiles 声明必须是非空字符串数组（瓦件渲染器全类名；收到 ${JSON.stringify(t)}）`);
+          }
+          tileNames = t;
+        }
+        let tileObserved = null;
         const winTrace = [];
         // t0 样本（windowsTrace 条目 0）：应答处理屏障之后、settle 前置泵
         // 之前——冻结钟下开窗 Tween（TweenLite.from immediateRender）建立后
@@ -1313,6 +1432,18 @@ async function drive(ctx) {
         // 41.67/300，84 的起点被泵吃掉——采样契约见
         // test/WarehouseScenarioContractTest.hx 类头）
         if (winNames) winTrace.push(sampleWindows(winNames));
+        // tilesObserved 的单次采样（// issue #228）：同在应答处理屏障之后
+        // （visual 步开头，排干语义已并入步骤 3 屏障）。绑定随应答同步落地
+        // ——onCropsLoaded → EVENT_DATA_CHANGED（WarehouseModel.hx:968）
+        // → WarehouseView.onDataChanged :432 → PlantsPage.dataList →
+        // TileList.dataProvider（TileBase.hx:235 直调 rebuild+layout 同步链，
+        // 无帧延迟；_scrollRect 已在 addChild→ADDED→init→setSize
+        // →updateScrollRect 里先行换算成 494×260，首建瓦件不因此丢格）。
+        // 不逐帧不拍像素：瓦片物料图走 FrameTimer setIconDelay 延迟挂载
+        // （PlantRenderItem.hx:144-149），像素指纹对绑定错位不敏感，钉
+        // data 才钉得住 #228 的回归（合同测试 test_runner_declares_…
+        // 的采样契约）
+        if (tileNames) tileObserved = sampleTiles(tileNames);
         visual.settle(spec.kind === "burst" ? SETTLE_BURST_PRE : SETTLE_SHOT_FRAMES);
         if (process.env.SCENARIO_DEBUG) log(`DBG visual settle done ${step.name}`);
         if (spec.kind === "screenshot") {
@@ -1370,6 +1501,13 @@ async function drive(ctx) {
         if (winNames && visualSection) {
           visualSection.windows = winNames.slice();
           visualSection.windowsTrace = winTrace;
+        }
+        // tiles 回声 + tilesObserved（// issue #228 绑定基线）同段落入记录；
+        // opt-in——未声明 tiles 的步一个键都不落（judgeRecord 对声明的步缺
+        // tilesObserved 判红，不静默绿）
+        if (tileNames && visualSection) {
+          visualSection.tiles = tileNames.slice();
+          visualSection.tilesObserved = tileObserved;
         }
       } catch (e) {
         errs.push(`视觉检查点失败：${e && e.message}`);
@@ -1570,6 +1708,13 @@ async function cmdRun(args, selfCheckFlag) {
       // 偏离按「最小改动」做进场景专属 fixture，共享的 mync-user-run.json
       // 不动（plant 的单地形态是它的判定前提）
       MYNC_USER_RUN_FIXTURE: scenario.userRunFixture || "",
+      // 整名 mod 覆盖（// issue #228 userRunFixture 向无 act CGI 模的推广）：
+      // 场景顶层 modFixtures 的每个 mod → nodeboot 整名层的
+      // MYNC_MOD_FIXTURE_<mod>（优先于共享 mync-<mod>.json 命中）。uid=1
+      // 快照是诚实快照（仓库 fruit=NULL → crop:[]），场景判定前提需要非空
+      // 数据时偏离做进变体 fixture，共享整名件不动
+      ...Object.fromEntries(Object.entries(scenario.modFixtures || {})
+        .map(([mod, fileName]) => [`MYNC_MOD_FIXTURE_${mod}`, fileName])),
     },
   });
   const code = await new Promise((r) => child.on("exit", (c) => r(c ?? 1)));

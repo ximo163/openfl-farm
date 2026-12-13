@@ -18,7 +18,7 @@
 | `tools/scenarios/plant.json` | 种植场景（V3 fixture：进农场→种→浇→收），检查点期望值的 legacy 出处逐条写在 `desc` 字段 |
 | `tools/scenarios/harvest-all.json` | 一键收获场景（#112：进农场→一键摘取，多数组应答 + Timer(400) 节拍链），`userRunFixture` 场景级初始态覆盖的第一例 |
 | `tools/scenarios/refresh.json` | 农场刷新场景（#143：进农场→land4 种→clickRefresh 点刷新悬浮按钮），`clickRefresh` 执行器原语的第一例；机制细节见 [refresh-button.md](refresh-button.md) |
-| `tools/scenarios/warehouse.json` | 仓库开窗场景（#145：进农场→openWindow 点导航条仓库按钮），`openWindow` 执行器原语与 checkpoint `windows` 观察通道的第一例；机制细节见 [warehouse.md](warehouse.md) 与 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单 |
+| `tools/scenarios/warehouse.json` | 仓库开窗场景（#145：进农场→openWindow 点导航条仓库按钮），`openWindow` 执行器原语与 checkpoint `windows` 观察通道的第一例；#228 增量：顶层 `modFixtures` 场景级整名覆盖（7 件非空果实变体应答）与 checkpoint `tiles` 瓦片数据观察通道的第一例——TileList 绑定的回归门；机制细节见 [warehouse.md](warehouse.md) 与 [scenario-visual-gate.md](scenario-visual-gate.md) 场景清单 |
 | `tools/scenarios/bag-plant.json` | 背包选种播种全链路场景（#141：进农场→clickTool 开背包→clickBagItem 点种子→clickLand 播种），`clickTool`（独立成步 + `stageMouse` 钉点）与 `clickBagItem` 两个执行器原语的第一例——plant.json 的 setCursor 直注绕过背包（#118 盲区），此场景把「开背包→点种子」真实链路纳入回归；链路逐环见场景 `desc` 与 `test/BagPlantScenarioContractTest.hx` |
 | `tools/scenarios/guide.json` + `guide.record.json` | 引导关闭链场景（issue #108）：welcome=1 引导自弹→翻页 1→5→关闭（user&act=welcome + 领取任务窗弹出）→接受（task&act=accept）。fixtures：mync-user-welcome/mync-task-accept/mync-task-update/mync-Feast-getPackageList（echo 形状出处逐字抄在 guide.json desc） |
 | `tools/scenarios/plant.record.json`、`harvest-all.record.json`、`refresh.record.json`、`warehouse.record.json`、`bag-plant.record.json`、`guide.record.json` | 自录基线（请求序列快照 + 每步判定与实测状态），diff 模式的基线格式样板 |
@@ -65,7 +65,7 @@ nodeboot 会 404 到永远不就绪）。
   整名集从 `spec/protocol.json` 的 `dispatch_query` 无 `act=` 推导（无 mod
   兼具两形态），其余 mod 丢 act 照样红。
 
-## 基线格式与两个非显然的约定
+## 基线格式与四个非显然的约定
 
 格式契约全文在 `tools/scenario.mjs` 文件头注（场景声明 = 判定输入，记录 =
 判定输出，键名路径被 ScenarioRunnerContractTest 钉死）。两个约定：
@@ -106,6 +106,19 @@ nodeboot 会 404 到永远不就绪）。
    fallback 路径永不执行——nodeboot 的 mod=user/act=run 因此在覆盖模式下
    必须显式优先（这个拦截要是被删，场景会静默退回单地快照、harvest-all
    类场景的状态检查永远过不了）。
+4. **`modFixtures` 场景级整名 mod 覆盖**（#228，userRunFixture 向无 act
+   CGI 模的推广）：场景声明顶层写 `modFixtures: {"<mod>": "<文件名>"}`
+   （相对 `tools/nodeboot/fixtures/`），runner 按 mod 经 env
+   `MYNC_MOD_FIXTURE_<mod>` 透传，nodeboot **启动时** eager 装载；该 mod 的
+   无 act 请求优先吃覆盖件（place/act 精确分档不动——此形态下它们本就为
+   null，覆盖只换掉 `mync-<mod>.json` 共享整名件的命中）。用途：uid=1
+   快照是诚实快照而场景判定前提需要非空数据（#228：仓库 fruit=NULL →
+   crop:[]，TileList 绑定回归要 7 件果实）时偏离做进变体 fixture，共享整名
+   件不动、变体其余键（allFlower/flowerPath）逐字镜像共享件（#112「最小
+   偏离」同款立场）。**坑**（与 userRunFixture 的静默坑互补立场）：覆盖指向
+   的文件缺位 = nodeboot 启动即炸，不静默回落共享件——覆盖被无声吃掉 =
+   判定前提消失（场景声明侧合同同款钉法：WarehouseScenarioContractTest 对
+   覆盖指向缺位即红）。
 
 ## 人工配套清单（harness 受保护，不归 agent）
 
@@ -154,6 +167,18 @@ harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112）、bag-pla
 guide 场景的期望链出处逐条在其 `desc` 字段（help0316_fla 翻页帧脚本、
 page5_1 closeEvent 冒泡、WelcomeView.onGuideFinished、task_accept.php
 echo 形状）。
+
+检查点观察通道（opt-in，缺省不进声明也不进记录——既有基线不受影响）：
+`windows`（#145，按 windowName 追踪窗口、t0 + 逐拍采样轨迹）之外，
+issue #228 增 `tiles` = 瓦件渲染器全类名数组：按类名沿显示树收集实例
+（`clickBagItem` 找 PackItem 同款通道），应答处理屏障后**单次**采样
+`{x,y,data:{"id","lvl","amount"}|null}`（data=null ⇔ set_data 未触发），
+每类内按 (y,x) 升序（= 行主序 = TileList 平铺绑定序）落
+`visual.tilesObserved`、`visual.tiles` 回声同段落。钉 data 不钉像素不逐
+帧：瓦片物料图走 FrameTimer setIconDelay 延迟挂载，像素指纹对绑定错位不
+敏感；判定侧 judgeRecord 缺 tilesObserved 即红、自回归 firstDiff 逐条深比
+（windowsTrace 同款）。第一例：warehouse.json 的 openWarehouse 步（#228
+TileList 绑定回归门），三侧合同在 `test/WarehouseScenarioContractTest.hx`。
 
 **定时器驱动链场景的步骤流水线**（#112 起，全部场景统一）：步内顺序 =
 动作 → 等请求 → 应答处理屏障（真实静默不泵帧）→ 视觉检查点 → 状态检查

@@ -144,6 +144,17 @@ openfl Dictionary 没有 `keys()`）。
   读值恒 null；PopUpLayer 的 disableAnimation 双失守即此，lessons
   「Haxe 存取器对 Reflect 不可见」条）。探测不触发 getter、读值才求值，
   与 AS3 hasOwnProperty/方括号的分工一致。
+- **for-in 键在 AVM2 保持写入时的形态（#228，教训改写的出处）**：
+  TileList.as:92 按 **int** 写 `groupChild` 槽位 → layout（:134
+  `_data[_loc2_ + _loc3_ * maxGrop]`）for-in 拿回的就是 int 键，`+` 是
+  **数值加**（行主序平铺绑定）——原版 PC 商店/仓库完整有序画面即行为
+  证据，「for-in 键恒 String、String+Number 是拼接」是曾被 lessons 记成
+  事实的推演（#228 已废：真机全格沙漏恰是该误译形态）。Haxe 侧
+  `Reflect.fields` 键落数字串，译文用 `As3.intOf` 转回 int（AS3 int()
+  强制语义）再相加、越界读走 `As3.arrAt`（undefined→null）——cpp 上
+  Int+Int 无 Null 隐患；`As3.arrayIndex` 只留给真字符串键调用点
+  （FarmCommand/Profile*/FriendsModel）。相关：TileBase 重建/视口语义
+  见类头 PORT-NOTE，回归门见 warehouse.md 场景对拍节。
 
 ### 设备字体度量补偿（`src/shim/DeviceFontMetrics.hx`，issue #137）
 

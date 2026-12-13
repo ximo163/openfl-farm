@@ -108,6 +108,18 @@ async function renderXmls() {
 // fixture（plant 的单地形态是它的判定前提，同盘两份并存）。
 const userRunFixtureName = process.env.MYNC_USER_RUN_FIXTURE || "mync-user-run.json";
 const myncBody = await readFile(join(HERE, "fixtures", userRunFixtureName), "utf8");
+// 整名 mod 覆盖（// issue #228，MYNC_USER_RUN_FIXTURE 向无 act CGI 模的推广）：
+// MYNC_MOD_FIXTURE_<mod>=<fixtures/ 下文件名> 非空即该 mod 的无 act 请求应答
+// 优先用覆盖件（先于 fixtures/mync-<mod>.json 共享整名件命中——共享快照不动；
+// uid=1 快照仓库 fruit=NULL → crop:[]，场景判定前提要非空数据时偏离做进变体
+// fixture，#144 的 modFile 层之上加优先级）。同款 eager 装载：文件缺位启动
+// 即炸，不静默回落共享件——覆盖被无声吃掉 = 判定前提消失（场景声明侧合同
+// 同款立场：WarehouseScenarioContractTest 覆盖指向缺位即红）
+const modFixtureBodies = {};
+for (const [k, v] of Object.entries(process.env)) {
+  const m = /^MYNC_MOD_FIXTURE_(.+)$/.exec(k);
+  if (m && v) modFixtureBodies[m[1]] = await readFile(join(HERE, "fixtures", v), "utf8");
+}
 const xmlBodies = await renderXmls();
 
 // ---------------------------------------------------------------- 静态+php 服务
@@ -169,9 +181,14 @@ const server = createServer(async (req, res) => {
           // fixtures/mync-user-run.json（mod=user/act=run 与文件命名同形），
           // 不拦截的话覆盖只在「无 act 文件的回落」生效、boot 初始态根本进不来
           const userRunOverride = process.env.MYNC_USER_RUN_FIXTURE ? true : false;
+          // 无 act 的 CGI 模优先吃 MYNC_MOD_FIXTURE_<mod> 覆盖件（#228 场景级
+          // 整名覆盖；place/act 精确层在此形态下本就是 null，覆盖只换掉
+          // modFile 共享件的命中，不动其余回落序）
+          const modOverride = mod && !act ? modFixtureBodies[mod] : null;
           body = userRunOverride && mod === "user" && act === "run" ? myncBody
             : placeFile && existsSync(placeFile) ? await readFile(placeFile, "utf8")
               : actFile && existsSync(actFile) ? await readFile(actFile, "utf8")
+                : modOverride != null ? modOverride
                 : modFile && existsSync(modFile) ? await readFile(modFile, "utf8")
                 : myncBody;
         } else {

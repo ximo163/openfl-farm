@@ -532,10 +532,12 @@
   推演退位并回改译文与教训两条。防的具体件：#228 修复只改取值表达式
   （TileList.hx:144-145，键 As3.intOf 转回 int + As3.arrAt 越界 null），
   回归门是场景对拍侧的 tilesObserved（WarehouseScenarioContractTest 三侧
-  合同 + warehouse.json 重建基线），单测表（As3ArrayIndexTest）不动——
-  arrayIndex 本体仍服务真字符串键调用点（FarmCommand/Profile*/FriendsModel），
-  其头注里援引 TileList.as:134 当动机的一句已失实（issue 禁碰本体，另行
-  登记 FOLLOW-UP）。
+  合同 + warehouse.json 重建基线），单测表（As3ArrayIndexTest）断言本体
+  不动——出处/命名框架（类头 + 原 testTileListConcatKeyBinding）由
+  write-tests 轮重注/改名（testMultiDigitStringKeyLookup，TileList 拼接链
+  叙述摘除、出处改挂真字符串键调用点）；arrayIndex 本体仍服务真字符串键
+  调用点（FarmCommand/Profile*/FriendsModel），本体头注里援引 TileList.as:134
+  当动机的一句已失实（issue 禁碰本体，另行登记 FOLLOW-UP）。
 - **openfl Dictionary 的 multiType 按 K 解析，`Dictionary<Dynamic,…>` 是
   StringMap**：K=Dynamic 撞上 @:to 首选 `toStringMap<K:String>`，对象键
   `.set` 在 eval 直接抛 "Unexpected value VObject(...), expected string"

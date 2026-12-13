@@ -27,9 +27,9 @@
     "com.qzone.qui.managers.ToolTipLayer com/qzone/qui/managers/ToolTipLayer.as:118",
     "mc.view.farm.DiyScene mc/view/farm/DiyScene.as:182"
    ],
-   "touch": "长按目标（按住不动）→ 合成 ROLL_OVER/MOUSE_OVER（调出 Tip）；抬起或手指移出目标 → 合成 ROLL_OUT/MOUSE_OUT（隐藏 Tip）",
-   "approved": false,
-   "source": "issue #16 默认规则「悬停→长按」；条目＝spec/interactions-legacy.json hover-tip 类"
+   "touch": "长按目标（按住不动约 500ms）→ 合成 ROLL_OVER/MOUSE_OVER（调出 Tip）；抬起或手指移出目标 → 合成 ROLL_OUT/MOUSE_OUT（隐藏 Tip）。普通点击（按下到抬起不足 500ms）不调出 Tip，且抬起后必须补发 out——不得残留 Tip。移动容差为实现参数，agent 自决并登记",
+   "approved": true,
+   "source": "issue #16 默认规则「悬停→长按」；条目＝spec/interactions-legacy.json hover-tip 类；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：长按显示、抬起隐藏，时长 500ms"
   },
   {
    "semantics": "hover-detect",
@@ -45,9 +45,9 @@
     "com.minutes.ui.core.LipiContainer com/minutes/ui/core/LipiContainer.as:185",
     "mc.view.main.window.tool.WhistleToolWindow mc/view/main/window/tool/WhistleToolWindow.as:211"
    ],
-   "touch": "与 hover-tip 同规则：长按落在哪个子目标，就以该子目标为 target 合成 over/out（父级捕获监听照译后自然收到）",
-   "approved": false,
-   "source": "issue #16 默认规则「悬停→长按」；条目＝interactions-legacy hover-detect 类（FarmLandsView.as:250-251 地块悬停等）"
+   "touch": "与 hover-tip 同规则：长按落在哪个子目标，就以该子目标为 target 合成 over/out（父级捕获监听照译后自然收到）。时长/补发 out 规则同 hover-tip（地块作物详情 LandInfoTip 走此条）",
+   "approved": true,
+   "source": "issue #16 默认规则「悬停→长按」；条目＝interactions-legacy hover-detect 类（FarmLandsView.as:250-251 地块悬停等）；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：同 hover-tip"
   },
   {
    "semantics": "hover-state",
@@ -82,9 +82,9 @@
     "mc.view.common.InfoWindow mc/view/common/InfoWindow.as:80",
     "mc.view.farm.Research.ResearchWin mc/view/farm/Research/ResearchWin.as:95"
    ],
-   "touch": "不映射：触屏无指针光标，悬停换光标无意义（工具态光标由已选工具自身表达）；是否在指尖画工具图标待人验收",
-   "approved": false,
-   "source": "issue #16 未给光标类默认规则；条目＝interactions-legacy hover-cursor 类"
+   "touch": "不映射，且触屏上游戏自绘光标整层隐藏（Consts.LAYER_CURSOR，农场与牧场两套 CursorLayer）：指尖不画工具图标；工具态由工具栏按钮选中态表达。悬停换光标的监听照译保留、不生效",
+   "approved": true,
+   "source": "issue #16 未给光标类默认规则；条目＝interactions-legacy hover-cursor 类；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：工具光标整层隐藏"
   },
   {
    "semantics": "stage-leave",

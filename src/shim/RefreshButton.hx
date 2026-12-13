@@ -46,6 +46,17 @@ import openfl.events.MouseEvent;
  *    派发点 FarmApplication.hx:827，收口 :619/:580/:445/:428）忽略点击，
  *    防连点刷请求。
  *
+ * 刷新回填金币（// issue #230，port 层扩展行为——deviation 候选
+ * `refresh-button-overlay` 的待登记扩展「刷新回填金币」，原版重载链
+ * onReloadGameSuccess 回家分支只回填 _pf/_healthMode/_moralExp/_exp、从不
+ * 赋 _money，FarmApplication.hx:640-649 对应原版 FarmApplication.as:669-770；
+ * 服务器应答 user 块带 money——legacy/deploy/QFarmFlash/source/core/source/
+ * nc/mod/user_run.php:276，Player.hx:101 解析进 _money）：在家分支点击置
+ * 「待回填」标志，监听 MSG_RELOAD_GAME_RESULT（FarmApplication.hx:677 派发，
+ * data 即 StartupData）时按服务器 money 与本地 host._money 的差值走
+ * Session.updateHostAccount（先例 FarmApplication.hx:394），顶栏经
+ * MSG_HOST_CHANGED 刷新。翻译类不动，全部逻辑在本类。
+ *
  * 显示面（本类即显示对象，持 List_Refresh_btn 符号实例）：
  *  - 挂到 Consts.LAYER_TOPMOST（UserChangingBar 同层，遮罩亮起期间点击被
  *    在飞闸兜住——按钮 z 序在遮罩之上，防护不靠遮罩挡输入，见 handbook/
@@ -168,6 +179,20 @@ class RefreshButton extends Sprite {
 		// 成立。ToolBar x∈[199,710] 横向本就无冲突。
 		this.x = stage.stageWidth - this.width - 12 - 24 - 2;
 		this.y = stage.stageHeight - this.height - 72;
+	}
+
+	// write-tests（// issue #230）钉下的决策纯函数与 MSG_RELOAD_GAME_RESULT
+	// 监听签名——实现阶段按 test/shim/RefreshButtonTest.hx 的表驱动契约填充：
+	// decideReloadMoneyBackfill 只算「回填与否 + money 差值」，pending/在家
+	// 判定与差值一出，updateHostAccount 的调用与标志开合全在
+	// onGameDataReloaded 一侧。返回 null = 不回填；0 = 零差仍调用（// issue
+	// #230「含负差、零差两种情况」）
+	private static function decideReloadMoneyBackfill(pending:Bool, me:Bool, serverMoney:Float, localMoney:Float):Null<Int> {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	private function onGameDataReloaded(param1:CommonEvent):Void {
+		throw new openfl.errors.Error("not implemented");
 	}
 
 }

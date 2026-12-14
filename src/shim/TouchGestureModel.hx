@@ -2,7 +2,7 @@ package shim;
 
 /**
  * shim.TouchGestureModel —— 触屏「悬停→长按」手势判定的纯状态机（// issue #231
- * 的纯逻辑面；write-tests 阶段 stub，方法体抛 not implemented，implement 原地填）。
+ * 的纯逻辑面；write-tests 阶段立契约，implement 原地填实）。
  *
  * 为什么在 shim/：原版桌面 Flash 的悬停语义（ROLL_OVER/MOUSE_OVER 出 Tip、
  * ROLL_OUT/MOUSE_OUT 收 Tip）在触屏上没有指针载体——lime/openfl 把触摸合成
@@ -79,7 +79,7 @@ package shim;
  * 合成 over/out 的 target 恒为按下时的命中子目标，移动/抬起不更新（spec
  * hover-detect「长按落在哪个子目标，就以该子目标为 target」）。成对配对
  * 是硬约束：ToolTipLayer 把 ROLL_OUT 监听注册在 over 命中的目标本体上
- *（src/com/qzone/qui/managers/ToolTipLayer.hx:61，原版 ToolTipLayer.as:47），
+ *（src/com/qzone/qui/managers/ToolTipLayer.hx:64，原版 ToolTipLayer.as:47），
  * out 若不是同一对象，监听器收不到、Tip 残留——正是本单要修的真机症状
  *（issue #231 现象 2）；同理 FarmLandsView 的 loseMouse 走 ROLL_OUT 配对
  *（legacy FarmLandsView.as:928-934）。
@@ -95,40 +95,148 @@ class TouchGestureModel {
 	 * 裁决）。 */
 	public static final LONG_PRESS_MS:Int = 500;
 
+	// 状态机四态（语义见类头「状态机语义」节）：IDLE 无手势；PENDING 按下
+	// 未到点；HOVER 长按已出 over；CANCELLED 移出容差后既出不了 Tip 也不再
+	// 有任何输出（粘性，直到抬起回 IDLE）
+	private static inline var IDLE:Int = 0;
+	private static inline var PENDING:Int = 1;
+	private static inline var HOVER:Int = 2;
+	private static inline var CANCELLED:Int = 3;
+
+	private var longPressMs:Int;
+
+	private var tolerancePx:Float;
+
+	private var state:Int;
+
+	// 按下锚：位移度量只对这对锚算（d = 距按下点，移动不更新锚——类头
+	// 「目标钉死」节的位移面）
+	private var downX:Float;
+	private var downY:Float;
+	private var downMs:Int;
+
+	// 本次手势的命中子目标（onDown 注入，over/out 全携它，见「目标钉死」节）
+	private var target:Dynamic;
+
+	// 点击吞灭武装：仅 HOVER 态退出（抬起/移出）时置位，consumeClickSuppression
+	// 首查消费即清；下一次 onDown 清残留（类头「武装不泄漏」裁决）
+	private var armed:Bool;
+
+	private var actions:Array<TouchGestureAction>;
+
 	public function new(longPressMs:Int, tolerancePx:Float) {
-		throw new openfl.errors.Error("not implemented");
+		this.longPressMs = longPressMs;
+		this.tolerancePx = tolerancePx;
+		this.state = IDLE;
+		this.downX = 0;
+		this.downY = 0;
+		this.downMs = 0;
+		this.target = null;
+		this.armed = false;
+		this.actions = [];
 	}
 
 	/** 触摸按下：target = 命中链上实际子目标（见类头输入节）。 */
 	public function onDown(x:Float, y:Float, target:Dynamic, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 旧手势残留的吞灭武装立即清除：武装严格绑定「本次抬起配对的下一次
+		// 点击」（类头 IDLE→PENDING 迁移语义，测试 test_tap_after_unconsumed_
+		// long_press_clicks_normally 钉死）
+		this.armed = false;
+		this.downX = x;
+		this.downY = y;
+		this.downMs = timerMs;
+		this.target = target;
+		this.state = PENDING;
 	}
 
 	/** 触点移动。 */
 	public function onMove(x:Float, y:Float, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.state == IDLE) {
+			return;
+		}
+		// 到点判定在每个输入事件入口（类头裁决：帧饿时 move 也要先把满
+		// 500ms 的账结了——先补发 over 转 HOVER，再处理本事件）
+		this.checkDeadline(timerMs);
+		if (this.state == CANCELLED) {
+			return;
+		}
+		var dx:Float = x - this.downX;
+		var dy:Float = y - this.downY;
+		// 位移度量自决面（类头输入节）：欧氏距离；测试只喂轴对齐量，与
+		// 切比雪夫/曼哈顿同值，契约不钉度量
+		if (Math.sqrt(dx * dx + dy * dy) > this.tolerancePx) {
+			if (this.state == PENDING) {
+				// 出 Tip 前取消：无输出、点击照常放行（类头 CANCELLED 语义）
+				this.state = CANCELLED;
+			} else {
+				// HOVER 移出容差 = 隐藏 Tip + 武装吞灭（出过 Tip 的手势
+				// 剩余部分永不触发点击，类头裁决）
+				this.actions.push(SynthOut(this.target));
+				this.armed = true;
+				this.state = CANCELLED;
+			}
+		}
 	}
 
 	/** 抬起。 */
 	public function onUp(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.state == IDLE) {
+			return;
+		}
+		this.checkDeadline(timerMs);
+		switch (this.state) {
+			case PENDING:
+				// 普通点击：补发一条 out（spec hover-tip「抬起后必须补发
+				// out——不得残留 Tip」）、点击放行
+				this.actions.push(SynthOut(this.target));
+				this.state = IDLE;
+			case HOVER:
+				this.actions.push(SynthOut(this.target));
+				this.armed = true;
+				this.state = IDLE;
+			case CANCELLED:
+				this.state = IDLE;
+			case IDLE:
+		}
 	}
 
 	/** wiring 的计时心跳（按住不动时到点全靠它）。 */
 	public function tick(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.state == IDLE) {
+			return;
+		}
+		this.checkDeadline(timerMs);
+	}
+
+	// 到点判定（各输入入口共用）：PENDING 下 t >= longPressMs 先发
+	// SynthOver 转 HOVER——「按住满 500ms 后松开绝不当点击放行」的机器面
+	//（spec 硬要求「长按不能同时触发 CLICK」，类头「为什么必须这样」节）
+	private function checkDeadline(timerMs:Int):Void {
+		if (this.state != PENDING) {
+			return;
+		}
+		if (timerMs - this.downMs >= this.longPressMs) {
+			this.actions.push(SynthOver(this.target));
+			this.state = HOVER;
+		}
 	}
 
 	/** CLICK 到达时 wiring 调用：true = 吞掉这次点击（一次性，消费后解除）。 */
 	public function consumeClickSuppression():Bool {
-		throw new openfl.errors.Error("not implemented");
+		if (this.armed != true) {
+			return false;
+		}
+		this.armed = false;
+		return true;
 	}
 
 	/** 取走自上次调用以来累积的合成指令（按发生序），队列清空。返回的数组
 	 * 归调用方所有（拷贝语义，bootReport 同款纪律——不得返回内部缓冲让后续
 	 * 手势的动作串进已交付的数组）。 */
 	public function drainActions():Array<TouchGestureAction> {
-		throw new openfl.errors.Error("not implemented");
+		var delivered:Array<TouchGestureAction> = this.actions;
+		this.actions = [];
+		return delivered;
 	}
 }
 

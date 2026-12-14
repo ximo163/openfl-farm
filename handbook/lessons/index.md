@@ -3487,3 +3487,26 @@
   就按头注引导「先跑一次 openfl build 生成」——又一个全量构建进同一个
   export/html5，两个构建交错写 zip、互相把对方拖到卡死。机械自检的两条
   扫描必须**串行**排在 html5 构建完成后，不要图快并行起后台。
+
+## 2026-12-14 · #231（implement：触屏悬停合成——openfl 事件派发通道与 Flash 不同构的两处）
+
+- **openfl 原生 ROLL_OVER/ROLL_OUT 只 at-target、不穿捕获阶段**：
+  `Stage.__onMouse` 的 roll 过渡走 `__dispatchTarget`（openfl
+  events/Stage 内部），而 MOUSE_OVER/MOUSE_OUT 走 `__dispatchStack`
+  三相——AS3/Flash 语义里 roll 是「每个新进/新出的祖先-or-self 各收
+  一发、且各带完整捕获」，于是照译的 `useCapture=true` roll 监听
+  （FarmLandsView.hx:247-248，地块长按出 LandInfoTip 的链路）在 openfl
+  原生路径上**永远收不到**，eval/js 无任何报错、纯静默。#231 设计触屏
+  合成时对照 openfl Stage 源码逐行核派发形态才发现——桌面浏览器上原生
+  roll 事件其实也到不了捕获监听，只是没人靠它出过功能所以没暴露。防：
+  要合成 roll 就逐层 `item.dispatchEvent` 自行补捕获
+  （shim.TouchInput.synthRoll 是唯一兜底点）；凡「监听器没触发」类
+  roll/hover 问题，先查 openfl 派发通道（__dispatchTarget vs
+  __dispatchStack）再查自己代码，别假设 openfl 事件派发与 Flash 逐字
+  同构。
+- **`Stage.__onMouse` 同一次调用里先派 UP/CLICK、后补 over/out 过渡**：
+  触屏手势层若按「手势进行中」判定吞原生 over/out，会在 MOUSE_UP 入口
+  结帐回 IDLE 后漏掉同一调用尾段的那发过渡 over——刚合成的 out 收起
+  Tip、原生 over 又把它顶出来，症状与要修的 bug 一模一样。防：拦截原生
+  over/out 一律无条件吞（事件在 android 上全是触摸合成、本无真悬停），
+  例外只留自家合成（m_synthesizing 闸）；拦截条件别耦合手势状态机。

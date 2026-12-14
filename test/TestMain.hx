@@ -951,6 +951,15 @@ class TestMain {
 		// 组件/不同匿名闭包不误并、跨帧重新去重不吞后续调用。真机正文与
 		// 按钮间距归 CI 画面比对与真机验收
 		runner.addCase(new com.qzone.qui.controls.UIComponentDelayCallTest());
+		// issue #240（write-tests 阶段，对 stub 失败）：挂样式表通道
+		// shim.As3.setStyleSheet 绕 openfl 9.5.2 set_styleSheet「先重解析
+		// 后赋值」缺陷（挂表前已写入的 htmlText 的 a:link 永不生效，商店
+		// 「交流论坛」真机深灰丢红的根因）。钉：先文字后挂表两形态
+		// （ShopView event: 链接 / RedUpWindow textColor 盖色后 font-family
+		// 为可观测面）挂表后链接段的色/字体/url 与可见文本全部到位、
+		// 先挂表后写文字的原生生效顺序不回归。真机红色显示与汉字照常
+		// （font-family 不在 DeviceFonts 别名表）归 CI 画面比对与真机验收
+		runner.addCase(new shim.As3SetStyleSheetTest());
 		Report.create(runner);
 		runner.run();
 	}

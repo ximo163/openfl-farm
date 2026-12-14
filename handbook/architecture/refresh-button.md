@@ -1,4 +1,4 @@
-# 农场刷新悬浮按钮（#143 / #120，port 层有意偏差）
+# 农场刷新悬浮按钮（#143 / #120 / #230，port 层有意偏差）
 
 游戏画面右下角的绿色圆箭头悬浮按钮：点一下不退出重进就把农场重载到服务器
 最新状态（好友使坏的草虫、浇水、服务器时间重对齐等）。**原版没有这个 UI**——
@@ -8,17 +8,19 @@
 `FarmApplication.startup` 末尾一行 `shim.RefreshButton.install(this)`
 （`// PORT-UI: issue #120`，模块注册之后、setTimeout 族之前）。deviation
 候选 `refresh-button-overlay`（按钮本体存在 / 固定占位 / 好友农场刷新 =
-原地重进好友家而非回家）由人在 `spec/deviations.json` 维护，agent 不写。
+原地重进好友家而非回家 / 刷新回填金币）由人在 `spec/deviations.json` 维护，
+agent 不写。
 
 ## 结构
 
 | 件 | 职责 |
 |---|---|
-| `src/shim/RefreshButton.hx` | 按钮本体（Sprite + List_Refresh_btn 符号子件，`name="__refresh__"`）：点击分支派发、在飞闸、位置锚定、`install` 幂等挂载 |
+| `src/shim/RefreshButton.hx` | 按钮本体（Sprite + List_Refresh_btn 符号子件，`name="__refresh__"`）：点击分支派发、在飞闸、刷新回填金币（#230）、位置锚定、`install` 幂等挂载 |
 | `src/List_Refresh_btn.hx` | `farmui_full_v_40:List_Refresh_btn`（char#312 DefineSprite 单帧，24×24 绿圆箭头，好友栏刷新按钮同款图）的符号 shim——原版脚本类全空（`decompiled farmui_full_v_40/scripts/List_Refresh_btn.as`），无帧脚本可补 |
 | `src/module/FarmApplication.hx` startup | 唯一接线点（上面说的 `install` 一行） |
 | `tools/scenario.mjs` `clickRefresh` | 执行器原语：walk 显示树找 `name=="__refresh__"` 直点本体（ToolBar 直点同款模式） |
 | `tools/scenarios/refresh.json` | 对拍场景：enter→land4 种白萝卜→clickRefresh，钉「新 user/run 请求 + 服务器态覆盖本地种植」 |
+| `tools/scenarios/refresh-money.json` | 金币回填对拍场景（#230）：enter→开仓→全部卖出（金币本地增值）→clickRefresh，钉「hostMoney 0→3729→0 回落快照值」（3729 = 六件可卖果实乘和——夹具七件中胡萝卜被 nc_data.php:6022 isLock:"1" 锁仓排除，原版锁仓门顺带被钉）。**为什么不并进 refresh.json**：`RefreshScenarioContractTest` 钉死三步 enter→plant→refresh，而种植应答 echo 无 money 键（`farmlandstatus_planting.php:79`——种植耗种子不耗金币），三步形态下金币检查点恒真空转 |
 
 ## 两条 dispatch 分支与 m_backToHost 陷阱
 
@@ -49,6 +51,53 @@
 onUserSwitchResult 的同频道同键口径：Bool 才收、缺位落 false——
 UserChangingBar.as:80 的 `__reload__` 重试载荷真实落在本频道且无
 showLoading 键，「缺位开闸」不是假设输入。
+
+## 刷新回填金币（#230，port 层扩展行为）
+
+原版重载链的盲区：`onReloadGameSuccess` 回家分支只回填
+`_pf/_healthMode/_moralExp/_exp`、**从不赋 `_money`**（`FarmApplication.hx:640-649`，
+原版 `FarmApplication.as:669-770` 同盲区），顶栏金币读 `host._money` 只在
+启动时赋一次、之后只经 `updateHostAccount` 本地增量——跨端（PC）花金币后
+真机点刷新看不到新账，只有杀进程重进才更新（原版 Flash 靠浏览器 F5 整页
+重载绕开，我们的刷新按钮没有这条逃生通道）。修复全在 shim 本类，翻译类
+一行不动：
+
+- 在家分支点击置「待回填」标志 `m_pendingMoneyBackfill`（被在飞闸吞掉的
+  点击不置——吞掉的是无效点击，置了会污染下一次不相干的回家重载；好友
+  农场分支不置——应答 user 块是好友账户）。
+- 监听 `MSG_RELOAD_GAME_RESULT`（`onAddedToStage` 里经 `m_app` 弱引用
+  `false, 0, true` 注册——农场控制器同款先例 `FarmLandController.hx:791`；
+  派发点 `FarmApplication.hx:677`，回家分支回填完成后才派，data 即
+  StartupData）。**不要去挂 reloadGameData 的请求回调**——那条链是回调
+  形态，事件总线才是给外围观察者的面。
+- 其后**第一条**应答消费标志即清（无视在家位与 data 形状）：置位且在家时
+  按服务器 `_user._money` − 本地 `host._money` 差值走
+  `Session.updateHostAccount`（增量口径 `Session.hx:342`，先例
+  `FarmApplication.hx:394`）——派发 `MSG_HOST_CHANGED`，顶栏钱条
+  NumAnimation 与「±N」飘字都由它起；直接赋值 `_money` 终值相同却什么都不
+  派，正是 #230 的真机症状本身，单测两行断言（终值 + 恰一条派发）合起来
+  才钉住。消费即清是「只回填一次」语义：连点各发一发的双应答形态下第二
+  条会把账改飞。
+- implement 自决登记（issue 第 4 条）：**FB（元宝）一并差值同步**——同
+  盲区同症状类（issue 现象原文「没有刷新金币等信息」），差值数学同款、
+  一次性语义天然限定影响面；`_exp` 原版已回填不重复加（issue 明确不要
+  重复），`_moralExp` 同由原版回填。
+- 零差仍算「调用」（decide 返回 0 不是 null）：`updateHostAccount(0,…)`
+  自带 `param1 != 0` 闸什么都不派，实例层本就不可观测，语义由纯函数表
+  驱动钉（`test/shim/RefreshButtonTest.hx`）。
+
+场景对拍：`refresh-money.json`（结构表行）；`hostMoney` 词表键的读取通道
+是 harness 注入的 `readHostMoney` 窄口（`src/shim/Harness.hx` 类头注——
+Session 单例非显示对象沿显示树走不到、host 是 Haxe 存取器 js 裸读恒
+undefined，不给整个 Session 类出闭包是防 harness 变通用后门）。nodeboot
+快照 `money=0`（uid=1 初始账）：卖果实增值 3729 后刷新回填差值 −3729
+落回 0。**卖出的 cIds 实发 2,4,5,6,7,8**——7crops 夹具里胡萝卜被
+nc_data 作物配置 `isLock:"1"` 锁仓排除（`source/xml/mod/nc_data.php:6022`：
+胡萝卜是 cId 2-8 里唯一带锁的，onCropsLoaded 合并进 `_isLock=1`
+过不了 `collectNotLockedIDs` 的 `_isLock<=0` 门，WarehouseModel.hx:943-946/:455）
+——原版「锁仓果实不进全部卖出」顺带被本场景钉住，首跑实测记录证实。
+诚实局限：nodeboot 静态 fixture 无服务器状态机，卖出后仓库重拉
+仍回 7 件夹具——只钉金币面不钉仓库内容面。
 
 ## 位置锚定约定
 

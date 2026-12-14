@@ -1,0 +1,78 @@
+{
+  "name": "refresh-money",
+  "desc": "刷新回填金币场景（issue #230）：进农场→开仓库→全部卖出（金币本地增值）→点刷新悬浮按钮→金币回落快照值。判定的是 // issue #230 的修复机制：刷新点击置「待回填」标志 → MSG_RELOAD_GAME_RESULT 消费标志按服务器 money − 本地 money 差值走 Session.updateHostAccount（src/shim/RefreshButton.hx 类头；服务器应答 user 块带 money——legacy/deploy/QFarmFlash/source/core/source/nc/mod/user_run.php:276）。nodeboot 对 mod=user/act=run 恒发共享 fixtures/mync-user-run.json 初始快照（nodeboot.mjs:109/:146-154）：快照 money=0（uid=1 初始账）——卖出后本地 0+3729=3729 与服务器 0 背离，刷新回填差值 0−3729=−3729 落回 0，「金币回到快照值」的机器证据。为什么不能塞进 refresh.json：RefreshScenarioContractTest 钉死三步 enter→plant→refresh（// issue #143 合同门），而种植应答 echo 无 money 键（farmlandstatus_planting.php:79 尾行只有 cId/exp/levelUp——种植耗种子不耗金币），三步形态下任何金币检查点都恒真空转； money 背离必须有金币变动步，只能开独立场景（append-only 不动既有场景与合同）。卖出链：PlantsPage._sellBtn CLICK → onSellBtnClicked（PlantsPage.hx:338——nodeboot 宿主缺席 getOnlineTime==0（QQOutlets.available=false，shim/QQOutlets.hx:26），无疲劳文案分支不进、直接 sellAll()）→ PlantsPage.sellAll 恒开 WINDOW_NAME_CONFIRM 确认窗（PlantsPage.hx:414-441）→ ConfirmWindow._confirmButton CLICK → confirmButtonClick → _confirmFn == onOK（PlantsPage.hx:146）→ WarehouseModel.sellAll 发 CMD_SELL_ALL_PLANTS（WarehouseModel.hx:1016-1028；cmdMap[80]=mod=repertory&act=saleAll，ServerServices.hx:84）body {uId,cIds,hw,onlineTime}。应答 fixtures/mync-repertory-saleAll.json 按 repertory_saleall.php:47 echo 形状 {\"code\":1,\"direction\":\"\",\"money\":<总额>}：money=3729 = 6 件可卖果实 price×amount 逐项乘和（17×64+23×33+24×5+25×40+26×21+27×8——fixture mync-cgi_farm_getusercrop-7crops.json 的 price 字段与 cropstype.php 的 sale 逐项相符：白萝卜 17/玉米 23/土豆 24/茄子 25/番茄 26/豌豆 27）。胡萝卜（21×12=252）不计入：nc_data.php 作物配置胡萝卜带 isLock:\"1\"（source/xml/mod/nc_data.php:6022），onCropsLoaded 把配置合进 WarehouseCrop._isLock=1（WarehouseModel.hx:943-946），collectNotLockedIDs 的 _isLock<=0 门（WarehouseModel.hx:455）把它排除在卖出清单外——7crops 夹具里它是锁仓对照件，cIds 实发 2,4,5,6,7,8（首跑实测记录证实），锁仓排除这条原版行为顺带也被本场景钉住。落地链：WarehouseModel.onSellAllSuccess code==1 → EVENT_SELLALL_SUCCESS（WarehouseModel.hx:714-727）→ WarehouseController.onSellAllSuccess → Session.updateHostAccount(money,0,0)（WarehouseController.hx:181-188）——本地增量链正常（issue 真机卖出 +1634 同理），刷新增值背离由此产生。诚实的场景局限：nodeboot 静态 fixture 无服务器状态机——卖出后仓库应答重拉（cropDirty 0.5s delayedCall）仍回 7 件夹具、果实不空，本场景只钉金币面不钉仓库内容面。",
+  "modFixtures": {
+    "cgi_farm_getusercrop": "mync-cgi_farm_getusercrop-7crops.json"
+  },
+  "steps": [
+    {
+      "name": "enter",
+      "desc": "进农场：等启动链就绪（同 plant.json enter）。检查点：user_run 请求已发出（mync.php:94）；hostMoney==0——uid=1 快照初始金币（mync-user-run.json user.money=0），卖出步增值 3729 的起算锚；land0/land2 初始地块对照锚（initialized.sql:5718）。",
+      "action": { "type": "waitForReady" },
+      "checkpoint": {
+        "requests": [
+          { "mod": "user", "act": "run", "params": {} }
+        ],
+        "state": {
+          "hostMoney": 0,
+          "lands": {
+            "0": { "cId": 2, "cropStatus": 6 },
+            "2": { "cId": 2, "humidity": 0 }
+          }
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "openWarehouse",
+      "desc": "开仓：点导航条第 5 个按钮（BUTTONS[5]=\"ButtonWarehouse\"，NavigationBar.hx:76；NAV_WAREHOUSE=5 :45）——warehouse.json 同款开窗步。检查点：恰一条 mod=cgi_farm_getusercrop 无 act（整名分发，ServerServices.hx:78 + mync.php:176-182），应答来自场景级 modFixtures 覆盖 7 件非空果实（uid=1 快照 fruit=NULL 的 crop:[] 没有可卖之物——判定前提要非空数据，#228 同款立场）。",
+      "action": { "type": "openWindow", "index": 5 },
+      "checkpoint": {
+        "requests": [
+          { "mod": "cgi_farm_getusercrop", "act": "", "params": {} }
+        ],
+        "screenshot": true
+      }
+    },
+    {
+      "name": "sellAllClick",
+      "desc": "点「全部卖出」：PlantsPage._sellBtn（私有物理字段 js 直读，clickSymbol 通道；PlantsPage.hx:101-111 建钮挂 CLICK）。onSellBtnClicked 在 nodeboot 宿主缺席下直落 sellAll()（getOnlineTime==0 无疲劳分支，场景 desc）→ 恒开确认窗（PlantsPage.hx:414-441——confirmEnable:true 支，有货可卖）。本步无 mync 请求（开窗纯本地），checkpoint.requests 空表只等状态屏障。",
+      "action": { "type": "clickSymbol", "className": "module.warehouse.house.widgets.PlantsPage", "path": ["_sellBtn"] },
+      "checkpoint": {
+        "requests": [],
+        "screenshot": true
+      }
+    },
+    {
+      "name": "confirmSell",
+      "desc": "点确认窗「确定」：ConfirmWindow._confirmButton（clickSymbol——guide.json 点 WelcomeTaskWindow._confirmButton 同款先例）→ confirmButtonClick enabled 门 → close → _confirmFn == PlantsPage.onOK（:146）→ WarehouseModel.sellAll 发 saleAll。检查点①：恰一条 mod=repertory act=saleAll，params cIds=\"2,4,5,6,7,8\"（collectNotLockedIDs 按 m_crops 序收集——WarehouseModel.sort :552-558 对已序表恒等；7 件中胡萝卜被 nc_data.php 配置 isLock:\"1\" 锁仓排除，:6022——onCropsLoaded 合并后 _isLock=1 过不了 _isLock<=0 门，WarehouseModel.hx:943-946/:455）、uId=\"1\"（Session.hostId=uinLogin 快照值）、hw=\"1\"（sellAll body 字面，WarehouseModel.hx:1016-1028；onlineTime 不钉——QQOutlets 恒 0 但属宿主数据不属行为语义）。检查点②：hostMoney==3729——本地增量落地（updateHostAccount(money,0,0) 差值语义 Session.hx:342），与服务器快照 0 的背离是刷新步回填的判定前提。",
+      "action": { "type": "clickSymbol", "className": "common.view.window.ConfirmWindow", "path": ["_confirmButton"] },
+      "checkpoint": {
+        "requests": [
+          { "mod": "repertory", "act": "saleAll", "params": { "cIds": "2,4,5,6,7,8", "uId": "1", "hw": "1" } }
+        ],
+        "state": {
+          "hostMoney": 3729
+        },
+        "screenshot": true
+      }
+    },
+    {
+      "name": "refresh",
+      "desc": "刷：点刷新悬浮按钮（同 refresh.json refresh 步——在家分支 MSG_SWITCH_USER+null 全量重载链）。检查点①：新的 user/run 请求 ownerId=\"0\"+flag=\"1\"（reloadGameData(\"0\") body 判别键，FarmApplication.hx:820-822）。检查点②（// issue #230 核心判定）：hostMoney==0——刷新应答即初始快照（money=0），回填差值 0−3729=−3729 经 updateHostAccount 落回快照值；若无 // issue #230 修复（原版重载链盲区），hostMoney 滞留 3729 判红。land0 cropStatus==6 服务器态全场重载对照锚（同 refresh.json）。",
+      "action": { "type": "clickRefresh" },
+      "checkpoint": {
+        "requests": [
+          { "mod": "user", "act": "run", "params": { "ownerId": "0", "flag": "1" } }
+        ],
+        "state": {
+          "hostMoney": 0,
+          "lands": {
+            "0": { "cropStatus": 6 }
+          }
+        },
+        "screenshot": true
+      }
+    }
+  ]
+}

@@ -41,7 +41,9 @@ node 侧只有这个口）。交互派发语义沿用 #9 的 `tools/nodeboot/dri
 
 **前置**：`export/html5/bin` 得是新鲜产物，且 `assets/legacy/` 已同步
 （`bash scripts/sync-legacy-assets.sh`——不入库，新克隆/新容器里没有它，
-nodeboot 会 404 到永远不就绪）。
+nodeboot 会 404 到永远不就绪）。**场景只能串行跑**：nodeboot 钉死
+`127.0.0.1:8123`（nodeboot.mjs:50），两个 run 并发即端口冲突——批量回归
+逐个跑，别开后台并行。
 
 ## 判定语义（run 的通过条件）
 
@@ -160,7 +162,16 @@ harvest-all 由 `test/HarvestAllScenarioContractTest.hx` 钉（#112）、bag-pla
 
 检查点状态契约（issue #108 扩）：除 `state.lands[place]` 外可声明
 `state.task`（WelcomeModel 的 `m_currentTaskID/m_currentTaskFlag`，引导/
-任务链的判定锚）；匹配是递归子集（declared 键逐层相等，未声明键不判）。
+任务链的判定锚）与 `state.hostMoney`（#230：`host._money` 标量，
+金币账户——第一例 refresh-money.json 的「卖果实增值 → 刷新回落快照值」
+判定）；匹配是递归子集（declared 键逐层相等，未声明键不判）。
+**hostMoney 的读取通道**：harness 注入的 `readHostMoney` 窄口闭包
+（`src/shim/Harness.hx` 类头注）——Session 单例非显示对象、沿显示树
+走不到，`host` 又是 Haxe 存取器（js 产物裸读 `.host` 恒 undefined，
+#144 acc() 同款坑），#141 扩词表的「够不到就借 harness 窄口」第一例。
+**0 是合法金币值**，snapshot 的声明存在性判定用 `hasOwnProperty`——
+真值判会把 `hostMoney:0` 当未声明静默丢键，检查点被偷空（refresh-money
+的 enter/refresh 两步期望值正是 0）。
 记录侧 state 按检查点时刻的 snapshot 形态**直接**落，不是把实测包成
 `{lands: 实测}` 再套一层：声明过 state 的步落 `{lands:{…}, task:{…}}`、
 只含声明过的键；没声明 state 的步落 `{lands:{}}`——plant 基线形态不变。

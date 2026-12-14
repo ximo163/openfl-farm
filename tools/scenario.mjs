@@ -87,7 +87,15 @@
 //         // 定时器驱动链（一键收获的 400ms 节拍）在等待窗口内按「网络静默才
 //         // 泵」协议逐轮至多泵 1 帧推进虚拟钟——同步落地链一帧不泵
 //         "state": { "lands": { "<place>": { "cId|cropStatus|humidity": <数> } },
-//                    "task": { "taskId": <数>, "taskFlag": <数> } },
+//                    "task": { "taskId": <数>, "taskFlag": <数> },
+//                    // 可选键 hostMoney（// issue #230，opt-in 同 task）：
+//                    // host._money 标量（金币账户）——读取通道是 harness 注入
+//                    // 的 readHostMoney 窄口（shim/Harness.hx 类头注：Session
+//                    // 单例非显示对象沿树走不到、host 是存取器裸读 undefined）。
+//                    // 0 是合法金币值，声明存在性判定必须 hasOwnProperty（真值
+//                    // 判会把 hostMoney:0 当未声明静默丢键）。refresh-money
+//                    // 场景的「卖果实本地增值 → 刷新回落快照值」判定键
+//                    "hostMoney": <数> },
 //         // 视觉拍法（issue #59；未声明 = screenshot 单张）：交互瞬间的连拍
 //         // 声明 "burst": { "intervalMs": ≥1, "count": ≥2 }，或显式单张
 //         // "screenshot": true。解析/校验归 tools.SceneShotPlan（错值抛）。
@@ -1353,6 +1361,11 @@ async function drive(ctx) {
     const wantState = step.checkpoint.state || {};
     const wantLands = wantState.lands || {};
     const wantTask = wantState.task || null;
+    // hostMoney 词表键（// issue #230，refresh-money 场景的刷新回填金币判定）：
+    // host._money 经 harness 注入的 readHostMoney 窄口读取（Session 单例非显示
+    // 对象、沿显示树走不到，shim/Harness.hx 类头注）。0 是合法金币值——判
+    // 声明存在性用 hasOwnProperty，真值判会把 0 当未声明静默丢键
+    const wantHostMoney = Object.prototype.hasOwnProperty.call(wantState, "hostMoney");
     const flatten = (o, prefix) => Object.entries(o || {}).flatMap(([k, v]) =>
       v != null && typeof v === "object" ? flatten(v, `${prefix}${k}.`) : [`${prefix}${k}`]);
     const wantFields = flatten(wantState, "");
@@ -1360,6 +1373,7 @@ async function drive(ctx) {
       const state = { lands: {} };
       for (const p of Object.keys(wantLands)) state.lands[p] = readLand(p);
       if (wantTask) state.task = readTask();
+      if (wantHostMoney) state.hostMoney = typeof hd.readHostMoney === "function" ? hd.readHostMoney() : null;
       return state;
     };
     if (visual && errs.length === 0) {

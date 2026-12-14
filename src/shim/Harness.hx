@@ -1,5 +1,6 @@
 package shim;
 
+import common.Session;
 import openfl.display.DisplayObject;
 import openfl.events.Event;
 #if html5
@@ -20,6 +21,13 @@ import openfl.events.MouseEvent;
  * 侧够不到 openfl.events.* 构造器也拿不到 stage；这里在同一个注入点把驱动链
  * 需要的引用挂上 window。CI/浏览器侧无人读它，纯本地证据链胶水。
  *
+ * readHostMoney（// issue #230）：host._money 的窄口读取闭包——场景对拍要读
+ * host 账户（刷新回填金币检查点），而 Session 是单例非显示对象、显示树沿行
+ * 走不到，Haxe 存取器 host 的 js 产物又是 get_host() 方法裸读恒 undefined
+ *（#144 acc() 同款坑）；不给整个 Session 类出闭包而给单值读取函数，是
+ * 不想让 harness 变成通用后门。host 缺位回落 NaN（读取失败 = 判定材料，
+ * 不静默落 0）。
+ *
  * 调用点在 module.Main（现为 main3 最小 stub）构造器；main3 正式翻译后该调用
  * 仍是保留的 harness 注入点（stub/正式类头注释都标了）。
  */
@@ -35,7 +43,13 @@ class Harness {
 			Reflect.setField(js.Browser.window, "__openflFarmDrive", {
 				"stage": main.stage,
 				"MouseEvent": MouseEvent,
-				"KeyboardEvent": KeyboardEvent
+				"KeyboardEvent": KeyboardEvent,
+				"readHostMoney": function():Float {
+					// issue #230：host._money 窄口读取（类头注）——Session
+					// 单例非显示对象走不到，host 是 Haxe 存取器裸读 undefined
+					var host = Session.getInstance().host;
+					return host == null ? Math.NaN : host._money;
+				}
 			});
 			#end
 		};

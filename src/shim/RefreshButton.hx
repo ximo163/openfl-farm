@@ -2,6 +2,7 @@ package shim;
 
 import common.Consts;
 import common.Session;
+import entities.StartupData;
 import events.CommonEvent;
 import interfaces.IMsgCenter;
 import module.FarmApplication;
@@ -53,9 +54,23 @@ import openfl.events.MouseEvent;
  * 服务器应答 user 块带 money——legacy/deploy/QFarmFlash/source/core/source/
  * nc/mod/user_run.php:276，Player.hx:101 解析进 _money）：在家分支点击置
  * 「待回填」标志，监听 MSG_RELOAD_GAME_RESULT（FarmApplication.hx:677 派发，
- * data 即 StartupData）时按服务器 money 与本地 host._money 的差值走
+ * data 即 StartupData，回家分支回填完成后才派——农场控制器同款监听先例
+ * FarmLandController.hx:791）时按服务器 money 与本地 host._money 的差值走
  * Session.updateHostAccount（先例 FarmApplication.hx:394），顶栏经
- * MSG_HOST_CHANGED 刷新。翻译类不动，全部逻辑在本类。
+ * MSG_HOST_CHANGED 刷新（钱条 NumAnimation 与「±N」飘字都由它起，
+ * Session.hx:320-324 头注）。翻译类不动，全部逻辑在本类。
+ *  - 自决登记（// issue #230 第 4 条留给 implement 的面）：FB（元宝，
+ *    updateHostAccount 第三参）**一并差值同步**——它和 money 同盲区（原版
+ *    重载链不回填、跨端消费后真机看不到新账；issue 现象原文是「没有刷新
+ *    金币等信息」），差值数学与 money 同款精确落齐、消费即清的一次性语义
+ *    天然限定了影响面；_exp/_moralExp 原版已回填不再重复加。重载应答链
+ *    里没有任何道德值支出在飞（消费/偷菜等应答都先落账），快照即为权威。
+ *  - 「只回填一次」语义：标志被其后**第一条** MSG_RELOAD_GAME_RESULT 消费
+ *    即清——连点各发一发的双应答形态下第二条会把账改飞；被在飞闸吞掉的
+ *    点击不置标志（吞掉的是无效点击，置了会污染下一次不相干的回家重载，
+ *    单测 test_backfillOnlyOnceAcrossInFlightGateAndDoubleResult 表驱动
+ *    钉死全序列）。好友农场分支点击不置标志（应答 user 块是好友账户，
+ *    回填它会拿好友的钱改 host 的账）。
  *
  * 显示面（本类即显示对象，持 List_Refresh_btn 符号实例）：
  *  - 挂到 Consts.LAYER_TOPMOST（UserChangingBar 同层，遮罩亮起期间点击被
@@ -83,6 +98,11 @@ class RefreshButton extends Sprite {
 	// true 到 false 之间 onRefreshClicked 早退忽略点击。
 	private var m_reloadInFlight:Bool;
 
+	// 「待回填」标志（// issue #230）：在家分支点击置位，其后第一条
+	// MSG_RELOAD_GAME_RESULT 消费即清（消费语义见类头「只回填一次」节）。
+	// 不放进 m_reloadInFlight：闸管点击忽略，标志管应答回填，正交
+	private var m_pendingMoneyBackfill:Bool;
+
 	// install 幂等闸（重复调不挂第二个）
 	private static var m_installed:Bool = false;
 
@@ -90,6 +110,7 @@ class RefreshButton extends Sprite {
 		super();
 		this.m_app = param1;
 		this.m_reloadInFlight = false;
+		this.m_pendingMoneyBackfill = false;
 		this.name = "__refresh__";
 		var view:List_Refresh_btn = new List_Refresh_btn();
 		this.addChild(view);
@@ -123,12 +144,18 @@ class RefreshButton extends Sprite {
 	}
 
 	// 点击分支（// issue #143）：在飞 → 忽略；Session.me==true →
-	// MSG_SWITCH_USER+null；否则 → MSG_SWITCH_USER+{"__reload__": true}
+	// MSG_SWITCH_USER+null；否则 → MSG_SWITCH_USER+{"__reload__": true}。
+	// 在家分支在派发前武装「待回填」标志（// issue #230）：dispatchEvent 同步
+	// 走完 onSwitchUser 全链、应答总是经网络异步回来，前后置等价；前置是先
+	// 武装后触发的直觉序。被在飞闸吞掉的点击走不到这里——吞掉的是无效点击，
+	// 武装了会污染下一次不相干的回家重载。好友农场分支不武装：应答 user 块
+	// 是好友账户，回填它会拿好友的钱改 host 的账
 	private function onRefreshClicked(param1:MouseEvent):Void {
 		if (this.m_reloadInFlight == true) {
 			return;
 		}
 		if (Session.getInstance().me == true) {
+			this.m_pendingMoneyBackfill = true;
 			this.m_app.dispatchEvent(new CommonEvent(Consts.MSG_SWITCH_USER, null));
 		} else {
 			this.m_app.dispatchEvent(new CommonEvent(Consts.MSG_SWITCH_USER, {"__reload__": true}));
@@ -150,12 +177,16 @@ class RefreshButton extends Sprite {
 	}
 
 	// 上树后：首锚 + RESIZE 重锚（stage 监听，按钮常驻不摘——UserChangingBar
-	// 同层同寿命）+ 经 m_app 接在飞频道
+	// 同层同寿命）+ 经 m_app 接在飞频道与重载落地频道。MSG_RELOAD_GAME_RESULT
+	// 弱引用注册（false, 0, true）照抄农场控制器先例（FarmLandController.hx:791
+	// /BackgroundController.hx:101/NPCController.hx:115）——派发点在
+	// FarmApplication.hx:677，回家分支对 host 的回填已做完，data 即 StartupData
 	private function onAddedToStage(param1:Event):Void {
 		removeEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage);
 		this.adjustPosition();
 		stage.addEventListener(Event.RESIZE, this.onStageResized);
 		this.m_app.addEventListener(Consts.MSG_USER_SWITCH_FLAG, this.onUserSwitchFlag);
+		this.m_app.addEventListener(Consts.MSG_RELOAD_GAME_RESULT, this.onGameDataReloaded, false, 0, true);
 	}
 
 	private function onStageResized(param1:Event):Void {
@@ -181,18 +212,52 @@ class RefreshButton extends Sprite {
 		this.y = stage.stageHeight - this.height - 72;
 	}
 
-	// write-tests（// issue #230）钉下的决策纯函数与 MSG_RELOAD_GAME_RESULT
-	// 监听签名——实现阶段按 test/shim/RefreshButtonTest.hx 的表驱动契约填充：
-	// decideReloadMoneyBackfill 只算「回填与否 + money 差值」，pending/在家
-	// 判定与差值一出，updateHostAccount 的调用与标志开合全在
-	// onGameDataReloaded 一侧。返回 null = 不回填；0 = 零差仍调用（// issue
-	// #230「含负差、零差两种情况」）
+	// write-tests（// issue #230）钉下的决策纯函数：只算「回填与否 + money
+	// 差值」——pending 且在家才回填，差值 = 服务器 − 本地（Session.hx:342
+	// `_money += param1` 的增量口径，经本地加法精确落齐）。返回 null = 不
+	// 回填（没点刷新的普通重载/好友农场分支，保持原版重载链盲区）；0 = 零差
+	// 仍调用（// issue #230「含负差、零差两种情况」——updateHostAccount(0,…)
+	// 自带 param1 != 0 闸什么都不派，零差实例层本就不可观测）。Float→Int
+	// 经 As3.intOf（FarmLandController.hx:289 同款 int 形参 ToInt32 语义：
+	// Number 截断、NaN → 0——服务器的 money 恒整数下发，user_run.php:276）
 	private static function decideReloadMoneyBackfill(pending:Bool, me:Bool, serverMoney:Float, localMoney:Float):Null<Int> {
-		throw new openfl.errors.Error("not implemented");
+		if (pending != true || me != true) {
+			return null;
+		}
+		return As3.intOf(serverMoney - localMoney);
 	}
 
+	// 重载落地监听（// issue #230）：消费「待回填」标志（其后第一条应答即清，
+	// 无视在家位与 data 形状——连点各发一发的双应答形态下第二条会把账改飞，
+	// 单测表驱动钉死全序列），置位且在家时按 decide 的差值走
+	// Session.updateHostAccount。FB（元宝）一并差值同步（自决登记见类头）；
+	// _exp 原版已回填不重复加（FarmApplication.hx:646-648）
 	private function onGameDataReloaded(param1:CommonEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.m_pendingMoneyBackfill != true) {
+			return;
+		}
+		this.m_pendingMoneyBackfill = false;
+		if (param1 == null) {
+			return;
+		}
+		var data:StartupData = Std.isOfType(param1.data, StartupData) ? cast param1.data : null;
+		if (data == null || data._user == null) {
+			return;
+		}
+		var session:Session = Session.getInstance();
+		var host = session.host;
+		if (host == null) {
+			return;
+		}
+		// data 形状关先挡掉，me 位进 decide（在好友农场的应答落 null 不回填——
+		// 走到这里标志已清，staleness 不会活到下一次回家）
+		var d:Null<Int> = decideReloadMoneyBackfill(true, session.me == true, data._user._money, host._money);
+		if (d == null) {
+			return;
+		}
+		// _fb 是 Int 直译字段（Player.hx:37/:102），差值天然整数；
+		// updateHostAccount 入口对四参统一 As3.intOf 强制（Session.hx:334-337）
+		session.updateHostAccount(d, 0, data._user._fb - host._fb, 0);
 	}
 
 }

@@ -1,0 +1,143 @@
+package shim;
+
+/**
+ * shim.TouchGestureModel —— 触屏「悬停→长按」手势判定的纯状态机（// issue #231
+ * 的纯逻辑面；write-tests 阶段 stub，方法体抛 not implemented，implement 原地填）。
+ *
+ * 为什么在 shim/：原版桌面 Flash 的悬停语义（ROLL_OVER/MOUSE_OVER 出 Tip、
+ * ROLL_OUT/MOUSE_OUT 收 Tip）在触屏上没有指针载体——lime/openfl 把触摸合成
+ * 鼠标事件后，按下即 over、抬起后虚拟指针停在原位不再产生 out，于是 Tip 残留、
+ * 长按地块看详情会顺带收获/播种（issue #231 所有者 2026-12-07 真机截图现象）。
+ * 三条已批准的触屏映射（spec/interaction-map.json hover-tip/hover-detect/
+ * hover-cursor，所有者 2026-12-08 裁决）里前两条共享同一套手势判定，按 spec
+ * conventions「实现位置＝src/shim 输入适配层」落成 shim——原版没有此逻辑，
+ * 属 deviation 候选「悬停→长按 500ms」（连同「触屏隐藏工具光标层」，登记在
+ * implement 交付的 src/shim/TouchInput.hx 头注，本模型只是被它消费的判定核，
+ * 头注不重复点名）。
+ *
+ * 本类只装纯逻辑：手势状态机 + 合成指令队列 + 点击吞灭闸（单测受测面，契约
+ * 由 test/shim/TouchGestureModelTest.hx 钉死）。事件拦截/抑制原生 over、命中
+ * 测试取 target、Timer/ENTER_FRAME 心跳、合成事件上显示树派发、光标层隐藏与
+ * install 接线归 implement 的 src/shim/TouchInput.hx + CI 场景/真机验收，
+ * 不进单测。
+ *
+ * —— 输入（wiring 喂，模型不读真实时间、不做命中测试）——
+ * - onDown(x, y, target, timerMs)：触摸按下。target = 命中链上实际的子目标
+ *   （wiring 取法归 implement；spec hover-detect 条「长按落在哪个子目标，
+ *   就以该子目标为 target」）。手势进行中又来的 down（多指）如何处理是
+ *   implement 自决面（契约不钉——长按语义是单指手势，多指滚轮映射是
+ *   interaction-map 另一条未批准条目，与本模型无关）。
+ * - onMove(x, y, timerMs)：触点移动。onUp(timerMs)：抬起。tick(timerMs)：
+ *   wiring 的计时心跳——按住不动时到点全靠它（无 move/up 事件进来）。
+ * - consumeClickSuppression()：wiring 在 CLICK 到达时调，true = 吞掉这次
+ *   点击（吞的手段 implement 自决）。
+ * - 时钟 timerMs 由调用方喂（getTimer() 运行毫秒同钟，src/FarmLite.hx:408
+ *   先例）——运行毫秒量级小，Int 装得下；测试喂合成值，不读真实时间不
+ *   sleep（BootRetryModel 同款纪律）。
+ * - 容差/时长经构造参数注入：tolerancePx 的注册值是 issue 明示的 agent
+ *   自决项，由 implement 在 TouchInput.hx 头注登记取值与理由，本模型与
+ *   测试都不钉数值；位移度量（欧氏/切比雪夫/曼哈顿）同为 implement 自由
+ *   面——测试只喂轴对齐位移（三种常见度量同值），契约不钉度量。
+ *
+ * —— 输出 ——
+ * - drainActions()：自上次调用以来累积的合成指令，按发生序返回并清空。
+ *   SynthOver(target)/SynthOut(target) 各代表一对事件（ROLL_OVER +
+ *   MOUSE_OVER / ROLL_OUT + MOUSE_OUT，即 spec hover-tip/hover-detect 两
+ *   条 legacy_events 的全集）；wiring 以 action 携带的 target 为事件目标
+ *   经显示树正常派发路径合成——捕获阶段必经（spec conventions「事件合成」
+ *   原文「含捕获阶段」+ hover-detect 条「父级捕获监听照译后自然收到」；
+ *   FarmLandsView.hx:247-248 的 useCapture=true 监听依赖它）。
+ *
+ * —— 状态机语义（t = 按下时长 = timerMs − downMs；d = 距按下点的位移）——
+ * - IDLE →(onDown)→ PENDING。onDown 时若旧手势残留的吞灭武装还在（上一次
+ *   长按后 CLICK 没到达——抬起在目标外原生不产生 click），立即清除：武装
+ *   严格绑定「本次抬起配对的下一次点击」，不得泄漏进下一次手势（裁决登记）。
+ * - 到点判定在每个输入事件入口（onMove/onUp/tick 共用，裁决登记）：PENDING
+ *   下 t >= longPressMs → 先发 SynthOver 转 HOVER，再处理该事件本身。为
+ *   什么必须这样：按住满 500ms 后抬起，即使 tick 因帧饿没来得及跑，也绝不
+ *   能当一次点击放行——「长按不能同时触发 CLICK」是 spec 硬要求（长按地块
+ *   看详情不得顺带收获/播种）；桌面语义对照：按住时间一到提示就该算出过，
+ *   之后的松开不是点。
+ * - PENDING 下 d > tolerancePx（严格大于——「容差」读作允许量，恰等于仍算
+ *   不动，裁决登记）→ CANCELLED，无输出。
+ * - PENDING 下抬起（未到点的普通点击）：发一条 SynthOut（spec hover-tip
+ *   原文「抬起后必须补发 out——不得残留 Tip」；目标＝按下目标，见下「目标
+ *   钉死」节）→ IDLE，点击照常放行（consumeClickSuppression false）。
+ * - HOVER 下抬起：发 SynthOut → IDLE，并武装点击吞灭一次（spec：长按不能
+ *   同时触发 CLICK）。武装是一次性的，第一个到达的 CLICK 消费后解除。
+ * - HOVER 下 d > tolerancePx：发 SynthOut 转 CANCELLED（隐藏 Tip——spec
+ *   「手指移出目标合成 out」；本模型以「移出按下点容差」为「移出目标」的
+ *   保守代理，issue #231 测试要求原文「长按中移出容差 → 取消或隐藏」），
+ *   点击吞灭照样武装——出过 Tip 的手势剩余部分永不触发点击（裁决登记：
+ *   指尖拖回来再抬也不能点，出 Tip 已证明用户意图是查看不是操作）。
+ * - CANCELLED 下后续 move/tick 无输出；抬起 → IDLE 无输出、点击照常放行
+ *   （裁决登记：取消发生在出 Tip 之前，手势退化回普通触摸——drag 类的
+ *   冲突消解 spec 未批准，本模型不吞）。
+ * - IDLE 下 onMove/onUp/tick 无输出，consumeClickSuppression 恒 false。
+ *
+ * —— 目标钉死（裁决登记）——
+ * 合成 over/out 的 target 恒为按下时的命中子目标，移动/抬起不更新（spec
+ * hover-detect「长按落在哪个子目标，就以该子目标为 target」）。成对配对
+ * 是硬约束：ToolTipLayer 把 ROLL_OUT 监听注册在 over 命中的目标本体上
+ *（src/com/qzone/qui/managers/ToolTipLayer.hx:61，原版 ToolTipLayer.as:47），
+ * out 若不是同一对象，监听器收不到、Tip 残留——正是本单要修的真机症状
+ *（issue #231 现象 2）；同理 FarmLandsView 的 loseMouse 走 ROLL_OUT 配对
+ *（legacy FarmLandsView.as:928-934）。
+ *
+ * —— 常量 ——
+ * LONG_PRESS_MS = 500：spec/interaction-map.json hover-tip 条（所有者
+ * 2026-12-08 裁决原文「按住不动约 500ms」）；「约」的实现化按 >= 判定
+ * （恰 500ms 出 Tip——BootRetryModel 看门狗同款「setTimeout 到点即发」
+ * 语义先例，src/shim/BootRetryModel.hx 类头）。
+ */
+class TouchGestureModel {
+	/** 长按时长（spec/interaction-map.json hover-tip 条，所有者 2026-12-08
+	 * 裁决）。 */
+	public static final LONG_PRESS_MS:Int = 500;
+
+	public function new(longPressMs:Int, tolerancePx:Float) {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/** 触摸按下：target = 命中链上实际子目标（见类头输入节）。 */
+	public function onDown(x:Float, y:Float, target:Dynamic, timerMs:Int):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/** 触点移动。 */
+	public function onMove(x:Float, y:Float, timerMs:Int):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/** 抬起。 */
+	public function onUp(timerMs:Int):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/** wiring 的计时心跳（按住不动时到点全靠它）。 */
+	public function tick(timerMs:Int):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/** CLICK 到达时 wiring 调用：true = 吞掉这次点击（一次性，消费后解除）。 */
+	public function consumeClickSuppression():Bool {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/** 取走自上次调用以来累积的合成指令（按发生序），队列清空。返回的数组
+	 * 归调用方所有（拷贝语义，bootReport 同款纪律——不得返回内部缓冲让后续
+	 * 手势的动作串进已交付的数组）。 */
+	public function drainActions():Array<TouchGestureAction> {
+		throw new openfl.errors.Error("not implemented");
+	}
+}
+
+/** 手势判定产出的合成指令。各代表一对事件：SynthOver = ROLL_OVER +
+ * MOUSE_OVER，SynthOut = ROLL_OUT + MOUSE_OUT（spec/interaction-map.json
+ * hover-tip/hover-detect 两条 legacy_events 全集）；target 恒为按下时的
+ * 命中子目标（见类头「目标钉死」节）。wiring 以 target 为事件目标经显示树
+ * 正常路径派发，捕获阶段必经。 */
+enum TouchGestureAction {
+	SynthOver(target:Dynamic);
+	SynthOut(target:Dynamic);
+}

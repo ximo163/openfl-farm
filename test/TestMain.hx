@@ -932,6 +932,16 @@ class TestMain {
 		// bootReport 拷贝语义。注入形态（SCENARIO_SWALLOW_LIB）是场景跑
 		// 演示，不进单测（见测试类头）。
 		runner.addCase(new LoadForensicsTest());
+		// issue #231（write-tests 阶段，对 stub 失败）：触屏输入适配层手势
+		// 判定核（shim.TouchGestureModel）——hover-tip/hover-detect 两条已
+		// 批准映射（spec/interaction-map.json，所有者 2026-12-08 裁决）的
+		// 状态机：时长边界表（499 普通点击补发 out/500 出 Tip）、到点判定
+		// 每入口、容差内微移不取消与严格 > 边界、移出容差取消（出 Tip 前）
+		// 与隐藏（出 Tip 后）、长按吞灭配对点击、连击隔离、out/over 目标
+		// 严格同对象（ToolTipLayer ROLL_OUT 配对硬约束）、空闲防御位。
+		// 事件拦截/合成派发/光标层隐藏/install 归 implement 的
+		// src/shim/TouchInput.hx + CI 场景/真机验收，不进单测
+		runner.addCase(new shim.TouchGestureModelTest());
 		Report.create(runner);
 		runner.run();
 	}

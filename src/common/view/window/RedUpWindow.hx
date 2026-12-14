@@ -586,7 +586,12 @@ class RedUpWindow extends ConfirmWindow {
 		addChild(_loc3_);
 		var _loc4_:StyleSheet = new StyleSheet();
 		_loc4_.parseCSS("a:link {color:#FF0000;font-family:\"Arial Black\";} a:hover{text-decoration:underline;color:#FF0000;}");
-		_loc3_.styleSheet = _loc4_;
+		// PORT-NOTE: 原文 RedUpWindow.as:601 是直赋 styleSheet。openfl 9.5.2 的
+		// set_styleSheet 先用旧表重解析后赋值，本方法先 htmlText
+		// （RedUpWindow.as:595）后挂表，表里的 font-family/a:hover 不生效
+		// （颜色被 :593 的 textColor 盖住，丢的是 hover 下划线与字体），改走
+		// As3.setStyleSheet 挂表后回写 htmlText 复原 Flash 行为，详见该函数头注。
+		As3.setStyleSheet(_loc3_, _loc4_);
 	}
 
 	// RedUpWindow.as:604-619

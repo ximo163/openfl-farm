@@ -51,4 +51,29 @@ class PlayerBox {
 		#end
 		stage.scaleMode = StageScaleMode.SHOW_ALL;
 	}
+
+	/**
+	 * 舞台倍率 k（1 设备像素 ÷ 1 逻辑像素，#229）：SHOW_ALL + 逻辑宽
+	 * SCENE_WIDTH 下横纵同倍率，与上方重映射同一公式，按 window 现读现算
+	 * ——不依赖 install 已跑（FarmLite 构造链里 super() 先于 install，
+	 * 皮肤符号可能在 install 前绑定，取值本身与是否重映射过无关）。
+	 * html5 与桌面固定 860 窗口不重映射，恒 1；窗口读不到（eval 单测无
+	 * stage/window）也回 1。旋转/分屏改窗口尺寸不在覆盖（install 同样
+	 * 一次性，见类头）。
+	 */
+	public static function rasterScale():Float {
+		#if html5
+		return 1.0;
+		#else
+		if (Lib.current == null || Lib.current.stage == null || Lib.current.stage.window == null) {
+			return 1.0;
+		}
+		var window = Lib.current.stage.window;
+		var windowW = window.width * window.scale;
+		if (windowW > 860) {
+			return windowW / Consts.SCENE_WIDTH;
+		}
+		return 1.0;
+		#end
+	}
 }

@@ -113,6 +113,22 @@
       "ported": "悬浮刷新按钮（List_Refresh_btn 符号，SymbolClass 锚表已登记）挂 Consts.LAYER_TOPMOST 右下、底部工具条上方（x=stageWidth-width-38 / y=stageHeight-height-72，ADDED_TO_STAGE+RESIZE 重锚）。点击两分支：在家 MSG_SWITCH_USER+null 走 m_backToHost 全量重载链（FarmApplication.hx:737-740）；好友农场 MSG_SWITCH_USER+{\"__reload__\":true} 原地重进好友家（载荷字面 UserChangingBar.as:80，拦截 FarmApplication.hx:731）而非回家。频道直发 MSG_SWITCH_USER 活频道、不抄 UserChangingBar.as:80 的原版死链（MSG_USER_SWITCH_FLAG）；重载在飞闸忽略连点。行为表驱动单测 test/shim/RefreshButtonTest.hx，手册 handbook/architecture/refresh-button.md",
       "why": "所有者需求 issue #120：要一个不退出重进就能看到农场最新状态的刷新入口（好友使坏的草虫、浇水、服务器时间重对齐）。本条为 #143 shim 头注点名的偏差候选落地登记（2026-12-04 所有者授权 Claude 代登）",
       "date": "2026-12-04"
+    },
+    {
+      "id": "refresh-button-money-backfill",
+      "module": "port 层（src/shim/RefreshButton.hx 的扩展行为，实现 issue #230；宿主条目见 refresh-button-overlay）",
+      "original": "原版重载链回家分支 onReloadGameSuccess 只回填 _pf/_healthMode/_moralExp/_exp、从不赋 _money（legacy/decompiled/main3_v_221/scripts/module/FarmApplication.as:669 起，译文 src/module/FarmApplication.hx:640-649）；服务器应答 user 块带 money/FB（legacy/deploy/QFarmFlash/source/core/source/nc/mod/user_run.php:276、Player.hx:101 解析）但不进顶栏——原版 Flash 同盲区，跨端消费后须整页重载才见新账",
+      "ported": "刷新按钮点击在家分支置「待回填」标志，监听 Consts.MSG_RELOAD_GAME_RESULT（FarmApplication.hx:677 派发、data 即 StartupData，弱引用注册照农场控制器先例 FarmLandController.hx:791），按服务器 money 与本地 host._money 差值走 Session.updateHostAccount（先例 FarmApplication.hx:394；判定纯函数 decideReloadMoneyBackfill）——顶栏经 MSG_HOST_CHANGED 刷新（钱条 NumAnimation 与「±N」飘字同链起）。FB（元宝，updateHostAccount 第三参）一并差值同步（agent 自决+登记，RefreshButton.hx 头注）；_exp/_moralExp 原版已回填不重复。只回填一次（标志被其后第一条应答消费即清）；好友农场分支与被在飞闸吞掉的点击不置标志。表驱动单测 test/shim/RefreshButtonTest.hx；场景回归 tools/scenarios/refresh-money.json（三侧合同 test/RefreshMoneyScenarioContractTest.hx）",
+      "why": "所有者需求 issue #120「不退出重进就能看到农场最新状态」在金币上未兑现——#230 真机实证：PC 消费后真机点刷新金币不动、杀进程重开才更新。#230 issue 正文点名的偏差候选、RefreshButton.hx 头注「刷新回填金币」节的落地登记（Claude 代登）",
+      "date": "2026-12-14"
+    },
+    {
+      "id": "touch-input-hover-longpress",
+      "module": "port 层（src/shim/TouchInput.hx + src/shim/TouchGestureModel.hx，shim 新文件非翻译类；实现 issue #231，仅 android 目标激活——install 体整段 #if android，html5/桌面行为逐字节不变）",
+      "original": "原版依赖真指针：MOUSE_OVER/ROLL_OVER 悬停调出 Tip、移出收起；工具光标层常驻自绘跟随指针（农场 legacy/decompiled/main3_v_221/scripts/framework/layers/CursorLayer.as、牧场 Master2_v_142 的 mc/view/main/cursor/CursorLayer.as）；无长按手势",
+      "ported": "触屏输入适配层（spec/interaction-map.json 三条 approved:true 映射的唯一实现体，所有者 2026-12-08 裁决，PR #227）：①悬停→长按 500ms（hover-tip/hover-detect）——按住不动满 500ms 在按下目标合成 ROLL_OVER/MOUSE_OVER 调出 Tip，抬起/移出合成 ROLL_OUT/MOUSE_OUT 收起；普通点击不出 Tip、抬起补发 out 不残留；长按出过 Tip 后吞灭配对 CLICK（长按看地块详情不顺带收获/播种）；移动容差 12 逻辑单位（agent 自决，推导见 TouchInput.hx 头注「实现参数登记」）。②hover-cursor——触屏上农场/牧场两套光标层整层 visible=false（层内工具态逻辑照译保留）。stage 捕获优先位拦截原生合成 over/out；ROLL 两型对原生无捕获阶段可拦（openfl __dispatchTarget 直发 at-target），直挂 ROLL_OVER 的 showTip 系按下即出、双兜底收起（结构限制，TouchInput.hx 头注「拦截设计」登记）。表驱动单测 test/shim/TouchGestureModelTest.hx，手册 handbook/architecture/touch-input.md",
+      "why": "触屏上 lime/openfl 把触摸合成成鼠标事件后无悬停语义：工具光标精灵停在最后触点、tooltip 点后残留（#231 所有者真机截图现象，交互方式需按移动端改）。#231 issue 正文点名的两个偏差候选（「悬停→长按 500ms」「触屏隐藏工具光标层」）落地登记（Claude 代登）",
+      "date": "2026-12-14"
     }
   ]
 }

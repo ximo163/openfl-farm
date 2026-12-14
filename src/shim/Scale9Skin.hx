@@ -155,6 +155,59 @@ class Scale9Skin {
 	}
 
 	/**
+	 * 九宫格切片的整数边界布局（issue #229 write-tests 阶段 stub，对
+	 * Scale9SkinTest 的新用例失败；implement 在本签名下原地交付，测试表即契约）。
+	 *
+	 * 为什么需要它（#229 核实的两缺陷，修法把「切点、落位、缩放」提成纯函数）：
+	 * rasterizeSlices 的切点取整（:310-313 的 round）而 relayout 落位用 slices()
+	 * 未取整的 dst（:361-362），切与铺两套边界——非整数 grid/bounds 素材
+	 * （实测 farmui_full_v_40 全 44 枚 scale9 符号近半如此：ItemBg char#525
+	 * bounds y=-0.5、TabSelected char#546 bounds x=0.5、WindowBg char#552
+	 * bounds 502.05×312.1，grid 坐标普遍非整；本类头 :69-70「全部皮肤符号
+	 * bounds 为整数」的断言不成立，implement 改栅格化/落位时一并更正）在切片
+	 * 接缝处留 0.25~0.75 逻辑像素的缝（真机背包格子十字缝、页签竖边折点）；
+	 * 栅格化又按 1x（BitmapData(pw, ph) 纯平移矩阵），位图随后被舞台放大约
+	 * 2.285 倍变成低分辨率（窗口/页签发糊）。修法：同一组整数边界既切也铺
+	 * （切点只取整一次——rasterizeSlices 切 src、relayout 铺 dst 共用本函数），
+	 * 栅格化按 rasterScale 倍出图（BitmapData 尺寸 ceil(pw·k)、draw 矩阵带
+	 * scale(k,k)，切片位图落屏时反缩放 1/k），切片缓存键带 rasterScale。
+	 * rasterScale＝PlayerBox 暴露的舞台倍率 k（PlayerBox.hx:44 的
+	 * windowW/SCENE_WIDTH；html5 与桌面固定 860 窗口为 1）——本函数只收数值，
+	 * 倍率采集是显示侧接线，归 implement。
+	 *
+	 * 参数（逻辑像素）：sourceWidth/Height＝素材天然尺寸（contentBounds.width/
+	 * height）；grid＝实例读到的原始 scale9Grid（内容坐标系，**不做** slices()
+	 * 那种 −origin 平移，平移在本函数内部做）；originX/originY＝contentBounds.
+	 * x/y（切点取整需要栅格原点的小数偏移）；rasterScale＝设备栅格倍率 k。
+	 *
+	 * 返回行主序 9 条（同 slices()），grid==null 返回 null（无九宫格符号不补偿，
+	 * #107 约束不变）。每条：
+	 * - src：rasterScale 倍栅格位图里的**整数**切片矩形（BitmapData.copyPixels
+	 *   的源矩形）。每轴 4 个切点 c[i]＝round((v[i]+origin−floor(origin))·
+	 *   rasterScale)，v 为平移坐标切点 [0, grid−origin, grid−origin+grid 跨度,
+	 *   source]；span＝max(0, c[i+1]−c[i])（grid 越出内容边界的负边条——实测
+	 *   VScrollBarTrackSkin char#625 grid 右缘 15 > 内容宽 14.99997——按 0
+	 *   退化）。src 不随 target 变（切片位图按符号缓存）。
+	 * - dst：**内容坐标系**落位矩形（x 直接含 origin；relayout 直接用，不再加
+	 *   offX）。未压缩轴（target·rasterScale ≥ span0+span2——用取整后的位图
+	 *   边条和判压缩、不用自然边条和 l+r：位图边条可比自然边条多出合计 ≤1/k，
+	 *   target 落进 [l+r, (span0+span2)/k) 时中心片宽会算成负）四边界
+	 *   [origin, origin+span0/k, origin+target−span2/k, origin+target]——相邻
+	 *   片边对边重合、无缝无叠，覆盖恰为 [origin, origin+target]；压缩轴
+	 *   （ExpBar 低百分比态）落位沿 slices() 的压缩分区（边条同比例压、中心
+	 *   归零），相接与覆盖结论不变。
+	 * - scaleX/scaleY：位图拉伸因子（落屏 bmp.scaleX＝scaleX/rasterScale）。
+	 *   固定轴（col∈{0,2} 的 x、row∈{0,2} 的 y，未压缩时）恒 1.0——切片位图
+	 *   逐设备像素落屏，ButtonOrange 圆角重采样问题（:363-370 注释、#107 探针
+	 *   实证）不回归；拉伸轴＝rasterScale·dst.span/src.span；退化片
+	 *   （src.span==0）恒 0.0（压缩分支里 dst 可能非 0——空片不画）。
+	 */
+	public static function layout(sourceWidth:Float, sourceHeight:Float, grid:Null<Rectangle>, targetWidth:Float, targetHeight:Float,
+			originX:Float, originY:Float, rasterScale:Float):Null<Array<{src:Rectangle, dst:Rectangle, scaleX:Float, scaleY:Float}>> {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/**
 	 * SymbolClass 绑定漏斗（bindAny/attach 各路径）对每只绑定实例调用：
 	 * 实例或其后代带 scale9Grid 时做九宫格补偿。幂等——同实例重复调用
 	 * 直接返回；无 scale9Grid 的符号（PanelCloseButton 对照组）只付一次

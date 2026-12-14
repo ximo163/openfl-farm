@@ -106,13 +106,28 @@
   换普通拉伸」是行为偏差被否）。补偿接在 SymbolClass 绑定漏斗的三个
   attach 路径上（bindAny 早退支、attach 早退支、attach 尾部），对该
   实例幂等跑一次：scale9Grid 置 null 绕开坏链 → 素材天然尺寸整只栅格
-  化 → 按 `Scale9Skin.slices()` 九宫格分区切 9 张切片位图（按符号缓存）
-  → 清空本体 graphics/摘子件 → 换反缩放宿主 Sprite 挂切片；尺寸跟随
+  化 → 按 `Scale9Skin.layout()` 的九宫格**整数边界**切 9 张切片位图
+  （按符号+栅格倍率 k 缓存，#229 起切/铺同源）→ 清空本体 graphics/摘
+  子件 → 换反缩放宿主 Sprite 挂切片；尺寸跟随
   由实例级 ENTER_FRAME + stage 级 RENDER priority -1000（晚于 qui
   delayCall 的 priority 0 延迟写，同帧收敛）驱动——**width/height 写后
   不是当写即重排，无帧循环的探针要手动 dispatchEvent(ENTER_FRAME)**。
+  #229（2026-12-14）两升级：①栅格化按设备倍率 k＝`PlayerBox.rasterScale()`
+  （真机 ≈2.285，html5/桌面 860 窗口恒 1）出图、落屏反缩放 1/k——矢量
+  皮肤不再 1x 栅格化后被舞台放大成低分辨率位图（真机窗口/页签发糊的
+  根因）；②切点只取整一次——layout() 在 k 倍栅格空间算 4×4 整数切点，
+  切片（rasterizeSlices）与落位（relayout，dst 边界＝origin±span/k）共
+  用同一组边界，相邻片边对边无缝无叠（修掉背包格子十字缝/页签竖边折
+  点：旧实现切点取整、落位用 slices() 未取整 dst 两套边界，非整数
+  grid/bounds 素材接缝留 0.25~0.75 逻辑像素缝）；固定轴（角/边条的条
+  带轴，未压缩时）恒 1.0 逐设备像素落屏（#107 ButtonOrange 圆角重采样
+  教训不回归），压缩判式按取整后位图边条和（不用自然边条和——target
+  落进 [l+r,(span0+span2)/k) 区间时未压缩分区会把中心片算成负宽）。
+  **皮肤符号 bounds/grid 普遍非整数**——#107 类头「实查全部 bounds 为
+  整数」不成立：ItemBg y=-0.5、TabSelected x=0.5、WindowBg 502.05×312.1，
+  44 枚参数底表见 test/shim/Scale9SkinTest.hx 的 FARMUI_GRIDS。
   目标尺寸小于边条和的收缩态（经验条低百分比，ExpBar 写 119×percent%
-  的小宽度）按 openfl toScale9Position 的 center<0 同式压缩：边条同
+  的小宽度）沿 slices() 的自然坐标压缩分区：边条同
   比例缩、中心归零。护栏：子件含 MovieClip 的符号不补偿（不冻结动
   画）；无 scale9Grid 的符号（PanelCloseButton 对照）零行为改变。新
   增皮肤符号 shim 不用做任何事——漏斗自动覆盖；验证用

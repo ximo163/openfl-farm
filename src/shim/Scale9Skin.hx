@@ -36,16 +36,19 @@ import openfl.geom.Rectangle;
  *
  * 1. compensate() 在 SymbolClass 绑定漏斗里对每只 scale9Grid 实例跑一次：
  *    先把实例 scale9Grid 置 null（openfl 的 scale9 渲染分支从此不触发，
- *    实例按普通显示对象渲染——这是绕开坏链的关键），按素材天然尺寸把整体
- *    栅格化成一张位图（BitmapData.draw 不带矩阵时不应用对象自身变换，
- *    探针 plainRect 对照实证），按 slices() 的九宫格分区切成 9 张切片位图
- *    （按符号缓存，同符号第二只起零栅格化成本），清空本体 graphics、摘掉
- *    全部子件，换上一个反缩放宿主 Sprite 挂 9 个 Bitmap 切片。
+ *    实例按普通显示对象渲染——这是绕开坏链的关键），按素材天然尺寸 ×
+ *    设备栅格倍率 k 把整体栅格化成一张位图（BitmapData.draw 不带矩阵时
+ *    不应用对象自身变换，探针 plainRect 对照实证；k＝PlayerBox.rasterScale
+ *    ()，#229 起矢量细节按设备分辨率光栅化），按 layout() 的九宫格整数
+ *    边界切成 9 张切片位图（按符号+k 缓存，同符号第二只起零栅格化成本），
+ *    清空本体 graphics、摘掉全部子件，换上一个反缩放宿主 Sprite 挂 9 个
+ *    Bitmap 切片。
  * 2. 尺寸跟随：scale9 的视觉目标尺寸 = scaleX × 素材天然宽（width setter
  *    的净效果正是 scaleX = value/天然宽，DisplayObject.hx:2500-2524）。
  *    宿主 Sprite 反缩放 scaleX=1/mc.scaleX，使宿主内坐标即最终像素坐标；
- *    切片按 slices() 的 dst 矩形落位、按 dst/src 比例缩放——四角不缩放、
- *    边条单向拉伸、中心双向拉伸，Flash scale9Grid 语义。重排后实例的
+ *    切片按 layout() 的 dst 矩形落位、按 scaleX/scaleY÷k 缩放——切与铺
+ *    共用同一组整数边界（相邻片无缝无叠），四角/边条固定轴逐设备像素
+ *    落屏不重采样，中心双向拉伸，Flash scale9Grid 语义。重排后实例的
  *    unscaledWidth 不变（宿主反缩放把本体外型尺寸钉回素材天然宽），
  *    width setter 的 scaleX = value/unscaledWidth 稳定无漂移。
  * 3. 触发：实例级 Event.ENTER_FRAME 监听（openfl 广播对不在舞台上的对象
@@ -66,8 +69,23 @@ import openfl.geom.Rectangle;
  * 保真说明：切片走位图而非矢量重铺——openfl 自己的画布 scale9 实现同样
  * 把矢量栅格化进 backing canvas 再切片合成（CanvasShape.legacyScale9Render
  * 即 9-drawImage 变体），位图切片与该通道同族；角片在整数边界素材上逐
- * 像素一致，中心/边条渐变重采样差异在亚像素量级。素材 bounds 非整数原点
- * 时切片像素对齐至多有 1px 取整偏差（实查全部皮肤符号 bounds 为整数）。
+ * 像素一致，中心/边条渐变重采样差异在亚像素量级。
+ *
+ * #229 更正与升级（2026-12，切点/落位/栅格倍率）：原类头「实查全部皮肤
+ * 符号 bounds 为整数」**不成立**——逐枚 dump farmui_full_v_40 全 44 枚
+ * scale9 符号，ItemBg char#525 bounds y=-0.5、TabSelected char#546 x=0.5、
+ * WindowBg char#552 尺寸 502.05×312.1，grid 坐标普遍非整（参数底表见
+ * test/shim/Scale9SkinTest.hx 的 FARMUI_GRIDS）。非整数边界 + 切点取整/
+ * 落位不取整的两套边界曾是背包格子十字缝与页签竖边折点的根因；1x 栅格化
+ * 再随舞台放大 ≈2.285 倍曾是窗口发糊的根因。现在的做法：
+ * - 切点只取整一次：layout() 在 rasterScale 倍栅格空间算出 4×4 整数切点，
+ *   rasterizeSlices 按它切片、relayout 按它落位（dst 边界 = origin±span/k），
+ *   相邻片边对边重合、无缝无叠，固定轴恒 1.0（#107 ButtonOrange 圆角
+ *   重采样教训不回归）；
+ * - 栅格化按设备倍率：BitmapData 尺寸与 draw 矩阵都乘 PlayerBox.rasterScale()
+ *   的 k（html5/桌面 860 窗口恒 1，真机 ≈2.285），切片位图落屏时再反缩放
+ *   1/k——矢量细节按设备分辨率光栅化，不再被舞台放大成低分辨率位图；
+ *   切片缓存键带 k。
  *
  * 坐标系全部是像素（px）：AnimateLibrary 装库时已把导出 data.json 的 twips
  * 值 ÷20 换成 px（AnimateLibrary.hx:742-743），运行时从实例上读到的
@@ -155,39 +173,28 @@ class Scale9Skin {
 	}
 
 	/**
-	 * 九宫格切片的整数边界布局（issue #229 write-tests 阶段 stub，对
-	 * Scale9SkinTest 的新用例失败；implement 在本签名下原地交付，测试表即契约）。
-	 *
-	 * 为什么需要它（#229 核实的两缺陷，修法把「切点、落位、缩放」提成纯函数）：
-	 * rasterizeSlices 的切点取整（:310-313 的 round）而 relayout 落位用 slices()
-	 * 未取整的 dst（:361-362），切与铺两套边界——非整数 grid/bounds 素材
-	 * （实测 farmui_full_v_40 全 44 枚 scale9 符号近半如此：ItemBg char#525
-	 * bounds y=-0.5、TabSelected char#546 bounds x=0.5、WindowBg char#552
-	 * bounds 502.05×312.1，grid 坐标普遍非整；本类头 :69-70「全部皮肤符号
-	 * bounds 为整数」的断言不成立，implement 改栅格化/落位时一并更正）在切片
-	 * 接缝处留 0.25~0.75 逻辑像素的缝（真机背包格子十字缝、页签竖边折点）；
-	 * 栅格化又按 1x（BitmapData(pw, ph) 纯平移矩阵），位图随后被舞台放大约
-	 * 2.285 倍变成低分辨率（窗口/页签发糊）。修法：同一组整数边界既切也铺
-	 * （切点只取整一次——rasterizeSlices 切 src、relayout 铺 dst 共用本函数），
-	 * 栅格化按 rasterScale 倍出图（BitmapData 尺寸 ceil(pw·k)、draw 矩阵带
-	 * scale(k,k)，切片位图落屏时反缩放 1/k），切片缓存键带 rasterScale。
-	 * rasterScale＝PlayerBox 暴露的舞台倍率 k（PlayerBox.hx:44 的
-	 * windowW/SCENE_WIDTH；html5 与桌面固定 860 窗口为 1）——本函数只收数值，
-	 * 倍率采集是显示侧接线，归 implement。
+	 * 九宫格切片的整数边界布局（issue #229）：切点、落位、缩放三者同源——
+	 * 切点在 rasterScale 倍栅格空间只取整一次，同一组整数边界既驱动
+	 * rasterizeSlices 的切片也驱动 relayout 的落位。修的两缺陷：旧实现切点
+	 * 取整而落位用 slices() 未取整 dst（切与铺两套边界，非整数 grid/bounds
+	 * 素材接缝处留 0.25~0.75 逻辑像素缝——真机背包格子十字缝、页签竖边折点）；
+	 * 栅格化按 1x 出图又被舞台放大成低分辨率位图（窗口/页签发糊）。
 	 *
 	 * 参数（逻辑像素）：sourceWidth/Height＝素材天然尺寸（contentBounds.width/
 	 * height）；grid＝实例读到的原始 scale9Grid（内容坐标系，**不做** slices()
 	 * 那种 −origin 平移，平移在本函数内部做）；originX/originY＝contentBounds.
-	 * x/y（切点取整需要栅格原点的小数偏移）；rasterScale＝设备栅格倍率 k。
+	 * x/y（切点取整需要栅格原点的小数偏移）；rasterScale＝设备栅格倍率 k
+	 * （PlayerBox.rasterScale()；html5 与桌面固定 860 窗口为 1）。
 	 *
 	 * 返回行主序 9 条（同 slices()），grid==null 返回 null（无九宫格符号不补偿，
 	 * #107 约束不变）。每条：
 	 * - src：rasterScale 倍栅格位图里的**整数**切片矩形（BitmapData.copyPixels
-	 *   的源矩形）。每轴 4 个切点 c[i]＝round((v[i]+origin−floor(origin))·
-	 *   rasterScale)，v 为平移坐标切点 [0, grid−origin, grid−origin+grid 跨度,
-	 *   source]；span＝max(0, c[i+1]−c[i])（grid 越出内容边界的负边条——实测
-	 *   VScrollBarTrackSkin char#625 grid 右缘 15 > 内容宽 14.99997——按 0
-	 *   退化）。src 不随 target 变（切片位图按符号缓存）。
+	 *   的源矩形）。每轴 4 个切点 c[i]＝round((v[i]−floor(origin))·
+	 *   rasterScale)，v 为内容坐标切点 [origin, grid 原点, grid 右/下缘,
+	 *   origin+source]；span＝max(0, c[i+1]−c[i])（grid 越出内容边界的负边条
+	 *   ——实测 VScrollBarTrackSkin char#625 grid 右缘 15 > 内容宽 14.99997
+	 *   ——按 0 退化）。src 不随 target 变（切片位图按符号缓存，缓存键不带
+	 *   target）。
 	 * - dst：**内容坐标系**落位矩形（x 直接含 origin；relayout 直接用，不再加
 	 *   offX）。未压缩轴（target·rasterScale ≥ span0+span2——用取整后的位图
 	 *   边条和判压缩、不用自然边条和 l+r：位图边条可比自然边条多出合计 ≤1/k，
@@ -198,13 +205,102 @@ class Scale9Skin {
 	 *   归零），相接与覆盖结论不变。
 	 * - scaleX/scaleY：位图拉伸因子（落屏 bmp.scaleX＝scaleX/rasterScale）。
 	 *   固定轴（col∈{0,2} 的 x、row∈{0,2} 的 y，未压缩时）恒 1.0——切片位图
-	 *   逐设备像素落屏，ButtonOrange 圆角重采样问题（:363-370 注释、#107 探针
-	 *   实证）不回归；拉伸轴＝rasterScale·dst.span/src.span；退化片
-	 *   （src.span==0）恒 0.0（压缩分支里 dst 可能非 0——空片不画）。
+	 *   逐设备像素落屏，ButtonOrange 圆角重采样问题（#107 探针实证）不回归；
+	 *   拉伸轴＝rasterScale·dst.span/src.span；退化片（src.span==0）恒 0.0
+	 *   （空片不画，不做 0 除）。
 	 */
 	public static function layout(sourceWidth:Float, sourceHeight:Float, grid:Null<Rectangle>, targetWidth:Float, targetHeight:Float,
 			originX:Float, originY:Float, rasterScale:Float):Null<Array<{src:Rectangle, dst:Rectangle, scaleX:Float, scaleY:Float}>> {
-		throw new openfl.errors.Error("not implemented");
+		if (grid == null) {
+			return null;
+		}
+		// 内容坐标四切点 → rasterScale 倍栅格空间整数切点。减去 floor(origin)
+		// 而非 origin：栅格化位图以 floor(origin) 为像素原点（rasterizeSlices
+		// 的 px/py），非整数原点的碎像素边自然落进取整
+		var fx = Math.floor(originX);
+		var fy = Math.floor(originY);
+		var vx = [originX, grid.x, grid.x + grid.width, originX + sourceWidth];
+		var vy = [originY, grid.y, grid.y + grid.height, originY + sourceHeight];
+		var cx = [for (v in vx) Math.round((v - fx) * rasterScale)];
+		var cy = [for (v in vy) Math.round((v - fy) * rasterScale)];
+		// 相邻切点差为位图边条跨度；负边条（grid 越出内容边界）按 0 退化
+		var spanX = [for (i in 0...3) max0(cx[i + 1] - cx[i])];
+		var spanY = [for (i in 0...3) max0(cy[i + 1] - cy[i])];
+
+		// 自然边条宽（压缩分区的比例基准——压缩沿 slices() 的自然坐标语义，
+		// 见下方 dst 边界）
+		var l = grid.x - originX;
+		var r = originX + sourceWidth - grid.x - grid.width;
+		var t = grid.y - originY;
+		var b = originY + sourceHeight - grid.y - grid.height;
+
+		// 压缩判式按取整后的位图边条和（不用自然边条和：位图边条可比自然
+		// 边条多合计 ≤1/k，target 落进 [l+r, (span0+span2)/k) 时未压缩分区
+		// 会把中心片算成负宽）。l+r≤0 的怪 grid（四边全退化族）除以零无意义，
+		// 永不压缩——中心片独占
+		var compressX = (l + r) > 0 && targetWidth * rasterScale < spanX[0] + spanX[2];
+		var compressY = (t + b) > 0 && targetHeight * rasterScale < spanY[0] + spanY[2];
+
+		// 落位四边界（内容坐标系）：未压缩轴由同一组整数跨度除以 k 反推，
+		// 相邻片边对边重合；压缩轴沿 slices() 的自然坐标压缩分区（边条同
+		// 比例压、中心归零），相接与覆盖不变
+		var bx:Array<Float>;
+		var by:Array<Float>;
+		if (compressX) {
+			var cw = targetWidth / (l + r);
+			bx = [originX, originX + l * cw, originX + targetWidth - r * cw, originX + targetWidth];
+		} else {
+			bx = [originX, originX + spanX[0] / rasterScale, originX + targetWidth - spanX[2] / rasterScale, originX + targetWidth];
+		}
+		if (compressY) {
+			var ch = targetHeight / (t + b);
+			by = [originY, originY + t * ch, originY + targetHeight - b * ch, originY + targetHeight];
+		} else {
+			by = [originY, originY + spanY[0] / rasterScale, originY + targetHeight - spanY[2] / rasterScale, originY + targetHeight];
+		}
+
+		var result:Array<{src:Rectangle, dst:Rectangle, scaleX:Float, scaleY:Float}> = [];
+		// 行主序（上行先）：左上/上中/右上/左中/中心/右中/左下/下中/右下
+		for (row in 0...3) {
+			for (col in 0...3) {
+				var srcW = spanX[col];
+				var srcH = spanY[row];
+				var dstW = bx[col + 1] - bx[col];
+				var dstH = by[row + 1] - by[row];
+				// 缩放契约：退化片（位图跨度 0）恒 0.0（空片不画）；固定轴
+				//（未压缩时角/边的条带轴）恒 1.0——逐设备像素落屏不重采样；
+				// 其余按 rasterScale·dst/src 拉伸（落屏再除 k）
+				var scaleX:Float;
+				if (srcW == 0) {
+					scaleX = 0.0;
+				} else if (col == 1 || compressX) {
+					scaleX = rasterScale * dstW / srcW;
+				} else {
+					scaleX = 1.0;
+				}
+				var scaleY:Float;
+				if (srcH == 0) {
+					scaleY = 0.0;
+				} else if (row == 1 || compressY) {
+					scaleY = rasterScale * dstH / srcH;
+				} else {
+					scaleY = 1.0;
+				}
+				result.push({
+					src: new Rectangle(cx[col], cy[row], srcW, srcH),
+					dst: new Rectangle(bx[col], by[row], dstW, dstH),
+					scaleX: scaleX,
+					scaleY: scaleY
+				});
+			}
+		}
+		return result;
+	}
+
+	// 负跨度退化钳制（grid 越界素材不产生负宽位图；Int 入 Float 出的
+	// 内部助手，避免每处重复三元式）
+	private static inline function max0(v:Int):Float {
+		return v > 0 ? v : 0.0;
 	}
 
 	/**
@@ -262,13 +358,9 @@ class Scale9Skin {
 		var natH = contentBounds.height;
 		if (!(natW > 0) || !(natH > 0)) return;
 
-		// grid 换算到「内容左上角为原点」的平移坐标系：slices() 的分区数学
-		// 以素材跨度 [0,natW] 为前提，而 data.json 的 grid 坐标在内容原始
-		// 坐标系（内容占位 [b.x, b.x+natW]）。整数原点素材（实查全部皮肤
-		// 符号 b.x==0）上是恒等，非整数原点素材靠这步保正确
+		// grid 保持内容坐标系原样——layout() 内部自带 −floor(origin) 的栅格
+		// 对齐（#229 前曾在这里 −origin 平移喂 slices()，切/铺同源后不需要）
 		var grid = mc.scale9Grid.clone();
-		grid.x -= contentBounds.x;
-		grid.y -= contentBounds.y;
 		// 先置 null 再栅格化：openfl 的 scale9 渲染分支（顶点重映射 + 坏
 		// 合成）从此不触发，draw 按普通对象产出素材天然尺寸像素
 		mc.scale9Grid = null;
@@ -286,15 +378,20 @@ class Scale9Skin {
 			mc.scaleY = 1;
 		}
 
-		var bitmaps = sliceCache.get(key);
+		// 设备栅格倍率（#229）：真机 ≈2.285，html5/桌面 860 窗口恒 1。
+		// 切片缓存键带 k——同一符号在不同倍率下切片位图不同（边条取整
+		// 边界与位图分辨率都变）
+		var k = PlayerBox.rasterScale();
+		var cacheKey = key + "|k" + k;
+		var bitmaps = sliceCache.get(cacheKey);
 		if (bitmaps == null) {
-			bitmaps = rasterizeSlices(mc, contentBounds, grid, natW, natH);
+			bitmaps = rasterizeSlices(mc, contentBounds, grid, natW, natH, k);
 			if (bitmaps == null) {
 				mc.scaleX = savedSX;
 				mc.scaleY = savedSY;
 				return;
 			}
-			sliceCache.set(key, bitmaps);
+			sliceCache.set(cacheKey, bitmaps);
 		}
 		mc.scaleX = savedSX;
 		mc.scaleY = savedSY;
@@ -323,8 +420,9 @@ class Scale9Skin {
 			grid: grid,
 			natW: natW,
 			natH: natH,
-			offX: contentBounds.x,
-			offY: contentBounds.y,
+			originX: contentBounds.x,
+			originY: contentBounds.y,
+			rasterScale: k,
 			lastSX: Math.NaN,
 			lastSY: Math.NaN
 		};
@@ -337,42 +435,43 @@ class Scale9Skin {
 		relayout(state);
 	}
 
-	// 整只栅格化 + 九宫格切片。返回行主序 9 张切片位图；素材异常返回 null
+	// 整只按 rasterScale 倍栅格化 + 九宫格切片（#229：位图分辨率随设备
+	// 倍率 k 走，不再 1x 出图后被舞台放大成低分辨率）。返回行主序 9 张
+	// 切片位图；素材异常返回 null。切片矩形就是 layout() 的 src——切点
+	// 只取整一次的「切/铺同源」的一半，落位那一半在 relayout
 	private static function rasterizeSlices(mc:MovieClip, contentBounds:Rectangle, grid:Rectangle, natW:Float,
-			natH:Float):Array<BitmapData> {
+			natH:Float, rasterScale:Float):Array<BitmapData> {
 		var px = Math.floor(contentBounds.x);
 		var py = Math.floor(contentBounds.y);
 		var pw = Math.ceil(contentBounds.x + contentBounds.width) - px;
 		var ph = Math.ceil(contentBounds.y + contentBounds.height) - py;
 		if (pw <= 0 || ph <= 0) return null;
 
-		var raster = new BitmapData(pw, ph, true, 0);
+		// 位图像素原点 = floor(origin)（layout() 切点的同一基准）；draw
+		// 矩阵 scale(k,k) 后 translate：x' = k·(x − px)
+		var bw = Math.ceil(pw * rasterScale);
+		var bh = Math.ceil(ph * rasterScale);
+		var raster = new BitmapData(bw, bh, true, 0);
 		var m = new Matrix();
-		m.translate(-px, -py);
+		m.scale(rasterScale, rasterScale);
+		m.translate(-px * rasterScale, -py * rasterScale);
 		raster.draw(mc, m);
 
-		// 恒等目标（dst==src）借 slices() 算源侧分区（grid 已在平移坐标系，
-		// 平移坐标 s ↔ 内容坐标 s + b.x ↔ 栅格像素 s + b.x - px）；切点统一
-		// round——相邻片共享切点，任何取整函数都保证无缝无叠；整数 bounds
-		// 素材（实查全部皮肤符号，px == b.x）上取整是恒等
-		var identity = slices(natW, natH, grid, natW, natH);
+		// layout() 的 src 不随 target 变（切片位图按符号缓存的前提），任意
+		// 目标尺寸算出的都是同一组切点——这里用恒等目标取值
+		var identity = layout(natW, natH, grid, natW, natH, contentBounds.x, contentBounds.y, rasterScale);
 		if (identity == null) return null;
 		var bitmaps:Array<BitmapData> = [];
 		for (i in 0...9) {
 			var rs = identity[i].src;
-			var rx0 = Math.round(rs.x + contentBounds.x - px);
-			var ry0 = Math.round(rs.y + contentBounds.y - py);
-			var rx1 = Math.round(rs.x + rs.width + contentBounds.x - px);
-			var ry1 = Math.round(rs.y + rs.height + contentBounds.y - py);
-			var rw = rx1 - rx0;
-			var rh = ry1 - ry0;
-			if (rw <= 0 || rh <= 0) {
-				// 退化片（边条宽 0）：1×1 全透明占位，dst 宽 0 时不可见
+			if (rs.width <= 0 || rs.height <= 0) {
+				// 退化片（边条宽 0 / grid 越界负边条钳 0）：1×1 全透明
+				// 占位，scale 恒 0 不可见
 				bitmaps.push(new BitmapData(1, 1, true, 0));
 				continue;
 			}
-			var sub = new BitmapData(rw, rh, true, 0);
-			sub.copyPixels(raster, new Rectangle(rx0, ry0, rw, rh), new Point(0, 0));
+			var sub = new BitmapData(Std.int(rs.width), Std.int(rs.height), true, 0);
+			sub.copyPixels(raster, new Rectangle(rs.x, rs.y, rs.width, rs.height), new Point(0, 0));
 			bitmaps.push(sub);
 		}
 		return bitmaps;
@@ -380,7 +479,8 @@ class Scale9Skin {
 
 	// scale 变化驱动的重排（ENTER_FRAME/RENDER 两路共用）：目标尺寸 =
 	// scale × 素材天然尺寸（width setter 净效果），宿主反缩放使宿主内
-	// 坐标即最终像素坐标，切片按 slices() dst 落位
+	// 坐标即最终像素坐标，切片按 layout() 的整数边界 dst 落位（#229 起
+	// 切/铺同源——落位边界就是切片位图的取整边界，无缝无叠）
 	private static function relayout(state:Scale9InstanceState):Void {
 		var mc = state.mc;
 		var sx = mc.scaleX;
@@ -399,30 +499,23 @@ class Scale9Skin {
 
 		var targetW = state.natW * (sx < 0 ? -sx : sx);
 		var targetH = state.natH * (sy < 0 ? -sy : sy);
-		var sl = slices(state.natW, state.natH, state.grid, targetW, targetH);
-		if (sl == null) return;
+		var k = state.rasterScale;
+		var li = layout(state.natW, state.natH, state.grid, targetW, targetH, state.originX, state.originY, k);
+		if (li == null) return;
 
 		state.host.scaleX = 1 / sx;
 		state.host.scaleY = 1 / sy;
 		for (i in 0...9) {
 			var bmp = state.bmps[i];
-			var d = sl[i].dst;
-			var srcW = sl[i].src.width;
-			var srcH = sl[i].src.height;
-			var bw = bmp.bitmapData.width;
-			var bh = bmp.bitmapData.height;
-			bmp.x = state.offX + d.x;
-			bmp.y = state.offY + d.y;
-			// 九宫格不缩放的轴（dst 宽 == src 宽，slices 数学保证）按 1.0
-			// 落屏：缩放只因切片位图整数化（round(srcW) ≠ srcW）偏离 1，
-			// shrink-then-composite 的双重采样把角/边的 1px 抗锯齿边界糊开
-			//（探针实证：ButtonOrange 圆角透明像素被重采样成不透明）。1.0
-			// 落屏保持像素逐位，取整造成的 ≤0.5px 外溢由后画的邻片（行主
-			// 序，中列/中排/中心在后）盖住。压缩态（目标小于边条和，dst <
-			// src）不在此列——边条同比例压缩是 scale9 语义本体（slices 的
-			// compress 分支），照 dst/src 比例缩放
-			bmp.scaleX = (d.width == srcW) ? 1.0 : d.width / bw;
-			bmp.scaleY = (d.height == srcH) ? 1.0 : d.height / bh;
+			var d = li[i].dst;
+			// dst 已是内容坐标系（含 origin），直接落位；缩放 = layout 的
+			// 拉伸因子 ÷ k——切片位图按 k 倍栅格化（1 位图像素 = 1/k 逻辑
+			// 像素），固定轴 scaleX=1.0 即 1 位图像素逐位对 1 设备像素
+			//（ButtonOrange 圆角重采样教训不回归），拉伸轴净效果恰铺满 dst
+			bmp.x = d.x;
+			bmp.y = d.y;
+			bmp.scaleX = li[i].scaleX / k;
+			bmp.scaleY = li[i].scaleY / k;
 		}
 	}
 
@@ -453,8 +546,10 @@ class Scale9Skin {
 	}
 }
 
-// 单实例补偿状态（模块内私有类型）：反缩放宿主、9 切片、素材参数与上次
-// 重排时的 scale（未变化即 no-op 的判据）
+// 单实例补偿状态（模块内私有类型）：反缩放宿主、9 切片、素材参数（grid 保
+// 内容坐标系原样，layout() 内部自行对齐栅格）、栅格倍率（补偿时定值——与
+// 切片缓存同寿命，窗口尺寸事中变化不在覆盖，PlayerBox.install 同样一次性）
+// 与上次重排时的 scale（未变化即 no-op 的判据）
 private typedef Scale9InstanceState = {
 	mc:MovieClip,
 	host:Sprite,
@@ -462,8 +557,9 @@ private typedef Scale9InstanceState = {
 	grid:Rectangle,
 	natW:Float,
 	natH:Float,
-	offX:Float,
-	offY:Float,
+	originX:Float,
+	originY:Float,
+	rasterScale:Float,
 	lastSX:Float,
 	lastSY:Float
 }

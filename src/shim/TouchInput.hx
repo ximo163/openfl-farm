@@ -41,17 +41,42 @@ import shim.TouchGestureModel.TouchGestureAction;
  *
  * —— 拦截设计（自决项逐条登记）——
  *
- * 1. 原生 over/out 全吞（onNativeHover：MOUSE_OVER/ROLL_OVER/MOUSE_OUT/
- *    ROLL_OUT 四型，stage 捕获 + priority 1000 + stopImmediatePropagation）。
- *    为什么无条件吞而不仅手势期吞：android 上每个鼠标事件都是触摸合成的
- *    产物（SDL_TOUCH_MOUSE_EVENTS），本无「悬停」可言；且抬起那一发
- *    __onMouse 里先派 MOUSE_UP、后补 over/out 过渡（openfl Stage.__onMouse
- *    的结构）——手势在 MOUSE_UP 入口就结帐回 IDLE，同调用的后段 over/out
- *    过渡若按「手势期」判就漏吞，会在补发 out 之后又补一发原生 over 把刚
- *    收起的 Tip 再顶出来（真机现象 2 的翻版）。代价（登记）：android 上
- *    插硬件鼠标时 hover 不可用——本单是触屏单，所有者立场「现在我们是
- *    移动端」。MOUSE_DOWN/MOUSE_MOVE/MOUSE_UP/CLICK 一律放行（press/
- *    drag/move-track/click 语义原样，只是 down/move/up 顺路喂模型）。
+ * 1. 原生 over/out 拦截（onNativeHover，stage 捕获 + priority 1000 +
+ *    stopImmediatePropagation）——两型的有效面不一样，逐条登记：
+ *    - MOUSE_OVER/MOUSE_OUT（无条件吞）：原生走 Stage.__onMouse 的
+ *      __dispatchStack 手排三相，stage 居捕获链头，捕获拦截有效。为什么
+ *      无条件吞而不仅手势期吞：android 上每个鼠标事件都是触摸合成的产物
+ *      （SDL_TOUCH_MOUSE_EVENTS），本无「悬停」可言；且抬起那一发
+ *      __onMouse 里先派 MOUSE_UP、后补 over/out 过渡——手势在 MOUSE_UP
+ *      入口就结帐回 IDLE，同调用的后段 over/out 过渡若按「手势期」判就
+ *      漏吞，会在补发 out 之后又补一发原生 over 把刚收起的 Tip 再顶出来
+ *      （真机现象 2 的翻版）。代价（登记）：android 上插硬件鼠标时 hover
+ *      不可用——本单是触屏单，所有者立场「现在我们是移动端」。
+ *    - ROLL_OVER/ROLL_OUT（不可拦截，穿透登记）：openfl 原生 roll 走
+ *      Stage.__onMouse 的 __dispatchTarget——直接在 item 上
+ *      __dispatchEvent，只 at-target，根本没有捕获阶段可走，stage 捕获
+ *      监听对原生 roll 永远收不到（四型的注册保留只是未来形态的对称保险，
+ *      当下对原生 roll 实际无任何拦截效果）。后果如实登记：触屏按下瞬间
+ *      __onMouse 的 over/out 过渡就把原生 ROLL_OVER 送到 at-target 非捕获
+ *      监听——受影响面两类：(i) hover-state 视觉（LipiSkin 悬停换帧等，
+ *      该条目 approved:false、issue #231 明示不在本单范围「按现状照译
+ *      不动」）；(ii) 直挂 ROLL_OVER 的 showTip 系监听（ToolBar.hx:251、
+ *      ToolBoxBar.hx:165、NavigationBar 的 onToolRollOver → showTip
+ *      TIP_NAME_MOUSE）——按下即出小提示，但它的 out 配对有双兜底：
+ *      原地手势由本层合成 ROLL_OUT 收掉（模型抬起/移出即发 SynthOut，
+ *      onToolRollOut → hideTip，ToolBar.hx:115 同款），拖动则由原生移动
+ *      流收掉（按住拖动持续合成 mousemove，hit target 一变原生过渡自然
+ *      补发 ROLL_OUT）——净效果「提示随按即出、随抬/随移即收」，无残留
+ *      （issue 验收线「点按钮后 tooltip 不残留」达成），代价是按下期有
+ *      一个瞬态提示（结构上无法避免：穿透发生在按下第一帧，而 spec
+ *      「普通点击不调出 Tip」判的是整手势净效果）。hover-tip 主链
+ *      （ToolTipLayer 走 stage 冒泡位 MOUSE_OVER，上条可拦截）与
+ *      hover-detect 链（useCapture 监听，原生无捕获阶段本就收不到，见
+ *      第 2 条）都不在这条穿透面上，三条 approved 语义不被穿透破坏。
+ *      改不进：吞掉穿透要动翻译类的监听（issue 禁止）或 openfl 引擎
+ *      内部（仓库外），均不可得。
+ *    MOUSE_DOWN/MOUSE_MOVE/MOUSE_UP/CLICK 一律放行（press/drag/move-track/
+ *    click 语义原样，只是 down/move/up 顺路喂模型）。
  *
  * 2. 合成事件形态（按 openfl 原生同构，让照译的监听器无感）：
  *    - MOUSE_OVER/MOUSE_OUT：在按下命中的子目标上 dispatchEvent（3 相：
@@ -60,15 +85,23 @@ import shim.TouchGestureModel.TouchGestureAction;
  *      收 Tip（:64/:132），事件 target 载荷恒为模型钉死的按下目标（over/
  *      out 配对同对象，否则监听器收不到、Tip 残留——TouchGestureModel 类头
  *      「目标钉死」节）。
- *    - ROLL_OVER/ROLL_OUT：Flash 语义是「新进/新出的每个祖先-or-self 各收
- *      一发 at-target、且各带完整捕获阶段」。openfl 原生合成走
- *      Stage.__dispatchTarget（只 at-target、不穿捕获），翻译类里
- *      useCapture=true 的 roll 监听（FarmLandsView.hx:247-248，地块悬停出
- *      LandInfoTip 的链路）在原生路径上根本收不到——本类逐层
- *      item.dispatchEvent 补上捕获阶段，捕获层（FarmLandsView）与非捕获
- *      中间层（Pasturelands.as:601 容器上直挂的 ROLL_OVER）两边都到，把
- *      hover-detect 条「父级捕获监听照译后自然收到」落死。发序外层→内层
- *      与原生 __rollOutStack 压栈序一致。
+ *    - ROLL_OVER/ROLL_OUT：命中链上祖先-or-self（含叶子）逐层各一发完整
+ *      捕获→at-target 派发，target=item、外层→内层、无 hasEventListener
+ *      短路（依据见 synthRoll 行内注三条核实）。为什么必须逐层且无短路：
+ *      openfl 捕获监听有两个结构性死点（at-target 期 capture 监听永不
+ *      触发；hasEventListener 捕获/非捕获混记一表无法分流），且「有意义
+ *      的 target」常常不是命中叶子——作物覆盖的地块上叶子是 __crop__
+ *      素材实例，原版悬停出作物详情（FarmLandsView.hx:247-248 捕获链、
+ *      spec hover-detect 条「父级捕获监听照译后自然收到」）靠的是打在
+ *      LandItemRender 本体上那一发的捕获路径，而它没有任何 ROLL 监听，
+ *      短路一跳过整链死亡（review-impl 驳回实证链的完整版）。非捕获
+ *      监听同样各就其位：各层 at-target 收到 target=item 的一发，与
+ *      Flash 原版「新进/新出的每个祖先-or-self 各收一发」逐字同构。
+ *      多重触发登记：捕获监听对单次 over/out 收到逐层各发、各发 target
+ *      不同——这个多重性就是 Flash 原生 roll 的多重性（进嵌套链每个
+ *      新进对象各带完整捕获派发），原版 handler 的 target.name 过滤
+ *      正是为这层多重性存的（FarmLandsView/PersonInfo 都按 target.name
+ *      准入，非命名的派发被原样丢弃）。
  *    - 坐标载体：localX/localY 按派发对象 globalToLocal(触点)，openfl
  *      dispatchEvent 会从 local 反算 stageX/stageY——ToolTipLayer.setPosition
  *      读 stageX/stageY 锚 Tip 位置，值与原生同形（触点）。
@@ -165,7 +198,8 @@ class TouchInput {
 		m_stage.addEventListener(MouseEvent.MOUSE_MOVE, onTouchMove, true, 1000);
 		m_stage.addEventListener(MouseEvent.MOUSE_UP, onTouchUp, true, 1000);
 		m_stage.addEventListener(MouseEvent.CLICK, onTouchClick, true, 1000);
-		// 原生 over/out 四型全吞（类头拦截设计第 1 条）
+		// 原生 over/out 拦截注册（类头拦截设计第 1 条）：MOUSE 两型真吞，
+		// ROLL 两型对原生无拦截效果（native 无捕获阶段），保留仅作对称保险
 		m_stage.addEventListener(MouseEvent.MOUSE_OVER, onNativeHover, true, 1000);
 		m_stage.addEventListener(MouseEvent.ROLL_OVER, onNativeHover, true, 1000);
 		m_stage.addEventListener(MouseEvent.MOUSE_OUT, onNativeHover, true, 1000);
@@ -226,7 +260,8 @@ class TouchInput {
 		}
 	}
 
-	// 原生合成 over/out 四型全吞（类头拦截设计第 1 条）；m_synthesizing
+	// 原生合成 over/out 拦截（类头拦截设计第 1 条：有效吞面只有 MOUSE 两
+	// 型，ROLL 两型原生不走捕获、此处对它们实际收不到）；m_synthesizing
 	// 闸放行自产事件
 	private static function onNativeHover(param1:MouseEvent):Void {
 		if (m_synthesizing) {
@@ -299,8 +334,32 @@ class TouchInput {
 		hit.dispatchEvent(event);
 	}
 
-	// ROLL_OVER/ROLL_OUT：祖先-or-self 逐层各一发 at-target、每发带完整捕获
-	// 阶段（类头拦截设计第 2 条）；hasEventListener 短路照抄 openfl 原生合成
+	// ROLL_OVER/ROLL_OUT 合成：命中链上祖先-or-self（含叶子）逐层各一发
+	// 完整捕获→at-target 派发，target=item、外层→内层（类头拦截设计第
+	// 2 条），无条件、无 hasEventListener 短路。openfl 原生合成的短路不
+	// 能照抄，依据三条（逐条核实）：
+	// 1. openfl 的 __dispatchEvent 里 at-target 期 capture 监听永不触发
+	//    （listener.useCapture == capture 判定）——useCapture=true 的祖先
+	//    监听（FarmLandsView.hx:247-248 地块悬停出 LandInfoTip 的唯一入口、
+	//    PersonInfo.hx:177-178）只能靠「打在它们下方某子孙上的一发」的
+	//    捕获路径收到 roll。
+	// 2. 那个「有意义的 target」经常不是命中叶子：作物/地块素材是可交互
+	//    子孙（整条地块子树无任何 mouseChildren=false，legacy 原文核实），
+	//    作物覆盖的地块上命中叶子是 __crop__ 符号实例（Crop.hx:212 命名）
+	//    ——叶子那发的 target 过不了原版 onMouseEvent 的 target.name 过滤
+	//    （__FarmlandItem__/__reclaim__）；原版悬停出作物详情靠的是打在
+	//    LandItemRender 本体上那一发（target=LandItemRender 恰是过滤要的
+	//    形态），而 LandItemRender 没有任何 ROLL 监听——hasEventListener
+	//    短路一跳过它，整条 hover-detect 在作物覆盖的地块上死亡。原版
+	//    Flash 桌面悬停这功能是好的，反证 Flash 逐层 roll 派发对无监听
+	//    对象也发（openfl 原生 hasEventListener 短路本就偏离 Flash 语义）。
+	//    review-impl 驳回处点名的「叶子上始终派发一发」就是本条判定的
+	//    子集：叶子在逐层链尾，无短路逐层链必然含它。
+	// 3. 无监听层的派发对非捕获监听是纯事件流空跑（无监听者触发），成本
+	//    忽略；捕获监听的多重触发不比 Flash 原生复杂（Flash 进嵌套链每个
+	//    新进对象各带完整捕获派发，捕获监听本就随链长次触发），原版
+	//    handler 的 target.name 过滤正是为这层多重性存的。
+	// 发序外层→内层与原生 __rollOutStack 压栈序一致。
 	private static function synthRoll(hit:InteractiveObject, type:String):Void {
 		var chain:Array<DisplayObject> = [];
 		var node:DisplayObject = hit;
@@ -309,9 +368,6 @@ class TouchInput {
 			node = node.parent;
 		}
 		for (item in chain) {
-			if (!item.hasEventListener(type)) {
-				continue;
-			}
 			var local:Point = item.globalToLocal(new Point(m_lastX, m_lastY));
 			var event:MouseEvent = new MouseEvent(type, false, false, local.x, local.y, null, false, false, false, m_gestureActive, 0);
 			item.dispatchEvent(event);

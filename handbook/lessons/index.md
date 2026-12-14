@@ -3490,23 +3490,44 @@
 
 ## 2026-12-14 · #231（implement：触屏悬停合成——openfl 事件派发通道与 Flash 不同构的两处）
 
-- **openfl 原生 ROLL_OVER/ROLL_OUT 只 at-target、不穿捕获阶段**：
-  `Stage.__onMouse` 的 roll 过渡走 `__dispatchTarget`（openfl
-  events/Stage 内部），而 MOUSE_OVER/MOUSE_OUT 走 `__dispatchStack`
-  三相——AS3/Flash 语义里 roll 是「每个新进/新出的祖先-or-self 各收
-  一发、且各带完整捕获」，于是照译的 `useCapture=true` roll 监听
-  （FarmLandsView.hx:247-248，地块长按出 LandInfoTip 的链路）在 openfl
-  原生路径上**永远收不到**，eval/js 无任何报错、纯静默。#231 设计触屏
-  合成时对照 openfl Stage 源码逐行核派发形态才发现——桌面浏览器上原生
-  roll 事件其实也到不了捕获监听，只是没人靠它出过功能所以没暴露。防：
-  要合成 roll 就逐层 `item.dispatchEvent` 自行补捕获
-  （shim.TouchInput.synthRoll 是唯一兜底点）；凡「监听器没触发」类
-  roll/hover 问题，先查 openfl 派发通道（__dispatchTarget vs
-  __dispatchStack）再查自己代码，别假设 openfl 事件派发与 Flash 逐字
-  同构。
+- **openfl 的捕获监听有两个结构性死点，且「有意义的 target」经常不是
+  命中叶子——合成 roll 必须逐层、无条件、无短路**：
+  `__dispatchEvent` 里 `listener.useCapture == capture` 逐监听器判定，
+  at-target 期 `capture=false`——**useCapture=true 的监听器在
+  at-target 永不触发**（与 Flash 不同：Flash at-target 两类都发）；
+  且 `hasEventListener` 把捕获/非捕获监听混记同一张 `__eventMap` 表，
+  分不出「只挂捕获」的层。于是照译的 `useCapture=true` roll 监听
+  （FarmLandsView.hx:247-248，地块长按出 LandInfoTip 的唯一入口）要
+  收到事件，**只有一条路**：事件派在它下方的子孙上，让完整捕获路径
+  上行经过它（eval 实证：叶子派发 → parent capture 收到
+  `target=leaf` phase=1）。但光保证叶子一发还不够（#231 review-impl
+  第一轮修法方向，eval 对照组反证零投递）：作物覆盖的地块上命中
+  叶子是 `__crop__` 素材实例（整条地块子树无任何 mouseChildren=false，
+  Crop/地块图都是可交互子孙），叶子那发的 target 过不了原版
+  onMouseEvent 的 `target.name` 过滤——原版悬停出作物详情靠的是打在
+  **LandItemRender 本体**上那一发（target=LandItemRender），而它
+  没有任何 ROLL 监听。原版 Flash 桌面这功能是好的，反证 Flash 逐层
+  roll 对无监听对象也发——openfl 原生 hasEventListener 短路
+  （「ROLL 不冒泡可以跳」的注释）**本身就偏离 Flash 语义**，连在
+  html5 桌面上都让这条链死亡（html5 行为冻结、本单只修 android）。
+  防：合成 roll 命中链上祖先-or-self（含叶子）逐层各一发、
+  外层→内层、无条件无短路；凡「捕获监听器没触发」类问题，先查
+  openfl 两个死点、再查 target 是不是命中叶子这个假设，别假设
+  openfl 事件派发与 Flash 逐字同构。
 - **`Stage.__onMouse` 同一次调用里先派 UP/CLICK、后补 over/out 过渡**：
   触屏手势层若按「手势进行中」判定吞原生 over/out，会在 MOUSE_UP 入口
   结帐回 IDLE 后漏掉同一调用尾段的那发过渡 over——刚合成的 out 收起
-  Tip、原生 over 又把它顶出来，症状与要修的 bug 一模一样。防：拦截原生
-  over/out 一律无条件吞（事件在 android 上全是触摸合成、本无真悬停），
-  例外只留自家合成（m_synthesizing 闸）；拦截条件别耦合手势状态机。
+  Tip、原生 over 又把它顶出来，症状与要修的 bug 一模一样。防：原生
+  MOUSE_OVER/MOUSE_OUT 一律无条件吞（事件在 android 上全是触摸合成、
+  本无真悬停），例外只留自家合成（m_synthesizing 闸）；拦截条件别耦合
+  手势状态机。**吞不下的型别漏**：ROLL_OVER/ROLL_OUT 原生走
+  `__dispatchTarget` 只 at-target、无捕获阶段可走——stage 捕获监听对
+  原生 roll 永远收不到，按下即穿透到 at-target 非捕获监听：不只
+  hover-state 视觉（LipiSkin 换帧），**直挂 ROLL_OVER 的 showTip 系
+  监听（ToolBar/ToolBoxBar/NavigationBar）也穿透**——按下即出小提示。
+  好在触屏的 out 有双兜底：原地手势由合成层补发 ROLL_OUT 收掉（模型
+  抬起/移出即发 SynthOut），**拖动由原生移动流自然收掉**（lime 按住
+  拖动持续合成 mousemove，hit target 一变原生过渡补发 ROLL_OUT）——
+  所以「PENDING 期拖出容差、契约钉死无输出」并不会残留穿透出的
+  提示。引擎结构约束，只能登记穿透与处置依据，别写「四型无条件吞」
+  这种过不了审查的话。

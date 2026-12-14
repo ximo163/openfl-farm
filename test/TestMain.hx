@@ -942,6 +942,15 @@ class TestMain {
 		// 事件拦截/合成派发/光标层隐藏/install 归 implement 的
 		// src/shim/TouchInput.hx + CI 场景/真机验收，不进单测
 		runner.addCase(new shim.TouchGestureModelTest());
+		// issue #239（write-tests 阶段，对现有实现红）：UIComponent.delayCall
+		// 的 RENDER 帧重放去重语义——AS3 renderCalls 以方法闭包为键的
+		// Dictionary 同键覆盖（同帧同方法只重放一次 + rest 后写覆盖），AVM2
+		// 方法闭包两次提取相等而 hxcpp/eval 闭包身份各异不去重（真机确认框
+		// 正文下移 44px 的根因；eval 实测同形态天然先红，issue 预留的比较器
+		// 构造不需要）。钉：同方法两写一帧一次、带参后写覆盖、不同方法/不同
+		// 组件/不同匿名闭包不误并、跨帧重新去重不吞后续调用。真机正文与
+		// 按钮间距归 CI 画面比对与真机验收
+		runner.addCase(new com.qzone.qui.controls.UIComponentDelayCallTest());
 		Report.create(runner);
 		runner.run();
 	}

@@ -974,6 +974,12 @@ class FarmApplication extends Application implements IMsgCenter {
 		// PORT-UI: issue #120 —— port 层有意偏差的农场刷新悬浮按钮（原版无此
 		// UI），全部逻辑在 shim.RefreshButton，本行是唯一接线点
 		shim.RefreshButton.install(this);
+		// PORT-UI: issue #231 —— 触屏输入适配层（悬停→长按 500ms 出 Tip、
+		// 抬起补发 out 不残留、长按吞灭配对点击、光标层整层隐藏），spec/
+		// interaction-map.json 三条 approved 映射的唯一实现体，全部逻辑在
+		// shim.TouchInput，本行是唯一接线点；仅 android 生效（TouchInput 内
+		// #if android 闸，html5/桌面行为不变）
+		shim.TouchInput.install(this);
 		As3.setTimeout(function():Void {
 			dispatchEvent(new CommonEvent(Consts.MSG_LOAD_WATER, null));
 		}, 500);

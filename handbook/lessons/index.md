@@ -3537,3 +3537,31 @@
 - **「实查全部 X 为整数/为零/不存在」类断言，没在底表上逐枚验证过就别写进类头**——它会替后人关掉一整类 bug 的怀疑方向。#107 的 Scale9Skin 类头写「实查全部皮肤符号 bounds 为整数」，实际 farmui_full_v_40 全 44 枚 scale9 符号近半非整（ItemBg y=-0.5、TabSelected x=0.5、WindowBg 502.05×312.1，grid 坐标普遍小数）——真机背包格子十字缝（接缝 0.5 逻辑像素）、页签竖边折点全在这一族上，而补偿代码的取整设计整整一年按「整数前提」免检。防：写这类断言时把逐枚参数底表落进测试常量（FARMUI_GRIDS 先例——44 枚 grid/bounds 全量表驱动跑不变量），类头只引用底表不复述结论。
 - **切与铺必须共用同一组取整边界，取整只发生一次**：旧实现切点 round 而落位用未取整 dst（两套边界），任何非整数输入都在接缝漏缝。修法形态：在最终栅格空间（含设备倍率 k）一次性算整数切点，切片位图按它 copyPixels、落位边界用 span/k 反推——相邻片边对边是同一浮点值来源，无缝无叠是构造出来的不是算出来的。同族判据：压缩判式的基准也必须用取整后的位图边条和（自然边条和会漏判 [l+r,(span0+span2)/k) 区间，中心片算成负宽）。
 - **按设备倍率栅格化矢量皮肤**：舞台整体放大 k 倍（真机 ≈2.285）时，1x 栅格化的位图皮肤随舞台放大=低分辨率位图，矢量件（按 renderTransform 光栅化）反而清晰——「位图糊、矢量锐」是分辨率链不是滤镜/cacheAsBitmap（滤镜与缓存位图按 __renderTransform 走设备分辨率，#229 共同背景节已证）。修法：BitmapData 尺寸与 draw 矩阵同乘 k（矩阵写法 scale(k,k) 后 translate(−px·k,−py·k)——translate 不分量乘 scale、直接加在 tx/ty 上），切片落屏 scale 除 k 归一；倍率取值与 PlayerBox 视口重映射同公式（windowW/SCENE_WIDTH），html5/桌面固定窗恒 1。
+
+## 2026-12-14 · #239（implement：方法闭包作 Dictionary 键在 hxcpp 不去重——真机确认框正文下移压按钮）
+
+- **AS3 以方法闭包作 Dictionary 键，翻译到 Haxe 静态目标必须用
+  `Reflect.compareMethods` 去重**：AVM2 同一方法两次提取的闭包相等，
+  `dict[m] = rest` 同键覆盖即去重；Haxe 的 cpp 目标每次 `obj.method` 都
+  `new CMemberFunction0(方法名, this, fn)`（hxcpp `include/hx/DynamicImpl.h`
+  的 `CreateMemberFunction0`）、eval 同形态实测——ObjectMap 按身份存键 →
+  同帧同方法存两条、重放两次。js 是例外：`$bind` 按对象缓存方法闭包，
+  恒等身份本就去重——**html5 CI 绿而真机红的分叉形态**（UIComponent.
+  renderCalls：CI/PC 只重放一次 setSize，真机重放两次，正文整块下移
+  44px ≈ `_confirmIcon.y = 40`、压到按钮上沿）。修法：`set` 前遍历现有
+  键 `Reflect.compareMethods(key, 新提取)`，命中复用旧键只更新参数（后写
+  覆盖，与 AS3 同键覆盖同义）。三目标语义已核：cpp `__hxcpp_same_closure`
+  （`src/hx/StdLibs.cpp`）比 receiver 指针+方法名+函数指针、eval 实测同义
+  （不同方法/不同匿名函数/不同实例均 false）、js 恒 `==`。全仓普查：以
+  方法闭包为键的 Dictionary/Map 仅 `UIComponent.renderCalls` 一处，其余
+  Dictionary 键为 Int/String/DisplayObject/EventDispatcher（身份语义本就
+  正确）、TimelineProbe 的函数是 Map 的值不是键。
+- **PORT-NOTE 声称「幂等、行为等价」前，先核验被调函数是否依赖执行顺序**：
+  UIComponent.hx 曾写「同一方法 delayCall 两次存两条应用两次，setSize/
+  setEnabled 幂等行为等价」——ConfirmWindow.setSize 先按 `_confirmIcon.y`
+  旧值算正文 y、后才放图标 y=40（先算后放，ConfirmWindow.as:75/:90），
+  同帧第二次执行读到已更新的图标 y、正文整块下移，重放两次不等价。逐行
+  量像素的定位法：两边行距一致（27 逻辑 px）而整块差 44 ≈ 图标 y 值，即
+  「整块平移、非设备字体行高」，先把字体差异排除再查代码。防：写「等价」
+  断言时把被调方法的读写顺序过一遍；跨目标 PORT-NOTE 要对它覆盖的每个
+  目标有一手证据（当时的「幂等」只有 eval/html5 行为支撑，cpp 从未验过）。

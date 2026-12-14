@@ -25,7 +25,9 @@ class UIComponent extends Sprite {
 	// Dictionary 是 @:multiType，K=Dynamic 会落到 StringMap——函数键被 JS 对象
 	// 键强转成字符串，RENDER 帧重放时 key.apply 直接 TypeError（#9 nodeboot
 	// 踩到）。函数类型键落 ObjectMap（LoadManager 的 Dictionary<EventDispatcher,…>
-	// 同款），与 AS3 Dictionary 对象键语义一致
+	// 同款），与 AS3 Dictionary 对象键语义一致；仅此还不够——AS3 同一方法两次
+	// 提取的闭包相等、Dictionary 同键覆盖去重，cpp/eval 闭包身份各异，这个
+	// 去重缺口由 delayCall 的 compareMethods 补（见下）
 	private var renderCalls:Dictionary<Dynamic->Void, Array<Dynamic>> = new Dictionary<Dynamic->Void, Array<Dynamic>>();
 	private var _resized:Bool;
 
@@ -52,6 +54,12 @@ class UIComponent extends Sprite {
 	// renderCalls；Haxe 侧收成 rest 参数数组（默认 []，调用点 delayCall(fn) 无
 	// 参时等价空 rest）。`param1.apply(param1,rest)` 的 thisArg 是函数自身，
 	// 照抄（Reflect.callMethod 的首参）。
+	// 原文 `this.renderCalls[param1] = rest` 以方法闭包为键：AVM2 同一方法两次
+	// 提取的闭包相等，同键覆盖 = 同帧同方法只重放一次且 rest 后写覆盖。Haxe 的
+	// cpp/eval 目标每次提取都产生新闭包对象（ObjectMap 按身份存键会存两条、
+	// 重放两次），故覆盖前先按 Reflect.compareMethods 找已存的同方法键复用
+	// （cpp 上比 receiver+方法名+函数指针，eval 同义，js 的 $bind 闭包按对象
+	// 缓存、恒等键），恢复 AS3 去重语义（#239）
 	private function delayCall(param1:Dynamic, rest:Array<Dynamic> = null):Void {
 		if (rest == null) {
 			rest = [];
@@ -61,7 +69,14 @@ class UIComponent extends Sprite {
 			Reflect.callMethod(param1, param1, rest);
 			return;
 		}
-		this.renderCalls.set(param1, rest);
+		var sameMethodKey:Dynamic = null;
+		for (existingKey in this.renderCalls) {
+			if (Reflect.compareMethods(existingKey, param1)) {
+				sameMethodKey = existingKey;
+				break;
+			}
+		}
+		this.renderCalls.set(sameMethodKey != null ? sameMethodKey : param1, rest);
 		if (this.stage != null) {
 			this.stage.addEventListener(Event.RENDER, this.delayCallFn, false, 0, true);
 			this.stage.invalidate();
@@ -148,10 +163,14 @@ class UIComponent extends Sprite {
 		}
 	}
 
-	// UIComponent.as:144-162。PORT-NOTE: renderCalls 以函数闭包为键——AS3
-	// 同一方法的两次闭包提取相等（去重），Haxe 闭包是各自独立的对象；同一
-	// 方法在两帧间被 delayCall 两次会存两条、应用两次（setSize/setEnabled
-	// 幂等，行为等价），跨帧不残留。
+	// UIComponent.as:144-162。PORT-NOTE: renderCalls 以函数闭包为键——AS3 同一
+	// 方法的两次闭包提取相等、Dictionary 同键覆盖去重；Haxe 的 cpp/eval 目标
+	// 闭包身份各异，去重移到 delayCall 入口按 Reflect.compareMethods 完成（见
+	// 上）。这里曾断言「存两条应用两次、setSize/setEnabled 幂等行为等价」，
+	// 不成立：被 delayCall 的方法依赖执行顺序时不幂等——ConfirmWindow.setSize
+	// 先按 _confirmIcon.y 旧值算正文 y、后才放图标 y=40（ConfirmWindow.as:75/
+	// :90），同帧重放两次正文整块下移压按钮（#239 真机现象）。跨帧不残留
+	// （逐键应用后 remove）。
 	private function delayCallFn(param1:Event):Void {
 		var _loc2_:Dynamic = null;
 		if (param1.type == Event.ADDED_TO_STAGE) {

@@ -155,6 +155,14 @@ openfl Dictionary 没有 `keys()`）。
   Int+Int 无 Null 隐患；`As3.arrayIndex` 只留给真字符串键调用点
   （FarmCommand/Profile*/FriendsModel）。相关：TileBase 重建/视口语义
   见类头 PORT-NOTE，回归门见 warehouse.md 场景对拍节。
+- **`delayCall` 的同帧去重在入口做，靠 `Reflect.compareMethods`（#239）**：
+  renderCalls 以方法闭包为键，AS3 两次提取的闭包相等、Dictionary 同键
+  覆盖即按方法去重；cpp/eval 每次提取都是新闭包对象（身份各异）——所以
+  `delayCall` 在 `renderCalls.set` 前先扫现有键、同方法复用旧键（rest 后
+  写覆盖）。别把「同帧同方法重放两次」当等价写进新 PORT-NOTE：被延迟的
+  方法依赖执行顺序时不幂等（ConfirmWindow.setSize 先按图标 y 旧值算
+  正文 y 后才放图标 y=40，真机重放两次正文整块下移压按钮）。js 的
+  `$bind` 缓存闭包、html5 本就去重——CI 画面比对看不到此类分叉。
 
 ### 设备字体度量补偿（`src/shim/DeviceFontMetrics.hx`，issue #137）
 

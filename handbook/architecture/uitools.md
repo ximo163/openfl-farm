@@ -308,8 +308,9 @@ descender=-217，出处与消费链见该文件 PORT-NOTE；同族牧场
   道具图，MaterialProxy TOOL 路由）、`Crop_7_Seed`（番茄苗图，SEED 路
   由，assets 清单 V3c 同族新行）。窗体真身 GiftWindow（大写类、含续费/
   黄钻位）是后续 issue——Renewal/VipIcon 的消费点在它。
-- ROLL_OVER/MOUSE_OVER 监听**照译**；悬停→长按合成属 shim 输入适配层，
-  等 spec/interaction-map.json 落地（#9 挂起，见 lessons）。
+- ROLL_OVER/MOUSE_OVER 监听**照译**；悬停→长按 500ms 合成已落 shim 输入
+  适配层（spec/interaction-map.json hover-tip/hover-detect approved，
+  [touch-input.md](touch-input.md)），翻译类的监听不动。
 
 ## 测试口径
 

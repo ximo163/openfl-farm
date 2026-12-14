@@ -839,6 +839,15 @@ class TestMain {
 		// warehouse.json/warehouse.record.json 都不存在，红；implement 按
 		// issue 交付后转绿。采样契约（t0 样本捕 y=84 起点）见该文件类头
 		runner.addCase(new WarehouseScenarioContractTest());
+		// issue #230（implement 阶段交付，注册行同 #18 lessons 先例——implement
+		// 阶段新增测试文件只能由本阶段注册）：[真机刷新不更新金币] 场景对拍
+		// 门——refresh-money 五步场景（enter→开仓→全部卖出增值 3981→确认→
+		// 点刷新回落快照 0）+ hostMoney 词表键（harness readHostMoney 窄口）
+		// + saleAll 应答 fixture 对 repertory_saleall.php echo 形状 + 基线
+		// 记录 hostMoney 三锚（0→3981→0）。为什么不塞进 refresh.json：
+		// RefreshScenarioContractTest 钉死三步而种植 echo 无 money 键，三步
+		// 形态金币检查点恒真空转——出处与判定链见该测试类头
+		runner.addCase(new RefreshMoneyScenarioContractTest());
 		// issue #141（implement 阶段，交付即绿）：[背包种子加载与播种 3/3]
 		// 场景回归：开背包→点种子→点地播种全链路（bag-plant 四步场景 +
 		// scenario.mjs 的 clickTool/clickBagItem 新原语与 stageMouse 钉点

@@ -396,7 +396,11 @@ class ShopView extends BaseWindow {
 			this.addChild(_loc3_);
 			_loc4_ = new StyleSheet();
 			_loc4_.parseCSS("a:link {color:#FF0000;font-family:\"Arial Black\";} a:hover{text-decoration:underline;color:#FF0000;}");
-			_loc3_.textField.styleSheet = _loc4_;
+			// PORT-NOTE: 原文 ShopView.as:427 是直赋 styleSheet。openfl 9.5.2 的
+			// set_styleSheet 先用旧表重解析后赋值，本方法先文字（ShopView.as:414）
+			// 后挂表，a:link 用不上新表（真机「交流论坛」深灰丢红），改走
+			// As3.setStyleSheet 挂表后回写 htmlText 复原 Flash 行为，详见该函数头注。
+			As3.setStyleSheet(_loc3_.textField, _loc4_);
 		}
 	}
 

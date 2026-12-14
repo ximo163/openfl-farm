@@ -3565,3 +3565,22 @@
   「整块平移、非设备字体行高」，先把字体差异排除再查代码。防：写「等价」
   断言时把被调方法的读写顺序过一遍；跨目标 PORT-NOTE 要对它覆盖的每个
   目标有一手证据（当时的「幂等」只有 eval/html5 行为支撑，cpp 从未验过）。
+
+## 2026-12-14 · #240（implement：openfl 挂 styleSheet 先重解析后赋值——商店「交流论坛」真机丢红）
+
+- **openfl 9.5.2 先 text/htmlText 后挂 styleSheet 时样式不生效（set_styleSheet
+  先重解析后赋值），挂样式表一律走 shim 辅助函数**：TextField.hx:3092-3114
+  在 __isHTML 时调 set_htmlText(__htmlText) 重解析发生在
+  `return __styleSheet = value` 赋值之前——重解析消费的还是旧表（首挂 null），
+  挂表前已写入的 htmlText 里的 a:link 永不生效；Flash 挂上样式表立即对现有
+  htmlText 重新应用（PC 商店「交流论坛」红色，真机深灰即丢此）。缺陷全目标
+  共有（html5 同样不红），eval 探针复现形状：不回写时 color=0 黑、
+  font="Times New Roman"。修法形态：`As3.setStyleSheet`（先赋值、再在已是
+  HTML 时回写一次 `tf.htmlText = tf.htmlText`）；「已是 HTML」用
+  @:privateAccess 读私有物理字段 __isHTML——纯 text 字段无条件回写会被
+  set_htmlText 拉成 HTML，Flash 挂表不动纯文本的形态就漂了。防顺带：全仓
+  `.styleSheet =` 普查只有「先文字后挂表」两处（ShopView.as:427 /
+  RedUpWindow.as:601）受影响，先挂表后写文字四处（SimpleConsoleWindow/
+  ShopTin/ShopTool/ProfileCost）openfl 原生正确（set_text 在 __styleSheet
+  != null 时自带转 set_htmlText），别顺手全改走通道；本修复是还原原版行为，
+  不进 deviations。

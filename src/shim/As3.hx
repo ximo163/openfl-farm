@@ -515,13 +515,12 @@ class As3 {
 	}
 
 	/**
-	 * 挂样式表通道（issue #240；stub 由 write-tests 交付，函数体归
-	 * implement 填）：绕 openfl 9.5.2 的 TextField.set_styleSheet「先重解析
-	 * 后赋值」缺陷——haxelib openfl/text/TextField.hx:3092-3114 在 __isHTML
-	 * 时先调 set_htmlText(__htmlText) 重解析、后 `return __styleSheet = value`
-	 * 赋值，重解析消费的还是旧样式表（首挂时为 null），挂表前已写入的
-	 * htmlText 里的 a:link 永不生效；Flash 挂上样式表后立即对现有 htmlText
-	 * 重新应用（商店窗「交流论坛」PC 红色）。契约：先赋值
+	 * 挂样式表通道（issue #240）：绕 openfl 9.5.2 的 TextField.set_styleSheet
+	 * 「先重解析后赋值」缺陷——haxelib openfl/text/TextField.hx:3092-3114 在
+	 * __isHTML 时先调 set_htmlText(__htmlText) 重解析、后
+	 * `return __styleSheet = value` 赋值，重解析消费的还是旧样式表（首挂时为
+	 * null），挂表前已写入的 htmlText 里的 a:link 永不生效；Flash 挂上样式表
+	 * 后立即对现有 htmlText 重新应用（商店窗「交流论坛」PC 红色）。契约：先赋值
 	 * tf.styleSheet = sheet，再在 tf 已是 HTML 文本时回写一次
 	 * tf.htmlText = tf.htmlText（让解析用上新表）。调用点是先文字后挂表的两
 	 * 处（module/shop/ShopView.hx:399、common/view/window/RedUpWindow.hx:589）；
@@ -529,7 +528,16 @@ class As3 {
 	 * ProfileCost）不经本通道。断言矩阵见 test/shim/As3SetStyleSheetTest.hx。
 	 */
 	public static function setStyleSheet(tf:openfl.text.TextField, sheet:openfl.text.StyleSheet):Void {
-		throw new openfl.errors.Error("not implemented");
+		tf.styleSheet = sheet;
+		// 只在已是 HTML 文本时回写：纯 text 字段经 htmlText 通道回写会被
+		// set_htmlText 拉成 HTML（置 __isHTML 再解析），Flash 挂表不动纯文本
+		// 的形态就漂了。__isHTML 是本仓锁定 openfl 9.5.2 的私有物理字段，
+		// @:privateAccess 类型化直读走 DeviceFonts/SymbolClass 的 shim 先例
+		// （不走 Reflect.field：不引反射面，hxcpp 上物理字段读虽不属
+		// #178 存取器陷阱族，能类型化就不动态化）。
+		if (@:privateAccess tf.__isHTML) {
+			tf.htmlText = tf.htmlText;
+		}
 	}
 
 	/**

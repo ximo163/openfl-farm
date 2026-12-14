@@ -160,10 +160,12 @@ class As3 {
 	/**
 	 * AS3 数组按字符串键取值 `arr[key]`：键是正则无符号整数字串（无前导
 	 * 零、≤ 2^32-2）就按下标访问（越界 undefined→null）；其余字串走动态
-	 * 属性——数组上没人挂过这类属性，等价 undefined→null。TileList.as:134
-	 * 的 `_data[_loc2_ + _loc3_ * maxGrop]` 依赖此语义：for-in 键是 String，
-	 * String + Number 在 AS3 是拼接（"1"+12→"112"），"00"/"012" 这类非正则
-	 * 串落 undefined、"112" 这类正则串落（多半错位的）元素。
+	 * 属性——数组上没人挂过这类属性，等价 undefined→null。调用面＝真
+	 * 字符串键 / 无类型 receiver 的 `receiver[key]` 取值（changed for #228：
+	 * 原动机 TileList.as:134 的「拼接键」读法已证伪——for-in 键在 AVM2 保持
+	 * 写入时的 int 形态、`+` 是数值加，TileList.hx:151 已改走 As3.intOf +
+	 * As3.arrAt 不经本函数；现行调用点 FarmCommand/ProfileCost/ProfileLog/
+	 * ProfileMsg/FriendsModel，出处逐条见 test/shim/As3ArrayIndexTest.hx 类头）。
 	 */
 	public static function arrayIndex(arr:Array<Dynamic>, key:String):Dynamic {
 		if (arr == null) {

@@ -3584,3 +3584,14 @@
   ShopTin/ShopTool/ProfileCost）openfl 原生正确（set_text 在 __styleSheet
   != null 时自带转 set_htmlText），别顺手全改走通道；本修复是还原原版行为，
   不进 deviations。
+
+## 2026-12-15 · #245（implement：移植层计时器错域——eval 上 openfl.Lib.getTimer 与 shim.As3.getTimer 是两个域，直钉 _clientTime 的测试锚点全漂）
+
+- **`flash.utils.getTimer` 的一一映射是 `openfl.Lib.getTimer`，换走 shim 前先想清楚「谁和它对表」**：CommonData.as:133/:147 的 setter 记 `_clientTime=int(getTimer()/1000)`、getter 叠 `floor(getTimer()/1000)-_clientTime`——整套漂移公式的自洽性只要求**同一个**计时器。issue #7 把它换成 shim.As3.getTimer（进程启动毫秒，修 eval 纪元回绕为负时 trunc/floor 差 1 秒），单侧看没问题；但 eval 上 openfl.Lib.getTimer = `Std.int(Sys.time()*1000)` 是**纪元毫秒 Int32 回绕值**（~24.8 天一次符号翻转），与进程毫秒两个域永不相遇——任何按 `openfl.Lib.getTimer` 直钉 `_clientTime` 的测试（CardsGameControllerTest.pinServerTime 式）锚点漂离钉值整整一个计时器读数，签到活动窗判定恒 false、19 连红全是同一根因。修法：CommonData 的 import 归位 `openfl.Lib.getTimer`（js/cpp 上它本就是进程毫秒、与 shim 同义，改写只在 eval 上有意义）。
+- **同一计时器做锚还要量化同侧**：原版 setter `int(x/1000)`（向零截断）与 getter `Math.floor(x/1000)`（向下取整）在 flash 上不可分辨（getTimer 恒非负）；eval 纪元回绕为负的日子两者差 1 秒，setter 后回读的定点断言（FRequestTest 的 farmTime="1700000000" 式）半数日期必炸——正常化两侧统一 floor 是不可观察差（负计时器在 flash 上不存在），比「半周期红」强。这是 #7  shim 化本已收掉、归位时差点原样请回来的坑：归位前先把 shim 当时要修的问题重推一遍。
+- **eval 解释器对「Int 表示的 Float × Int 字面量」按 Int32 回绕**：`serverTime * 1000`（1332676800×1000）在 eval 得 1236938240 而非 1.33e12——js/cpp 静态类型走 double 无此坑，故只有 eval 测试现形（活动窗比较恒 false）。定式 `* 1000.0` 强制 double 乘（FarmLand.hx:201 先例；AS3 Number 本就是 double，语义不变）。凡纪元秒/毫秒级的乘除在 eval 测试面出现的，字面量一律带 `.0`。
+
+## 2026-12-15 · #245（implement：杀掉后台 openfl html5 构建会让下一次构建的 lib zip 成批截断）
+
+- **后台 html5 构建被 kill 只杀头进程，neko 子进程链（lime tools → swf process）存活**：`haxelib run openfl build` 的进程链是 sh→haxelib→neko run.n→neko tools.n→`haxelib run swf process`（单进程串行处理全部库，本容器 ~35 分钟）。后台任务到时限被停掉时杀的是壳层，底层 `neko swf process` 继续跑；它清库输出的目录是共享的 `export/html5/bin/lib/`，下一次构建的同一步骤会**和它并发写同名 zip**——两写者各 O_TRUNC 后交错写，产物长度按靠后写者定格、其余区段是零洞或混合字节。表征：整目录 zip 呈「完好（全程未受干扰的小文件）/ 4KB 整倍数截断 / 零字节」三态混合，且全部 mtime 同属第二次构建（旧文件全被重写，看不出两个写者）；`haxe.zip.Reader.readZip` 读中央目录直接 Eof。最小复现证伪了「neko FileOutput 不 flush」假说（裸写 zip 全尺寸完好），Concurrency 是唯一解释。修法：`rm -rf export/html5` 后干净重建（必须没有任何旧构建残骸在跑）；**教训：别杀后台 openfl 构建**——宁可等它跑完。要杀先 `pkill -f "swf/3,4,0"` + `pkill -f "lime/8"` 把整条子进程链杀净再清 export。
+- **RenderGate 的「缺 zip」报错之外要防「坏 zip」**：`node tools/RenderGate.mjs` 报 `异常: Eof`（zip 读取 Eof）且**多个**资产同犯时，先验目录完整性再怀疑资产内容——一行 python 普查（is_zipfile 全目录）秒级分诊；单资产 Eof 才是素材自身问题。这条与 #245 无关却差点吃掉的排查时间：CardsGameWindow_v_0.swf 审计全绿、结构正常，Eof 纯是 zip 截断。

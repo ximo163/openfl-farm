@@ -1,41 +1,31 @@
 package module.cardsgame;
 
+import com.qzone.utils.DisplayUtil;
+import common.Settings;
+import common.misc.Utils;
 import common.view.MaterialProxy;
 import events.ViewEvent;
 import openfl.display.SimpleButton;
 import openfl.display.Sprite;
-import openfl.errors.Error;
 import openfl.events.MouseEvent;
+import openfl.filters.GlowFilter;
 import openfl.text.TextField;
+import openfl.text.TextFormat;
+import openfl.text.TextFormatAlign;
+import shim.As3;
 
 /**
- * module.cardsgame.CardsGameWindowItem —— write-tests stub（issue #245）。
- * 真身 1:1 出自 legacy/decompiled/cards_v_1/scripts/module/cardsgame/
- * CardsGameWindowItem.as（172 行），规格 spec/modules/cards-game-ui.json
- * （cards-game-ui 类条目）。
+ * module.cardsgame.CardsGameWindowItem —— CardsGameWindowItem.as 逐句对应
+ * （issue #245 功能 swf 翻译：签到翻牌）。翻牌格部件：卡背按钮（BoxButton_1/2
+ * 四态 SimpleButton）、翻面底板（TurnOverBg1/2 素材）、奖励图标
+ * （MaterialProxy CARDSGAME 槽位）与 ×num 角标文本；鼠标三事件转发成
+ * CHILD_* 的 ViewEvent 冒泡给窗口。
  *
- * 本阶段只补测试所需的成员签名与声明形状：字符串字段保留声明位初值
- * （它们是声明形状，PostWindow `_fixSize` 先例），ctor 削到 bare super
- * ——原文 ctor 全文（:45-60——buttonMode/光标位、
- * MaterialProxy(MaterialProxy.CARDSGAME) 素材代理 x=5/y=1 落位、四个
- * null 槽、registerListeners 调用）是本类实现内容（ShopModel #35
- * 「构造器零位是本类实现内容，stub 不写」先例，review-tests round 1
- * 驳回点），随 implement 逐字落位；registerListeners（:128-133 三监听
- * 装配）同因改 throw-stub，ctor 因此不调它。被测方法
- * returnTips/setMatetialContent 与三个事件转发 handler、data getter
- * throw（真身随 implement 整类交付）。asset 绑定的 addTurnOverBg
- * （:110-126 getMaterial）/addButton（:154-168 SimpleButton 四态）不随
- * stub——无纯逻辑面，见测试类头 unverified。
- *
- * 测试面（test/module/cardsgame/CardsGameWindowItemTest.hx）：
- * - CHILD_* 事件常量与 ctor 行为形状（光标位/素材代理落位）；
- * - returnTips（:62-74）真/假两文案串逐字拼装（含全角标点）；
- * - setMatetialContent（:76-101）按 cardsGameRewards 配置行落
- *   _giftName/_storeName/_num/_per 与 ×num 角标文本（TextField
- *   样式参数——textColor 4358144、x=14/y=53、selectable=false、
- *   方正粗圆简体居中 16 粗体）；
- * - onClick/onOver/onOut（:103-152）的 ViewEvent 转发（bubbles=true、
- *   data=_item）。
+ * PORT-NOTE：`Utils.getMaterial("TurnOverBg1") as Sprite` 的 AS3 `as` 强转
+ * → Std.isOfType 门 + 直取（失配 null，ShopModel 先例）；`parseInt(cId)` 的
+ * Number 值赋进 int 形参 → As3.intOf(As3.parseInt(...))（AS3 隐式 Number→int
+ * 强转显式化，MyBagController.hx:102 先例）；配置行键读全 Reflect，赋进
+ * String 字段的值经 Std.string 显式化（键缺位时 AS3 得 null，判空先拦）。
  */
 @:keep
 class CardsGameWindowItem extends Sprite {
@@ -76,49 +66,134 @@ class CardsGameWindowItem extends Sprite {
 	// :43（AS3 protected Object → Haxe private Dynamic）
 	private var _item:Dynamic;
 
-	// :45-60（stub 削到 bare super——ctor 全文是本类实现内容，随 implement
-	// 逐字落位，见类头）
+	// :45-60
 	public function new() {
 		super();
+		buttonMode = true;
+		useHandCursor = true;
+		mouseChildren = true;
+		this._material = new MaterialProxy(MaterialProxy.CARDSGAME);
+		this._material.x = 5;
+		this._material.y = 1;
+		addChild(this._material);
+		this._bg = null;
+		this._mask = null;
+		this._item = null;
+		this._btn = null;
+		this.registerListeners();
 	}
 
-	// :62-74（write-tests stub：真身随 implement——真值位
-	// "，已放入您的"+_storeName、假值位 "，继续努力，明天再来试试吧！" 逐字）
+	// :62-74
 	public function returnTips(param1:Bool):String {
-		throw new Error("not implemented");
+		var _loc2_:String = "";
+		if (param1) {
+			_loc2_ = this._num + this._per + this._giftName + "，已放入您的" + this._storeName;
+		} else {
+			_loc2_ = this._num + this._per + this._giftName + "，继续努力，明天再来试试吧！";
+		}
+		return _loc2_;
 	}
 
-	// :76-101（write-tests stub：真身随 implement）
+	// :76-101
 	public function setMatetialContent(param1:String):Void {
-		throw new Error("not implemented");
+		addChild(this._material);
+		var _loc2_:Dynamic = Settings.getInstance().getCardsGameReward(param1);
+		var _loc3_:String = stringSlot(Reflect.field(_loc2_, "type"));
+		var _loc4_:Int = As3.intOf(As3.parseInt(Reflect.field(_loc2_, "cId")));
+		this._material.setContent(_loc3_, _loc4_);
+		this._giftName = stringSlot(Reflect.field(_loc2_, "name"));
+		this._storeName = stringSlot(Reflect.field(_loc2_, "store"));
+		this._num = stringSlot(Reflect.field(_loc2_, "num"));
+		this._per = stringSlot(Reflect.field(_loc2_, "per"));
+		var _loc5_:TextFormat = new TextFormat();
+		_loc5_.align = TextFormatAlign.CENTER;
+		_loc5_.size = 16;
+		_loc5_.bold = true;
+		_loc5_.font = "方正粗圆简体";
+		this._numTxt = new TextField();
+		this._numTxt.textColor = 4358144;
+		this._numTxt.defaultTextFormat = _loc5_;
+		this._numTxt.x = 14;
+		this._numTxt.y = 53;
+		this._numTxt.selectable = false;
+		this._numTxt.filters = [new GlowFilter(16447723, 1, 3, 3, 5, 1)];
+		addChild(this._numTxt);
+		this._numTxt.htmlText = "×" + this._num;
 	}
 
-	// :103-108（write-tests stub：真身随 implement——CHILD_OVER 转发，
-	// bubbles=true，data=_item）
+	// AS3 把回包/配置键值赋进 String 字段的隐式强转：数字得字符串形、
+	// 键缺位或显式 null 得 null（不经 Std.string(null)="null" 串）
+	private static inline function stringSlot(v:Dynamic):String {
+		return v == null ? null : Std.string(v);
+	}
+
+	// :103-108
 	private function onOver(param1:MouseEvent):Void {
-		throw new Error("not implemented");
+		var _loc2_:ViewEvent = new ViewEvent(CHILD_OVER, true);
+		_loc2_.data = this._item;
+		dispatchEvent(_loc2_);
 	}
 
-	// :128-133（write-tests stub：真身随 implement——三监听装配是本类
-	// 实现内容，review-tests round 1 驳回点）
+	// :110-126（`Utils.getMaterial(...) as Sprite`：取一次素材再 isOfType 门
+	// + 直取——别在条件和取值里各调一次 getMaterial，符号壳会构造两份，
+	// LandRender.hx:35 先例）
+	public function addTurnOverBg(param1:Int):Void {
+		if (this._bg != null) {
+			return;
+		}
+		if (param1 == 1) {
+			var _loc1bg:Dynamic = Utils.getMaterial("TurnOverBg1");
+			this._bg = Std.isOfType(_loc1bg, Sprite) ? cast(_loc1bg, Sprite) : null;
+		} else {
+			var _loc2bg:Dynamic = Utils.getMaterial("TurnOverBg2");
+			this._bg = Std.isOfType(_loc2bg, Sprite) ? cast(_loc2bg, Sprite) : null;
+		}
+		DisplayUtil.removeChild(this, this._btn);
+		addChild(this._bg);
+	}
+
+	// :128-133
 	private function registerListeners():Void {
-		throw new Error("not implemented");
+		addEventListener(MouseEvent.CLICK, this.onClick, false, 0, true);
+		addEventListener(MouseEvent.MOUSE_OVER, this.onOver, false, 0, true);
+		addEventListener(MouseEvent.ROLL_OUT, this.onOut, false, 0, true);
 	}
 
-	// :135-138（write-tests stub：真身随 implement）
+	// :135-138
 	public var data(get, never):Dynamic;
 
 	private function get_data():Dynamic {
-		throw new Error("not implemented");
+		return this._item;
 	}
 
-	// :140-145（write-tests stub：真身随 implement——CHILD_OUT 转发）
+	// :140-145
 	private function onOut(param1:MouseEvent):Void {
-		throw new Error("not implemented");
+		var _loc2_:ViewEvent = new ViewEvent(CHILD_OUT, true);
+		_loc2_.data = this._item;
+		dispatchEvent(_loc2_);
 	}
 
-	// :147-152（write-tests stub：真身随 implement——CHILD_CLICK 转发）
+	// :147-152
 	private function onClick(param1:MouseEvent):Void {
-		throw new Error("not implemented");
+		var _loc2_:ViewEvent = new ViewEvent(CHILD_CLICK, true);
+		_loc2_.data = this._item;
+		dispatchEvent(_loc2_);
+	}
+
+	// :154-168
+	public function addButton():Void {
+		if (this._btn != null) {
+			return;
+		}
+		this._btn = new SimpleButton();
+		var _loc1m:Dynamic = Utils.getMaterial("BoxButton_1");
+		var _loc1_:Sprite = Std.isOfType(_loc1m, Sprite) ? cast(_loc1m, Sprite) : null;
+		var _loc2m:Dynamic = Utils.getMaterial("BoxButton_2");
+		var _loc2_:Sprite = Std.isOfType(_loc2m, Sprite) ? cast(_loc2m, Sprite) : null;
+		this._btn.upState = _loc1_;
+		this._btn.overState = _loc2_;
+		this._btn.downState = _loc2_;
+		this._btn.hitTestState = _loc2_;
+		addChild(this._btn);
 	}
 }

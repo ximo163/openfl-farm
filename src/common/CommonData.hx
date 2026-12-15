@@ -4,7 +4,11 @@ import com.qzone.corelib.net.RSLLoader;
 import com.qzone.corelib.net.RSLManager;
 import common.misc.Cookies;
 import openfl.system.ApplicationDomain;
-import shim.As3.getTimer; // PORT-NOTE: openfl 的 getTimer 在 eval 上纪元溢出为负，见 shim/As3.hx
+import openfl.Lib.getTimer; // PORT-NOTE: 原版 flash.utils.getTimer 的一一映射是
+// openfl.Lib.getTimer（issue #245 修正：setter/getter 的计时器必须与测试/真实
+// 客户端同源——eval 上 openfl.Lib.getTimer 是纪元毫秒 Int32 回绕值、与
+// shim.As3.getTimer 的「进程启动毫秒」根本不同域，混用让直钉 _clientTime 的
+// 测试永远漂离锚点；js/cpp 上两者同域非负，改写无行为差）
 
 // CommonData.as 逐句对应。
 class CommonData {
@@ -140,7 +144,13 @@ class CommonData {
 			return param1;
 		}
 		_serverTime = param1;
-		_clientTime = Std.int(getTimer() / 1000);
+		// PORT-NOTE: 原版是 int(getTimer()/1000)（CommonData.as:133）——AS3 的
+		// getTimer 恒非负，int 截断与 getter 的 Math.floor 对正数恒同；eval 上
+		// 纪元回绕可以为负，Std.int（向零截断）与 floor（向下取整）差 1 秒，
+		// setter 后回读漂移一秒、定点断言（FRequestTest 的 farmTime 等）半数
+		// 日期必炸。量化两侧统一取 floor——与原版可观察行为的唯一差异在
+		// getTimer 为负时，而 flash 播放器上那不可能发生（js/cpp 同前）
+		_clientTime = Math.floor(getTimer() / 1000);
 		return param1;
 	}
 

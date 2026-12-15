@@ -385,6 +385,84 @@ class FrameScriptCompensation {
 			symbolKey: "FishWave_3",
 			frame: 15,
 			actions: [RemoveSelf]
+		},
+		// ==== 签到翻牌窗口两素材库（issue #245；出处
+		// legacy/decompiled/CardsGameWindow_v_0/scripts/ 与
+		// CardsGameWindowActivity_v_0/scripts/，CI 反编译产物）====
+		{
+			// CardsGameWindow.as:30 addFrameScript(0,frame1)；frame1（:33-46）
+			// closeBtn/yellowBtn/yellowBtn_vip 各挂 CLICK——闭包
+			// dispatchEvent(new Event("closeCardsGameWindow"/"openVipLink"))
+			// （:35-45）。消费点 module/cardsgame/CardsGameWindow.hx addWindow
+			// （_window 监听两串事件开窗/开黄钻）
+			libraryId: "CardsGameWindow_v_0",
+			symbolKey: "CardsGameWindow",
+			frame: 1,
+			actions: [
+				AddClickListener("closeBtn", [DispatchEvent("closeCardsGameWindow")]),
+				AddClickListener("yellowBtn", [DispatchEvent("openVipLink")]),
+				AddClickListener("yellowBtn_vip", [DispatchEvent("openVipLink")])
+			]
+		},
+		{
+			// 活动库同名符号同文帧脚本（CardsGameWindowActivity_v_0/scripts/
+			// CardsGameWindow.as:34 addFrameScript(0,frame1)，:37-48 同三监听
+			// 两事件）。消费点同上（活动态窗口）
+			libraryId: "CardsGameWindowActivity_v_0",
+			symbolKey: "CardsGameWindow",
+			frame: 1,
+			actions: [
+				AddClickListener("closeBtn", [DispatchEvent("closeCardsGameWindow")]),
+				AddClickListener("yellowBtn", [DispatchEvent("openVipLink")]),
+				AddClickListener("yellowBtn_vip", [DispatchEvent("openVipLink")])
+			]
+		},
+		{
+			// Timeline_7.as:12 addFrameScript(0,frame1)；frame1 = stop()
+			// （:17）。3 帧品图符号（giftMc）靠它钉播放头。消费点：嵌套符号
+			// shim cardsGameWindowActivity_fla.Timeline_7 构造器直挂（不经
+			// SymbolClass.bind）
+			libraryId: "CardsGameWindowActivity_v_0",
+			symbolKey: "CardsGameWindowActivity_fla.Timeline_7",
+			frame: 1,
+			actions: [Stop]
+		},
+		{
+			// Timeline_8.as:17 addFrameScript(0,frame1)；frame1 = stop()
+			// （:22）。2 帧符号（giftNameMc1）第 2 帧空白，stop() 防越帧白闪。
+			// 消费点：嵌套符号 shim cardsGameWindowActivity_fla.Timeline_8
+			libraryId: "CardsGameWindowActivity_v_0",
+			symbolKey: "CardsGameWindowActivity_fla.Timeline_8",
+			frame: 1,
+			actions: [Stop]
+		},
+		{
+			// Timeline_9.as:12 addFrameScript(0,frame1)；frame1 = stop()
+			// （:17）。3 帧品名帧组，帧号即 dhID 里程碑位。消费点：嵌套符号
+			// shim cardsGameWindowActivity_fla.Timeline_9
+			libraryId: "CardsGameWindowActivity_v_0",
+			symbolKey: "CardsGameWindowActivity_fla.Timeline_9",
+			frame: 1,
+			actions: [Stop]
+		},
+		{
+			// Timeline_10.as:12 addFrameScript(0,frame1)；frame1 = stop()
+			// （:17）。3 帧已兑态品名板（giftNameMc2）。消费点：嵌套符号
+			// shim cardsGameWindowActivity_fla.Timeline_10
+			libraryId: "CardsGameWindowActivity_v_0",
+			symbolKey: "CardsGameWindowActivity_fla.Timeline_10",
+			frame: 1,
+			actions: [Stop]
+		},
+		{
+			// Timeline_22.as:12 addFrameScript(0,frame1)；frame1 = stop()
+			// （:17）。3 帧实物卡三态帧组（giftBtn 帧 1 可领/已领、帧 2 天数
+			// 不足），stop() 防自动滚帧。消费点：嵌套符号 shim
+			// cardsGameWindowActivity_fla.Timeline_22
+			libraryId: "CardsGameWindowActivity_v_0",
+			symbolKey: "CardsGameWindowActivity_fla.Timeline_22",
+			frame: 1,
+			actions: [Stop]
 		}
 	];
 

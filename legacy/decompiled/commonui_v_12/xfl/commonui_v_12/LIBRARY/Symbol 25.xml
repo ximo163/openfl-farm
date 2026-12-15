@@ -1,0 +1,26 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 25" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 25" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#cc0000"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 580 -200| 520 -320| 340 -480| 240 -540| 120 -560| -120 -560| -240 -540| -440 -400| -560 -200| -600 60| -600 160| -520 380| -440 480| -340 560| -240 620| -120 660| 20 680| 80 660| 120 660| 240 620| 340 560| 380 520| 420 500| 420 480| 440 480| 440 440| 460 440| 520 380| 560 320| 580 280| 620 160| 620 120| 640 100| 640 60| 620 -80| 580 -200"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

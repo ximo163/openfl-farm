@@ -1,0 +1,45 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 295" linkageClassName="ButtonBlue" linkageExportForAS="true" scaleGridLeft="9" scaleGridRight="60" scaleGridTop="5.5" scaleGridBottom="16">
+     <timeline>
+          <DOMTimeline name="Symbol 295">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#fa415b" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffd091" alpha="1.0"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="33.5" ty="11.0" a="0.0" d="0.0" b="0.00732421875" c="-0.0408935546875"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#f1b55d" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#f0954c" alpha="1.0" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke weight="1.0" pixelHinting="true" scaleMode="normal">
+                                                            <fill>
+                                                                 <SolidColor color="#bd7e53"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 0 400[ 0 440 40 440| 179 440| 1201 440| 1300 440[ 1340 440 1340 400| 1340 321| 1340 109| 1340 40[ 1340 0 1300 0| 1201 0| 179 0| 40 0[ 0 0 0 40| 0 109| 0 321| 0 400"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 20 109| 20 40[ 20 20 40 20| 179 20| 1201 20| 1300 20[ 1320 20 1320 40| 1320 109| 1320 321| 1320 400[ 1320 420 1300 420| 1201 420| 179 420| 40 420[ 20 420 20 400| 20 321| 20 109"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

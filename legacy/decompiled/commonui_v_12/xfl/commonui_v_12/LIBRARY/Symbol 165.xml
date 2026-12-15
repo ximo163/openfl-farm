@@ -1,0 +1,196 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 165" linkageClassName="CursorFly" linkageExportForAS="true">
+     <timeline>
+          <DOMTimeline name="Symbol 165">
+               <layers>
+                    <DOMLayer name="Script Layer" color="#f9c759">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <Actionscript>
+                                        <script>stop();
+</script>
+                                   </Actionscript>
+                                   <elements/>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#38eca5">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="17.55" ty="4.85" a="0.03350830078125" d="0.03350830078125"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#ffffff" ratio="0.42352942"/>
+                                                            <GradientEntry color="#c7d1da" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <SolidColor color="#6a7090"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="2" fillStyle1="1" strokeStyle="0" edges="! 147 57[ 126 17 78 -18| 21 -55"/>
+                                                  <Edge fillStyle0="2" fillStyle1="0" strokeStyle="0" edges="! 21 -55| -4 -28| 82 44[ 104 57 147 57"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 147 57[ 173 36 181 7[ 188 -20 177 -39[ 170 -51 110 -59| 21 -55"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 3" color="#e9dcb1">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 164" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="0.0" ty="0.0" a="0.05000000074505806" d="0.05000000074505806"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 4" color="#bb11c7">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 143" centerPoint3DX="4.95" centerPoint3DY="9.05">
+                                             <matrix>
+                                                  <Matrix tx="-8.85" ty="-1.3" a="0.963958740234375" d="0.78125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 5" color="#59b6ef">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 163" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="0.0" ty="0.0" a="0.05000000074505806" d="0.05000000074505806"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 6" color="#c9b2cf">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 162" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="-11.9" ty="2.25" a="0.06106872484087944" d="0.06106872484087944"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 7" color="#fa84fb">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 157" centerPoint3DX="-11.1" centerPoint3DY="-4.45">
+                                             <matrix>
+                                                  <Matrix tx="-26.2" ty="-12.95" a="1.2199554443359375" d="1.2199554443359375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 8" color="#56adea" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" duration="2" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 159" centerPoint3DX="37.0" centerPoint3DY="25.0">
+                                             <matrix>
+                                                  <Matrix tx="11.95" ty="-0.05"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="2" duration="5" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="17.85" ty="2.15" a="0.0334320068359375" d="0.0334320068359375" b="0.001922607421875" c="-0.001922607421875"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#ffffff" ratio="0.49411765"/>
+                                                            <GradientEntry color="#c7d1da" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <SolidColor color="#6a7090"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 504 -244| 430 -248| 403 -246| 401 -250| 376 -251| 374 -219| 334 -222"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 334 -222| 349 -199[ 381 -146 413 -73| 392 -107| 336 -186| 324 -204| 310 -223"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 310 -223| 246 -227| 242 -152| 233 -152"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 233 -152| 316 -35| 290 -66| 229 -135| 212 -153"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 212 -153| 166 -156| 162 -88| 10 -97"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 10 -97| 13 -94| 26 -82| 40 -71| 57 -58| 64 -54[ 110 -21 134 18| 146 37| 165 71| 171 82| 175 95| 172 127[ 168 145 149 150[ 130 156 91 137| 77 123| 38 95[ 14 81 -16 73| -77 77| -93 89[ -107 100 -113 124[ -120 147 -101 182[ -82 216 -19 262| 12 279| 22 284| 81 320[ 122 344 159 372| 181 388| 239 421[ 274 439 317 451| 398 455| 421 457[ 442 458 464 445| 453 455| 421 472| 394 476[ 392 494 401 513| 406 521[ 422 550 457 557[ 491 563 527 545| 736 434[ 771 414 785 381[ 798 349 784 319| 779 311| 763 292| 753 284| 733 277| 726 284| 701 303| 689 309| 708 284| 713 273| 715 272| 726 199[ 727 156 720 121[ 709 73 684 34[ 659 -4 622 -32[ 574 -152 532 -209| 504 -244"/>
+                                                  <Edge fillStyle0="0" fillStyle1="2" strokeStyle="0" edges="! 504 -244| 532 -252[ 609 -173 656 -57[ 695 -24 722 19[ 747 62 759 112| 766 175| 761 244| 766 247[ 797 262 813 293| 818 301[ 833 330 829 362[ 827 394 807 423[ 788 451 755 469| 546 580[ 509 600 468 599[ 436 596 411 581[ 384 566 371 540| 366 531[ 358 515 356 497[ 301 493 251 471[ 201 449 170 428| 135 404[ 99 378 60 354[ 21 329 -8 314[ -36 298 -38 297| -42 295| -61 279[ -160 204 -154 131[ -152 102 -139 82| -113 54| -96 42| -93 41| -91 39| -32 31[ 4 34 34 48[ 63 62 84 78| 102 92| 115 104| 135 111| 134 99| 126 83| 123 77| 97 35| 91 27[ 73 1 42 -20| 12 -41| 8 -45| -33 -85| -46 -100| 10 -97"/>
+                                                  <Edge fillStyle0="0" fillStyle1="2" strokeStyle="0" edges="! 310 -223| 334 -222"/>
+                                                  <Edge fillStyle0="2" fillStyle1="0" strokeStyle="0" edges="! 233 -152| 212 -153"/>
+                                                  <Edge fillStyle0="2" fillStyle1="1" strokeStyle="0" edges="! 448 -40[ 463 -19 473 14| 475 -2[ 476 -16 467 -34[ 459 -53 431 -64| 448 -40"/>
+                                                  <Edge fillStyle0="2" fillStyle1="1" strokeStyle="0" edges="! 546 -48| 558 -31| 574 10| 575 -1| 572 -25[ 566 -39 546 -48"/>
+                                                  <Edge fillStyle0="2" fillStyle1="1" strokeStyle="0" edges="! 367 36| 396 70| 392 54[ 388 38 372 23[ 357 8 325 8| 335 13| 338 15| 367 36"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

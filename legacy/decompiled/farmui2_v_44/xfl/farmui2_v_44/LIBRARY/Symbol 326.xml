@@ -1,0 +1,32 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 326">
+     <timeline>
+          <DOMTimeline name="Symbol 326">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#6ee94e" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="87.8" ty="142.55" a="0.1002960205078125" d="0.0771026611328125" b="-0.096893310546875" c="0.0744781494140625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#33ccff" alpha="1.0" ratio="0.30588236"/>
+                                                            <GradientEntry color="#95ffff" alpha="0.0" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 0 4320| 2179 0| 4620 2526| 258 4587| 0 4320"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

@@ -1,0 +1,60 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 195" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 195" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <BitmapFill bitmapPath="Bitmap 81.png" bitmapIsClipped="true">
+                                                            <matrix>
+                                                                 <Matrix tx="620.0" ty="0.0" a="400.0" d="400.0"/>
+                                                            </matrix>
+                                                       </BitmapFill>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 25600 7200| 12400 7200| 12400 0| 25600 0| 25600 7200"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#7c450e"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 17700 17220| 15480 16960| 15900 15840| 18140 16120| 17700 17220"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 18260 15040| 15640 15660| 14400 18160| 13260 17820[ 13720 16820 14240 15900| 12740 16060| 12760 15020| 14880 14740[ 15520 13480 16240 12340| 17300 12460| 16240 14480| 18240 14020| 18260 15040"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 7080 12360| 8080 12800[ 8020 13260 8020 13780| 7560 13580| 7500 14100| 8060 14200| 8140 14920[ 8440 14740 8820 14700| 8360 14420[ 8140 14160 8160 13820[ 8160 13340 8400 13080| 8840 13260| 8960 13260| 8980 13280| 8940 12980| 8140 12720[ 8160 12340 8240 12020| 8860 12200| 8840 11920| 9720 12060| 9760 12420| 10480 12580[ 10540 12320 10660 12200| 11480 12520[ 11400 12600 11380 12760| 11880 12800| 11840 13560| 11120 13480| 11060 13640| 11400 13720[ 11560 13720 11700 13860[ 11860 13960 11860 14300[ 11860 14720 11700 14880[ 11480 15160 10940 15120| 10380 14960| 10560 15220| 11680 15300| 11720 15960| 10860 15900| 10880 16100| 11580 16140| 11640 16700| 10920 16660| 10940 16820| 11660 16840| 11720 17400| 10980 17380| 10980 17560| 11820 17600| 11860 18220| 9300 17980| 9300 18100| 8460 18000| 8300 15600[ 8180 15600 8120 15660| 8200 16520[ 8180 16980 8000 17180| 7160 17220| 6860 17120[ 6400 16920 6240 16620[ 6040 16300 6060 15800[ 6060 15260 6200 14720| 6740 15080[ 6640 15340 6620 15820| 6700 16160| 6740 16180| 6800 14860| 6100 14640| 6020 13660| 6840 13920| 6920 13300| 6800 13240[ 6700 13480 6660 13780[ 6300 13500 6000 13360[ 6120 12360 6480 11660| 7220 12080| 7080 12360"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 7880 15120| 7460 15020[ 7400 15700 7400 16440| 7500 16400| 7560 16060| 7460 15360| 8000 15400| 7880 15120"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 14280 12320| 15580 12540| 15120 13620| 13840 13320[ 13980 12820 14280 12320"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 14280 14760| 12900 14420| 13320 13460| 14680 13740| 14280 14760"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 9560 13440[ 9740 13480 9840 13660| 9980 14040[ 10000 13820 10180 13600| 10400 13680| 10540 13640| 10160 13440| 10200 13320| 9840 13220| 9860 13460| 9560 13440"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 8940 13820| 8800 13860| 8780 13900| 8820 14120| 9020 14220| 9260 14240| 9340 14160| 9240 13900| 9100 13860| 8940 13820"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 9980 14360| 9840 14700| 9240 14800| 9320 15100| 9620 15100| 9520 14880| 10120 14740[ 9980 14560 9980 14360"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 10620 14220[ 10580 14380 10680 14460| 10900 14560| 11160 14540| 11220 14400[ 11220 14200 11140 14220| 10980 14180| 10840 14180| 10620 14220"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 9920 16020| 9920 15820| 9160 15680| 9160 15880| 9920 16020"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 9220 16620| 9980 16700| 9960 16560| 9200 16440| 9220 16620"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 9240 17160| 9260 17360| 10040 17460| 10020 17280| 9240 17160"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

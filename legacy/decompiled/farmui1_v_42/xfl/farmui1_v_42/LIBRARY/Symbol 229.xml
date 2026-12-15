@@ -1,0 +1,35 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 229" linkageClassName="ExpBlueBg" linkageExportForAS="true" scaleGridLeft="14" scaleGridRight="102.7" scaleGridTop="2.5" scaleGridBottom="7.65">
+     <timeline>
+          <DOMTimeline name="Symbol 229">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#86b28d" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffffff" alpha="1.0"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke weight="2.0" scaleMode="normal">
+                                                            <fill>
+                                                                 <SolidColor color="#49a517"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 2320 100[ 2320 71 2307 49| 2293 29[ 2266 0 2228 0| 2055 0| 279 0| 93 0[ 55 0 27 29| 13 49[ 0 71 0 100[ 0 131 15 155| 27 171[ 55 200 93 200| 279 200| 2055 200| 2228 200[ 2266 200 2293 171| 2305 155[ 2320 131 2320 100"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

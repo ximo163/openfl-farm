@@ -1,0 +1,35 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 320" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 320" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="168.55" ty="68.05" a="0.19793701171875" d="0.0803070068359375"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#62ddf2" alpha="1.0" ratio="0.5882353"/>
+                                                            <GradientEntry color="#b3ffff" alpha="0.7490196" ratio="0.68235296"/>
+                                                            <GradientEntry color="#66ffff" alpha="0.49803922" ratio="0.7764706"/>
+                                                            <GradientEntry color="#99ffff" alpha="0.2509804" ratio="0.89411765"/>
+                                                            <GradientEntry color="#99ffff" alpha="0.0" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 3371 2722[ 1975 2722 987 2323[ 0 1925 0 1361[ 0 797 987 398[ 1975 0 3371 0[ 4767 0 5754 398[ 6741 797 6741 1361[ 6741 1925 5754 2323[ 4767 2722 3371 2722"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

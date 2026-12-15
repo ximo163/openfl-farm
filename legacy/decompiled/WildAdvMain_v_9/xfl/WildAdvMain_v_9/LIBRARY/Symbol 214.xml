@@ -1,0 +1,142 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 214" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 214" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#fdec55"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <SolidColor color="#d0950d"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="3">
+                                                       <SolidColor color="#fde753"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="4">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="24.95" ty="22.25" a="0.0038909912109375" d="0.00445556640625" b="0.0243988037109375" c="-0.02789306640625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#feed56" ratio="0.0"/>
+                                                            <GradientEntry color="#fdbe2d" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="5">
+                                                       <SolidColor color="#fdce3b"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="6">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="25.0" ty="22.7" a="0.0022735595703125" d="0.002685546875" b="0.019989013671875" c="-0.0236053466796875"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#ffd01a" ratio="0.0"/>
+                                                            <GradientEntry color="#f4ab02" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="7">
+                                                       <SolidColor color="#b3751a"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="8">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="25.0" ty="22.9" a="0.001800537109375" d="0.001983642578125" b="0.025543212890625" c="-0.028167724609375"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#fef4a3" ratio="0.0"/>
+                                                            <GradientEntry color="#fde751" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="9">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="24.95" ty="36.3" a="0.028289794921875" d="0.01416015625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#ad821f" ratio="0.0"/>
+                                                            <GradientEntry color="#f99706" ratio="0.5529412"/>
+                                                            <GradientEntry color="#ad821f" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="10">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="24.95" ty="21.2" a="0.0" d="0.0" b="0.009796142578125" c="-0.01416015625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#b3751a" ratio="0.0"/>
+                                                            <GradientEntry color="#c47809" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="11">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="24.95" ty="21.2" a="0.0" d="0.0" b="0.009796142578125" c="-0.01416015625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#8d5c14" ratio="0.0"/>
+                                                            <GradientEntry color="#ab6907" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="12">
+                                                       <SolidColor color="#f8ba0c"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="13">
+                                                       <SolidColor color="#fcd950"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 825 268[ 803 235 775 208[ 738 172 690 146| 689 145[ 604 100 500 99[ 396 100 312 145| 311 146[ 258 174 218 215| 175 269| 175 268[ 138 324 128 391| 124 435| 124 445[ 126 535 175 609[ 226 685 311 732| 312 733[ 396 777 500 778[ 604 777 689 733| 690 732[ 774 685 825 610[ 874 535 876 445| 876 435| 872 391[ 862 325 825 269| 825 268"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="0" edges="! 908 385| 911 431"/>
+                                                  <Edge fillStyle0="4" fillStyle1="5" strokeStyle="0" edges="! 911 431| 911 439| 896 537[ 881 583 854 625[ 799 708 707 759[ 614 808 500 809[ 386 808 294 759[ 201 708 146 624| 145 624[ 118 582 104 536| 89 439| 89 431| 93 385"/>
+                                                  <Edge fillStyle0="4" fillStyle1="3" strokeStyle="0" edges="! 93 385| 93 381[ 103 305 145 241| 146 241[ 201 157 294 107[ 386 57 500 56[ 614 57 707 107[ 799 157 854 241[ 896 305 907 381| 908 385"/>
+                                                  <Edge fillStyle0="0" fillStyle1="3" strokeStyle="0" edges="! 908 385| 907 385"/>
+                                                  <Edge fillStyle0="0" fillStyle1="5" strokeStyle="0" edges="! 907 385| 911 431"/>
+                                                  <Edge fillStyle0="1" fillStyle1="6" strokeStyle="0" edges="! 871 450[ 867 536 821 607[ 771 682 688 728[ 604 772 500 773[ 396 772 313 728[ 229 682 179 606[ 133 535 130 450| 130 445[ 134 354 183 280[ 233 206 316 163[ 398 119 500 118[ 602 119 685 163[ 767 206 818 280[ 866 354 870 445| 871 450"/>
+                                                  <Edge fillStyle0="5" fillStyle1="2" strokeStyle="0" edges="! 906 445[ 904 545 850 627| 850 626[ 796 708 705 759| 703 759[ 612 807 500 808[ 388 807 297 759| 296 759[ 204 709 150 626| 150 625[ 96 543 94 445| 94 435| 98 386[ 110 314 150 252[ 204 168 296 119| 297 118[ 388 70 500 69[ 612 70 703 118| 705 119[ 796 169 850 252[ 890 313 902 386| 906 435| 906 445"/>
+                                                  <Edge fillStyle0="7" fillStyle1="8" strokeStyle="0" edges="! 38 494| 36 457[ 37 338 99 242[ 161 145 266 88[ 370 31 500 30[ 629 31 734 88[ 838 145 900 242[ 962 338 963 457| 961 494"/>
+                                                  <Edge fillStyle0="7" fillStyle1="9" strokeStyle="0" edges="! 961 494| 963 530[ 962 649 900 746[ 838 842 734 899[ 629 956 500 958[ 370 956 266 899[ 161 842 99 746[ 37 650 36 530| 38 494"/>
+                                                  <Edge fillStyle0="8" fillStyle1="9" strokeStyle="0" edges="! 38 494[ 47 592 99 673[ 161 769 266 826[ 370 883 500 885[ 629 883 734 826[ 838 769 900 673[ 952 591 961 494"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="0" edges="! 941 496| 941 488| 943 475"/>
+                                                  <Edge fillStyle0="4" fillStyle1="8" strokeStyle="0" edges="! 943 475| 943 453| 928 348[ 913 295 883 249[ 824 156 725 102[ 624 47 500 46[ 375 47 276 102[ 175 156 116 249[ 86 295 72 348| 56 453| 58 488"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="0" edges="! 58 488| 59 492[ 63 536 77 577"/>
+                                                  <Edge fillStyle0="4" fillStyle1="3" strokeStyle="0" edges="! 77 577[ 91 619 116 658[ 175 750 276 805[ 375 859 500 861| 501 861[ 624 859 725 805[ 824 750 883 658[ 908 619 923 577"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="0" edges="! 923 577| 926 568"/>
+                                                  <Edge fillStyle0="4" fillStyle1="8" strokeStyle="0" edges="! 926 568| 941 496"/>
+                                                  <Edge fillStyle0="0" fillStyle1="8" strokeStyle="0" edges="! 941 496| 942 488| 943 475"/>
+                                                  <Edge fillStyle0="3" fillStyle1="5" strokeStyle="0" edges="! 93 385[ 103 309 145 245| 146 245[ 201 161 294 111[ 386 61 500 60[ 614 61 707 111[ 799 161 854 245[ 896 309 907 385"/>
+                                                  <Edge fillStyle0="0" fillStyle1="7" strokeStyle="0" edges="! 1000 464| 1000 536[ 998 665 932 770[ 865 875 752 937[ 639 999 500 1000[ 361 999 248 937[ 135 875 68 770[ 2 666 0 536| 0 464[ 2 335 68 230[ 135 125 248 63[ 361 1 500 0[ 639 1 752 63[ 865 125 932 230[ 998 334 1000 464"/>
+                                                  <Edge fillStyle0="0" fillStyle1="3" strokeStyle="0" edges="! 923 577| 924 577"/>
+                                                  <Edge fillStyle0="0" fillStyle1="8" strokeStyle="0" edges="! 924 577| 926 568"/>
+                                                  <Edge fillStyle0="8" fillStyle1="3" strokeStyle="0" edges="! 924 577[ 909 622 883 662[ 824 754 725 809[ 624 863 501 865| 500 865[ 375 863 276 809[ 175 754 116 662[ 90 622 76 578"/>
+                                                  <Edge fillStyle0="8" fillStyle1="0" strokeStyle="0" edges="! 76 578[ 62 537 58 492| 58 488"/>
+                                                  <Edge fillStyle0="6" fillStyle1="10" strokeStyle="0" edges="! 581 422| 581 410[ 581 349 557 323[ 532 297 490 297[ 450 297 425 323[ 401 350 400 407| 401 415| 401 420[ 403 476 425 500[ 447 525 484 527"/>
+                                                  <Edge fillStyle0="6" fillStyle1="13" strokeStyle="0" edges="! 484 527| 464 519| 468 497"/>
+                                                  <Edge fillStyle0="6" fillStyle1="11" strokeStyle="0" edges="! 468 497| 464 496| 484 451| 512 458[ 522 462 550 481| 565 490[ 579 467 581 422"/>
+                                                  <Edge fillStyle0="10" fillStyle1="11" strokeStyle="0" edges="! 581 422| 581 440[ 579 485 565 508| 550 499[ 522 480 512 476| 484 469| 471 498"/>
+                                                  <Edge fillStyle0="10" fillStyle1="13" strokeStyle="0" edges="! 471 498[ 503 512 517 524| 494 527| 484 527"/>
+                                                  <Edge fillStyle0="11" fillStyle1="10" strokeStyle="0" edges="! 267 424[ 269 329 326 275[ 385 220 490 220[ 598 220 656 274[ 713 326 715 421"/>
+                                                  <Edge fillStyle0="11" fillStyle1="12" strokeStyle="0" edges="! 715 421| 715 411[ 715 310 656 256[ 598 202 490 202[ 385 202 326 257[ 267 313 267 412| 267 424"/>
+                                                  <Edge fillStyle0="10" fillStyle1="13" strokeStyle="0" edges="! 267 424[ 271 518 334 572[ 391 620 489 620[ 556 620 600 602| 639 629[ 666 646 694 659| 731 589"/>
+                                                  <Edge fillStyle0="10" fillStyle1="12" strokeStyle="0" edges="! 731 589| 700 575| 679 562"/>
+                                                  <Edge fillStyle0="10" fillStyle1="13" strokeStyle="0" edges="! 679 562| 677 560| 667 554[ 711 503 715 421"/>
+                                                  <Edge fillStyle0="12" fillStyle1="13" strokeStyle="0" edges="! 715 421| 715 439[ 713 513 679 562"/>
+                                                  <Edge fillStyle0="12" fillStyle1="6" strokeStyle="0" edges="! 696 679| 701 678| 712 669| 749 599| 751 588| 748 578| 739 571| 710 558| 709 557| 696 549[ 734 494 735 411[ 735 301 670 242[ 607 182 490 182[ 376 182 313 243| 312 243[ 247 304 247 412[ 247 525 321 587| 321 588[ 339 603 362 614"/>
+                                                  <Edge fillStyle0="12" fillStyle1="13" strokeStyle="0" edges="! 362 614[ 347 606 334 595[ 271 541 267 446| 267 424"/>
+                                                  <Edge fillStyle0="0" fillStyle1="3" strokeStyle="0" edges="! 76 578| 77 577"/>
+                                                  <Edge fillStyle0="12" fillStyle1="13" strokeStyle="0" edges="! 731 589| 729 606| 730 610| 731 612| 696 679"/>
+                                                  <Edge fillStyle0="6" fillStyle1="13" strokeStyle="0" edges="! 696 679| 686 677| 652 660| 639 652"/>
+                                                  <Edge fillStyle0="6" fillStyle1="12" strokeStyle="0" edges="! 639 652| 629 646| 628 646| 598 626"/>
+                                                  <Edge fillStyle0="6" fillStyle1="13" strokeStyle="0" edges="! 598 626| 597 625[ 553 640 489 640[ 414 640 362 614"/>
+                                                  <Edge fillStyle0="13" fillStyle1="11" strokeStyle="0" edges="! 471 498| 468 497"/>
+                                                  <Edge fillStyle0="12" fillStyle1="13" strokeStyle="0" edges="! 639 652| 600 625| 598 626"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

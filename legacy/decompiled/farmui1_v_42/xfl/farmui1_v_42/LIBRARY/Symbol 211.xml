@@ -1,0 +1,87 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 211" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 211" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="304.0" ty="368.0" a="0.12115478515625" d="-0.1220703125" b="0.20263671875" c="0.20111083984375"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#ffffff" ratio="0.0"/>
+                                                            <GradientEntry color="#fceba8" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 10440 4180| 7880 5980| 11300 11180| 7940 13360| 4200 8200| 1480 10100| 1720 780| 5420 2340| 10440 4180"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ab824f"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 10380 4580| 8260 6040| 11240 10680| 11380 10960| 11420 11240| 11360 11480| 11200 11680| 8340 13560| 8100 13640| 7840 13620| 7600 13500| 7380 13280| 4020 8720| 1780 10280| 1760 10300| 1740 10300| 1480 10400| 1280 10360| 1160 10160[ 1100 10040 1100 9860| 1320 1220| 1340 1040| 1400 900| 1480 800| 1600 700| 1720 660| 1840 640| 1980 640| 2140 680| 10240 3820| 10500 3980| 10600 4160| 10560 4380| 10380 4580"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 3">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#b59461"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 10480 4500| 10420 4540| 10380 4580| 8260 6040| 7180 8000| 9180 6600| 9220 6540| 9260 6500| 9280 6460| 10496 4484| 10560 4380| 10520 4460| 10496 4484| 10480 4500"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 820 3380| 800 3400| 580 11520| 620 11800| 740 11960| 940 12000| 1160 11920| 1180 11900| 1200 11900| 1200 11880| 3240 10460| 6340 14660| 6540 14860| 6760 14980| 7000 15000| 7220 14920| 9880 13180| 9900 13180| 9900 13160| 11200 11680| 8340 13560| 8100 13640| 7840 13620| 7600 13500| 7380 13280| 4020 8720| 1780 10280| 1760 10300| 1740 10300| 1480 10400| 1280 10360| 1160 10160[ 1100 10040 1100 9860| 1320 1180| 1340 1140| 1340 1060| 820 3380"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 4">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#704211"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 11060 4700| 9800 6800| 9640 6980| 9600 7040| 11720 10340| 11940 10780| 12000 11260| 11880 11760| 11700 12020| 10220 13680| 7560 15420| 7540 15420| 7540 15440| 7080 15600| 7060 15600| 6620 15560| 6200 15360| 5880 15020| 3120 11280| 1540 12420| 1500 12420| 1460 12460| 1000 12620| 440 12500| 80 12020| 0 11500| 220 3360| 780 960| 780 900| 900 600| 1080 340| 1300 160| 1540 60| 1820 0| 2060 20| 2320 100| 5660 1520| 10420 3260[ 10660 3340 10880 3520[ 11140 3820 11160 4060[ 11220 4360 11060 4700"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

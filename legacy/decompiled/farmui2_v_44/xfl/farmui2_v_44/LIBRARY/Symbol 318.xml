@@ -1,0 +1,51 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 318" linkageClassName="Clock15" linkageExportForAS="true">
+     <timeline>
+          <DOMTimeline name="Symbol 318">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#48b0bf">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMDynamicText fontRenderingMode="standard" name="sec" width="29.85" height="25.65" isSelectable="false">
+                                             <matrix>
+                                                  <Matrix tx="-2.05" ty="-36.45" a="0.7157135009765625" d="0.7157135009765625"/>
+                                             </matrix>
+                                             <textRuns>
+                                                  <DOMTextRun>
+                                                       <characters>14  </characters>
+                                                       <textAttrs>
+                                                            <DOMTextAttrs alignment="center" rotation="true" indent="0.0" leftMargin="0.0" lineSpacing="1.95" rightMargin="0.0" autoKern="false" size="22.25" bitmapSize="445" face="Arial Bold" fillColor="#ff9900" alpha="1.0"/>
+                                                       </textAttrs>
+                                                  </DOMTextRun>
+                                             </textRuns>
+                                             <filters>
+                                                  <GlowFilter blurX="4" blurY="4" color="#ffffff" quality="2" strength="6.62890625"/>
+                                             </filters>
+                                        </DOMDynamicText>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#f512fd" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 315" centerPoint3DX="-12.15" centerPoint3DY="-21.85">
+                                             <matrix>
+                                                  <Matrix tx="-24.25" ty="-37.95" a="0.664031982421875" d="0.664031982421875" b="-0.1728668212890625" c="0.1728668212890625"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <filters>
+                                                  <GlowFilter blurX="4" blurY="4" color="#ffffff" quality="2" strength="6.62890625"/>
+                                             </filters>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

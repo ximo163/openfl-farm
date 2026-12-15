@@ -1,0 +1,59 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 19" linkageClassName="DiyUsedIcon" linkageExportForAS="true">
+     <timeline>
+          <DOMTimeline name="Symbol 19">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#666ff0">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMStaticText left="0" antiAliasSharpness="0" antiAliasThickness="0" width="920" height="499" autoExpand="true" isSelectable="false">
+                                             <matrix>
+                                                  <Matrix tx="67.7" ty="58.45" a="0.9342498779296875" d="0.9359130859375"/>
+                                             </matrix>
+                                             <textRuns>
+                                                  <DOMTextRun>
+                                                       <characters>已装饰</characters>
+                                                       <textAttrs>
+                                                            <DOMTextAttrs aliasText="false" rotation="true" size="22.65" bitmapSize="453" letterSpacing="0" indent="0" leftMargin="0" lineSpacing="0" rightMargin="0" fillColor="#ffffff" face="黑体"/>
+                                                       </textAttrs>
+                                                  </DOMTextRun>
+                                             </textRuns>
+                                             <filters>
+                                                  <GlowFilter blurX="5" blurY="5" color="#336600" quality="1" strength="1"/>
+                                             </filters>
+                                        </DOMStaticText>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#b16aad" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="101.45" ty="69.2" a="0.121429443359375" d="0.0222320556640625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#336600" alpha="0.0" ratio="0.0"/>
+                                                            <GradientEntry color="#76a803" alpha="0.5019608" ratio="0.10980392"/>
+                                                            <GradientEntry color="#77a901" alpha="1.0" ratio="0.5019608"/>
+                                                            <GradientEntry color="#77a802" alpha="0.5019608" ratio="0.88235295"/>
+                                                            <GradientEntry color="#336600" alpha="0.0" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 4019 1748| 40 1748| 40 1020| 4019 1020| 4019 1748"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

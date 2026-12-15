@@ -1,0 +1,15 @@
+package
+{
+   import flash.display.MovieClip;
+   
+   [Embed(source="/_assets/assets.swf", symbol="symbol305")]
+   public dynamic class FloatingWindowBg extends MovieClip
+   {
+      
+      public function FloatingWindowBg()
+      {
+         super();
+      }
+   }
+}
+

@@ -1,0 +1,70 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 139" linkageClassName="Tool_7_1" linkageExportForAS="true">
+     <timeline>
+          <DOMTimeline name="Symbol 139">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#e0f6d4">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#1a75a2"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 885 861| 774 848| 795 792| 907 806| 885 861"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 812 724| 912 701| 913 752| 782 783| 720 908| 663 891[ 686 841 712 795| 637 803| 638 751| 744 737[ 776 674 812 617| 865 623| 812 724"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 354 618| 404 640[ 401 663 401 689| 378 679| 375 705| 403 710| 407 746[ 422 737 441 735| 418 721[ 407 708 408 691[ 408 667 420 654| 442 663| 448 663| 449 664| 447 649| 407 636[ 408 617 412 601| 443 610| 442 596| 486 603| 488 621| 524 629[ 527 616 533 610| 574 626[ 570 630 569 638| 594 640| 592 678| 556 674| 553 682| 570 686[ 578 686 585 693[ 593 698 593 715[ 593 736 585 744[ 574 758 547 756| 519 748| 528 761| 584 765| 586 798| 543 795| 544 805| 579 807| 582 835| 546 833| 547 841| 583 842| 586 870| 549 869| 549 878| 591 880| 593 911| 465 899| 465 905| 423 900| 415 780[ 409 780 406 783| 410 826[ 409 849 400 859| 358 861| 343 856[ 320 846 312 831[ 302 815 303 790[ 303 763 310 736| 337 754[ 332 767 331 791| 335 808| 337 809| 340 743| 305 732| 301 683| 342 696| 346 665| 340 662[ 335 674 333 689[ 315 675 300 668[ 306 618 324 583| 361 604| 354 618"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 373 751[ 370 785 370 822| 375 820| 378 803| 373 768| 400 770| 394 756| 373 751"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 734 687| 714 738| 645 721| 666 673| 734 687"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 714 616| 779 627| 756 681| 692 666[ 699 641 714 616"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 478 672[ 487 674 492 683| 499 702[ 500 691 509 680| 520 684| 527 682| 508 672| 510 666| 492 661| 493 673| 478 672"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 447 691| 440 693| 439 695| 441 706| 451 711| 463 712| 467 708| 462 695| 455 693| 447 691"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 462 740| 466 755| 481 755| 476 744| 506 737[ 499 728 499 718| 492 735| 462 740"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 534 723| 545 728| 558 727| 561 720[ 561 710 557 711| 549 709| 542 709| 531 711[ 529 719 534 723"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 496 801| 496 791| 458 784| 458 794| 496 801"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 460 822| 461 831| 499 835| 498 828| 460 822"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 462 858| 463 868| 502 873| 501 864| 462 858"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#679fb8">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 132" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="9.55" ty="4.05" a="0.8524627685546875" d="0.8524627685546875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 3" color="#c5a31b" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 131" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="0.0" ty="0.0"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

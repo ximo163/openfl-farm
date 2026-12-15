@@ -1,0 +1,80 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 23">
+     <timeline>
+          <DOMTimeline name="Symbol 23">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#9cd465">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMDynamicText fontRenderingMode="device" name="tip" width="112.0" height="15.0" renderAsHTML="true" isSelectable="false">
+                                             <matrix>
+                                                  <Matrix tx="5.5" ty="12.95"/>
+                                             </matrix>
+                                             <textRuns>
+                                                  <DOMTextRun>
+                                                       <characters/>
+                                                       <textAttrs>
+                                                            <DOMTextAttrs alignment="center" rotation="true" indent="0.0" leftMargin="0.0" autoKern="false" lineSpacing="2.0" rightMargin="0.0" size="15" bitmapSize="300" face="SimSun" fillColor="#000000"/>
+                                                       </textAttrs>
+                                                  </DOMTextRun>
+                                             </textRuns>
+                                        </DOMDynamicText>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#bdd3f1" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffffff" alpha="1.0"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <SolidColor color="#ffff99" alpha="0.8980392"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke weight="0.05" pixelHinting="true" solidStyle="hairline" scaleMode="normal">
+                                                            <fill>
+                                                                 <SolidColor color="#999999"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                                  <StrokeStyle index="2">
+                                                       <SolidStroke weight="0.05" solidStyle="hairline" scaleMode="normal">
+                                                            <fill>
+                                                                 <SolidColor color="#999999"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 1480 702| 1880 702| 1962 702| 1994 702| 2230 702| 2271 702| 2277 702[ 2432 702 2432 551| 2432 275[ 2432 124 2277 124| 1268 124"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="2" edges="! 1268 124| 1258 99[ 1238 64 1196 34| 1183 25| 1179 23| 1174 20[ 1156 8 1135 0| 1151 32| 1151 33[ 1165 71 1164 115| 1164 124"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 1164 124| 1048 124| 889 124"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 889 124| 889 155"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 889 155| 1092 155| 1193 155| 1196 128| 1194 112| 1194 100| 1186 58| 1227 102| 1229 105| 1229 106| 1231 110| 1233 113| 1234 115| 1242 128[ 1248 140 1247 155| 1473 155| 1845 155| 1880 155| 1952 155| 1994 155| 2228 155| 2265 155| 2277 155[ 2402 155 2402 275| 2402 551[ 2402 671 2277 671| 2271 671| 2230 671| 1994 671| 1962 671| 1880 671| 1845 671| 1480 671"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 1480 671| 1480 702"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 1475 671| 1092 671| 891 671| 863 671| 824 671| 748 671| 523 671| 399 671| 386 671| 240 672| 216 672| 157 672[ 69 673 42 613[ 31 588 31 553| 30 277[ 30 242 40 218[ 65 157 154 156| 213 156| 238 156| 399 155| 523 155| 748 155| 824 155| 863 155| 887 155"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 887 155| 887 124"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 887 124| 213 124"/>
+                                                  <Edge fillStyle0="1" fillStyle1="1" strokeStyle="1" edges="! 213 124| 177 125"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 177 125| 154 125[ 78 125 39 162[ -1 200 0 277| 1 553[ 2 630 42 668[ 81 703 157 703| 748 702| 824 702| 863 702| 891 702| 1475 702"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 1475 702| 1475 671"/>
+                                                  <Edge fillStyle0="2" fillStyle1="0" strokeStyle="0" edges="! 1475 671| 1475 439| 1480 671"/>
+                                                  <Edge fillStyle0="0" fillStyle1="2" strokeStyle="0" edges="! 887 155| 888 252| 889 155"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 213 124| 177 124| 177 125"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

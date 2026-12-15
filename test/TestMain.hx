@@ -960,6 +960,21 @@ class TestMain {
 		// 先挂表后写文字的原生生效顺序不回归。真机红色显示与汉字照常
 		// （font-family 不在 DeviceFonts 别名表）归 CI 画面比对与真机验收
 		runner.addCase(new shim.As3SetStyleSheetTest());
+		// issue #245（write-tests 阶段，对 stub 失败）：签到翻牌
+		// （cards_v_1.swf）模块 1:1 翻译——CardsGameModel 请求侧参数面
+		// （spec note 6：getReward/getBonusGift 同 cmd 59 不同参数，经
+		// support.RecordingApp 截获 theApp.run 入参观测）与应答侧解析
+		// （签到板黄钻 2-number/普通 1-number、翻牌/礼包先派发后入账、
+		// 透传无 code 门）；CardsGameController 活动时间窗开区间判定
+		// （nc_addon.php:75-76 部署值）与 MSG_REFRESH_CARDSGAME 门；
+		// CardsGameWindow initalize 常规/活动两套 itemPos 网格（左移
+		// 100，spec note 5）与 9 瓦落位、resetTempArray 挖礼包位；
+		// CardsGameWindowItem returnTips 两文案与 setMatetialContent
+		// 配置行装载。素材窗落位/计时链/外链归 CI 画面比对与真机验收
+		runner.addCase(new module.cardsgame.CardsGameModelTest());
+		runner.addCase(new module.cardsgame.CardsGameControllerTest());
+		runner.addCase(new module.cardsgame.CardsGameWindowTest());
+		runner.addCase(new module.cardsgame.CardsGameWindowItemTest());
 		Report.create(runner);
 		runner.run();
 	}

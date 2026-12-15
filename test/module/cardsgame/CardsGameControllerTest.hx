@@ -70,13 +70,15 @@ class CardsGameControllerTest {
 	// :29-41 isCardGameActivity：`new Date(串).time` 美式解析（As3.dateOf，
 	// Settings.isGiftTime :448-469 同款先例）× serverTime*1000 的严格开区间
 	// start < t < end——窗内 true、两侧 false
+	// epoch 为 UTC 字面秒值：Haxe 的 Date 无 Date.UTC 静态（review-tests
+	// round 1 编译驳回点），用例离窗口边界 ≥10 天，时区无关
 	public function test_isCardGameActivity_open_interval_table() {
 		loadActivityWindow();
 		var ctrl = new CardsGameController();
 		var cases:Array<{epoch:Float, expected:Bool, why:String}> = [
-			{epoch: Date.UTC(2012, 2, 25, 12, 0, 0) / 1000, expected: true, why: "窗口中段（3/25 正午，距两侧 ≥10 天）"},
-			{epoch: Date.UTC(2012, 2, 1, 0, 0, 0) / 1000, expected: false, why: "活动开始前（3/1）"},
-			{epoch: Date.UTC(2012, 4, 1, 0, 0, 0) / 1000, expected: false, why: "活动结束后（5/1）"}
+			{epoch: 1332676800, expected: true, why: "窗口中段（2012-03-25 正午，距两侧 ≥10 天）"},
+			{epoch: 1330560000, expected: false, why: "活动开始前（2012-03-01）"},
+			{epoch: 1335830400, expected: false, why: "活动结束后（2012-05-01）"}
 		];
 		for (c in cases) {
 			pinServerTime(c.epoch);
@@ -88,7 +90,7 @@ class CardsGameControllerTest {
 	// NaN——NaN < x 恒 false，开区间整体 false（settings 里两键全无）
 	public function test_isCardGameActivity_missing_attributes_is_false() {
 		Settings.getInstance().loadLocalSettings({});
-		pinServerTime(Date.UTC(2012, 2, 25, 12, 0, 0) / 1000);
+		pinServerTime(1332676800); // 窗口中段 2012-03-25（UTC 字面秒值，时区无关）
 		Assert.isFalse(new CardsGameController().isCardGameActivity());
 	}
 

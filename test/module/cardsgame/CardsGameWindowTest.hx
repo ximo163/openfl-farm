@@ -119,7 +119,7 @@ class CardsGameWindowTest {
 			cardActivityStart: "3/13/2012 00:00:00",
 			cardActivityEnd: "4/16/2012 00:00:00"
 		});
-		pinServerTime(Date.UTC(2012, 4, 1, 0, 0, 0) / 1000); // 活动结束后 → 常规
+		pinServerTime(1335830400); // 活动结束后 2012-05-01（UTC 字面秒值，时区无关）→ 常规
 		Settings.getInstance().setConfigDataModel(rewardsConfig());
 		var win = buildWindow();
 		win.initalize(capturedEvent());
@@ -157,7 +157,7 @@ class CardsGameWindowTest {
 			cardActivityStart: "3/13/2012 00:00:00",
 			cardActivityEnd: "4/16/2012 00:00:00"
 		});
-		pinServerTime(Date.UTC(2012, 2, 25, 12, 0, 0) / 1000); // 窗口中段 → 活动
+		pinServerTime(1332676800); // 窗口中段 2012-03-25（UTC 字面秒值，时区无关）→ 活动
 		Settings.getInstance().setConfigDataModel(rewardsConfig());
 		var win = buildWindow();
 		win.initalize(capturedEvent());

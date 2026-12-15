@@ -9,8 +9,10 @@ import support.FakeConfigModel;
 import utest.Assert;
 
 /**
- * CardsGameWindowItem 纯逻辑（issue #245 write-tests，对 stub 失败——
- * ctor 声明形状与事件常量条除外）。出处：legacy/decompiled/cards_v_1/
+ * CardsGameWindowItem 纯逻辑（issue #245 write-tests，全部用例对 stub
+ * 失败——stub ctor 削到 bare super、registerListeners throw，ctor 形状条
+ * 因此对 stub 红、对 implement 真身绿，才是有效门禁：review-tests round 1
+ * 驳回点）。出处：legacy/decompiled/cards_v_1/
  * scripts/module/cardsgame/CardsGameWindowItem.as（行号按 FFDec 导出文件）。
  *
  * setMatetialContent 的 _material.setContent("6", …) 链走 Utils.getMaterial
@@ -41,8 +43,9 @@ class CardsGameWindowItemTest {
 		Settings.getInstance().setConfigDataModel(null);
 	}
 
-	// :19-23 事件常量 + :45-60 ctor 声明形状（本条对 stub 即绿——声明形状：
-	// 光标/按钮位、素材代理落位）
+	// :19-23 事件常量 + :45-60 ctor 行为形状：光标/按钮位、素材代理落位
+	// （对 stub 红——stub ctor 削到 bare super，随 implement 真身逐字落位后
+	// 转绿；若真身被回退本条复红，才是有效门禁）
 	public function test_event_constants_and_ctor_shape() {
 		Assert.equals("childClick", CardsGameWindowItem.CHILD_CLICK);
 		Assert.equals("childOut", CardsGameWindowItem.CHILD_OUT);

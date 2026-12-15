@@ -15,16 +15,20 @@ import openfl.text.TextField;
  * （cards-game-ui 类条目）。
  *
  * 本阶段只补测试所需的成员签名与声明形状：字符串字段保留声明位初值
- * （它们是声明形状），ctor 是原文全文（:45-60——buttonMode/光标位、
+ * （它们是声明形状，PostWindow `_fixSize` 先例），ctor 削到 bare super
+ * ——原文 ctor 全文（:45-60——buttonMode/光标位、
  * MaterialProxy(MaterialProxy.CARDSGAME) 素材代理 x=5/y=1 落位、四个
- * null 槽、registerListeners 三监听，全部 eval 安全）；被测方法
+ * null 槽、registerListeners 调用）是本类实现内容（ShopModel #35
+ * 「构造器零位是本类实现内容，stub 不写」先例，review-tests round 1
+ * 驳回点），随 implement 逐字落位；registerListeners（:128-133 三监听
+ * 装配）同因改 throw-stub，ctor 因此不调它。被测方法
  * returnTips/setMatetialContent 与三个事件转发 handler、data getter
  * throw（真身随 implement 整类交付）。asset 绑定的 addTurnOverBg
  * （:110-126 getMaterial）/addButton（:154-168 SimpleButton 四态）不随
  * stub——无纯逻辑面，见测试类头 unverified。
  *
  * 测试面（test/module/cardsgame/CardsGameWindowItemTest.hx）：
- * - CHILD_* 事件常量与 ctor 声明形状；
+ * - CHILD_* 事件常量与 ctor 行为形状（光标位/素材代理落位）；
  * - returnTips（:62-74）真/假两文案串逐字拼装（含全角标点）；
  * - setMatetialContent（:76-101）按 cardsGameRewards 配置行落
  *   _giftName/_storeName/_num/_per 与 ×num 角标文本（TextField
@@ -72,21 +76,10 @@ class CardsGameWindowItem extends Sprite {
 	// :43（AS3 protected Object → Haxe private Dynamic）
 	private var _item:Dynamic;
 
-	// :45-60（ctor 全文）
+	// :45-60（stub 削到 bare super——ctor 全文是本类实现内容，随 implement
+	// 逐字落位，见类头）
 	public function new() {
 		super();
-		buttonMode = true;
-		useHandCursor = true;
-		mouseChildren = true;
-		this._material = new MaterialProxy(MaterialProxy.CARDSGAME);
-		this._material.x = 5;
-		this._material.y = 1;
-		addChild(this._material);
-		this._bg = null;
-		this._mask = null;
-		this._item = null;
-		this._btn = null;
-		this.registerListeners();
 	}
 
 	// :62-74（write-tests stub：真身随 implement——真值位
@@ -106,11 +99,10 @@ class CardsGameWindowItem extends Sprite {
 		throw new Error("not implemented");
 	}
 
-	// :128-133（三监听）
+	// :128-133（write-tests stub：真身随 implement——三监听装配是本类
+	// 实现内容，review-tests round 1 驳回点）
 	private function registerListeners():Void {
-		addEventListener(MouseEvent.CLICK, this.onClick, false, 0, true);
-		addEventListener(MouseEvent.MOUSE_OVER, this.onOver, false, 0, true);
-		addEventListener(MouseEvent.ROLL_OUT, this.onOut, false, 0, true);
+		throw new Error("not implemented");
 	}
 
 	// :135-138（write-tests stub：真身随 implement）

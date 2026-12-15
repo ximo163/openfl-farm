@@ -10,9 +10,11 @@ import openfl.errors.Error;
  * （cards-game-ui 类条目）。
  *
  * 本阶段只补测试所需的成员签名：被测函数体一律 throw（真身随 implement
- * 整类交付）。ctor 是原文全文（:20-27——super(null) 后懒建 model，AS3
- * 原类 ctor 无参：m_module 由装配链经基类私有 setter 落位，
- * Controller.hx:103-106）。未随行的成员：refreshCardsGameData /
+ * 整类交付）。ctor 削到 bare super——原文 ctor 全文（:20-27——super(null)
+ * 后懒建 model，AS3 原类 ctor 无参：m_module 由装配链经基类私有 setter
+ * 落位，Controller.hx:103-106）的懒建逻辑是本类实现内容（ShopModel #35
+ * 「构造器零位是本类实现内容，stub 不写」先例，review-tests round 1
+ * 驳回点），随 implement 逐字落位。未随行的成员：refreshCardsGameData /
  * initialze / openCardsGameWindow2 / openCardsGameWindow /
  * iconAddListener / finalize（:43-178）——openCardsGameWindow* 的真机
  * setTimeout(500) 计时链与 winCtrl 开窗面不进单测（CLAUDE.md 测试规则：
@@ -36,12 +38,10 @@ class CardsGameController extends Controller {
 	// :18
 	private var _timer:Int = -1;
 
-	// :20-27（ctor 全文）
+	// :20-27（stub 削到 bare super——懒建 model 是本类实现内容，随
+	// implement 逐字落位，见类头）
 	public function new() {
 		super(null);
-		if (this.m_model == null) {
-			this.m_model = new CardsGameModel();
-		}
 	}
 
 	// :29-41（write-tests stub：真身随 implement）

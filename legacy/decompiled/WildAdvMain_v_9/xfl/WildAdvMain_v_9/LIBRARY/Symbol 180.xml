@@ -1,0 +1,75 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 180" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 180" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#7cc622" alpha="1.0"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="351.0" ty="316.0" a="0.23162841796875" d="0.18218994140625" b="-0.076904296875" c="0.084228515625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#43ba00" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#88e600" alpha="1.0" ratio="0.50980395"/>
+                                                            <GradientEntry color="#c1fa00" alpha="1.0" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="3">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="147.0" ty="508.0" a="1.1517333984375" d="0.7513427734375" b="-0.14129638671875" c="0.1409912109375"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#60ec02" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#bfff80" alpha="1.0" ratio="0.36078432"/>
+                                                            <GradientEntry color="#f4fecd" alpha="1.0" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="4">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="351.0" ty="316.0" a="0.23162841796875" d="0.18218994140625" b="-0.076904296875" c="0.084228515625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#3e9801" alpha="1.0" ratio="0.007843138"/>
+                                                            <GradientEntry color="#71ba01" alpha="1.0" ratio="0.50980395"/>
+                                                            <GradientEntry color="#c1fa00" alpha="1.0" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke scaleMode="normal" weight="1.0">
+                                                            <fill>
+                                                                 <SolidColor color="#066c00" alpha="0.27058825"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="3" fillStyle1="2" strokeStyle="0" edges="! 10880 5040| 11680 4820| 10640 5240| 13540 4840[ 10400 5080 13420 4600| 11760 4680[ 12140 4500 12940 4440[ 11080 4400 8860 5320| 9320 5160"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 9320 5160| 9440 5140"/>
+                                                  <Edge fillStyle0="3" fillStyle1="2" strokeStyle="0" edges="! 9440 5140[ 12860 4300 9420 5400| 10840 5040"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 10840 5040| 10880 5020| 10880 5040"/>
+                                                  <Edge fillStyle0="2" fillStyle1="1" strokeStyle="0" edges="! 10880 5040| 10840 5040"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 9320 5160| 9280 5200| 9440 5140"/>
+                                                  <Edge fillStyle0="4" fillStyle1="2" strokeStyle="0" edges="! 8220 6240| 7240 6420[ 10140 5400 6620 6300| 8280 5620| 6040 6240| 8020 5200"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="1" edges="! 8020 5200[ 5980 5880 6060 5940[ 5780 6080 5560 6480| 6740 6540"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="0" edges="! 6740 6540| 7180 6460"/>
+                                                  <Edge fillStyle0="4" fillStyle1="0" strokeStyle="1" edges="! 7180 6460| 8220 6240"/>
+                                                  <Edge fillStyle0="2" fillStyle1="0" strokeStyle="1" edges="! 8220 6240[ 13840 4620 17720 4520| 12560 4300[ 11260 4340 8020 5200"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

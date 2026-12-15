@@ -1,0 +1,43 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 306">
+     <timeline>
+          <DOMTimeline name="Symbol 306">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#7481b4" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="6.5" ty="6.0" a="0.0210113525390625" d="0.010223388671875" b="-0.0121307373046875" c="0.0059051513671875"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#574331" alpha="0.6431373" ratio="0.22352941"/>
+                                                            <GradientEntry color="#5b482d" alpha="0.3529412" ratio="0.92941177"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="6.5" ty="15.15" a="0.0210113525390625" d="0.03692626953125" b="-0.0438232421875" c="0.0059051513671875"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#574331" alpha="0.6431373" ratio="0.22352941"/>
+                                                            <GradientEntry color="#5b482d" alpha="0.3529412" ratio="0.92941177"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="2" fillStyle1="1" strokeStyle="0" edges="! -265 50| 222 50| 222 -61[ 289 -8 276 -55"/>
+                                                  <Edge fillStyle0="2" fillStyle1="0" strokeStyle="0" edges="! 276 -55[ 280 -78 234 -92[ 188 -106 -40 -230[ -164 -91 -265 -119| -265 50"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! -265 50| -267 139| -58 314| 293 160| 568 50[ 570 -53 276 -55"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

@@ -1,0 +1,70 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 62" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 62" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffffff" alpha="1.0"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="370.0" ty="307.0" a="-0.08453369140625" d="-0.15167236328125" b="0.196533203125" c="-0.35308837890625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#e5b24c" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#ce9964" alpha="1.0" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                                  <FillStyle index="3">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="305.0" ty="199.0" a="0.487060546875" d="0.49530029296875" b="0.2093505859375" c="-0.213623046875"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#666666" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#000000" alpha="1.0" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke weight="40.0" scaleMode="normal" caps="square" joints="miter">
+                                                            <fill>
+                                                                 <SolidColor color="#996633"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                                  <StrokeStyle index="2">
+                                                       <SolidStroke weight="20.0" scaleMode="normal" caps="square" joints="miter">
+                                                            <fill>
+                                                                 <SolidColor color="#996633"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="2" strokeStyle="1" edges="! 13120 3900| 13780 4200[ 14880 4660 14420 5760| 11700 12040[ 11240 13120 10160 12660| 740 8640[ -320 8140 120 7080| 2840 780[ 3300 -340 4360 140| 4760 320"/>
+                                                  <Edge fillStyle0="0" fillStyle1="0" strokeStyle="1" edges="! 4760 320| 9960 340| 13120 3900"/>
+                                                  <Edge fillStyle0="2" fillStyle1="0" strokeStyle="1" edges="! 13120 3900| 4760 320"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 10880 6800| 9700 6300| 9540 6680| 10900 7260| 10740 7680| 7420 6240| 7580 5840| 7980 6000| 7740 5640| 8680 4920| 9060 5200| 8860 5460| 9400 5680| 9580 5240| 10060 5460| 9880 5900| 11040 6400| 10880 6800"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 9220 6080| 8480 5760| 8080 6060| 9040 6460| 9220 6080"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 9620 7980| 7980 7260| 7760 7720| 9420 8440| 9620 7980"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 9240 8860| 7580 8140| 7500 8320| 7060 8140| 7680 6660| 10260 7760| 9620 9260| 9160 9040| 9240 8860"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 5900 4000[ 5160 4700 4200 5020| 4020 4500[ 4860 4220 5520 3600| 5900 4000"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 6960 4180[ 7020 5160 7400 5900| 6840 6160[ 6480 5320 6420 4200| 6960 4180"/>
+                                                  <Edge fillStyle0="3" fillStyle1="1" strokeStyle="0" edges="! 3680 6000[ 3980 5940 4580 5560| 5580 4860| 6000 5300| 4500 6220| 5780 6700| 5600 5940| 6100 5860| 6520 7560| 5920 7660| 5880 7280| 4060 6620| 3700 6540| 3680 6000"/>
+                                                  <Edge fillStyle0="2" fillStyle1="3" strokeStyle="2" edges="! 3980 1300| 13300 5280| 10640 11440| 1340 7440| 3980 1300"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

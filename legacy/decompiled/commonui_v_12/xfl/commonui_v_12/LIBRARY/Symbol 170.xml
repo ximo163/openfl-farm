@@ -1,0 +1,124 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 170" linkageClassName="CursorFlapper" linkageExportForAS="true">
+     <timeline>
+          <DOMTimeline name="Symbol 170">
+               <layers>
+                    <DOMLayer name="Script Layer" color="#a5f7a1">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <Actionscript>
+                                        <script>stop();
+</script>
+                                   </Actionscript>
+                                   <elements/>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#b984af">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 166" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="-24.75" ty="-21.5"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="1" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 166" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="-34.6" ty="-10.25" a="0.9981536865234375" d="0.9981536865234375" b="-0.05743408203125" c="0.05743408203125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="2" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 166" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="-38.45" ty="-2.1" a="0.9915771484375" d="0.9915771484375" b="-0.1262359619140625" c="0.1262359619140625"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="3" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 166" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="-34.8" ty="-5.0" a="0.989166259765625" d="0.989166259765625" b="-0.1435089111328125" c="0.1435089111328125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 3" color="#6be887" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                              <DOMFrame index="1" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffffff"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 68 733[ 18 701 -34 701[ -63 701 -104 747| -193 855| -229 837| -265 825[ -319 825 -365 880[ -405 928 -429 1005[ -446 991 -459 915[ -474 827 -482 810[ -519 729 -608 729| -665 741[ -729 758 -784 783[ -737 754 -713 707[ -692 666 -692 619[ -692 549 -750 522[ -790 503 -944 449[ -880 447 -817 423[ -693 376 -693 273[ -716 110 -746 34[ -724 53 -662 81[ -596 111 -569 111[ -557 111 -277 327[ -136 435 6 546[ 24 595 61 670| 119 777[ 103 756 68 733"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="2" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffffff" alpha="0.78039217"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 76 -226[ 58 -195 58 -175[ 58 -52 127 23[ 205 108 374 137| 231 144[ 122 144 48 6[ -7 -97 -7 -159[ -7 -170 18 -186| 76 -226"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 236 243[ 243 270 271 302| 378 399[ 276 363 223 328[ 178 298 178 276[ 178 255 239 226| 236 243"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 24 774| -41 745[ -105 718 -142 718[ -185 718 -208 745[ -233 775 -245 848| -382 810[ -396 810 -430 826[ -472 844 -496 868| -514 886[ -492 875 -460 867| -415 860| -343 871[ -264 892 -216 946[ -203 860 -147 823[ -112 800 -70 800[ -14 800 41 853| 96 914| 99 921| 52 592[ 34 625 16 678[ -3 729 -3 744| 9 761| 24 774"/>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! -570 109[ -570 158 -606 213[ -658 294 -762 311[ -735 330 -723 342[ -700 365 -700 430[ -700 447 -724 502[ -753 568 -786 605| -746 601[ -716 601 -691 612[ -658 627 -647 659| -639 681[ -709 640 -784 640| -906 655[ -853 643 -803 582[ -750 517 -750 462[ -750 413 -815 367[ -935 283 -992 226[ -876 261 -876 264[ -876 276 -852 276| -814 272[ -728 272 -680 181[ -624 72 -630 -157[ -599 -74 -582 11[ -570 74 -570 109"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="3" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ffffff" alpha="0.57254905"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! -1079 615[ -1061 712 -1065 720[ -1080 751 -1132 763| -1193 768| -1090 794[ -1032 807 -1032 862[ -1032 904 -1052 925| -1075 955| -941 914| -973 899[ -1006 884 -1017 888[ -1000 848 -1019 805[ -1038 762 -1070 764[ -1048 758 -1030 724[ -1013 689 -1013 653[ -1019 627 -1033 598[ -1061 540 -1098 520| -1079 615"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! -154 1172[ -172 1172 -182 1181[ -197 1194 -202 1230| -226 1219[ -253 1208 -266 1208[ -286 1208 -329 1240[ -310 1233 -267 1240[ -214 1249 -190 1276[ -176 1219 -108 1240[ -74 1251 -43 1273[ -53 1196 -55 1117[ -84 1158 -82 1187| -76 1202| -106 1184[ -124 1172 -154 1172"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

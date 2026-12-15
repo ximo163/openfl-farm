@@ -1,0 +1,317 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 152" linkageClassName="com.qzone.allianceActivity.wildAdventure.view.ResultPage_LampBGClass" linkageIdentifier="WildAdvan.lampBG" linkageExportForAS="true">
+     <timeline>
+          <DOMTimeline name="Symbol 152">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#5b39f7">
+                         <frames>
+                              <DOMFrame index="0" duration="20" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#66ffff"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 1234 10| 667 7| 667 6| 0 0| 10 938| 8 940| 9 964| 115 1024| 106 1172| 124 1173| 1108 1178[ 1253 1185 1258 846| 1259 823| 1253 471| 1234 10"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 1102 91[ 1116 91 1126 101[ 1137 112 1137 126[ 1137 140 1126 150[ 1116 161 1102 161[ 1088 161 1077 150[ 1067 140 1067 126[ 1067 112 1077 101[ 1088 91 1102 91"/>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="0" edges="! 126 150[ 116 161 102 161[ 88 161 77 150[ 67 140 67 126[ 67 112 77 101[ 88 91 102 91[ 116 91 126 101[ 137 112 137 126[ 137 140 126 150"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+                    <DOMLayer name="Layer 2" color="#f5fc94" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements/>
+                              </DOMFrame>
+                              <DOMFrame index="1" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="1.500030517578125" d="1.5"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="2" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="1.364501953125" d="1.3644866943359375" b="0.497222900390625" c="-0.4972381591796875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.9765625"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="3" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="1.0753326416015625" d="1.0753173828125" b="0.9048004150390625" c="-0.904815673828125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.94921875"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="4" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.6768341064453125" d="0.6768341064453125" b="1.1790008544921875" c="-1.17901611328125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.92578125"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="5" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.22412109375" d="0.22412109375" b="1.29522705078125" c="-1.2952423095703125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.8984375"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="6" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.21624755859375" d="-0.21624755859375" b="1.249725341796875" c="-1.2497406005859375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.875"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="7" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.607940673828125" d="-0.6079254150390625" b="1.058990478515625" c="-1.0590057373046875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.8515625"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="8" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.89886474609375" d="-0.898834228515625" b="0.756317138671875" c="-0.7563323974609375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.82421875"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="9" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-1.061004638671875" d="-1.06097412109375" b="0.386627197265625" c="-0.3866424560546875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.80078125"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="10" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-1.084228515625" d="-1.0842132568359375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.77734375"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="11" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.9742584228515625" d="-0.9742279052734375" b="-0.355010986328125" c="0.3550262451171875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.75"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="12" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.7576904296875" d="-0.757659912109375" b="-0.6375274658203125" c="0.637542724609375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.7265625"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="13" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.4701385498046875" d="-0.470123291015625" b="-0.81890869140625" c="0.818939208984375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.69921875"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="14" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="-0.15325927734375" d="-0.15325927734375" b="-0.8857421875" c="0.885772705078125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.67578125"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="15" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.145416259765625" d="0.145416259765625" b="-0.840240478515625" c="0.84027099609375"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.65234375"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="16" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.4012451171875" d="0.4012298583984375" b="-0.69891357421875" c="0.6989288330078125"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.625"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="17" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.58123779296875" d="0.5812225341796875" b="-0.489044189453125" c="0.4890594482421875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.6015625"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="18" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 36" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.670745849609375" d="0.670745849609375" b="-0.244415283203125" c="0.2444305419921875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.57421875"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                              <DOMFrame index="19" keyMode="9728">
+                                   <elements>
+                                        <DOMSymbolInstance libraryItemName="Symbol 42" symbolType="graphic" loop="loop">
+                                             <matrix>
+                                                  <Matrix tx="31.0" ty="27.0" a="0.6684417724609375" d="0.668426513671875"/>
+                                             </matrix>
+                                             <transformationPoint>
+                                                  <Point/>
+                                             </transformationPoint>
+                                             <color>
+                                                  <Color alphaMultiplier="0.55078125"/>
+                                             </color>
+                                        </DOMSymbolInstance>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

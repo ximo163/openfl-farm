@@ -1,0 +1,34 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 4" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 4" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <RadialGradient focalPointRatio="0">
+                                                            <matrix>
+                                                                 <Matrix tx="480.0" ty="459.0" a="0.5340576171875" d="0.533447265625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#f2ff77" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#f2ff77" alpha="0.31764707" ratio="0.29803923"/>
+                                                            <GradientEntry color="#f2ff77" alpha="0.09803922" ratio="0.6745098"/>
+                                                            <GradientEntry color="#f2ff77" alpha="0.0" ratio="1.0"/>
+                                                       </RadialGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 19200 9180| 9620 9180| 9660 9220| 18400 13080[ 17720 14600 16400 15940| 9660 9220| 9620 9220| 13080 18160[ 11480 18760 9600 18760| 9600 9280| 5760 18000[ 4160 17300 2820 15940| 9520 9260| 600 12680[ 0 11060 0 9180| 9560 9180| 800 5320[ 1460 3740 2820 2420| 2840 2420| 9600 9140| 6140 200[ 7740 -400 9600 -400| 9600 9140| 9700 9080| 13520 420[ 15080 1100 16380 2420| 9700 9080| 9620 9180| 18580 5720[ 19200 7340 19200 9180"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

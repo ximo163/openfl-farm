@@ -1,0 +1,42 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 273" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 273" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="-18.5" ty="-28.5" a="0.0" d="0.0" b="0.041717529296875" c="-0.0396728515625"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#ffffff" alpha="0.6" ratio="0.0"/>
+                                                            <GradientEntry color="#ffffff" alpha="0.8" ratio="0.47058824"/>
+                                                            <GradientEntry color="#ffffff" alpha="0.6" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke weight="1.0" pixelHinting="true" scaleMode="normal">
+                                                            <fill>
+                                                                 <SolidColor color="#ffffff"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 514 -1220| -1253 -1220[ -1420 -1220 -1420 -1053| -1420 -357[ -1420 -191 -1253 -191| -25 -191| -78 80| 169 -191| 514 -191[ 681 -191 681 -357| 681 -1053[ 681 -1220 514 -1220"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

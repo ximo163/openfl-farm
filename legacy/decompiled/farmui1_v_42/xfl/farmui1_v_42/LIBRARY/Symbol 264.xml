@@ -1,0 +1,45 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 264" linkageClassName="ScrollBarSkin" linkageExportForAS="true" scaleGridLeft="3.1" scaleGridRight="10.3" scaleGridTop="16" scaleGridBottom="132.95">
+     <timeline>
+          <DOMTimeline name="Symbol 264">
+               <layers>
+                    <DOMLayer name="Layer 1" color="#d03381" current="true" isSelected="true">
+                         <frames>
+                              <DOMFrame index="0" keyMode="9728">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#ccbba0" alpha="1.0"/>
+                                                  </FillStyle>
+                                                  <FillStyle index="2">
+                                                       <LinearGradient>
+                                                            <matrix>
+                                                                 <Matrix tx="7.75" ty="75.0" a="0.0091552734375" d="0.091552734375"/>
+                                                            </matrix>
+                                                            <GradientEntry color="#cebda3" alpha="1.0" ratio="0.0"/>
+                                                            <GradientEntry color="#b3a088" alpha="1.0" ratio="1.0"/>
+                                                       </LinearGradient>
+                                                  </FillStyle>
+                                             </fills>
+                                             <strokes>
+                                                  <StrokeStyle index="1">
+                                                       <SolidStroke weight="1.0" pixelHinting="true" scaleMode="normal">
+                                                            <fill>
+                                                                 <SolidColor color="#7e6b5a"/>
+                                                            </fill>
+                                                       </SolidStroke>
+                                                  </StrokeStyle>
+                                             </strokes>
+                                             <edges>
+                                                  <Edge fillStyle0="1" fillStyle1="0" strokeStyle="1" edges="! 0 2963[ 0 3000 46 3000| 61 3000| 207 3000| 254 3000[ 300 3000 300 2963| 300 2660| 300 319| 300 38[ 300 0 254 0| 207 0| 61 0| 46 0[ 0 0 0 38| 0 319| 0 2660| 0 2963"/>
+                                                  <Edge fillStyle0="1" fillStyle1="2" strokeStyle="0" edges="! 275 2963[ 273 2970 259 2970| 207 2970| 61 2970| 51 2970[ 37 2970 35 2963| 35 2660| 35 319| 35 38[ 37 30 51 30| 61 30| 207 30| 259 30[ 273 30 275 38| 275 319| 275 2660| 275 2963"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

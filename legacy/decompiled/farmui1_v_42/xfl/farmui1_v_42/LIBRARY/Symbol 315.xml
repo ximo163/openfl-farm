@@ -1,0 +1,26 @@
+<DOMSymbolItem xmlns="http://ns.adobe.com/xfl/2008/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="Symbol 315" symbolType="graphic">
+     <timeline>
+          <DOMTimeline name="Symbol 315" currentFrame="0">
+               <layers>
+                    <DOMLayer name="Layer 1">
+                         <frames>
+                              <DOMFrame index="0" motionTweenScale="false" keyMode="8192">
+                                   <elements>
+                                        <DOMShape isFloating="true">
+                                             <fills>
+                                                  <FillStyle index="1">
+                                                       <SolidColor color="#333399" alpha="0.18039216"/>
+                                                  </FillStyle>
+                                             </fills>
+                                             <edges>
+                                                  <Edge fillStyle0="0" fillStyle1="1" strokeStyle="0" edges="! 269 -475[ 390 -453 427 -403[ 443 -380 493 -358[ 543 -335 550 -326[ 595 -274 595 -231[ 595 -160 547 -114| 554 -86[ 554 -60 508 -6| 474 27| 477 43[ 477 77 449 93| 450 106| 416 176| 419 187[ 404 226 356 202[ 319 169 210 170| 214 219| 175 245[ 106 279 -80 277| -83 238[ -97 227 -94 216| -98 218| -135 211| -203 197| -305 156| -355 120| -387 124| -410 121| -466 130[ -500 130 -506 108| -506 86[ -506 59 -480 28| -483 16| -485 -96[ -485 -130 -463 -180[ -433 -252 -379 -252[ -371 -252 -301 -287| -248 -343[ -205 -390 -129 -423| -30 -461[ 61 -500 118 -463[ 177 -492 269 -475"/>
+                                             </edges>
+                                        </DOMShape>
+                                   </elements>
+                              </DOMFrame>
+                         </frames>
+                    </DOMLayer>
+               </layers>
+          </DOMTimeline>
+     </timeline>
+</DOMSymbolItem>

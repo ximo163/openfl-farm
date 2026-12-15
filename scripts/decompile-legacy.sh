@@ -49,6 +49,21 @@ main_swfs=(
   ui/cards_v_1.swf
   ui/quickshoot_v_0.swf
   mc/farm/wild/WildShellNc_v_5.swf
+  # 牧场批次注册账收编（issue #248 前置，2026-12-15）：wild 三模块
+  # （mc_main.php:106 wild 节 loader=WildShell_v_33 + wild_v_37.xml
+  # wildmodule scene/tool）+ 丛林寻宝活动主程序（mc_main.php activity_list
+  # wildAdvanture）+ mc/main 三件素材库（mc_main.php:21-23；农场对位
+  # farmui_full_v_40 已在册）。普查口径（tools/swf_code_audit.py census）：
+  # 全带交互关键词（kw 3-12），ABC 4.9-71KB。mc/main/outswf/help.swf 因与
+  # ui/main/outswf/help.swf basename 撞名（扁平化会覆写 #65 产物）不入本
+  # 名单——#248 用 DumpAbcMethod retarget 复原。
+  mc/farm/wild/WildShell_v_33.swf
+  mc/farm/wild/WildScene_v_25.swf
+  mc/farm/wild/ToolScene_v_24.swf
+  wildAdv/WildAdvMain_v_9.swf
+  mc/main/farmui1_v_42.swf
+  mc/main/farmui2_v_44.swf
+  mc/main/commonui_v_12.swf
   collect/CollectingMain_v_3.swf
   mc/levelup/levelUpUI_v_1.swf
   plugin/FairyPlugin_v_21.swf

@@ -179,5 +179,155 @@
   "plugin_api_stubs_kept": 2,
   "total": 805,
   "sum_equals_805": true
+ },
+ "pasture_external": {
+  "description": "牧场侧功能/素材 swf 分组（issue #248 提取批次）：mc_main.php moduleList material 三件界面素材库 + moduleList2 素材前缀 + wild 三模块（wild_v_37.xml wildmodule 链）+ 丛林寻宝活动 + 牧场版 help.swf。与 external（农场侧）同口径：这些类不计入 breakdown 与 counts_check——805 对账只覆盖 main3+Master2，牧场侧 swf 另计（pasture_external.total_classes = 409 = Σ 各清单 counts.classes）。撞名口径：#247 裁决农场壳 WildShellNc_v_5 持 wild.com.* 原始名（src/wild/com/shell/** + @:native），牧场侧各 swf 的 wild.com 编译副本翻译时按规格 notes 的分桶建议另起命名空间；已翻译反射点 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（Type.resolveClass(\"wild.com.Shell.command.CmdAPI\"/\"CmdSetup\")）在牧场侧翻译落地时同步更新——牧场侧这些类解析到的是宿主 Master2 域副本而非农场壳。",
+  "sources": [
+   "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:19-26（moduleList main+material 五件）、:28-38（moduleList2 九条）、:79-97（activity_list wildAdvanture）、:106（wild 节 loader/url）",
+   "legacy/deploy/QFarmFlash/source/core/module/mc/farm/wild/wild_v_37.xml（wildmodule scene/tool 节）",
+   "scripts/decompile-legacy.sh:52-66（#248 批次反编译注册账；mc/main/outswf/help.swf 撞名不入、ABC retarget 注）",
+   "spec/modules/pasture-wild-shell.json / pasture-wild-scene.json / pasture-wild-tools.json / pasture-wild-adventure.json / pasture-help.json / pasture-ui-farmui1.json / pasture-ui-farmui2.json / pasture-ui-commonui.json"
+  ],
+  "swfs": {
+   "WildShell_v_33": {
+    "module_spec": "spec/modules/pasture-wild-shell.json",
+    "classes": 3,
+    "document_class": "wild.com.Shell.WildShell",
+    "pull": "Master2 MainCommand.as:731-737 loadWildShell（GetCropID.addPrefix(INI.data.wild[0].@loader)，无 LoaderContext 裸加载）→ :1774-1780 onWildComplete（MaterialLib push domain + getClass(\"wild.com.Shell.WildShell\") + initConfig(_beastapi)）；3 类与 WildShellNc_v_5 逐字节相同但宿主域解析分工不同"
+   },
+   "WildScene_v_25": {
+    "module_spec": "spec/modules/pasture-wild-scene.json",
+    "classes": 44,
+    "document_class": "wild.com.Scene.WildScene",
+    "pull": "WildShell.showStage → ModuleManager.loadModule(sceneCfg)（wild_v_37.xml wildmodule scene 节：material wild_ui_scene_v_6.swf 预载 → 裸 Loader.load 主 swf 无 LoaderContext）"
+   },
+   "ToolScene_v_24": {
+    "module_spec": "spec/modules/pasture-wild-tools.json",
+    "classes": 49,
+    "document_class": "wild.com.Tools.ToolScene",
+    "pull": "WildShell.onShowBeastPack → ModuleManager.loadModule(toolCfg)（wildmodule tool 节：material wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 两件预载 → 裸 Loader.load）"
+   },
+   "WildAdvMain_v_9": {
+    "module_spec": "spec/modules/pasture-wild-adventure.json",
+    "classes": 60,
+    "document_class": "com.qzone.allianceActivity.wildAdventure.WildAdventureContext",
+    "pull": "mc_main.php:79-97 activity_list wildAdvanture（act_id=1004 standalone=1 enter_type=icon，窗口期 2012-8-20~2012-9-3 已过期）→ 宿主联盟活动框架 execute(\"getEnterIcon\"/\"openActivityWin\")",
+    "disposition_options": "已过期活动（窗口期 2012-8-20 00:00~2012-9-3 23:59），翻译处置三方案待所有者裁决：(a) 照常翻译——dead code 也是原版行为一部分且 mymc.php 后端仍在；(b) 翻译并在 spec/deviations.json 登记 dead-code 偏差（参照农场侧先例）；(c) 不翻译，归入 activities-cut 族（不计入 455 口径、本文件登记）。本规格提取已完成，三方案任一都不影响提取产物有效性。"
+   },
+   "help(mc)": {
+    "module_spec": "spec/modules/pasture-help.json",
+    "classes": 10,
+    "document_class": "help0316_fla.MainTimeline",
+    "pull": "Master2.as:442-453 welcome()（mainData.welcome 真时）→ mc/view/main/OutSwf/HelpWindow.as 裸 Loader 加载 GetCropID.getSwfUrl()+\"main/outswf/help.swf\"、监听冒泡 closeEvent",
+    "note": "ABC retarget 提取（非 FFDec 导出）：与 ui/main/outswf/help.swf basename 撞名不入 main_swfs；提取报告随翻译 PR 提交"
+   },
+   "farmui1_v_42": {
+    "module_spec": "spec/modules/pasture-ui-farmui1.json",
+    "classes": 110,
+    "document_class": "无（素材库，frame0 符号绑定）",
+    "pull": "mc_main.php:21 moduleList main material 预载 → MaterialLib"
+   },
+   "farmui2_v_44": {
+    "module_spec": "spec/modules/pasture-ui-farmui2.json",
+    "classes": 74,
+    "document_class": "无（素材库）",
+    "pull": "mc_main.php:22 moduleList main material 预载 → MaterialLib"
+   },
+   "commonui_v_12": {
+    "module_spec": "spec/modules/pasture-ui-commonui.json",
+    "classes": 59,
+    "document_class": "无（素材库）",
+    "pull": "mc_main.php:23 moduleList main material 预载 → MaterialLib"
+   }
+  },
+  "total_classes": 409,
+  "asset_materials": [
+   {
+    "swf": "module/mc/farm/wild/wild_ui_v_10.swf",
+    "disposition": "资产型，不入类清单：moduleList main material（statusText=\"加载图标素材...\"）；census 帧脚本级（kw≤4、ABC≤3.2KB）资产型。符号被 wild 三模块与宿主共享消费（AttackMenu0/1、ToolBarBg、PackBarBg、Wild_Tool_* 等）。入库随翻译批次",
+    "source": "mc_main.php:24；tools/swf_code_audit.py census"
+   },
+   {
+    "swf": "module/mc/main/title_v_7.swf",
+    "disposition": "资产型，不入类清单：moduleList main material（statusText=\"加载窗口标题...\"）",
+    "source": "mc_main.php:25"
+   },
+   {
+    "swf": "module/mc/farm/wild/wild_ui_scene_v_6.swf / wild_ui_title_v_2.swf / wild_ui_tools_v_3.swf",
+    "disposition": "资产型，不入类清单：wild_v_37.xml wildmodule scene/tool 的 material 预载件（scene 一件、tool 两件）；census 帧脚本级资产型。入库随翻译批次",
+    "source": "wild_v_37.xml wildmodule 节"
+   },
+   {
+    "swf": "module/mc/farm/wild/bg.swf",
+    "disposition": "资产型：WildStage.as:277 直接相对 URL 加载的野外舞台背景（不经 getURL 通道）",
+    "source": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/WildStage.as:277"
+   },
+   {
+    "swf": "module/mc/farm/wild/hallowBg.swf",
+    "disposition": "孤儿件照记待定级、不入库：与 bg.swf 同目录同形制的野外背景（CWS v10、18fps、1 帧、1036×900，纯 DefineShape 组合 56 件/PlaceObject2×348，无 DoABC 无 SymbolClass——无翻译面）。本部署零引用：WildStage.as:277 野外背景 URL 写死 farm/wild/bg.swf，全 deploy php/xml 与已反编译客户端均无 hallowBg 字符串；mymc.php:77-78/mync.php:30-31,80-81 的 cgi_farm_hallow* 白名单是鬼节 mod 名，不加载本文件。疑似万圣节版野外背景，本部署无加载链路",
+    "source": "spec/swf-inventory.json:12136 在册；php tools/dump_swf.php 复核 2026-12-16（66221 字节）；grep hallowBg legacy/deploy/**与 legacy/decompiled/** 零命中"
+   },
+   {
+    "swf": "module/mc/farm/wild/drop9.swf / action.swf / wildanimal_<id>.swf / weapon<id>.swf / pic/*.jpg",
+    "disposition": "资产型：moduleList2 drop9/wildaction 直链与 wildanimal/wildaweapon 目录前缀（id ∈ wild_v_37.xml info 节 1/2/3/4/19、weapon 节 1-7）+ 动物照片 jpg；flopCards sid 9-12 签到礼物也复用 drop9.swf 符号 Drop_9_5/Drop_9_8/Drop_9_1/Drop_9_2（mc_main.php flopCards 节）。入库随翻译批次",
+    "source": "mc_main.php:32-35、flopCards 节；wild_v_37.xml info/weapon 节"
+   }
+  ],
+  "moduleList2_reconciliation": [
+   {
+    "module": "task",
+    "url": "module/mc/main/task_v_1.swf",
+    "disposition": "牧场任务素材 swf：asset 型候选，#248 批次未提取（不在注册账 7+1 件内）——待后续批次 census 定级",
+    "source": "mc_main.php:29"
+   },
+   {
+    "module": "upgrade",
+    "url": "module/mc/main/upgrade_v_1.swf?v=1",
+    "disposition": "牧场升级素材：同 task 待定级",
+    "source": "mc_main.php:30"
+   },
+   {
+    "module": "hunter",
+    "url": "module/mc/farm/hunter/（目录前缀）",
+    "disposition": "猎人素材目录前缀：asset 型（猎人动画逐 id swf），入库随翻译批次",
+    "source": "mc_main.php:31"
+   },
+   {
+    "module": "drop9",
+    "url": "module/mc/farm/wild/drop9.swf",
+    "disposition": "asset_materials 已登记",
+    "source": "mc_main.php:32"
+   },
+   {
+    "module": "wildanimal",
+    "url": "module/mc/farm/wild/（目录前缀）",
+    "disposition": "asset_materials 已登记",
+    "source": "mc_main.php:33"
+   },
+   {
+    "module": "wildaction",
+    "url": "module/mc/farm/wild/action.swf",
+    "disposition": "asset_materials 已登记",
+    "source": "mc_main.php:34"
+   },
+   {
+    "module": "wildaweapon",
+    "url": "module/mc/farm/wild/（目录前缀）",
+    "disposition": "asset_materials 已登记",
+    "source": "mc_main.php:35"
+   },
+   {
+    "module": "intel",
+    "url": "module/mc/farm/intel/intel_134.swf",
+    "disposition": "Intel 活动素材：activities-cut 族候选（农场侧 2026-11-21 整模块砍除先例），未提取",
+    "source": "mc_main.php:36"
+   },
+   {
+    "module": "mouse",
+    "url": "module/mc/farm/enemy/mouse.swf",
+    "disposition": "天灾老鼠素材：asset 型候选，#248 批次未提取——待后续批次 census 定级",
+    "source": "mc_main.php:37"
+   }
+  ]
  }
 }

@@ -1,0 +1,1402 @@
+{
+ "version": 1,
+ "module": "pasture-ui-farmui2",
+ "swf": "farmui2_v_44",
+ "description": "牧场界面素材库二：module/mc/main/farmui2_v_44.swf（74 类）。mc_main.php:21-25 moduleList main 节 material 预载五件之二（farmui1_v_42/farmui2_v_44/commonui_v_12/wild_ui_v_10/title_v_7）。形态同 farmui1：符号绑定类为主，CursorTool_4_*/7_* 光标族与 PackageTab/SpecialFeedEnd 等带帧脚本；VipIcon 是 [Embed] 位图类（extends BitmapData，非符号绑定——本库唯一一件）。",
+ "sources": [
+  "legacy/decompiled/farmui2_v_44/scripts/（74 类）与 symbols.csv/swf.xml（符号-类映射 census）",
+  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:20-26（moduleList main 节，material 预载五件在 ：21-25）",
+  "legacy/decompiled/Master2_v_142/scripts/（宿主消费点，见 notes）"
+ ],
+ "notes": [
+  "素材库性质：本 swf 是 moduleList main 节声明的 material——Master2 启动时以 LoaderContext applicationDomain=宿主域 加载并 pushToMaterialLib，全牧场界面经 _API.getMaterial(\"类名\") 取符实例化。翻译策略与 #66 农场侧 farmui_full 同族：swf 资产本体由 openfl swf 库原样消费（libraries.xml 入库），但带帧脚本的绑定类 ABC 不执行——帧脚本语义（gotoAndPlay/stop/dispatchEvent/removeChild/文本写入）须以 Haxe 翻译类补偿。",
+  "类分布：74 类中带 addFrameScript 的 16 个（CursorTool_4_3/CursorTool_4_18/CursorTool_4_72、CursorTool_7_1/2/3/4/30/31/32/33、PackageTab、SpecialFeedCanEnd/SpecialFeedEnd/SpecialFeedFlag、newIconTip）、仅具名子件声明的一批、平凡构造一批。本库无 qzone.controls 组件（那两份在 farmui1_v_42 与 commonui_v_12，逻辑相同但成员顺序有差）——撞名口径下同包同类名共存问题由翻译 issue 裁决（建议各自随库命名空间）。",
+  "宿主消费链（Master2 逐行复核 2026-12-16）：PackageTab mc/view/farm/packBar/PackBar.as:152、SpecialFeedEnd mc/view/farm/animals/AnimalManager.as:149、MaterialLoading/MaterialLoadError mc/view/common/MaterialLoaderProxy.as:46,128,175、VipIcon mc/view/main/leftInfo/GiftWindow.as:135-137（getClass 后 new (13,10) 得 BitmapData 包 Bitmap 上屏）。Navigate（mc/view/farm/land/Pasturelands.as:134 取符）是 commonui_v_12 的导出、QuickShootBg（mc/view/main/window/tool/QuickShootWindow.as:84 取符）是 farmui1_v_42 的导出——均不落本库；MaterialLoading/MaterialLoadError 另与 wild_ui_tools_v_3/wild_ui_scene_v_6 同名双导出，本库启动批次先注先得，逐点见 pasture-wild-tools/pasture-wild-scene 规格素材引用链。",
+  "[Embed(source=\"/_assets/assets.swf\", symbol=\"symbolNNN\")] 是 Flex 编译指令的 FFDec 重建标记：assets.swf 不是真实文件，符号实体就在本 swf 内（DefineSprite/DefineShape 等）。symbols.csv 有 symbolNNN→导出类名的完整映射，翻译对齐时以 symbols.csv 为准。",
+  "帧脚本类清单逐字事实见各类条目 subsystem 字段；本库帧脚本文本常量是 SpecialFeedEnd.as:22 frame1 的 t = \"减少5分钟\"（frame33 写入 time.text；\"X\"+num 是 farmui1_v_42 BB.as:54 frame9 的写入，不属本库）——文本常量均为原版逐字。",
+  "撞名口径补充：本库符号绑定类全在默认包（PackageTab/SpecialFeedEnd/CursorTool_* 等）——农场侧同族素材库翻译产物若持同名原始名，本库副本须按 #247 撞名先例另起命名空间，定名权在翻译 issue。本件不涉及 wild.com 契约反射点；牧场宿主契约反射同步更新点（如翻译触及）仍是 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52。"
+ ],
+ "counts": {
+  "classes": 74
+ },
+ "classes": [
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Arrow.as",
+   "class": "Arrow",
+   "swf": "farmui2_v_44",
+   "subsystem": "箭头提示：bg/tipMc 具名子件（无帧脚本）",
+   "loc": 20,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol298（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Arrow.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/ButtonDecorate.as",
+   "class": "ButtonDecorate",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（非 Embed）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 15,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/ButtonRed.as",
+   "class": "ButtonRed",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol103）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol103（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/ButtonRed.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Clock15.as",
+   "class": "Clock15",
+   "swf": "farmui2_v_44",
+   "subsystem": "15 分钟时钟：sec 文本子件（无帧脚本）",
+   "loc": 19,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol318（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Clock15.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorDonate.as",
+   "class": "CursorDonate",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorDonate 光标剪辑（无帧脚本静态件）",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol91（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorDonate.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_4_18.as",
+   "class": "CursorTool_4_18",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_4_18 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol56（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_4_18.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_4_3.as",
+   "class": "CursorTool_4_3",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_4_3 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol43（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_4_3.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_4_72.as",
+   "class": "CursorTool_4_72",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_4_72 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol51（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_4_72.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_1.as",
+   "class": "CursorTool_7_1",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_1 光标剪辑：帧1 frame1、帧9 frame9（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 26,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol185（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_1.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_2.as",
+   "class": "CursorTool_7_2",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_2 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol106（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_3.as",
+   "class": "CursorTool_7_3",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_3 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol183（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_3.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_30.as",
+   "class": "CursorTool_7_30",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_30 光标剪辑：帧24 frame24（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol143（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_30.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_31.as",
+   "class": "CursorTool_7_31",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_31 光标剪辑：帧24 frame24（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol155（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_31.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_32.as",
+   "class": "CursorTool_7_32",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_32 光标剪辑：帧24 frame24（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol150（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_32.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_33.as",
+   "class": "CursorTool_7_33",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_33 光标剪辑：帧24 frame24（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol146（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_33.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_4.as",
+   "class": "CursorTool_7_4",
+   "swf": "farmui2_v_44",
+   "subsystem": "CursorTool_7_4 光标剪辑：帧9 frame9（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol187（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/CursorTool_7_4.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DenUpDate.as",
+   "class": "DenUpDate",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol70）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol70（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/DenUpDate.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DiyLine.as",
+   "class": "DiyLine",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol7）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol7（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/DiyLine.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DiySubscript.as",
+   "class": "DiySubscript",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol15）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol15（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/DiySubscript.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DiyUsedIcon.as",
+   "class": "DiyUsedIcon",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol19）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol19（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/DiyUsedIcon.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DiyUsedIcon2.as",
+   "class": "DiyUsedIcon2",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol310）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol310（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/DiyUsedIcon2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DonateButton.as",
+   "class": "DonateButton",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（非 Embed）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 15,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/DragArea.as",
+   "class": "DragArea",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol68）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol68（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/DragArea.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/ErrorFloatWindow.as",
+   "class": "ErrorFloatWindow",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol239）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol239（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/ErrorFloatWindow.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/FloatingWindowBg.as",
+   "class": "FloatingWindowBg",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol305）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol305（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/FloatingWindowBg.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/FloatingWindowBg2.as",
+   "class": "FloatingWindowBg2",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol303）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol303（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/FloatingWindowBg2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Food1.as",
+   "class": "Food1",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol76）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol76（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Food1.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Food1Big.as",
+   "class": "Food1Big",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol73）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol73（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Food1Big.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/GrassPointNew.as",
+   "class": "GrassPointNew",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol308）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol308（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/GrassPointNew.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/MaterialLoadError.as",
+   "class": "MaterialLoadError",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol271）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol271（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/MaterialLoadError.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/MaterialLoading.as",
+   "class": "MaterialLoading",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol268）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol268（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/MaterialLoading.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/MonthBeginIcon.as",
+   "class": "MonthBeginIcon",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol283）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol283（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/MonthBeginIcon.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/PackClose.as",
+   "class": "PackClose",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（非 Embed）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 15,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/PackageTab.as",
+   "class": "PackageTab",
+   "swf": "farmui2_v_44",
+   "subsystem": "背包分页签：帧1 btn CLICK→gotoAndStop(2)+派发 Event(\"tool2\")、帧2 btn CLICK→gotoAndStop(1)+派发 Event(\"tool\")——双帧互斥切换，PackBar.as:152 消费",
+   "loc": 41,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol265（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/PackageTab.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [
+    "MouseEvent.CLICK"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Renewal.as",
+   "class": "Renewal",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（非 Embed）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 15,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/ShopDiyForm.as",
+   "class": "ShopDiyForm",
+   "swf": "farmui2_v_44",
+   "subsystem": "商店装饰表单：diyName/diyDetail 文本子件（无帧脚本）",
+   "loc": 21,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol12（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/ShopDiyForm.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/SoundIcon.as",
+   "class": "SoundIcon",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol66）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol66（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/SoundIcon.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/SoundIcon2.as",
+   "class": "SoundIcon2",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol59）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol59（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/SoundIcon2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/SpecialFeedCanEnd.as",
+   "class": "SpecialFeedCanEnd",
+   "swf": "farmui2_v_44",
+   "subsystem": "特殊喂食可结束动画：帧1 stop+t=\"\"、帧31 time.text=t、帧45 stop+gotoAndStop(1)+removeChild",
+   "loc": 43,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol130（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/SpecialFeedCanEnd.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/SpecialFeedEnd.as",
+   "class": "SpecialFeedEnd",
+   "swf": "farmui2_v_44",
+   "subsystem": "特殊喂食结束动画：帧1 t=\"减少5分钟\"、帧33 time.text=t、帧60 stop+gotoAndStop(1)+removeChild——AnimalManager.as:149 消费",
+   "loc": 42,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol29（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/SpecialFeedEnd.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/SpecialFeedFlag.as",
+   "class": "SpecialFeedFlag",
+   "swf": "farmui2_v_44",
+   "subsystem": "特殊喂食旗标：帧1 帧脚本",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol37（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/SpecialFeedFlag.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_11.as",
+   "class": "Tool_10_11",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol134）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol134（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_11.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_12.as",
+   "class": "Tool_10_12",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol196）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol196（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_12.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_15.as",
+   "class": "Tool_10_15",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol137）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol137（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_15.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_16.as",
+   "class": "Tool_10_16",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol199）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol199（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_10_16.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_40.as",
+   "class": "Tool_12_40",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol141）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol141（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_40.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_41.as",
+   "class": "Tool_12_41",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol80）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol80（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_41.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_42.as",
+   "class": "Tool_12_42",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol192）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol192（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_42.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_43.as",
+   "class": "Tool_12_43",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol177）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol177（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_12_43.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_2_34.as",
+   "class": "Tool_2_34",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol207）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol207（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_2_34.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_4_18.as",
+   "class": "Tool_4_18",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol54）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol54（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_4_18.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_4_3.as",
+   "class": "Tool_4_3",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol40）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol40（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_4_3.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_4_72.as",
+   "class": "Tool_4_72",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol46）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol46（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_4_72.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_5_101.as",
+   "class": "Tool_5_101",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol86）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol86（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_5_101.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_5_102.as",
+   "class": "Tool_5_102",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol84）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol84（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_5_102.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_1.as",
+   "class": "Tool_7_1",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol139）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol139（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_1.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_2.as",
+   "class": "Tool_7_2",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol202）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol202（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_3.as",
+   "class": "Tool_7_3",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol181）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol181（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_3.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_30.as",
+   "class": "Tool_7_30",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol159）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol159（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_30.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_31.as",
+   "class": "Tool_7_31",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol157）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol157（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_31.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_32.as",
+   "class": "Tool_7_32",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol148）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol148（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_32.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_33.as",
+   "class": "Tool_7_33",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol152）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol152（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_33.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_34.as",
+   "class": "Tool_7_34",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol206）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol206（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_34.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_35.as",
+   "class": "Tool_7_35",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol205）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol205（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_35.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_4.as",
+   "class": "Tool_7_4",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol209）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol209（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/Tool_7_4.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/ToolsButton.as",
+   "class": "ToolsButton",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（非 Embed）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 15,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/VipIcon.as",
+   "class": "VipIcon",
+   "swf": "farmui2_v_44",
+   "subsystem": "[Embed] 位图类（extends BitmapData，本库唯一一件）：[Embed(source=\"/_assets/1_VipIcon.png\")]，ctor(param1:int=13, param2:int=10) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipIcon=char#1），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#1（/_assets/1_VipIcon.png 的 Flex 编译期内嵌标记，PNG 实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/1_VipIcon.png\")] public dynamic class VipIcon extends BitmapData——宿主经 MaterialLib getClass(\"VipIcon\") 取类 new (13,10) 得位图数据",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/VipIcon.as（15 行）;SymbolClass VipIcon=char#1（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/leftInfo/GiftWindow.as:135-137（new _loc2_(13,10) 包 Bitmap 上屏）"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/christmawazi.as",
+   "class": "christmawazi",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol285）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol285（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/christmawazi.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/monthBeginArrow.as",
+   "class": "monthBeginArrow",
+   "swf": "farmui2_v_44",
+   "subsystem": "月初箭头：tipMc 具名子件（无帧脚本）",
+   "loc": 18,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol293（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/monthBeginArrow.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/newIconTip.as",
+   "class": "newIconTip",
+   "swf": "farmui2_v_44",
+   "subsystem": "新图标提示：帧300 帧脚本（长循环尾帧）；tipMc 具名子件",
+   "loc": 24,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol24（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/newIconTip.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/pengPaiZi.as",
+   "class": "pengPaiZi",
+   "swf": "farmui2_v_44",
+   "subsystem": "棚牌子：type/topNum 文本+kuoJian/pengRongLiang 具名子件（无帧脚本）",
+   "loc": 29,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol228（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/pengPaiZi.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/researchAnimationBack.as",
+   "class": "researchAnimationBack",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol328）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol328（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/researchAnimationBack.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/researchAnimationFront.as",
+   "class": "researchAnimationFront",
+   "swf": "farmui2_v_44",
+   "subsystem": "符号绑定类（symbol334）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol334（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/researchAnimationFront.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/farmui2_v_44/scripts/woPaiZi.as",
+   "class": "woPaiZi",
+   "swf": "farmui2_v_44",
+   "subsystem": "窝牌子：type/topNum 文本+kuoJian/woNongLiang 具名子件（无帧脚本）",
+   "loc": 29,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol234（资产实体在 farmui2_v_44.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/farmui2_v_44/scripts/woPaiZi.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  }
+ ]
+}

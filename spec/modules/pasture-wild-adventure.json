@@ -1,0 +1,713 @@
+{
+ "version": 1,
+ "module": "pasture-wild-adventure",
+ "swf": "WildAdvMain_v_9",
+ "description": "丛林寻宝/牧场大冒险活动主程序：module/wildAdv/WildAdvMain_v_9.swf（59 个 public 类 + 1 个 Flex 命名空间文件，共 60 个 .as）。mc_main.php activity_list 注册 act_id=1004 standalone=1 enter_type=icon，活动窗口期 start_time=\"2012-8-20 00:00\" expire_time=\"2012-9-3 23:59\"——已过期活动。宿主 Master2 经联盟活动框架加载：WildAdventureContext（文档类）initialize 后 execute(\"getEnterIcon\") 供入口图标（addTip「丛林寻宝」、2012-8-27 前 showNewTip「丛林搜寻新幼崽」）、execute(\"openActivityWin\") 开主窗。玩法：六关（gate 1-6）闯关寻宝，ResultPage 18 奖励位（3×6）走马灯（HorseLampRender Timer 80ms、randomTimes 8-11 随机停位）抽取，八处 sendRequest 全经 appHelper.execute(\"sendRequest\") 宿主桥转发（五组 CGI：cgi_risk_get_info/cancel_award/collect_single_award/break_checkpoint + cgi_pasture_shop_pay 走 mymc.php 白名单；三组日程：my_calendar_agenda_batch_get 在 mymc.php:127、batch_add/batch_del 不在白名单）；QB 购买走 ExternalInterface.call(\"SwfAppLib.pay.showBuy\") 宿主支付桥；日程提醒 addAgenda 14 条硬编码 2012-08-24~2012-09-06 每天 08:30:00。 greensock/Flex mx 框架/联盟活动框架大半与 Master2 副本逐字节相同（19 个），活动专有 41 个。",
+ "sources": [
+  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:79-97（activity_list wildAdvanture 节：act_id=1004、standalone=1、enter_type=icon、mouse_tip=\"点击开始丛林寻宝\"、bubble_tip=\"牧场大冒险\"、start_time/expire_time、src=module/wildAdv/WildAdvMain_v_9.swf、rewards 15 项）",
+  "legacy/decompiled/WildAdvMain_v_9/scripts/（60 个 .as）",
+  "legacy/decompiled/Master2_v_142/scripts/（联盟活动框架宿主侧 execute/sendRequest 桥、19 个字节相同的共享副本对照）",
+  "legacy/deploy/QFarmFlash/source/core/mymc.php:119,126-130（cgi_pasture_shop_pay/cgi_risk_* 白名单）",
+  "spec/protocol.json entries.mc.mods（cgi_risk_* 与 cgi_pasture_shop_pay 参数/返回权威，S1）"
+ ],
+ "notes": [
+  "已过期活动：窗口期 2012-8-20 00:00 ~ 2012-9-3 23:59（mc_main.php:79-97）。宿主是否加载/显示入口图标由服务端活动配置与当前时间决定，客户端代码本体无时间窗自判——活过期后该 swf 事实上永远不会被加载。翻译处置三方案（所有者裁决，本规格不预选）：(a) 照常翻译——dead code 也是原版行为的一部分，且 mymc.php 后端逻辑仍在；(b) 翻译并在 spec/deviations.json 登记 dead-code 偏差（参照农场侧活动裁剪先例）；(c) 不翻译，归入 activities-cut 族（不计入 805 口径的变化需在 _index.json 登记）。无论哪案本规格均已完成提取。",
+  "加载与入口形态：enter_type=icon 表示入口是牧场界面图标而非独立页；standalone=1。入口图标 [Embed] 内嵌位图（WildAdventureContext_IconClass）经 execute(\"getEnterIcon\") 返回宿主；点击后 execute(\"openActivityWin\") 开主窗。ClickReportManager.reportClick(\"clickFromAgenda\") 在 naozhong=muchang（日程跳转来源）时上报。",
+  "showNewTip 时间逻辑原版写死：month==7 && date<=27（AS3 Date.getMonth() 零基——即 8 月 27 日前）显示「丛林搜寻新幼崽」新提示（WildAdventureContext getEnterIcon 分支），逐字照译不改。",
+  "WildAdventureContext 构造器 ExternalInterface.call(\"top.window.location.href.toString\") 取页面 URL 带 null 返回保护（html5 shim 的 ExternalInterface 出口，农场侧 #246 先例）；initialize() 里 Security.allowDomain(\"*\") 照记。",
+  "QB 购买链：QBGet 拼 payitem=\"310001-1-丛林寻宝\" 后 ExternalInterface.call(\"SwfAppLib.pay.showBuy\",url_params,sandBox==1)，setBoughtRes 为 JS 回调——宿主支付桥，客户端只拼参不收银。",
+  "addAgenda 14 条硬编码日程：2012-08-24~31 与 2012-09-01~06 各一条 08:30:00，type=1/allday=0/cycle=0/days=0/remind=0/notify=16/src=1/scope=8，title「QQ牧场大寻宝，每天都可以领取宝贝，赶快参加吧~」（WildAdventureModel addAgenda 区，逐字）。URL_QZONE/AGENDA_URL/AGENDA_PENGYOU_URL 三常量均为空字符串（原版即空，日程走宿主桥而非直发）。",
+  "AdventureVO 拼写陷阱：update() 读 param1.rish_stamp（rish 为 risk 的原版拼写错误），parseVO 读 risk_time_stamp——两个键并存，照译不「修正」。",
+  "索引公式：getFreeGift 找 opt==4 项，奖励位 index=gate*3+slot（每关 3 槽）。",
+  "HorseLampRender：Timer(param3=80) 步进，gears 1/3 两档变速，randomTimes=int(Math.random()*4)+8（8-11 步随机停位）——逐字照抄。",
+  "分享：ShareWin 拼 cgi_qzshare_onekey URL 六参 encodeURIComponent（title/summary/pics 等，pics=http://appimg.qq.com/mc/icon/wildAdvanture2.jpg）——宿主平台分享 CGI，protocol.json 未覆盖（mods 里标 unknown）。",
+  "与 Master2 的关系：19 个类逐字节相同（greensock 四件、联盟活动框架六件、mx 九件，2026-12-16 cmp 逐一复核），活动专有 41 个（含 OverwriteManager/TimelineLite/StylesManager/FlexSprite/SpriteAsset 这些 Master2 未编的）。相同副本是否复用农场侧翻译产物由撞名口径裁决（com.qzone.allianceActivity 与 com.greensock/mx 均不在 wild.com 撞名争议范围，但跨 swf 复用方针由翻译 issue 定）；本 swf 编译事实为自带副本。",
+  "mx_internal.as 是 Flex 命名空间定义文件（package mx.core 内 namespace mx_internal 声明），非类——Haxe 无 namespace 概念，翻译对策（通常改为全档 @:allow 或省略带 PORT-NOTE）由翻译 issue 裁决；counts.classes=60 的口径说明见 counts.note。",
+  "cross_module_imports 不标 pasture：本活动走联盟活动框架宿主桥（execute/sendRequest 命令分发），不 import wild.com 契约——与 wild 三模块的宿主契约形态不同族。",
+  "撞名口径补充：本 swf 无 wild.com.* 类（走联盟活动框架宿主桥），不存在与 #247 农场壳的撞名；但 com.greensock/com.qzone.allianceActivity/mx 三族 19 个类与 Master2 宿主副本逐字节相同且同包同名——跨 swf 共存方针（复用宿主翻译产物还是自带副本独立命名）由翻译 issue 裁决。若裁决涉及宿主侧 wild.com 契约反射，同步更新点仍是 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（登记 spec/deviations.json）。"
+ ],
+ "counts": {
+  "classes": 60,
+  "note": "60 个 .as 文件口径：59 个 public 类 + mx/core/mx_internal.as（Flex 命名空间定义文件，非类）"
+ },
+ "classes": [
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/greensock/OverwriteManager.as",
+   "class": "com.greensock.OverwriteManager",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "greensock 覆盖管理器（动画冲突仲裁，活动专有副本——Master2 侧未编此类）",
+   "loc": 183,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/greensock/TimelineLite.as",
+   "class": "com.greensock.TimelineLite",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "greensock 时间轴动画（活动专有副本）",
+   "loc": 698,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/greensock/TweenLite.as",
+   "class": "com.greensock.TweenLite",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "greensock 缓动库（与 Master2 副本逐字节相同）",
+   "loc": 506,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "Event.ENTER_FRAME"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/greensock/core/PropTween.as",
+   "class": "com.greensock.core.PropTween",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "greensock 属性补间（与 Master2 副本逐字节相同）",
+   "loc": 43,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/greensock/core/SimpleTimeline.as",
+   "class": "com.greensock.core.SimpleTimeline",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "greensock 简单时间轴基类（与 Master2 副本逐字节相同）",
+   "loc": 94,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/greensock/core/TweenCore.as",
+   "class": "com.greensock.core.TweenCore",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "greensock 补间核心基类（与 Master2 副本逐字节相同）",
+   "loc": 337,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/AbstractAllianceActivityContext.as",
+   "class": "com.qzone.allianceActivity.AbstractAllianceActivityContext",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "联盟活动上下文抽象基类（与 Master2 副本逐字节相同）",
+   "loc": 108,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/AllianceActivityInfo.as",
+   "class": "com.qzone.allianceActivity.AllianceActivityInfo",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "联盟活动信息值对象（与 Master2 副本逐字节相同）",
+   "loc": 25,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/framewrok/manager/ClickReportManager.as",
+   "class": "com.qzone.allianceActivity.framewrok.manager.ClickReportManager",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "点击上报管理器（reportClick 宿主统计；包路径 framewrok 原版拼写如此，与 Master2 副本逐字节相同）",
+   "loc": 112,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/framewrok/manager/JSAPI.as",
+   "class": "com.qzone.allianceActivity.framewrok.manager.JSAPI",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "JS 桥封装（ExternalInterface 调用集，与 Master2 副本逐字节相同）",
+   "loc": 67,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/framewrok/utils/StylesManager.as",
+   "class": "com.qzone.allianceActivity.framewrok.utils.StylesManager",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "样式管理器（活动专有副本）",
+   "loc": 106,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/interfaces/IAllianceActivityContext.as",
+   "class": "com.qzone.allianceActivity.interfaces.IAllianceActivityContext",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "联盟活动上下文接口（与 Master2 副本逐字节相同）",
+   "loc": 40,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/interfaces/IAllianceAppHelper.as",
+   "class": "com.qzone.allianceActivity.interfaces.IAllianceAppHelper",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "联盟活动宿主助手接口（execute 命令分发，与 Master2 副本逐字节相同）",
+   "loc": 43,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/WildAdventureContext.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.WildAdventureContext",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "丛林寻宝活动上下文（文档类；initialize 装 Security.allowDomain(\"*\")、execute(\"openActivityWin\"/\"getEnterIcon\") 入口分发、ExternalInterface 取页面 URL 判 naozhong=muchang 上报 clickFromAgenda）",
+   "loc": 83,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/WildAdventureContext_IconClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.WildAdventureContext_IconClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 入口图标位图资产类（WildAdventureContext 内嵌）",
+   "loc": 16,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/WildAdventureController.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.WildAdventureController",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "活动控制器（主窗/开始页/搜索页/结果页/分享窗装配与事件路由，pageX=66/pageY=224 定位）",
+   "loc": 254,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/WildAdventureEvent.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.WildAdventureEvent",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "活动事件常量类（MODEL_*/VIEW_*/AGENDA 三族 20+ 常量）",
+   "loc": 57,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/model/AdventureVO.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.model.AdventureVO",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "寻宝数据值对象（update() 读 param1.rish_stamp——rish 原版拼写如此；parseVO 读 risk_time_stamp；getFreeGift 找 opt==4，index=gate*3+slot）",
+   "loc": 110,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/model/WildAdventureModel.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.model.WildAdventureModel",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "寻宝数据模型（STATE_START=1/SEARCHING=2/GOT_ONE=3/GOT_ALL=4 四态机；八处 sendRequest 经 appHelper.execute(\"sendRequest\")——五组 CGI 与三组日程；QBGet 拼 payitem 后 ExternalInterface.call(\"SwfAppLib.pay.showBuy\")；addAgenda 14 条硬编码日程）",
+   "loc": 466,
+   "mods": [
+    {
+     "mod": "cgi_pasture_shop_pay",
+     "via": "WildAdventureModel.as:102-103 → _context.appHelper.execute(\"sendRequest\",{url:\"cgi_pasture_shop_pay\",...}) → 宿主 Master2 联盟活动助手桥 → mymc.php:119 白名单（新元宝）"
+    },
+    {
+     "mod": "cgi_risk_cancel_award",
+     "via": "WildAdventureModel.as:115-116 → execute(\"sendRequest\") 同桥 → mymc.php:130 白名单"
+    },
+    {
+     "mod": "cgi_risk_get_info",
+     "via": "WildAdventureModel.as:125-126 → execute(\"sendRequest\") 同桥 → mymc.php:126 白名单"
+    },
+    {
+     "mod": "cgi_risk_collect_single_award",
+     "via": "WildAdventureModel.as:134-135 → execute(\"sendRequest\") 同桥 → mymc.php:129 白名单"
+    },
+    {
+     "mod": "cgi_risk_break_checkpoint",
+     "via": "WildAdventureModel.as:371-372（search()，{appid,level:nowGate+1}）→ execute(\"sendRequest\") 同桥 → mymc.php:128 白名单"
+    },
+    {
+     "mod": "my_calendar_agenda_batch_get",
+     "via": "WildAdventureModel.as:353-362 inquireAgenda()（url=this._agendaUrl+\"my_calendar_agenda_batch_get\"，:355；params {title,src:\"0\",scope:\"8\",uin:loginUin}）→ execute(\"sendRequest\") 同桥 → mymc.php:127 白名单；spec/protocol.json entries.mc.mods 有条目"
+    },
+    {
+     "mod": "my_calendar_agenda_batch_add",
+     "via": "WildAdventureModel.as:308-346 addAgenda()（url=this._agendaUrl+\"my_calendar_agenda_batch_add\"，:310；begin0..13/end0..13 等 14 条硬编码 2012-08-24~09-06 08:30:00）→ execute(\"sendRequest\") 同桥",
+     "act": "unknown",
+     "note": "unknown：my_calendar_agenda_batch_add 不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——但 _agendaUrl 基址为空串（AGENDA_URL=\"\" :29，pengyou 分支 AGENDA_PENGYOU_URL=\"\" :33），宿主联盟活动助手桥按裸 mod 名拼接发往平台侧日历服务，参数语义须查宿主平台文档或录包，S1 协议提取未覆盖"
+    },
+    {
+     "mod": "my_calendar_agenda_batch_del",
+     "via": "WildAdventureModel.as:278-287 deleteAgenda()（url=this._agendaUrl+\"my_calendar_agenda_batch_del\"，:280；params {title,src:1,scope:8,uin}——注意 src/scope 此处为数字、inquireAgenda 为字符串，原版两种写法并存照译）→ execute(\"sendRequest\") 同桥",
+     "act": "unknown",
+     "note": "unknown：my_calendar_agenda_batch_del 不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——同 batch_add 走宿主桥拼裸 mod 名发平台侧日历服务，S1 协议提取未覆盖"
+    }
+   ],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/HorseLampRender.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.HorseLampRender",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "走马灯渲染器（Timer(param3=80) 驱动、gears 1/3 两档、randomTimes=int(Math.random()*4)+8 随机停位）",
+   "loc": 139,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "Event.ENTER_FRAME",
+    "TimerEvent.TIMER"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "奖励图标注册表（15 个静态 Class 变量 Wild_Icon_<type>_<id> 映射）",
+   "loc": 43,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "15 个 Wild_Icon_<type>_<id> 奖励图标（[Embed] 内嵌位图——编译进 swf 本体，非外部加载）",
+     "via": "IconResource 静态 Class 变量注册表，type_id 键对应 mc_main.php:79-97 wildAdvanture rewards 15 项（金币0/6、经验1/20、牧草40/5、普通有机罐头31/7、普通沙漏41/12、猎人工资101/5、粉海狮1164/1、薄荷鳄鱼1165、月光狼1166、紫媚狐1167、薄荷飞马1626、阿拉丁神鹿1627、三叶草河马1666、彩虹虎1667、墨镜狮1668）",
+     "evidence": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource*.as;mc_main.php:79-97"
+    }
+   ],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_12_41.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_12_41",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_12_41，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1164.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1164",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1164，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1165.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1165",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1165，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1166.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1166",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1166，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1167.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1167",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1167，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1626.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1626",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1626，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1627.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1627",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1627，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1666.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1666",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1666，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1667.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1667",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1667，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_1_1668.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_1_1668",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_1_1668，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_20_1.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_20_1",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_20_1，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_5_101.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_5_101",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_5_101，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_5_40.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_5_40",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_5_40，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_6_0.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_6_0",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_6_0，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/IconResource_Wild_Icon_7_31.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.IconResource_Wild_Icon_7_31",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 奖励图标位图资产类（Wild_Icon_7_31，type_id 对应 mc_main.php wildAdvanture rewards 节）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/MainWindow.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.MainWindow",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "活动主窗（六关 gate 1-6 + gateXOn 高亮、日程提醒开关、分享入口）",
+   "loc": 268,
+   "mods": [
+    {
+     "mod": "cgi_qzshare_onekey",
+     "via": "MainWindow.as:248-260 __share()：_loc2_ = \"cgi_qzshare_onekey\" 后直拼 \"url=\"+encodeURIComponent(\"\")+\"&desc=\"+…（六参，title=\"QQ牧场丛林寻宝，神奇宝贝天天拿！\"，pics=http://appimg.qq.com/mc/icon/wildAdvanture2.jpg）→ ExternalInterface.call(\"window.open\",_loc2_)——mod 名与 url= 之间无 ?/& 分隔符，逐字照记",
+     "act": "unknown",
+     "note": "unknown：cgi_qzshare_onekey 是宿主平台（QQ空间）分享接口，不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——它是 qzone 平台侧 CGI，参数语义须查宿主平台文档或录包，S1 协议提取未覆盖"
+    }
+   ],
+   "assets": [],
+   "interactions": [
+    "Event.ENTER_FRAME",
+    "MouseEvent.CLICK",
+    "MouseEvent.MOUSE_OUT",
+    "MouseEvent.MOUSE_OVER"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/MainWindow_MainPanelClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.MainWindow_MainPanelClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 主面板素材资产类（MainWindow 内嵌）",
+   "loc": 107,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/ResultPage.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.ResultPage",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "寻宝结果页（18 奖励位 Vector.<Sprite>(18,true) 三行六列、searchNextBtn/freeBtn/buyBtn/quitBtn 四按钮）",
+   "loc": 296,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.CLICK"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/ResultPage_LampBGClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.ResultPage_LampBGClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 走马灯背景资产类（ResultPage 内嵌）",
+   "loc": 69,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/ResultPage_LampClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.ResultPage_LampClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 走马灯灯泡资产类（ResultPage 内嵌）",
+   "loc": 23,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/ResultPage_ResultPageClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.ResultPage_ResultPageClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 结果页素材资产类（ResultPage 内嵌）",
+   "loc": 69,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/SearchPage.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.SearchPage",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "寻宝搜索页（setRewards/play 动画流程）",
+   "loc": 122,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/SearchPage_SearchMCClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.SearchPage_SearchMCClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 搜索动画素材资产类（SearchPage 内嵌）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/SearchPage_SearchPageClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.SearchPage_SearchPageClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 搜索页素材资产类（SearchPage 内嵌）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/ShareWin.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.ShareWin",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "分享窗（shutBtn/shareBtn、cgi_qzshare_onekey 六参 encodeURIComponent 拼分享 URL）",
+   "loc": 57,
+   "mods": [
+    {
+     "mod": "cgi_qzshare_onekey",
+     "via": "ShareWin.as:36-48 拼分享 URL（六参 encodeURIComponent，pics=http://appimg.qq.com/mc/icon/wildAdvanture2.jpg）",
+     "act": "unknown",
+     "note": "unknown：cgi_qzshare_onekey 是宿主平台（QQ空间）分享接口，不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——它是 qzone 平台侧 CGI，参数语义须查宿主平台文档或录包，S1 协议提取未覆盖"
+    }
+   ],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.CLICK"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/ShareWin_ShareClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.ShareWin_ShareClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 分享窗素材资产类（ShareWin 内嵌）",
+   "loc": 109,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/StartPage.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.StartPage",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "活动开始页（黄钻/非黄钻双按钮 gotoYellow、开始寻宝按钮三态监听）",
+   "loc": 108,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.CLICK",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/view/StartPage_StartPageClass.as",
+   "class": "com.qzone.allianceActivity.wildAdventure.view.StartPage_StartPageClass",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex [Embed] 开始页素材资产类（StartPage 内嵌）",
+   "loc": 119,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/EdgeMetrics.as",
+   "class": "mx.core.EdgeMetrics",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex 边框度量值对象（与 Master2 副本逐字节相同）",
+   "loc": 36,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/FlexMovieClip.as",
+   "class": "mx.core.FlexMovieClip",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex MovieClip 基类（与 Master2 副本逐字节相同）",
+   "loc": 32,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/FlexSprite.as",
+   "class": "mx.core.FlexSprite",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex Sprite 基类（活动专有副本——Master2 未编此类）",
+   "loc": 32,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/IBorder.as",
+   "class": "mx.core.IBorder",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex 边框接口（与 Master2 副本逐字节相同）",
+   "loc": 10,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/IFlexAsset.as",
+   "class": "mx.core.IFlexAsset",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex 资产标记接口（与 Master2 副本逐字节相同）",
+   "loc": 10,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/IFlexDisplayObject.as",
+   "class": "mx.core.IFlexDisplayObject",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex 显示对象接口（与 Master2 副本逐字节相同）",
+   "loc": 127,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/IRepeaterClient.as",
+   "class": "mx.core.IRepeaterClient",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex 重复器客户端接口（与 Master2 副本逐字节相同）",
+   "loc": 24,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/MovieClipAsset.as",
+   "class": "mx.core.MovieClipAsset",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex MovieClip 资产基类（[Embed] swf 符号基类，与 Master2 副本逐字节相同）",
+   "loc": 54,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/SpriteAsset.as",
+   "class": "mx.core.SpriteAsset",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex Sprite 资产基类（[Embed] 位图/矢量基类，活动专有副本）",
+   "loc": 54,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/core/mx_internal.as",
+   "class": "mx.core.mx_internal（namespace，非类）",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex mx_internal 命名空间定义文件（非类——package 内仅 namespace 声明）",
+   "loc": 6,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildAdvMain_v_9/scripts/mx/utils/NameUtil.as",
+   "class": "mx.utils.NameUtil",
+   "swf": "WildAdvMain_v_9",
+   "subsystem": "Flex 显示对象路径命名工具（与 Master2 副本逐字节相同）",
+   "loc": 79,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  }
+ ]
+}

@@ -1,0 +1,778 @@
+{
+ "version": 1,
+ "module": "pasture-wild-scene",
+ "swf": "WildScene_v_25",
+ "description": "野外舞台模块（牧场侧）：module/mc/farm/wild/WildScene_v_25.swf（44 类）。由 WildShell_v_33 的 ModuleManager 按 wild_v_37.xml wildmodule scene 节加载（material wild_ui_scene_v_6.swf 预载→pushToMaterialLib→裸 Loader.load 主 swf）。文档类 wild.com.Scene.WildScene 构造即装配：WildStage 进宿主 wildStageContainer（背景 bg.swf 直接相对 URL 加载、三只动物按 _animalPos[(300,450),(220,500),(180,550)] 摆位、Action_<type>_2 攻击动画按 _actionPos[(670,380),(590,430),(520,480)] 对位、水晶掉落物 Drop_<type>_<id> 经 requestClass 从 drop9.swf 取符、点击拾取走 cgi_farm_pickup_crystal）、WildToolBar/WildPack 进 wildToolBarContainer（280×52 居中贴底、六工具 Tool_Arrow/Hunter/Dog/Gun/Fight/Wild 依序装配（WildToolBar.addTool:195-230，提示语 可拖动屏幕/召唤猎人/召唤狗/使用武器/肉搏/领养、放养野生动物 逐字）、武器背包翻页）。攻击链路 acctckBeast→cgi_farm_attack_beast（非 Gun 武器位强制改写 hunterId）、攻击回执经 DataScene 事件总线驱动舞台动画与文案浮窗。命令层 CmdScene/CmdSetup 与宿主 Master2 的同名副本逐字节相同（除 WildAnimal.as 一处实质分歧），但本 swf 自带全部 wild.com 依赖的编译副本（44 类中 22 个与 Master2 同路径、21 个字节相同）——原版即独立编译，翻译时按撞名口径独立命名、不跨 swf 复用。",
+ "sources": [
+  "legacy/deploy/QFarmFlash/source/core/module/mc/farm/wild/wild_v_37.xml（wildmodule scene 节：url=WildScene_v_25.swf、material=wild_ui_scene_v_6.swf、时间窗 1/1/2010~1/1/2099）",
+  "legacy/decompiled/WildScene_v_25/scripts/（44 类）",
+  "legacy/decompiled/WildShell_v_33/scripts/wild/com/comm/ModuleManager.as（加载链：素材预载→pushToMaterialLib→裸 Loader.load）",
+  "legacy/decompiled/Master2_v_142/scripts/McAPI.as:289-304（postRequest param5=\"mc\" → _commonMc 前缀拼 mymc.php 网关）、:146-166（getURL wildanimal/wildaction/wildaweapon/drop9 素材 URL 拼装）",
+  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:32-35（moduleList2 drop9/wildanimal/wildaction/wildaweapon 素材前缀）与 :7（postUrl 节点：\"mc\" 前缀取 @url——配置无 commonMc 属性，McAPI.as:63-64 _commonMc=INI.data.postUrl.@url；commonNc/commonFarm 各有同名属性）、:21-25（main material 五件预载：farmui1_v_42/farmui2_v_44/commonui_v_12/wild_ui_v_10/title_v_7）、:106（wild 配置节）",
+  "legacy/deploy/QFarmFlash/source/core/mymc.php（cgi_farm_get_usercrystal/cgi_farm_attack_beast/cgi_farm_pickup_crystal/cgi_farm_hpage_beast/cgi_farm_beast_getnick 白名单）",
+  "spec/protocol.json entries.mc.mods（mod 参数/返回权威，S1）"
+ ],
+ "notes": [
+  "依赖打包形态：本 swf 编译时自带全部所需 wild.com/com.minutes/comm/gs 副本（44 类），不依赖宿主域解析——与 WildShell_v_33（3 类靠宿主）形态不同。原版编译事实如此，翻译按撞名口径（#247 裁决：农场壳持原始名）独立命名空间，建议 wild.scene.* 分桶，定名权在翻译 issue。",
+  "与 Master2 宿主副本的关系：22 个同路径类中 21 个逐字节相同；唯一实质分歧 wild/com/Shell/stage/WildAnimal.as——宿主 Master2 版多 _loadEnd 字段与独立 zoomTheAnimal() 方法、setState 在标签缺失时重建 animalMC（init 完成后 getMaterial 重取符号并 gotoAndStop(state)），scene 版把缩放逻辑内联在 init() 且失败分支直接 gotoAndStop(\"Faint\") 不经 setState。两版行为有差，各自 1:1 照译、不得合并（副本逐字节比对 2026-12-16 复核）。",
+  "加载链：WildShell.showStage 首到 SHOW_WILD_STAGE → loadWildScene → ModuleManager.loadModule(sceneCfg)——时间窗恒真（1/1/2010~1/1/2099）→ CropLoader 预载 wild_ui_scene_v_6.swf（LoaderContext applicationDomain=_API.appCurrentDomain）→ compFn pushToMaterialLib 各素材域 → new Loader().load(new URLRequest(mainURL)) 无主 swf 引用持有、无完成监听、无 LoaderContext（子域默认继承宿主域链）。文档类构造器跑完即 DataShell.sceneLoaded=2（WildScene.as:46）——0/1/2 三态（未载/加载中/就绪）照记。",
+  "素材引用链（记录不入库，入库随翻译批次）：bg.swf（WildStage.as:277 直接拼 \"farm/wild/bg.swf\" 相对 URL，不经 getURL）、action.swf（mc_main.php:34，符号 Action_Dog/Action_Fight/Action_Fight_2/Action_Hunter——Action_<type>_2 与 Action_<a>_<b> 三段式命名按导出表）、drop9.swf（mc_main.php:32，符号 Drop_9_1..Drop_9_10 供 Drop_<type>_<id> 取符）、wildanimal_<id>.swf（mc_main.php:33 目录前缀+\"wildanimal_<id>.swf\"，符号 Wild_Animal_<id>，id ∈ wild_v_37.xml info 节 1/2/3/4/19）、weapon<id>.swf（mc_main.php:35 前缀+\"weapon\"+id+\".swf\"，符号 Weapon_Over_<id> 与 Weapon_Icon_<type>_<id>，id ∈ weapon 节 1-7）。界面符号按供给库分记：wild_ui_scene_v_6.swf（wildmodule scene material）导出 Wild_Tool_Hunter/Fight/Dog/Gun、Wild_Cursor_Hunter/Fight/Dog、Wild_Cursor、ReturnMc、WildPowerBar2、AttackMenu0/1、Fight_Over_1、Wild_Animal_Icon(_Active)、AddCrystal、LeftButton/RightButton、MaterialLoading/MaterialLoadError、WildToolArrow/CursorWildArrow、FightPoint；wild_ui_v_10.swf（mc_main.php:24 宿主 main material）导出 FightFlag、WildMaoPaoFlag、Wild_Animal_Num_txt/Wild_Animal_Back_txt、WildDataLoading、ErrorTips、Icon_No、CursorShouHuoAll；farmui1_v_42.swf（mc_main.php:21）导出 ToolBarBg/PackBarBg/ButtonOrange。同名双导出与解析序（照记）：scene material 与宿主侧全部素材合入预载器同一根域（mcloader_v_53/scripts/FarmWorld.as:81 CommonData.applicationDomain=ApplicationDomain.currentDomain、com/qzone/qfa/managers/LoadManager.as:49-50 _context.applicationDomain=currentDomain、:136 maxThreadCount=4；野侧 ModuleManager 的 material 预载经 _API.appCurrentDomain（McAPI.as:340）=同一根域，且远晚于启动批次）——合入既有域同名类先注先得（Flash RSL 文档语义；容器内无 Flash 运行时不可实证，照记为文档依据），MaterialLib 查询走 mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass（FIFO、命中即返）。由此启动侧恒先注：LeftButton/RightButton 运行时取 farmui1_v_42 件（char#158/154；wild_ui_scene_v_6 的 char#26/22 被遮蔽），MaterialLoading/MaterialLoadError 取 farmui2_v_44 件（char#268/271；wild_ui_scene_v_6 的 char#17/14 被遮蔽），Wild_Animal_Icon 取 wild_ui_v_10 件（char#22；wild_ui_scene_v_6 的 char#34 被遮蔽——Wild_Animal_Icon_Active 仅 wild_ui_scene_v_6 导出，不受遮蔽影响），Icon_No 取 wild_ui_v_10 件（char#91；wild_ui_tools_v_3 的 char#24 被遮蔽）；ErrorTips 为 farmui1_v_42（char#123）↔wild_ui_v_10（char#61）、CursorShouHuoAll 为 commonui_v_12↔wild_ui_v_10 的同批次并发双导出，先后无静态保证。照片拼装器 getWildIcon/getWildAnimalIcon（CmdSetup.as:35-41/:52-58，farm/wild/pic/*.jpg）在本 swf 仅为字节相同副本的死路径——setContent 调用点为跨模块分布：tools 侧六处（全走 wild_animal/wild_animal_big/wild_drop 照片通道，ToolScene_v_24 目录 grep 复核），scene 侧仅一处（WildPackItem.as:37 \"weapon\" 通道，WildScene_v_25 全目录 grep 复核），scene 内无照片通道调用点。census 复核这些素材 swf 为帧脚本级（kw≤4、ABC≤3.2KB）资产型。",
+  "攻击协议参数细节（acctckBeast:41-67）：param2（attackType 字符串）!= \"Gun\" 时 weapon 参数被强制改写为 _API.hunterId（狗/猎人/肉搏都走 hunterId，武器 id 只用于 Gun）；isqz 由 version==\"qzone\" 得 1/0；mode 由 isMe() 得 1/0；isfarm=_API.ISFARM（牧场侧恒 0）。",
+  "攻击回执处理（attackFn/doAttackReturn）：result==3 标记 attackFail；Gun 攻击置 reloadUserSeed=true；武器计数 -1 归零时光标复位 Cursor_Wild_Arrow；成功文案「攻击成功，人品 +x，体力 -y。」失败文案「驱赶失败，您被反击。」，掉落附加「有额外的物品掉落，快去看看吧」（原文逐字，含 <font> 颜色标记）。",
+  "捡水晶（pickCrystal:209-220）：opt 由 isMe() 得 0/1（注意与攻击 mode 极性相反：isMe 真时 opt=0）；ecode -30315 走 pickReturnIndex 负值编码（-(index+1)）+ floatWindow(direction,\"Exclamation\")；成功置 reloadCrystal=true。",
+  "DataScene.ATTACK_TYPE 映射与事件常量（manimal_change/attack_action/attack_drops_add/attack_drops_change/pick_return/weapons_loading/weapons_errror——注意 errror 三 r 拼写原版如此）、武器加载置 weaponsLoading 布尔三态机。",
+  "光标协议：showStage 延时 200ms setCursor(\"Cursor_Wild_Arrow\",null,\"CursorWildArrow\")（WildScene.as:53-56）；WildToolBar 工具选择切 Cursor_Wild_Tool/Cursor_Wild_Gun 等。光标素材注册名与 swf 符号名分离（第三参为光标系统注册 key），interaction-map 适配层的事，本规格只记原行为。",
+  "悬停提示文案（WildAnimal.as）：「<昵称>投放的<动物名>，赶紧驱赶吧。」「自己的动物不能驱赶」「动物已经昏迷。」与伤痕提示「造成的伤痕」——原文逐字；rollOver 发光滤镜常量在 DataShell。",
+  "com.minutes 是 lipin UI 库（LipiButton/LipiSkin/LipiUIComponent/SimpleCollection/HList…）的编译副本；gs.TweenLite 是 v7 时代 TweenLite 副本（Timer 心跳 2000ms 驱动）。均为第三方库本地编译副本，原版自带、照译不改版本。",
+  "cross_module_imports=pasture 的含义：wild.com.Shell.command.CmdAPI/IBeastAPI/EvtAPI 宿主契约类在 Master2（pasture 模块 350 口径，翻译时按撞名口径命名的宿主副本）；本 swf 类 import 它们但运行期解析的是宿主域单例。",
+  "本 swf 待改名类清单（wild.com.* 全部 32 个编译副本）：wild.com.Scene 族（CmdScene/Crystal/DataScene/WildScene/WildStage/attack.*/fightbar.*）、wild.com.Shell 族（DataShell/business.*/command.CmdSetup/model.*/stage.FarmStage/stage.Weapon/stage.WildAnimal）、wild.com.Tools.DataTools、wild.com.comm 族（MaterialLoaderProxy/ToolBase/Tool_Wild/WildMaterialLoaderProxy）——翻译时按 wild.scene.* 分桶建议另起命名空间，定名权在翻译 issue。改名决议落地时须同步更新已翻译反射点 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（当前 Type.resolveClass(\"wild.com.Shell.command.CmdAPI\"/\"CmdSetup\")——牧场侧运行期解析的是宿主 Master2 域契约副本，反射字符串是否随撞名口径调整由翻译 issue 裁决并登记 spec/deviations.json）；com.minutes/comm/gs 第三方库副本不在 wild.com 撞名争议范围，但与 Master2 副本同包同名的共存方针同由翻译 issue 定。"
+ ],
+ "counts": {
+  "classes": 44
+ },
+ "classes": [
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/HList.as",
+   "class": "com.minutes.HList",
+   "swf": "WildScene_v_25",
+   "subsystem": "横向列表容器（SimpleCollection 子类，lipin UI 库本地副本）",
+   "loc": 227,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ViewEvent.as",
+   "class": "com.minutes.ViewEvent",
+   "swf": "WildScene_v_25",
+   "subsystem": "视图事件常量类（childClick/childOver/childOut/errorLoad 等）",
+   "loc": 43,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/collections/ILipiTileChild.as",
+   "class": "com.minutes.ui.collections.ILipiTileChild",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin 瓦片子项接口",
+   "loc": 24,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/collections/LipiListChild.as",
+   "class": "com.minutes.ui.collections.LipiListChild",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin 列表子项基类（rollOver/rollOut 高亮）",
+   "loc": 51,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/collections/SimpleCollection.as",
+   "class": "com.minutes.ui.collections.SimpleCollection",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin 集合容器基类（addItem/removeItem 管理）",
+   "loc": 76,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/control/LipiButton.as",
+   "class": "com.minutes.ui.control.LipiButton",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin 按钮组件（皮肤三态/禁用/文本）",
+   "loc": 294,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/core/LipiSkin.as",
+   "class": "com.minutes.ui.core.LipiSkin",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin 皮肤（Bitmap/MovieClip 包装、尺寸缩放）",
+   "loc": 182,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "Event.REMOVED_FROM_STAGE",
+    "MouseEvent.MOUSE_DOWN",
+    "MouseEvent.MOUSE_OUT",
+    "MouseEvent.MOUSE_OVER",
+    "MouseEvent.MOUSE_UP"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/core/LipiUIComponent.as",
+   "class": "com.minutes.ui.core.LipiUIComponent",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin 组件基类（尺寸/失效重绘 ENTER_FRAME 驱动）",
+   "loc": 185,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "Event.ADDED_TO_STAGE",
+    "Event.ENTER_FRAME"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/com/minutes/ui/core/UIEvent.as",
+   "class": "com.minutes.ui.core.UIEvent",
+   "swf": "WildScene_v_25",
+   "subsystem": "lipin UI 事件常量（close/resize/scrollContentChange/textChange）",
+   "loc": 35,
+   "mods": [],
+   "assets": [],
+   "interactions": []
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/comm/DataLoading.as",
+   "class": "comm.DataLoading",
+   "swf": "WildScene_v_25",
+   "subsystem": "数据加载指示件（取素材 WildDataLoading、errorText 错误文案接口）",
+   "loc": 94,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "WildDataLoading（wild_ui_v_10.swf SymbolClass 导出，mc_main.php:24 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "DataLoading.as:24 CmdAPI.getInstance().api.getMaterial(\"WildDataLoading\") as MovieClip 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/comm/DataLoading.as:24；wild_ui_v_10.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:24"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/comm/S9bmp.as",
+   "class": "comm.S9bmp",
+   "swf": "WildScene_v_25",
+   "subsystem": "九宫位图缩放件（3×3 BitmapData 切片，width/height setter 重排）",
+   "loc": 138,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/gs/TweenLite.as",
+   "class": "gs.TweenLite",
+   "swf": "WildScene_v_25",
+   "subsystem": "TweenLite 缓动库本地副本（v7 时代版本，timer 2000ms 心跳）",
+   "loc": 558,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "Event.ENTER_FRAME"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/CmdScene.as",
+   "class": "wild.com.Scene.CmdScene",
+   "swf": "WildScene_v_25",
+   "subsystem": "野外场景命令单例（武器拉取/攻击/捡水晶三组 postRequest 与回执处理）",
+   "loc": 248,
+   "mods": [
+    {
+     "mod": "cgi_farm_get_usercrystal",
+     "via": "CmdScene.as:35-39 getWeapons() → _API.postRequest(\"cgi_farm_get_usercrystal&phpye=phpye\",{type:10},weaponFn,null,\"mc\") → Master2 McAPI.as:289-304 postRequest param5=\"mc\" → _commonMc 前缀拼 mymc.php 网关（mymc.php 白名单 cgi_farm_get_usercrystal）",
+     "note": "URL 带 &phpye=phpye 原样照记"
+    },
+    {
+     "mod": "cgi_farm_attack_beast",
+     "via": "CmdScene.as:41-67 acctckBeast()（{index,slotid,attackType,flag,ownerId,isqz,owner,weapon,mode,isfarm}；非 Gun 时 weapon 强制改写为 hunterId）→ postRequest(...,\"mc\") → 同上通道"
+    },
+    {
+     "mod": "cgi_farm_pickup_crystal",
+     "via": "CmdScene.as:209-220 pickCrystal()（{index,time,ownerId,id,opt,farm}）→ postRequest(...,\"mc\") → 同上通道"
+    }
+   ],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/Crystal.as",
+   "class": "wild.com.Scene.Crystal",
+   "swf": "WildScene_v_25",
+   "subsystem": "水晶显示件（Drop_<type>_<id> 素材实例化、点击拾取、AddCrystal 动画）",
+   "loc": 103,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "AddCrystal 拾取动画（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）+ Drop_<type>_<id> 水晶本体（drop9.swf SymbolClass 导出 Drop_9_1..Drop_9_10，mc_main.php:32 moduleList2 前缀，经 WildStage.as:201/:303 requestClass 从 _API.getURL(\"drop9\") 装入 MaterialLib 域）",
+     "via": "Crystal.as:62 _API.getMaterial(\"AddCrystal\") as MovieClip（拾取动画）与 :88 _API.getMaterial(\"Drop_\"+type+\"_\"+id) as MovieClip（本体，符号已随 drop9.swf 的 requestClass 加载进宿主域）",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/Crystal.as:62,88;wild/com/Scene/WildStage.as:201,303；wild_ui_scene_v_6.swf 与 drop9.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节;mc_main.php:32"
+    }
+   ],
+   "interactions": [
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/DataScene.as",
+   "class": "wild.com.Scene.DataScene",
+   "swf": "WildScene_v_25",
+   "subsystem": "野外场景数据单例（动物/武器/掉落/攻击回执事件总线，ATTACK_TYPE 映射表）",
+   "loc": 205,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/WildScene.as",
+   "class": "wild.com.Scene.WildScene",
+   "swf": "WildScene_v_25",
+   "subsystem": "野外场景文档类（装配 WildStage/WildToolBar、进出场事件、光标切换）",
+   "loc": 133,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/WildStage.as",
+   "class": "wild.com.Scene.WildStage",
+   "swf": "WildScene_v_25",
+   "subsystem": "野外舞台（背景加载、动物摆位 _animalPos/_actionPos 三档坐标、攻击动画播放、水晶掉落管理、返回按钮）",
+   "loc": 524,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "module/mc/farm/wild/bg.swf（野外舞台背景）",
+     "via": "WildStage 直接 new Loader().load(new URLRequest(_loc4_+\"farm/wild/bg.swf\"))——不走 getURL/addPrefix 的 moduleList2 通道，路径相对拼接",
+     "evidence": "WildScene_v_25/scripts/wild/com/Scene/WildStage.as:277"
+    },
+    {
+     "pattern": "module/mc/farm/wild/action.swf 符号 Action_<attackType>_2 / Action_<a>_<b> / Action_<a>（攻击动画三段式命名）",
+     "via": "_API.getURL(\"wildaction\") 得 url（McAPI.getURL:153-155 ← mc_main.php:34 <module name=\"wildaction\" url=\"$url/module/mc/farm/wild/action.swf\">）后 getMaterial/getMaterialMC(\"Action_\"+...) 取符号",
+     "evidence": "WildScene_v_25/scripts/wild/com/Scene/WildStage.as:283,332,419,423"
+    },
+    {
+     "pattern": "module/mc/farm/wild/drop9.swf 符号 Drop_<type>_<id>（水晶掉落物）",
+     "via": "_API.requestClass(\"Drop_\"+type+\"_\"+id, addCrystal, _API.getURL(\"drop9\"))；getURL(\"drop9\") ← McAPI.getURL:161-163 ← mc_main.php:32 <module name=\"drop9\" url=\"$url/module/mc/farm/wild/drop9.swf\">",
+     "evidence": "WildScene_v_25/scripts/wild/com/Scene/WildStage.as:201,303"
+    },
+    {
+     "pattern": "ReturnMc（返回牧场按钮，wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）",
+     "via": "_API.getMaterial(\"ReturnMc\") as MovieClip，buttonMode/useHandCursor=true",
+     "evidence": "WildScene_v_25/scripts/wild/com/Scene/WildStage.as:81-84；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）"
+    }
+   ],
+   "interactions": [
+    "Event.ADDED_TO_STAGE",
+    "Event.COMPLETE",
+    "MouseEvent.CLICK",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/attack/AttackButton.as",
+   "class": "wild.com.Scene.attack.AttackButton",
+   "swf": "WildScene_v_25",
+   "subsystem": "攻击菜单按钮（图标+禁用态）",
+   "loc": 69,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/attack/AttackMenu.as",
+   "class": "wild.com.Scene.attack.AttackMenu",
+   "swf": "WildScene_v_25",
+   "subsystem": "攻击选择菜单（AttackMenu0/1 素材按 ISFARM、武器列表、肉搏/武器/狗/猎人四选判定）",
+   "loc": 240,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "AttackMenu0/AttackMenu1（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载；按 ISFARM 选择——牧场侧恒 0 → AttackMenu0）",
+     "via": "AttackMenu.as:40 _API.getMaterial(\"AttackMenu\"+this._API.ISFARM) as MovieClip 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/attack/AttackMenu.as:40；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [
+    "MouseEvent.CLICK",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Arrow.as",
+   "class": "wild.com.Scene.fightbar.Tool_Arrow",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具条-箭头（默认光标工具，素材 WildToolArrow）",
+   "loc": 21,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "WildToolArrow（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）",
+     "via": "Tool_Arrow.as:15 _API.getMaterial(\"WildToolArrow\") 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Arrow.as:15；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Dog.as",
+   "class": "wild.com.Scene.fightbar.Tool_Dog",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具条-狗（素材 Wild_Tool_Dog 按钮）",
+   "loc": 19,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "Wild_Tool_Dog（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）",
+     "via": "Tool_Dog.as:13 CmdAPI.getInstance().api.getMaterial(\"Wild_Tool_Dog\") as SimpleButton 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Dog.as:13；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Fight.as",
+   "class": "wild.com.Scene.fightbar.Tool_Fight",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具条-肉搏（素材 Wild_Tool_Fight 按钮）",
+   "loc": 19,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "Wild_Tool_Fight（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）",
+     "via": "Tool_Fight.as:13 CmdAPI.getInstance().api.getMaterial(\"Wild_Tool_Fight\") as SimpleButton 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Fight.as:13；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Gun.as",
+   "class": "wild.com.Scene.fightbar.Tool_Gun",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具条-枪（素材 Wild_Tool_Gun 按钮）",
+   "loc": 19,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "Wild_Tool_Gun（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）",
+     "via": "Tool_Gun.as:13 CmdAPI.getInstance().api.getMaterial(\"Wild_Tool_Gun\") as SimpleButton 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Gun.as:13；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Hunter.as",
+   "class": "wild.com.Scene.fightbar.Tool_Hunter",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具条-猎人（素材 Wild_Tool_Hunter 按钮）",
+   "loc": 19,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "Wild_Tool_Hunter（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载）",
+     "via": "Tool_Hunter.as:13 CmdAPI.getInstance().api.getMaterial(\"Wild_Tool_Hunter\") as SimpleButton 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/Tool_Hunter.as:13；wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/WildPack.as",
+   "class": "wild.com.Scene.fightbar.WildPack",
+   "swf": "WildScene_v_25",
+   "subsystem": "武器背包（PackBarBg 底、左右翻页、武器格子 HList、去购买按钮）",
+   "loc": 316,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "PackBarBg/ButtonOrange（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载）+ LeftButton/RightButton（wild_ui_scene_v_6.swf 导出，wildmodule scene material 预载；farmui1_v_42 亦同名导出 LeftButton=char#158/RightButton=char#154 且启动批次先注——合入既有域同名类先注先得，运行时取 farmui1 件，wild_ui_scene_v_6 的 char#26/22 被遮蔽，见素材引用链 note）——宿主 MaterialLib 域供给",
+     "via": "WildPack.as:59 getMaterial(\"PackBarBg\") as Sprite、:62/:67 getMaterial(\"LeftButton\"/\"RightButton\") as SimpleButton、:93 getMaterialClass(\"ButtonOrange\") 经 LipiSkin 作去购买按钮皮肤",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/WildPack.as:59,62,67,93；farmui1_v_42.swf 与 wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核，LeftButton/RightButton 两库同名双导出）；mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass;mc_main.php:21;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [
+    "MouseEvent.CLICK",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/WildPackItem.as",
+   "class": "wild.com.Scene.fightbar.WildPackItem",
+   "swf": "WildScene_v_25",
+   "subsystem": "武器背包格子（WildMaterialLoaderProxy 加载武器图标、数量角标）",
+   "loc": 102,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.CLICK",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/WildToolBar.as",
+   "class": "wild.com.Scene.fightbar.WildToolBar",
+   "swf": "WildScene_v_25",
+   "subsystem": "野外工具条（六工具装配 Tool_Arrow/Hunter/Dog/Gun/Fight/Wild、黄钻内测提示、拖动屏幕提示、狗/狗粮检查）",
+   "loc": 307,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "ToolBarBg（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载）+ Icon_No（wild_ui_v_10.swf 导出，mc_main.php:24）——宿主 MaterialLib 域供给",
+     "via": "WildToolBar.as:39 getMaterial(\"ToolBarBg\") as Sprite 作底、:281 getMaterial(\"Icon_No\") as MovieClip 经 Tool_Wild.forbidden 作禁用遮罩",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Scene/fightbar/WildToolBar.as:39,281；farmui1_v_42.swf 与 wild_ui_v_10.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:21,24"
+    }
+   ],
+   "interactions": [
+    "Event.ADDED_TO_STAGE",
+    "MouseEvent.CLICK",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/DataShell.as",
+   "class": "wild.com.Shell.DataShell",
+   "swf": "WildScene_v_25",
+   "subsystem": "壳数据单例（动物/昵称/配置查询、状态文案表、rollOverFilter 滤镜常量）",
+   "loc": 209,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/business/analyzer/IParser.as",
+   "class": "wild.com.Shell.business.analyzer.IParser",
+   "swf": "WildScene_v_25",
+   "subsystem": "解析器接口",
+   "loc": 12,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/business/analyzer/setup/ParserBeast.as",
+   "class": "wild.com.Shell.business.analyzer.setup.ParserBeast",
+   "swf": "WildScene_v_25",
+   "subsystem": "解析器：beastBase Object → BeastBase（info/return/drop 三段）",
+   "loc": 30,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/command/CmdSetup.as",
+   "class": "wild.com.Shell.command.CmdSetup",
+   "swf": "WildScene_v_25",
+   "subsystem": "壳命令：setup/render 农场景动物、时间到点回发、昵称拉取",
+   "loc": 213,
+   "mods": [
+    {
+     "mod": "cgi_farm_hpage_beast",
+     "via": "CmdSetup.as:82-88 updateServer()（{isfarm,ownerId}，param5 \"mc\"）→ postRequest → Master2 McAPI.as:289-304 → mymc.php 网关；触发条件 checkUpdate：returntime/stealtime+3600 ≤ serverTime（CmdSetup.as:60-80 区）"
+    },
+    {
+     "mod": "cgi_farm_beast_getnick",
+     "via": "CmdSetup.as:144-157 getNick()（{ownerId,isfarm}，param5 \"mc\"）→ 同通道"
+    }
+   ],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/model/TipText/StaticTextTip.as",
+   "class": "wild.com.Shell.model.TipText.StaticTextTip",
+   "swf": "WildScene_v_25",
+   "subsystem": "静态文本提示（悬停文案渲染）",
+   "loc": 84,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/model/beast/BeastBase.as",
+   "class": "wild.com.Shell.model.beast.BeastBase",
+   "swf": "WildScene_v_25",
+   "subsystem": "模型：beastBase 三段聚合（info/bReturn/drop）",
+   "loc": 24,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/model/beast/BeastInfo.as",
+   "class": "wild.com.Shell.model.beast.BeastInfo",
+   "swf": "WildScene_v_25",
+   "subsystem": "模型：动物信息 dynamic Array 子类",
+   "loc": 22,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/model/beast/BeastReturn.as",
+   "class": "wild.com.Shell.model.beast.BeastReturn",
+   "swf": "WildScene_v_25",
+   "subsystem": "模型：返回记录 dynamic Array 子类",
+   "loc": 22,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/model/crystal/CrystalDrop.as",
+   "class": "wild.com.Shell.model.crystal.CrystalDrop",
+   "swf": "WildScene_v_25",
+   "subsystem": "模型：水晶掉落 dynamic Array 子类",
+   "loc": 22,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/stage/FarmStage.as",
+   "class": "wild.com.Shell.stage.FarmStage",
+   "swf": "WildScene_v_25",
+   "subsystem": "农场景动物摆放层（放养动物入场、冒泡旗标 3 秒隐藏、点我进入pk场文案）",
+   "loc": 200,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "WildMaoPaoFlag/Wild_Animal_Num_txt/Wild_Animal_Back_txt（wild_ui_v_10.swf SymbolClass 导出，mc_main.php:24 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "FarmStage.as:39 getMaterial(\"WildMaoPaoFlag\") 冒泡旗标、:77/:82 getMaterial(\"Wild_Animal_Num_txt\"/\"Wild_Animal_Back_txt\") 放养数量文案",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/stage/FarmStage.as:39,77,82；wild_ui_v_10.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:24"
+    }
+   ],
+   "interactions": [
+    "MouseEvent.CLICK"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/stage/Weapon.as",
+   "class": "wild.com.Shell.stage.Weapon",
+   "swf": "WildScene_v_25",
+   "subsystem": "武器显示件（Weapon_Over_<id> 素材承载）",
+   "loc": 31,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "<param1>_Over_<id> 武器/肉搏伤痕符号：Weapon_Over_<id>（weapon<id>.swf SymbolClass 导出，符号已随 WildAnimal.as:165-166 requestClass 从 getURL(\"wildaweapon\",{id}) 装入宿主域）与 Fight_Over_1（wild_ui_scene_v_6.swf 导出 Fight_Over_1，wildmodule scene material 预载）",
+     "via": "Weapon.as:18 构造器 getMaterial(param1+\"_Over_\"+this._data[\"id\"])：new Weapon(\"Fight\",...)（WildAnimal.as:171，flag==1 肉搏伤痕固定 id=1 → Fight_Over_1）与 new Weapon(\"Weapon\",...)（WildAnimal.as:190，flag==8 武器伤痕 → Weapon_Over_<id>）两路实例化",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/stage/Weapon.as:18;wild/com/Shell/stage/WildAnimal.as:165-171,188-190；weapon1.swf 与 wild_ui_scene_v_6.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:35;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Shell/stage/WildAnimal.as",
+   "class": "wild.com.Shell.stage.WildAnimal",
+   "swf": "WildScene_v_25",
+   "subsystem": "野生动物实例（requestClass 加载 Wild_Animal_<id>、状态标签 Faint/Stand、武器伤痕挂载、悬停提示与发光滤镜）",
+   "loc": 408,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "module/mc/farm/wild/wildanimal_<id>.swf 符号 Wild_Animal_<id>（野生动物本体，id ∈ wild_v_37.xml info 节 1/2/3/4/19）",
+     "via": "_API.getURL(\"wildanimal\",{id}) ← McAPI.getURL:149-151 拼 MainCommand.getModule2Url(\"wildanimal\")+\"wildanimal_<id>.swf\"（mc_main.php:33）→ requestClass(\"Wild_Animal_\"+id, this.init, url)",
+     "evidence": "WildScene_v_25/scripts/wild/com/Shell/stage/WildAnimal.as:63-64,109"
+    },
+    {
+     "pattern": "module/mc/farm/wild/weapon<id>.swf 符号 Weapon_Over_<id>（武器伤痕挂载，id ∈ weapon 节 1-7）",
+     "via": "_API.getURL(\"wildaweapon\",{id}) ← McAPI.getURL:157-159 + \"weapon\"+id+\".swf\"（mc_main.php:35）→ requestClass(\"Weapon_Over_\"+id, addWeaponOnMaterial, url, data)",
+     "evidence": "WildScene_v_25/scripts/wild/com/Shell/stage/WildAnimal.as:165-166"
+    }
+   ],
+   "interactions": [
+    "MouseEvent.MOUSE_DOWN",
+    "MouseEvent.MOUSE_OVER",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/Tools/DataTools.as",
+   "class": "wild.com.Tools.DataTools",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具数据单例编译副本（槽位/动物/奖励事件总线、状态文案表同 DataShell）",
+   "loc": 158,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/MaterialLoaderProxy.as",
+   "class": "wild.com.comm.MaterialLoaderProxy",
+   "swf": "WildScene_v_25",
+   "subsystem": "素材加载代理（MaterialLoading/MaterialLoadError 占位、完成后回调）",
+   "loc": 114,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "MaterialLoading/MaterialLoadError（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载，宿主 MaterialLib 域供给；farmui2_v_44 亦同名导出 MaterialLoading=char#268/MaterialLoadError=char#271 且启动批次先注——合入既有域同名类先注先得，运行时取 farmui2 件，wild_ui_scene_v_6 的 char#17/14 被遮蔽，见素材引用链 note；宿主 MaterialLoaderProxy.as:46/:128/:175 的同名消费同理）",
+     "via": "MaterialLoaderProxy.as:42 构造即 getMaterial(\"MaterialLoading\") 作占位底、:48/:55 IO/安全错误分支 getMaterial(\"MaterialLoadError\")",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/MaterialLoaderProxy.as:42,48,55；wild_ui_scene_v_6.swf 与 farmui2_v_44.swf 导出表（php tools/dump_swf.php 复核，MaterialLoading/MaterialLoadError 两库同名双导出）；mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass；wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [
+    "Event.COMPLETE",
+    "IOErrorEvent.IO_ERROR",
+    "SecurityErrorEvent.SECURITY_ERROR"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/ToolBase.as",
+   "class": "wild.com.comm.ToolBase",
+   "swf": "WildScene_v_25",
+   "subsystem": "工具基类（悬停提示/禁用封装）",
+   "loc": 69,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/Tool_Wild.as",
+   "class": "wild.com.comm.Tool_Wild",
+   "swf": "WildScene_v_25",
+   "subsystem": "野生动物入口工具（Wild_Animal_Icon/Active 素材两态）",
+   "loc": 37,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "Wild_Animal_Icon（wild_ui_scene_v_6.swf SymbolClass 导出，wild_v_37.xml wildmodule scene material 预载；wild_ui_v_10 亦同名导出 char#22 且 mc_main.php:24 启动批次先注——合入既有域同名类先注先得，运行时取 wild_ui_v_10 件，wild_ui_scene_v_6 的 char#34 被遮蔽，见素材引用链 note）/Wild_Animal_Icon_Active（wild_ui_scene_v_6.swf 独有同名导出，不受遮蔽影响；wild_ui_v_10 只有 Active_1/Active_2 变体名）——宿主 MaterialLib 域供给",
+     "via": "Tool_Wild.as:16/:25 getMaterial(\"Wild_Animal_Icon\") as SimpleButton、:30 getMaterial(\"Wild_Animal_Icon_Active\") as SimpleButton 两态切换",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/Tool_Wild.as:16,25,30；wild_ui_scene_v_6.swf 与 wild_ui_v_10.swf 导出表（php tools/dump_swf.php 复核，Wild_Animal_Icon 两库同名双导出、Wild_Animal_Icon_Active 仅 scene 库）；mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass;wild_v_37.xml wildmodule scene 节"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/WildMaterialLoaderProxy.as",
+   "class": "wild.com.comm.WildMaterialLoaderProxy",
+   "swf": "WildScene_v_25",
+   "subsystem": "野生动物专用素材代理（getWildAnimalIcon/getWildIcon 拼 URL、武器图标 requestClass）",
+   "loc": 60,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "Weapon_Icon_<type>_<id>（weapon<id>.swf SymbolClass 导出，形如 Weapon_Icon_Small_1/Weapon_Icon_Big_1；宿主经 getURL(\"wildaweapon\",{id}) 按 mc_main.php:35 前缀拼 weapon<id>.swf URL 装入）——武器背包图标，type 取值 Small/Big",
+     "via": "setContent(\"weapon\",id,{type}) → loadWeapon（WildMaterialLoaderProxy.as:20-23）→ _API.requestClass(\"Weapon_Icon_\"+_addOn[\"type\"]+\"_\"+_id,addWeapon,_API.getURL(\"wildaweapon\",{id}))，addWeapon(:31-35) getMaterial 同名符号 addChild；scene 侧唯一调用点 WildPackItem.as:37（{\"type\":\"Small\"}）",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/WildMaterialLoaderProxy.as:20-23,31-35,52-55;wild/com/Scene/fightbar/WildPackItem.as:37；weapon1.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:35"
+    },
+    {
+     "pattern": "farm/wild/pic/<type>_<id>.jpg 与 farm/wild/pic/<type>_<icontype>_<id>.jpg 照片通道（wild_animal/wild_animal_big/wild_drop）——字节相同副本的死代码：scene 侧无照片通道 setContent 调用点",
+     "via": "laodWildAnimal(:14-18) → CmdSetup.getWildAnimalIcon(:52-58)、laodWild(:25-29) → CmdSetup.getWildIcon(:35-41)，原版代码照记（供翻译 1:1）；wild_drop 经基类 setContent 与覆盖同判会 laodWild 两遍，同一 Loader 重复 load 原版行为照记",
+     "evidence": "legacy/decompiled/WildScene_v_25/scripts/wild/com/comm/WildMaterialLoaderProxy.as:14-18,25-29,37-56;wild/com/Shell/command/CmdSetup.as:35-41,52-58；scene 全目录 setContent grep 复核仅 weapon 一处"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  }
+ ]
+}

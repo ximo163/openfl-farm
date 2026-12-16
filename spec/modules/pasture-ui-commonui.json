@@ -1,0 +1,1132 @@
+{
+ "version": 1,
+ "module": "pasture-ui-commonui",
+ "swf": "commonui_v_12",
+ "description": "牧场通用素材库：module/mc/main/commonui_v_12.swf（59 类）。mc_main.php:21-25 moduleList main 节 material 预载五件之三（farmui1_v_42/farmui2_v_44/commonui_v_12/wild_ui_v_10/title_v_7）。形态同上：CursorArrow 等光标族、List_UI/ShopSeedForm/ValidateCodeContent/WarehouseForm 等表单符号绑定类，VipL1-8/Sort0-3/SortMe 十三件 [Embed] 位图类（extends BitmapData，非符号绑定），qzone.controls 按钮组件与 farmui1 同源。",
+ "sources": [
+  "legacy/decompiled/commonui_v_12/scripts/（59 类）与 symbols.csv/swf.xml（符号-类映射 census）",
+  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:20-26（moduleList main 节，material 预载五件在 ：21-25）",
+  "legacy/decompiled/Master2_v_142/scripts/（宿主消费点，见 notes）"
+ ],
+ "notes": [
+  "素材库性质：本 swf 是 moduleList main 节声明的 material——Master2 启动时以 LoaderContext applicationDomain=宿主域 加载并 pushToMaterialLib，全牧场界面经 _API.getMaterial(\"类名\") 取符实例化。翻译策略与 #66 农场侧 farmui_full 同族：swf 资产本体由 openfl swf 库原样消费（libraries.xml 入库），但带帧脚本的绑定类 ABC 不执行——帧脚本语义（gotoAndPlay/stop/dispatchEvent/removeChild/文本写入）须以 Haxe 翻译类补偿。",
+  "类分布：59 类中带 addFrameScript 的 10 个（CursorArrow/CursorClearBB/CursorFlapper/CursorFly/CursorHand/CursorHoe/CursorHook/CursorShouHuoAll/WarehouseForm/WarehouseForm2）、仅具名子件声明的一批、平凡构造一批；另有 VipL1-8/Sort0-3/SortMe 十三件 [Embed] 位图类（extends BitmapData，非符号绑定）。qzone.controls.Button/Style 是纯代码组件（无 [Embed]），牧场侧 farmui1 与 commonui 各编译一份、逻辑相同但成员顺序有差——撞名口径下同包同类名两份共存问题由翻译 issue 裁决（建议各自随库命名空间）。",
+  "宿主消费链（Master2 逐行复核 2026-12-16）：List_UI/VipL1/SortMe mc/view/main/friend/PaginationFriend.as:394,466,477、ShopSeedForm mc/view/main/window/shop/ShopSeedWindow.as:329、ResearchMsgForm mc/view/farm/Research/ResearchAnimalWin.as:207、ValidateCodeContent mc/view/main/game/ValidateCodeWindow.as:83、WarehouseForm mc/view/main/window/warehouse/SellCropWindow.as:120",
+  "[Embed(source=\"/_assets/assets.swf\", symbol=\"symbolNNN\")] 是 Flex 编译指令的 FFDec 重建标记：assets.swf 不是真实文件，符号实体就在本 swf 内（DefineSprite/DefineShape 等）。symbols.csv 有 symbolNNN→导出类名的完整映射，翻译对齐时以 symbols.csv 为准。",
+  "帧脚本类清单逐字事实见各类条目 subsystem 字段；本库帧脚本无文本写入（光标族帧内 stop() 定格、CursorArrow 帧1/帧2 双 stop、WarehouseForm/WarehouseForm2 帧1 stop）——「减少5分钟」（farmui2_v_44 SpecialFeedEnd.as:22）与 \"X\"+num（farmui1_v_42 BB.as:54）均非本库常量。",
+  "撞名口径补充：本库符号绑定类全在默认包（CursorArrow/List_UI/ShopSeedForm 等）——农场侧同族素材库翻译产物若持同名原始名，本库副本须按 #247 撞名先例另起命名空间，定名权在翻译 issue；qzone.controls.Button/Style 与 farmui1_v_42 版同包同类名（逻辑相同、成员顺序有差），两份共存方针同由翻译 issue 裁决。本件不涉及 wild.com 契约反射点；牧场宿主契约反射同步更新点（如翻译触及）仍是 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52。"
+ ],
+ "counts": {
+  "classes": 59
+ },
+ "classes": [
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorArrow.as",
+   "class": "CursorArrow",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorArrow 光标剪辑：帧1 frame1、帧2 frame2（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 27,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol130（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorArrow.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorClearBB.as",
+   "class": "CursorClearBB",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorClearBB 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol128（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorClearBB.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorFlapper.as",
+   "class": "CursorFlapper",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorFlapper 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol170（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorFlapper.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorFly.as",
+   "class": "CursorFly",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorFly 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol165（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorFly.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorHand.as",
+   "class": "CursorHand",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorHand 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol138（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorHand.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorHoe.as",
+   "class": "CursorHoe",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorHoe 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol137（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorHoe.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorHook.as",
+   "class": "CursorHook",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorHook 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol135（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorHook.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorPesticide.as",
+   "class": "CursorPesticide",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorPesticide 光标剪辑（无帧脚本静态件）",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol132（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorPesticide.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/CursorShouHuoAll.as",
+   "class": "CursorShouHuoAll",
+   "swf": "commonui_v_12",
+   "subsystem": "CursorShouHuoAll 光标剪辑：帧1 frame1（交互层光标素材，spec/interaction-map.json 适配的事）",
+   "loc": 22,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol26（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/CursorShouHuoAll.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/FriendBg.as",
+   "class": "FriendBg",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol54）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol54（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/FriendBg.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Head_mc.as",
+   "class": "Head_mc",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol121）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol121（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Head_mc.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/ITips1.as",
+   "class": "ITips1",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol157）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol157（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/ITips1.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Level_mc.as",
+   "class": "Level_mc",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol115）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol115（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Level_mc.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Close.as",
+   "class": "List_Close",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol76）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol76（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Close.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Highlight.as",
+   "class": "List_Highlight",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol114）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol114（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Highlight.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Item.as",
+   "class": "List_Item",
+   "swf": "commonui_v_12",
+   "subsystem": "好友列表行：vip_mc/status_mc/highLight_mc(List_Highlight)/name_txt 具名子件（无帧脚本）——PaginationFriend.as:394 消费",
+   "loc": 34,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol124（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Item.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Next.as",
+   "class": "List_Next",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol99）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol99（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Next.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Next_End.as",
+   "class": "List_Next_End",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol109）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol109（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Next_End.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Open.as",
+   "class": "List_Open",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol75）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol75（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Open.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Prev.as",
+   "class": "List_Prev",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol102）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol102（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Prev.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Prev_End.as",
+   "class": "List_Prev_End",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol106）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol106（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Prev_End.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Refresh2_btn.as",
+   "class": "List_Refresh2_btn",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol91）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol91（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Refresh2_btn.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Refresh_btn.as",
+   "class": "List_Refresh_btn",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol86）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol86（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Refresh_btn.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_Search_btn.as",
+   "class": "List_Search_btn",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol95）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol95（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_Search_btn.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/List_UI.as",
+   "class": "List_UI",
+   "swf": "commonui_v_12",
+   "subsystem": "好友列表框：page_txt/prev_btn(List_Prev)/sortA_btn/search_btn 具名子件（无帧脚本）——PaginationFriend.as:466 消费",
+   "loc": 40,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol103（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/List_UI.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Mc_btn.as",
+   "class": "Mc_btn",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol112）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol112（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Mc_btn.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Navigate.as",
+   "class": "Navigate",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol29）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol29（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Navigate.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Navigate2.as",
+   "class": "Navigate2",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol32）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol32（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Navigate2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/ResearchMsgForm.as",
+   "class": "ResearchMsgForm",
+   "swf": "commonui_v_12",
+   "subsystem": "研究信息表单：cycle/amount/researchTime/house 文本子件（无帧脚本）——ResearchAnimalWin.as:207 消费",
+   "loc": 41,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol190（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/ResearchMsgForm.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/ShopSeedForm.as",
+   "class": "ShopSeedForm",
+   "swf": "commonui_v_12",
+   "subsystem": "商店种子表单：cycle/amount/house/time2 文本子件（无帧脚本）——ShopSeedWindow.as:329 消费",
+   "loc": 37,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol205（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/ShopSeedForm.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/ShopToolForm.as",
+   "class": "ShopToolForm",
+   "swf": "commonui_v_12",
+   "subsystem": "商店工具表单：consume/toolName/depict 文本子件（无帧脚本）",
+   "loc": 23,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol210（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/ShopToolForm.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/ShouHuoAllButton.as",
+   "class": "ShouHuoAllButton",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（非 Embed）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 15,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Sort0.as",
+   "class": "Sort0",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/2_Sort0.png\")]，ctor(24,24 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass Sort0=char#2），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#2（/_assets/2_Sort0.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/2_Sort0.png\")] public dynamic class Sort0 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:473 getCachedBitmapData(\"Sort0\",24,24) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Sort0.as（15 行）;SymbolClass Sort0=char#2（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:473"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Sort1.as",
+   "class": "Sort1",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/12_Sort1.png\")]，ctor(24,24 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass Sort1=char#12），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#12（/_assets/12_Sort1.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/12_Sort1.png\")] public dynamic class Sort1 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:474 getCachedBitmapData(\"Sort1\",24,24) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Sort1.as（15 行）;SymbolClass Sort1=char#12（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:474"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Sort2.as",
+   "class": "Sort2",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/11_Sort2.png\")]，ctor(24,24 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass Sort2=char#11），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#11（/_assets/11_Sort2.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/11_Sort2.png\")] public dynamic class Sort2 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:475 getCachedBitmapData(\"Sort2\",24,24) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Sort2.as（15 行）;SymbolClass Sort2=char#11（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:475"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Sort3.as",
+   "class": "Sort3",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/10_Sort3.png\")]，ctor(24,24 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass Sort3=char#10），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#10（/_assets/10_Sort3.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/10_Sort3.png\")] public dynamic class Sort3 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:476 getCachedBitmapData(\"Sort3\",24,24) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Sort3.as（15 行）;SymbolClass Sort3=char#10（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:476"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/SortA_btn.as",
+   "class": "SortA_btn",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol66）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol66（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/SortA_btn.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/SortB_btn.as",
+   "class": "SortB_btn",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol61）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol61（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/SortB_btn.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/SortMe.as",
+   "class": "SortMe",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/1_SortMe.png\")]，ctor(24,24 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass SortMe=char#1），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#1（/_assets/1_SortMe.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/1_SortMe.png\")] public dynamic class SortMe extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:477 getCachedBitmapData(\"SortMe\",24,24) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/SortMe.as（15 行）;SymbolClass SortMe=char#1（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:477"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Status_b.as",
+   "class": "Status_b",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol40）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol40（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Status_b.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Status_g.as",
+   "class": "Status_g",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol43）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol43（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Status_g.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Status_p.as",
+   "class": "Status_p",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol46）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol46（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Status_p.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Status_t.as",
+   "class": "Status_t",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol49）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol49（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Status_t.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Status_u.as",
+   "class": "Status_u",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol37）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol37（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Status_u.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/Status_z.as",
+   "class": "Status_z",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol35）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol35（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/Status_z.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/ValidateCodeContent.as",
+   "class": "ValidateCodeContent",
+   "swf": "commonui_v_12",
+   "subsystem": "验证码内容：img_mc/postText/tip_txt/renew_txt 具名子件（无帧脚本）——ValidateCodeWindow.as:83 消费",
+   "loc": 28,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol24（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/ValidateCodeContent.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipAnimalIcon.as",
+   "class": "VipAnimalIcon",
+   "swf": "commonui_v_12",
+   "subsystem": "符号绑定类（symbol52）：平凡构造，无具名子件无帧脚本——实体资产在 swf 符号本体",
+   "loc": 16,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol52（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipAnimalIcon.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL1.as",
+   "class": "VipL1",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/9_VipL1.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL1=char#9），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#9（/_assets/9_VipL1.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/9_VipL1.png\")] public dynamic class VipL1 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:466 getCachedBitmapData(\"VipL1\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL1.as（15 行）;SymbolClass VipL1=char#9（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:466"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL2.as",
+   "class": "VipL2",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/8_VipL2.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL2=char#8），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#8（/_assets/8_VipL2.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/8_VipL2.png\")] public dynamic class VipL2 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:467 getCachedBitmapData(\"VipL2\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL2.as（15 行）;SymbolClass VipL2=char#8（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:467"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL3.as",
+   "class": "VipL3",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/7_VipL3.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL3=char#7），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#7（/_assets/7_VipL3.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/7_VipL3.png\")] public dynamic class VipL3 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:468 getCachedBitmapData(\"VipL3\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL3.as（15 行）;SymbolClass VipL3=char#7（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:468"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL4.as",
+   "class": "VipL4",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/6_VipL4.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL4=char#6），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#6（/_assets/6_VipL4.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/6_VipL4.png\")] public dynamic class VipL4 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:469 getCachedBitmapData(\"VipL4\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL4.as（15 行）;SymbolClass VipL4=char#6（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:469"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL5.as",
+   "class": "VipL5",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/5_VipL5.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL5=char#5），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#5（/_assets/5_VipL5.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/5_VipL5.png\")] public dynamic class VipL5 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:470 getCachedBitmapData(\"VipL5\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL5.as（15 行）;SymbolClass VipL5=char#5（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:470"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL6.as",
+   "class": "VipL6",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/4_VipL6.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL6=char#4），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#4（/_assets/4_VipL6.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/4_VipL6.png\")] public dynamic class VipL6 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:471 getCachedBitmapData(\"VipL6\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL6.as（15 行）;SymbolClass VipL6=char#4（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:471"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL7.as",
+   "class": "VipL7",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/3_VipL7.png\")]，ctor(16,13 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL7=char#3），非 DisplayObject 符号绑定",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#3（/_assets/3_VipL7.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/3_VipL7.png\")] public dynamic class VipL7 extends BitmapData——宿主 mc/view/main/friend/PaginationFriend.as:472 getCachedBitmapData(\"VipL7\",16,13) 取缓存位图",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL7.as（15 行）;SymbolClass VipL7=char#3（php tools/dump_swf.php 复核 2026-12-16）;消费点 mc/view/main/friend/PaginationFriend.as:472"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/VipL8.as",
+   "class": "VipL8",
+   "swf": "commonui_v_12",
+   "subsystem": "[Embed] 位图类（extends BitmapData）：[Embed(source=\"/_assets/13_VipL8.png\")]，ctor(17,14 默认) 调 super——PNG 位图实体在本 swf 本体（SymbolClass VipL8=char#13），非 DisplayObject 符号绑定；宿主 Master2 全库无 VipL8 引用（导出未消费，照记）",
+   "loc": 15,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌位图 char#13（/_assets/13_VipL8.png 的 Flex 编译期内嵌标记，PNG 实体在 commonui_v_12.swf 本体，openfl swf 库原样消费）",
+     "via": "[Embed(source=\"/_assets/13_VipL8.png\")] public dynamic class VipL8 extends BitmapData——可经 MaterialLib getClass(\"VipL8\") 取类 new (17,14) 得位图数据；宿主 Master2 无调用点（VipL1-7 有 PaginationFriend 消费、VipL8 没有）",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/VipL8.as（15 行）;SymbolClass VipL8=char#13（php tools/dump_swf.php 复核 2026-12-16）;宿主引用检索：grep -rn VipL8 legacy/decompiled/Master2_v_142/scripts/ 零命中（2026-12-16）"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/WarehouseForm.as",
+   "class": "WarehouseForm",
+   "swf": "commonui_v_12",
+   "subsystem": "仓库表单一：initialPrice/cropName/unlock_btn/lock_btn 具名子件、帧1 帧脚本——SellCropWindow.as:120 消费",
+   "loc": 36,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol240（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/WarehouseForm.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/WarehouseForm2.as",
+   "class": "WarehouseForm2",
+   "swf": "commonui_v_12",
+   "subsystem": "仓库表单二：initialPrice/cropName/unlock_btn/price 具名子件、帧1 帧脚本",
+   "loc": 34,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "swf 内嵌符号 symbol227（资产实体在 commonui_v_12.swf 本体，openfl swf 库原样消费；宿主经 MaterialLib 域按类名 getMaterial 取符）",
+     "via": "[Embed(source=\"/_assets/assets.swf\", symbol=\"%s\")] 编译期内嵌——[Embed] 是 Flex 编译指令，运行时无外部加载",
+     "evidence": "legacy/decompiled/commonui_v_12/scripts/WarehouseForm2.as;mc_main.php:19-26 moduleList material 链"
+    }
+   ],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/qzone/controls/Button.as",
+   "class": "qzone.controls.Button",
+   "swf": "commonui_v_12",
+   "subsystem": "qzone 按钮组件（非素材绑定）：构造 stop+四态滤镜从 Style 取（rollOut 空/rollOver 提亮 30/hit 提亮 10/disable 灰化 ColorMatrixFilter）、mouseChildren=false、enabled/selected 双 override 状态机 gotoAndStop(1/2)——与 farmui1 版逻辑相同但成员顺序略有差异",
+   "loc": 130,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "MouseEvent.MOUSE_DOWN",
+    "MouseEvent.MOUSE_UP",
+    "MouseEvent.ROLL_OUT",
+    "MouseEvent.ROLL_OVER"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/commonui_v_12/scripts/qzone/controls/Style.as",
+   "class": "qzone.controls.Style",
+   "swf": "commonui_v_12",
+   "subsystem": "qzone 按钮滤镜工厂（静态懒初始化四个 ColorMatrixFilter 数组；creatXxx 原版拼写如此）",
+   "loc": 79,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  }
+ ]
+}

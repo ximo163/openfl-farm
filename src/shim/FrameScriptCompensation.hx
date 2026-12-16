@@ -78,6 +78,52 @@ enum FrameScriptAction {
 	 *  每次帧脚本执行都新建闭包重挂——原版闭包同样每次进帧重建，重复
 	 *  进帧监听器累积的原版行为照原样保留。 */
 	AddClickListener(childName:String, actions:Array<FrameScriptAction>);
+	// ==== issue #249 牧场素材族新增原语（write-tests 契约登记；字节码出处
+	// 逐行在 test/fixtures/pasture-frame-scripts.json 的 cite 字段，测试侧
+	// shim.PastureFrameScriptCompensationTest 钉死）。Haxe 的 switch 穷尽性
+	// 检查不接受缺分支（语句位同查），run() 的执行 case 随枚举项一并按
+	// 字节码语义落地——登记表行仍由 implement 阶段逐库填入。 ====
+	/** gotoAndPlay(N) 数值帧号形态（aswf 嵌套时间轴的进位循环
+	 *  gotoAndPlay(1)/(7)、intel_134_fla.Timeline_3 frame82 的
+	 *  gotoAndPlay(2)；既有 GotoAndPlay 是标签形，数值与标签在 AS3
+	 *  是两条重载，不并入——枚举头注「不得并入近似原语」同款）。 */
+	GotoAndPlayFrame(frame:Int);
+	/** parent.dispatchEvent(new Event(name))：aswf 动物嵌套时间轴播到
+	 *  行为段末帧向父级（Animal_NNNN_D 实例）自报 "mov"/"stop"——
+	 *  Animal.hx:467-468 在 _animalMC 上监听这两串驱动走/停状态机，
+	 *  事件不冒泡、监听就在父实例上。原版部分字节码带
+	 *  if (parent != null) 守卫（OJump），嵌套符号播放时 parent 恒有、
+	 *  守卫恒真，折叠进原语语义。 */
+	DispatchEventOnParent(name:String);
+	/** p.num.text = "X" + num：农产品 Product<N> 符号 frame2 的件数
+	 *  文本合成（num 是 ProductContainer.hx num setter 写进 ClipProps
+	 *  侧表的动态属性，子件链固定 this.p.num 两级、前缀固定 "X"——
+	 *  全族 293 件字节码逐字一致，参量化反而是虚造自由度）。 */
+	ProductNumText;
+	/** tou.<child>.visible = v（v 为 0/1 数值，AS3 Boolean 强转）：
+	 *  猫头鹰/眼睛动物的表情件初始化（a1501/a1588-a1592/a1608 族
+	 *  frame1）。嵌套两级路径固定 tou 起——全族字节码逐字一致。 */
+	SetNestedVisible(childName:String, visible:Bool);
+	/** tou.<child>.gotoAndStop(n)：同族帧脚本里的眼睛帧位
+	 *  （a1501_0_fla.Timeline_20 frame1 的 e1/e2 gotoAndStop(2)）。 */
+	NestedGotoAndStop(childName:String, frame:Int);
+	/** trace("stop")：a1001/a1003 等 4 行 stop();trace("stop") 的第二句。
+	 *  原版行为即需求，trace 通道照补。 */
+	TraceLiteral(text:String);
+	/** gotoAndPlay(Math.floor(Math.random() * bound))：Product 族的随机
+	 *  起始帧（p1512/p1527 等 3 行，bound=70；int() 变体在正域与 floor
+	 *  逐值等价，同原语收录并在登记行注字节码变体）。 */
+	GotoAndPlayRandom(bound:Int);
+	/** this.<prop> = <value>（OInitProp 形态，wild_ui_v_10 WildMaoPaoFlag
+	 *  frame1 的 talkInfo = "" 初始化——farmui1_v_42 同族分叉先例
+	 *  （FrameScriptSurveyTest 头注）证明该初始化是真行为不是空体）。 */
+	InitSelfProp(prop:String, value:String);
+	/** this.addEventListener(eventName, handler)：wildanimal stand 族
+	 *  frame1 的悬停双监听（MouseEvent.ROLL_OVER/ROLL_OUT 常量串
+	 *  "rollOver"/"rollOut"），handler 类方法体已另行提取核实为单行
+	 *  gotoAndStop——listener 的行为体直接以 actions 收录（handler 方法
+	 *  是帧脚本专用的私有大括号闭包级方法，语义等价不拆开造类）。 */
+	AddEventListener(eventName:String, actions:Array<FrameScriptAction>);
 }
 
 class FrameScriptCompensation {
@@ -538,6 +584,71 @@ class FrameScriptCompensation {
 					} else {
 						trace("FrameScriptCompensation: 子件缺失 " + childName + "（" + Type.getClass(target) + "）");
 					}
+				// ==== issue #249 牧场族原语的执行语义（字节码逐句对应，
+				// 出处见枚举项注释与 fixture 行 cite） ====
+				case GotoAndPlayFrame(frame):
+					// gotoAndPlay(OInt N)：数值帧号重载（openfl 的 frame
+					// 参数是 Dynamic，Int 直传）
+					target.gotoAndPlay(frame);
+				case DispatchEventOnParent(name):
+					// parent.dispatchEvent(new Event(name))：无守卫形的裸调用
+					// 与 OJump 守卫形折叠——嵌套符号播放时 parent 恒有；防御
+					// null 取守卫形语义（静默），无守卫形在同场景下原版即
+					// NPE，不可达路径无从分叉
+					if (target.parent != null) {
+						target.parent.dispatchEvent(new Event(name));
+					}
+				case ProductNumText:
+					// p.num.text = "X" + num：num 是 ProductContainer num
+					// setter 写进 ClipProps 侧表的动态属性（读写同通道，
+					// lessons #10 铁律）；AS3 的 + 拼接 null → "null"，
+					// Std.string 同形
+					var p:Dynamic = As3.childOf(target, "p");
+					var numTf:Dynamic = p == null ? null : As3.childOf(p, "num");
+					if (Std.isOfType(numTf, TextField)) {
+						cast(numTf, TextField).text = "X" + Std.string(ClipProps.get(target, "num"));
+					} else {
+						trace("FrameScriptCompensation: 子件缺失 p.num（" + Type.getClass(target) + "）");
+					}
+				case SetNestedVisible(childName, visible):
+					// tou.<child>.visible = 0/1（AS3 Boolean 强转在登记侧已
+					// 折成 Bool——字节码操作数只有 0/1 两态）
+					var tou:Dynamic = As3.childOf(target, "tou");
+					var child:Dynamic = tou == null ? null : As3.childOf(tou, childName);
+					if (Std.isOfType(child, openfl.display.DisplayObject)) {
+						cast(child, openfl.display.DisplayObject).visible = visible;
+					} else {
+						trace("FrameScriptCompensation: 子件缺失 tou." + childName + "（" + Type.getClass(target) + "）");
+					}
+				case NestedGotoAndStop(childName, frame):
+					// tou.<child>.gotoAndStop(n)
+					var tou:Dynamic = As3.childOf(target, "tou");
+					var child:Dynamic = tou == null ? null : As3.childOf(tou, childName);
+					if (Std.isOfType(child, MovieClip)) {
+						cast(child, MovieClip).gotoAndStop(frame);
+					} else {
+						trace("FrameScriptCompensation: 子件缺失 tou." + childName + "（" + Type.getClass(target) + "）");
+					}
+				case TraceLiteral(text):
+					// trace("stop") 原句照搬——原版行为即需求
+					trace(text);
+				case GotoAndPlayRandom(bound):
+					// gotoAndPlay(Math.floor(Math.random() * bound))：
+					// random()*bound ∈ [0,bound) 正域，floor 与 int() 变体
+					// 逐值等价（登记行注字节码变体）
+					target.gotoAndPlay(Math.floor(Math.random() * bound));
+				case InitSelfProp(prop, value):
+					// this.<prop> = <value>（OInitProp）：素材剪辑动态属性
+					// 初始化，ClipProps 侧表通道（与消费方读取同通道——
+					// talkInfo 的写面 LandTalkTag 同款）
+					ClipProps.set(target, prop, value);
+				case AddEventListener(eventName, listenerActions):
+					// this.addEventListener(常量事件串, handler)：handler 类
+					// 方法体已折进 listenerActions（枚举项注释）；每次进帧
+					// 重挂与 AddClickListener 同款保留
+					target.addEventListener(eventName, function(event:Event):Void {
+						run(listenerActions, target);
+					});
 			}
 		}
 	}

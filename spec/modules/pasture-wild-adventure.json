@@ -16,7 +16,7 @@
   "showNewTip 时间逻辑原版写死：month==7 && date<=27（AS3 Date.getMonth() 零基——即 8 月 27 日前）显示「丛林搜寻新幼崽」新提示（WildAdventureContext getEnterIcon 分支），逐字照译不改。",
   "WildAdventureContext 构造器 ExternalInterface.call(\"top.window.location.href.toString\") 取页面 URL 带 null 返回保护（html5 shim 的 ExternalInterface 出口，农场侧 #246 先例）；initialize() 里 Security.allowDomain(\"*\") 照记。",
   "QB 购买链：QBGet 拼 payitem=\"310001-1-丛林寻宝\" 后 ExternalInterface.call(\"SwfAppLib.pay.showBuy\",url_params,sandBox==1)，setBoughtRes 为 JS 回调——宿主支付桥，客户端只拼参不收银。",
-  "addAgenda 14 条硬编码日程：2012-08-24~30 与 2012-09-01~06 各一条 08:30:00，type=1/allday=0/cycle=0/days=0/remind=0/notify=16/src=1/scope=8，title「QQ牧场大寻宝，每天都可以领取宝贝，赶快参加吧~」（WildAdventureModel addAgenda 区，逐字）。URL_QZONE/AGENDA_URL/AGENDA_PENGYOU_URL 三常量均为空字符串（原版即空，日程走宿主桥而非直发）。",
+  "addAgenda 14 条硬编码日程：2012-08-24~31 与 2012-09-01~06 各一条 08:30:00，type=1/allday=0/cycle=0/days=0/remind=0/notify=16/src=1/scope=8，title「QQ牧场大寻宝，每天都可以领取宝贝，赶快参加吧~」（WildAdventureModel addAgenda 区，逐字）。URL_QZONE/AGENDA_URL/AGENDA_PENGYOU_URL 三常量均为空字符串（原版即空，日程走宿主桥而非直发）。",
   "AdventureVO 拼写陷阱：update() 读 param1.rish_stamp（rish 为 risk 的原版拼写错误），parseVO 读 risk_time_stamp——两个键并存，照译不「修正」。",
   "索引公式：getFreeGift 找 opt==4 项，奖励位 index=gate*3+slot（每关 3 槽）。",
   "HorseLampRender：Timer(param3=80) 步进，gears 1/3 两档变速，randomTimes=int(Math.random()*4)+8（8-11 步随机停位）——逐字照抄。",

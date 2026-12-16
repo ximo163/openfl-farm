@@ -31,6 +31,13 @@ source/core/module/ui/pool_v_13.swf
 source/core/module/ui/quickshoot_v_0.swf
 source/core/module/ui/cards_v_1.swf
 source/core/module/ui/gifts_v_11.swf
+# 签到翻牌窗口素材库（issue #245）：nc_addon.php:291-292 secondList 的
+# CardsGameWindow/CardsGameActivityWindow 两条（CardsGameWindow.initalize 经
+# Settings.getSecondUrl 按活动态二选一加载；卡片格按钮/翻面底板符号两库撞名，
+# 分流见 src/shim/CardsGameLibs.hx）。swf_code_audit 已核：两库脚本类仅帧
+# 脚本（监听转发/stop），无独立业务逻辑，属素材范畴：
+source/core/module/ui/cardgames/CardsGameWindow_v_0.swf
+source/core/module/ui/cardgames/CardsGameWindowActivity_v_0.swf
 # nc_addon.php:81 beastLoaderUrl：Main.as:354 启动数据到位即 loadAsyncWildModule
 # （:188-190 无条件 loadWildShell；FarmApplication.as:766-771 同），uid=1 的
 # user_run 无 _beast 也请求——启动窗口必发（test/StartupModuleLibrariesTest.hx）：

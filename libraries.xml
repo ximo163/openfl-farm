@@ -44,6 +44,13 @@
     <library path="assets/legacy/source/core/module/ui/pool_v_13.swf" id="pool_v_13" />
     <library path="assets/legacy/source/core/module/ui/quickshoot_v_0.swf" id="quickshoot_v_0" />
     <library path="assets/legacy/source/core/module/ui/cards_v_1.swf" id="cards_v_1" />
+    <!-- 签到翻牌窗口素材库（issue #245）：nc_addon.php:291-292 secondList 的
+         CardsGameWindow/CardsGameActivityWindow——CardsGameWindow.initalize 经
+         Settings.getSecondUrl 按活动态二选一；卡片格按钮/翻面底板符号两库
+         撞名，分流见 src/shim/CardsGameLibs.hx。不 preload：原版为运行期
+         网络加载。与 assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/ui/cardgames/CardsGameWindow_v_0.swf" id="CardsGameWindow_v_0" />
+    <library path="assets/legacy/source/core/module/ui/cardgames/CardsGameWindowActivity_v_0.swf" id="CardsGameWindowActivity_v_0" />
     <library path="assets/legacy/source/core/module/ui/gifts_v_11.swf" id="gifts_v_11" />
     <!-- nc_addon.php:81 beastLoaderUrl：Main.loadWildShell（:188-190 无条件，
          不受 _beast 门控）与 FarmApplication.loadWildShell（:766-771）都会在

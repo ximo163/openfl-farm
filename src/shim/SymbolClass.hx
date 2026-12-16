@@ -435,7 +435,10 @@ class SymbolClass {
 				DceAnchorCropStage1.entries(),
 				DceAnchorCropStage2.entries(),
 				DceAnchorCropStage3.entries(),
-				DceAnchorCropStage4.entries()
+				DceAnchorCropStage4.entries(),
+				// #245 签到翻牌族（手写 12 条：CardsGameController 休眠交付
+				// 零引用 + 11 个素材符号 shim，见该块头注）
+				DceAnchorCardsGame.entries()
 			]) {
 				dceAnchor = dceAnchor.concat(chunkEntries);
 			}

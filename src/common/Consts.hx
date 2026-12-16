@@ -230,6 +230,8 @@ class Consts {
 	public static final WINDOW_NAME_SYS_POST_MSG:String = "SystemPostMsgWindow";
 	public static final WINDOW_NAME_CONFIRM:String = "ConfirmWindow";
 	public static final WINDOW_NAME_GIFT:String = "GiftWindow";
+	// Consts.as:212（issue #245：签到翻牌窗口注册名）
+	public static final WINDOW_NAME_CARDSGAME_WINDOW:String = "CardsGameWindow";
 	public static final WINDOW_NAME_PREVIEWDIY:String = "PreviewDiyWindow";
 	public static final WINDOW_NAME_REGIFT:String = "PickupGiftWindow";
 	public static final WINDOW_NAME_REGIFT_CARD:String = "REGiftWindow";
@@ -354,6 +356,11 @@ class Consts {
 	public static final WAREHOUSE_FISH:Int = 4;
 	// Consts.as:546（issue #9：餐厅跳转 appid）
 	public static final RESTAURANT_APPID:Int = 372;
+	// Consts.as:548-552（issue #245：签到翻牌三档连续登录礼包位 id，
+	// 卡池 resetTempArray 原位挖除——Strings 字面量）
+	public static final CARDS_GAME_GIFT_1:String = "15";
+	public static final CARDS_GAME_GIFT_2:String = "16";
+	public static final CARDS_GAME_GIFT_3:String = "17";
 	public static final PAY_QD:Int = 1;
 	public static final QQBROWSER_VER1:Int = 6;
 	public static final QQBROWSER_VER2:Int = 6;

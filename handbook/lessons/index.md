@@ -3595,3 +3595,20 @@
 
 - **后台 html5 构建被 kill 只杀头进程，neko 子进程链（lime tools → swf process）存活**：`haxelib run openfl build` 的进程链是 sh→haxelib→neko run.n→neko tools.n→`haxelib run swf process`（单进程串行处理全部库，本容器 ~35 分钟）。后台任务到时限被停掉时杀的是壳层，底层 `neko swf process` 继续跑；它清库输出的目录是共享的 `export/html5/bin/lib/`，下一次构建的同一步骤会**和它并发写同名 zip**——两写者各 O_TRUNC 后交错写，产物长度按靠后写者定格、其余区段是零洞或混合字节。表征：整目录 zip 呈「完好（全程未受干扰的小文件）/ 4KB 整倍数截断 / 零字节」三态混合，且全部 mtime 同属第二次构建（旧文件全被重写，看不出两个写者）；`haxe.zip.Reader.readZip` 读中央目录直接 Eof。最小复现证伪了「neko FileOutput 不 flush」假说（裸写 zip 全尺寸完好），Concurrency 是唯一解释。修法：`rm -rf export/html5` 后干净重建（必须没有任何旧构建残骸在跑）；**教训：别杀后台 openfl 构建**——宁可等它跑完。要杀先 `pkill -f "swf/3,4,0"` + `pkill -f "lime/8"` 把整条子进程链杀净再清 export。
 - **RenderGate 的「缺 zip」报错之外要防「坏 zip」**：`node tools/RenderGate.mjs` 报 `异常: Eof`（zip 读取 Eof）且**多个**资产同犯时，先验目录完整性再怀疑资产内容——一行 python 普查（is_zipfile 全目录）秒级分诊；单资产 Eof 才是素材自身问题。这条与 #245 无关却差点吃掉的排查时间：CardsGameWindow_v_0.swf 审计全绿、结构正常，Eof 纯是 zip 截断。
+
+## 2026-12-16 · #246（implement：Haxe Date 构造器溢出小时自动归一化——AS3 setHours 模式免垫片；Array.reverse() 返回 Void）
+
+- **Haxe `new Date(y,m,d,h,mi,s)` 构造器自动归一化溢出分量**（eval 实证
+  `new Date(2009,11,1,30,30,0).getHours()==6`——30 点进位次日 6 点）：
+  AS3 的 `new Date(2009,11,1,h); d.setHours(h+8); d.getHours()` 溢出进位
+  模式（HealthModel.checkTimeCanPick / HealthView.getEndHour 的
+  (hour+8)%24 判定）可免垫片直译为构造器单写
+  `new Date(2009,11,1, Std.int(h+8), mi, 0)`，语义逐字等价。防：别再为
+  setHours 发明 shim——但注意 Haxe Date **没有** setHours/setTime 方法，
+  只有构造器归一化这条路（`new Date()+setTime(ms)` 仍走 Date.fromTime，
+  见 #8 条目）。
+- **Haxe `Array.reverse()` 返回 Void**（eval 编译期实证 "Variables of
+  type Void are not allowed"），AS3 返回数组自身引用：`arr = arr.reverse()`
+  的赋值链译成**裸调用**即可——两边都是原地翻转、引用本来就同一数组，
+  净语义不变（HealthView ctor 的 _hourArray；DecorateModel.hx:226 先例注释
+  早写了同一结论，本次补 eval 实证）。

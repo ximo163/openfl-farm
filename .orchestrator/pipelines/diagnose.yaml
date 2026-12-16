@@ -10,7 +10,13 @@
 # 檢查紅了，任何 agent 都修不了）——診斷流水線自己不能死在同一道閘上。
 version: 1
 base: main
-agent_image: orchestrator-agent:latest
+# 2026-12-16：原为 agent_image: orchestrator-agent:latest（#134 接线时的显式默认）。
+# 默认 pipeline.yaml 后来加了 agent_dockerfile: agent.Dockerfile（mkdocs/jieba 层），
+# 路由文件继承它没写的键——双设被编排器校验拒绝（agent_dockerfile and agent_image
+# cannot both be set，#252/#253 两诊断全死在这）。与其余五路由（chore/plan/repair/
+# research/spec 同款显式声明）对齐；agent.Dockerfile 在基础 agent 镜像上加层，
+# 诊断的「不死于它诊断的闸」指 suites/preflight 豁免（下方保留），不受镜像影响。
+agent_dockerfile: agent.Dockerfile
 
 # 本流水线診斷 agent 容器的内存上限（与默认 pipeline.yaml 同步，2026-12-06 补）：
 # #181 implement 在默认 4096 上 OOMKilled 后抬到 8192；所有者定规：行数/

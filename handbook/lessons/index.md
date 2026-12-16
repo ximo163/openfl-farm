@@ -3612,3 +3612,32 @@
   的赋值链译成**裸调用**即可——两边都是原地翻转、引用本来就同一数组，
   净语义不变（HealthView ctor 的 _hourArray；DecorateModel.hx:226 先例注释
   早写了同一结论，本次补 eval 实证）。
+
+## 2026-12-16 · #247（implement：Haxe 接口实现严格类型比对 Dynamic 不豁免；同文件次类型访问私有要 @:allow；AS3 String 形参边界强转）
+
+- **`Dynamic` 不满足 Haxe 接口成员的类型比对——接口实现是严格类型匹配**：
+  上轮假设「Dynamic 双向合一，接口成员也能用 Dynamic 存取器实现」**是错的**，
+  eval 探针实证（最小复现：`interface I { var x(get,set):Xml; }` +
+  `class C implements I` 配 Dynamic 存取器 → 编译报 "Field x has different
+  type than in I — Dynamic should be Xml"，属性面与存取器面两侧同报）。
+  framework BeastAPI implements IBeastAPI 落地时 iniData 撞个正着。修法：
+  存取器型参随接口落真型（Xml），背衬槽保持 Dynamic 不动——原版 XML 真型
+  本就如此，消费点本就 cast 取用，行为零差。防：给既有 stub 类补
+  implements 时，先对照接口成员表逐个核型，别信「Dynamic 万能」。
+- **Haxe private 是型级可见性，不是文件级**：AS3 文件内私有类
+  （ModuleManager.as 内嵌 ModuleLoader）访问外包类的 private static
+  在原版天然合法；Haxe 同文件次类型**不能**访问主类型的 private
+  （ModuleLoader 调 ModuleManager.attrStr 编不过）。修法：私有成员加
+  `@:allow(包.次类型)` 开口——不落 public、不破坏 API 面。
+- **AS3 String 形参是边界强转点**：`function addNickList(param1:String)`
+  被数字 uId 调用时 AS3 在调用边界隐式转成 "42"；Haxe 经 Dynamic 通道
+  调用不做这个转换，原样数字进函数体——之后拿它当 Reflect/对象键用时
+  数字键与字符串键是**两个条目**，查表落空（DataShell nick 表三处）。
+  防：原版签名是 String 的形参，凡经 Reflect 键通道/Dynamic 调用进入的，
+  用点前 `Std.string()` 收口——这是边界强转的等价物，不是发明行为。
+- **数组 vs 字符串的松等有 join(",") 原语化边**：AS3 `[] == ""` 为**真**
+  （数组 toPrimitive = join(",") 空串），`attack != ""` 这类判空式在
+  attack 是空数组时原版为 false。eqString 只覆盖等值向，不等值要配
+  `As3.neString`（本单新增，头注有矩阵）。防：译 `!= "串"` 时先想
+  左操作数有没有数组形态，有就走 neString 别用 `!eqString`——
+  `!eqString` 漏掉的正是 join 边。

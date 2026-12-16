@@ -1,9 +1,7 @@
 package wild.com.shell.model.beast;
 
-import openfl.errors.Error;
-
 /**
- * wild.com.Shell.model.beast.BeastReturn —— write-tests stub（issue #247）。
+ * wild.com.Shell.model.beast.BeastReturn —— 1:1 翻译（issue #247）。
  * 真身 1:1 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Shell/
  * model/beast/BeastReturn.as（22 行），规格 spec/modules/wild-shell-ui.json
  * 「模型：返还动物列表（dynamic Array 子类）」。
@@ -27,8 +25,11 @@ abstract BeastReturn(Array<Dynamic>) from Array<Dynamic> to Array<Dynamic> {
 		return param2;
 	}
 
-	// BeastReturn.as:11-18（write-tests stub：真身随 implement）
+	// BeastReturn.as:11-18（for-each 逐项 push 原文语义——追加不清空，
+	// 对象按引用入列）
 	public function parse(param1:Array<Dynamic>):Void {
-		throw new Error("not implemented");
+		for (item in param1) {
+			this.push(item);
+		}
 	}
 }

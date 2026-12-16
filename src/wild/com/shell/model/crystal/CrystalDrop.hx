@@ -1,9 +1,7 @@
 package wild.com.shell.model.crystal;
 
-import openfl.errors.Error;
-
 /**
- * wild.com.Shell.model.crystal.CrystalDrop —— write-tests stub（issue #247）。
+ * wild.com.Shell.model.crystal.CrystalDrop —— 1:1 翻译（issue #247）。
  * 真身 1:1 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Shell/
  * model/crystal/CrystalDrop.as（22 行），规格 spec/modules/wild-shell-ui.json
  * 「模型：水晶掉落列表（dynamic Array 子类）」。
@@ -27,8 +25,11 @@ abstract CrystalDrop(Array<Dynamic>) from Array<Dynamic> to Array<Dynamic> {
 		return param2;
 	}
 
-	// CrystalDrop.as:11-18（write-tests stub：真身随 implement）
+	// CrystalDrop.as:11-18（for-each 逐项 push 原文语义——追加不清空，
+	// 对象按引用入列）
 	public function parse(param1:Array<Dynamic>):Void {
-		throw new Error("not implemented");
+		for (item in param1) {
+			this.push(item);
+		}
 	}
 }

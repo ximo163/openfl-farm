@@ -1,15 +1,14 @@
 package wild.com.shell.stage;
 
+import openfl.display.MovieClip;
 import openfl.display.Sprite;
-import openfl.errors.Error;
+import wild.com.shell.command.CmdAPI;
 
 /**
- * wild.com.Shell.stage.Weapon —— write-tests stub（issue #247）。
- * 真身 1:1 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Shell/
+ * wild.com.Shell.stage.Weapon —— 1:1 翻译（issue #247）。
+ * 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Shell/
  * stage/Weapon.as（31 行），规格 spec/modules/wild-shell-ui.json
  * 「武器掉落物部件（<类型>_Over_<id> 符号静态展示）」。
- * 显示耦合（ctor 经 CmdAPI.api.getMaterial 取符号挂子件）——不进单测，
- * 签名面全员 throw-stub。
  */
 @:native("wild.com.Shell.stage.Weapon")
 @:keep
@@ -20,16 +19,21 @@ class Weapon extends Sprite {
 	// Weapon.as:12
 	public var attackInfo:Dynamic;
 
-	// Weapon.as:14-22（write-tests stub：真身随 implement——ctor 即宿主素材面）
+	// Weapon.as:14-22（ctor 原文全文——素材符号键 `param1 + "_Over_" + id`
+	// 逐字拼装）
 	public function new(param1:String, param2:Dynamic) {
 		super();
-		throw new Error("not implemented");
+		this._data = param2;
+		var _loc3_:IBeastAPI = CmdAPI.getInstance().api;
+		addChild(cast(_loc3_.getMaterial(param1 + "_Over_" + Reflect.field(this._data, "id")), MovieClip));
+		this.cacheAsBitmap = true;
+		this.mouseChildren = false;
 	}
 
-	// Weapon.as:24-27（write-tests stub：真身随 implement）
+	// Weapon.as:24-27
 	public var data(get, never):Dynamic;
 
 	private function get_data():Dynamic {
-		throw new Error("not implemented");
+		return this._data;
 	}
 }

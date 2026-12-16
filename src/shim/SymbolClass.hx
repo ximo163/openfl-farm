@@ -422,6 +422,14 @@ class SymbolClass {
 				// #143 农场刷新按钮（port 层偏差，issue #120）：shim.RefreshButton
 				// 直构 List_Refresh_btn（编译期可达），锚只为与上组同表可查
 				List_Refresh_btn,
+				// #247 野外壳：FarmApplication.hx:273/module.Main.hx:132 经
+				// Utils.getClass("wild.com.Shell.WildShell") 反射拉起野兽壳
+				// （编译期零引用——@:keep 无锚也保不了类进产物，in-pipeline
+				// 探针实证）。壳族 16 类经本类方法体传递可达（init→CmdSetup
+				// →FarmStage/WildAnimal/CropLoader/ModuleManager 链），不入
+				// 表；撞名裁决（issue #247）由农场壳持原始反射名。eval 无锚
+				// （本表 #if !eval）：单测以 getClass 恒 null 为前提。
+				wild.com.shell.WildShell,
 			];
 			// #215 生长档族锚分块（原单数组并进全族后达 3918 条类引用，本文件
 			// 的 cpp 成为巨型 TU，NDK clang-17 编 ~60s 后确定性段错误、android

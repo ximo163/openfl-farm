@@ -1,23 +1,18 @@
 package wild.com.scene;
 
-import openfl.errors.Error;
+import openfl.events.Event;
 import openfl.events.EventDispatcher;
 import openfl.events.IEventDispatcher;
 
 /**
- * wild.com.Scene.DataScene —— write-tests stub（issue #247）。
- * 真身 1:1 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Scene/
+ * wild.com.Scene.DataScene —— 1:1 翻译（issue #247）。
+ * 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Scene/
  * DataScene.as（205 行），规格 spec/modules/wild-shell-ui.json「野外场景
  * 数据单例（攻击类型/武器/掉落/奖励事件总线）」。
  *
- * 本阶段签名面：常量/静态字段按原值（编译期数据），ctor 原文全文
- * （:73-76——super(param1)），存取器全员 throw-stub（setter 均带派发
- * 副作用，属作者逻辑）。
- *
- * 测试面（test/wild/com/scene/DataSceneTest.hx）：
- * - ATTACK_TYPE（:14-19）Fight/Dog/Hunter/Gun → 1/2/4/8 常量表；
- * - set addDrops（:114-122）concat 合流 + ATTACK_DROPS_ADD 派发 + null
- *   no-op 三分支；set drops（:146-153）置换 + ATTACK_DROPS_CHANGE。
+ * set addDrops/set drops 的 `if(param1)` 数组真值门：AS3 数组真值即非
+ * null（空数组也 truthy），Haxe 直接写 `param1 != null` 语义逐字等价。
+ * 其余存取器是「存值 + dispatchEvent」的直译。
  */
 @:native("wild.com.Scene.DataScene")
 @:keep
@@ -83,104 +78,142 @@ class DataScene extends EventDispatcher {
 		return _instance;
 	}
 
-	// DataScene.as:87-201（存取签名面全员 throw-stub，真身随 implement）
+	// DataScene.as:87-93
 	public var pickReturnIndex(get, set):Int;
 
 	private function set_pickReturnIndex(param1:Int):Int {
-		throw new Error("not implemented");
+		this._pickReturnIndex = param1;
+		dispatchEvent(new Event(DataScene.PICK_RETURN));
+		return param1;
 	}
 
 	private function get_pickReturnIndex():Int {
-		throw new Error("not implemented");
+		return this._pickReturnIndex;
 	}
 
+	// DataScene.as:95-98
 	public var addDrops(get, set):Array<Dynamic>;
 
 	private function get_addDrops():Array<Dynamic> {
-		throw new Error("not implemented");
+		return this._addDrops;
 	}
 
+	// DataScene.as:114-122（`if(param1)` 数组真值即非 null——空数组也进
+	// 门，真值语义与 AS3 逐字等价）
 	private function set_addDrops(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new Error("not implemented");
+		if (param1 != null) {
+			this._drops = this._drops.concat(param1);
+			this._addDrops = param1;
+			dispatchEvent(new Event(DataScene.ATTACK_DROPS_ADD));
+		}
+		return param1;
 	}
 
+	// DataScene.as:100-102
 	public var attackFail(get, set):Bool;
 
 	private function get_attackFail():Bool {
-		throw new Error("not implemented");
+		return this._attackFail;
 	}
 
+	// DataScene.as:109-112
 	private function set_attackFail(param1:Bool):Bool {
-		throw new Error("not implemented");
+		this._attackFail = param1;
+		return param1;
 	}
 
+	// DataScene.as:104-107
 	public var weaponsLoading(get, set):Bool;
 
 	private function set_weaponsLoading(param1:Bool):Bool {
-		throw new Error("not implemented");
+		this._weaponsLoading = param1;
+		dispatchEvent(new Event(DataScene.WEAPONS_LOADING));
+		return param1;
 	}
 
 	private function get_weaponsLoading():Bool {
-		throw new Error("not implemented");
+		return this._weaponsLoading;
 	}
 
+	// DataScene.as:124-126
 	public var weaponsErr(get, set):String;
 
 	private function get_weaponsErr():String {
-		throw new Error("not implemented");
+		return this._weaponsErr;
 	}
 
+	// DataScene.as:137-140
 	private function set_weaponsErr(param1:String):String {
-		throw new Error("not implemented");
+		this._weaponsErr = param1;
+		dispatchEvent(new Event(DataScene.WEAPONS_ERROR));
+		return param1;
 	}
 
+	// DataScene.as:132-135
 	public var hasReward(get, set):Bool;
 
 	private function set_hasReward(param1:Bool):Bool {
-		throw new Error("not implemented");
+		this._hasReward = param1;
+		dispatchEvent(new Event(DataScene.REWARD_CHANGE));
+		return param1;
 	}
 
 	private function get_hasReward():Bool {
-		throw new Error("not implemented");
+		return this._hasReward;
 	}
 
+	// DataScene.as:128-130
 	public var weapons(get, set):Array<Dynamic>;
 
 	private function get_weapons():Array<Dynamic> {
-		throw new Error("not implemented");
+		return this._weapons;
 	}
 
+	// DataScene.as:183-186
 	private function set_weapons(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new Error("not implemented");
+		this._weapons = param1;
+		dispatchEvent(new Event(DataScene.WEAPONS_CHANGE));
+		return param1;
 	}
 
+	// DataScene.as:146-153（数组真值门同 set addDrops）
 	public var drops(get, set):Array<Dynamic>;
 
 	private function set_drops(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new Error("not implemented");
+		if (param1 != null) {
+			this._drops = param1;
+			dispatchEvent(new Event(DataScene.ATTACK_DROPS_CHANGE));
+		}
+		return param1;
 	}
 
 	private function get_drops():Array<Dynamic> {
-		throw new Error("not implemented");
+		return this._drops;
 	}
 
+	// DataScene.as:170-173 / :175-177
 	public var attackType(get, set):String;
 
 	private function set_attackType(param1:String):String {
-		throw new Error("not implemented");
+		this._attacType = param1;
+		dispatchEvent(new Event(DataScene.ATTACK_ACTION));
+		return param1;
 	}
 
 	private function get_attackType():String {
-		throw new Error("not implemented");
+		return this._attacType;
 	}
 
+	// DataScene.as:179-181 / :188-190
 	public var animals(get, set):Array<Dynamic>;
 
 	private function set_animals(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new Error("not implemented");
+		this._farmAnimals = param1;
+		dispatchEvent(new Event(DataScene.ANIMAL_CHANGE));
+		return param1;
 	}
 
 	private function get_animals():Array<Dynamic> {
-		throw new Error("not implemented");
+		return this._farmAnimals;
 	}
 }

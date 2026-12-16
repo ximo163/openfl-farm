@@ -129,6 +129,26 @@ class As3 {
 		return floatOf(a) == floatOf(s);
 	}
 
+	/**
+	 * AS3 的 `x != "字面量"`（eqString 的取反矩阵 + Object 一侧的
+	 * toPrimitive 补全，// issue #247）：AS3 松等 Object×String 先把
+	 * Object 转原始值——Array 经 Array.toString 即 join(",")（[] → ""、
+	 * [1] → "1"、["a","b"] → "a,b"），再按字符串/数字规则比。eqString
+	 * 的 floatOf(Array)=NaN 恒不等在这类比较里恰好等于 AS3 的部分形态，
+	 * 但空数组对空串是 AS3 里唯一的数组命中形（[] == "" 为真），不能省。
+	 * WildAnimal.as:87 `attack != ""` 的服务器数据面就是 null/数组/串三态。
+	 */
+	public static function neString(a:Dynamic, s:String):Bool {
+		if (a == null) {
+			return true;
+		}
+		if (Std.isOfType(a, Array)) {
+			var joined:String = cast(a, Array<Dynamic>).join(",");
+			return joined != s;
+		}
+		return !eqString(a, s);
+	}
+
 	/** AS3 的 String.replace(搜索串, 替换串)：只替换第一处。 */
 	public static function replaceFirst(s:String, search:String, replacement:String):String {
 		var i = s.indexOf(search);

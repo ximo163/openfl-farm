@@ -1,24 +1,26 @@
 package wild.com.tools;
 
-import openfl.errors.Error;
+import openfl.events.Event;
 import openfl.events.EventDispatcher;
 import openfl.events.IEventDispatcher;
+import wild.com.shell.DataShell;
+import wild.com.shell.command.CmdAPI;
 
 /**
- * wild.com.Tools.DataTools —— write-tests stub（issue #247）。
- * 真身 1:1 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Tools/
+ * wild.com.Tools.DataTools —— 1:1 翻译（issue #247）。
+ * 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Tools/
  * DataTools.as（158 行），规格 spec/modules/wild-shell-ui.json「工具数据
  * 单例（放养槽/士气经验/可放生数事件总线）」。
  *
- * 本阶段签名面：常量/静态字段按原值，ctor 原文全文（:52-55——super(param1)），
- * 存取器全员 throw-stub。PORT-NOTE(命名)：`wild.com.Tools` 的 Tools 段
- * 首字母大写，Haxe 包段不可大写开头（monthend 先例），落 `wild.com.tools`；
- * @:native 把反射名钉回原文串。
+ * PORT-NOTE(命名)：`wild.com.Tools` 的 Tools 段首字母大写，Haxe 包段不
+ * 可大写开头（monthend 先例），落 `wild.com.tools`；@:native 把反射名
+ * 钉回原文串。
  *
- * 测试面（test/wild/com/tools/DataToolsTest.hx）：
- * - set canReleaseNum（:127-133）CmdAPI 事件桥——EvtAPI("canReleaseNum")
- *   data={value:param1} 原样转发；
- * - 静态声明表（:16-34）常量值与 MaxSlot=3/SelectedSlot=0 初值。
+ * PORT-NOTE(Number↔int)：`private var _maxslotid:Number` 原文是浮点槽，
+ * 但 set/get maxslotid 都是 int 签名（DataTools.as:41/:66-70/:152-155）——
+ * Haxe 严格类型下在 setter/getter 边界 Std.int 截断一次（原文 Number→int
+ * 是 AS3 隐式窄化，语义即截断）；canReleaseNum/moralexp 原文即 int 槽
+ * 无此问题。
  */
 @:native("wild.com.Tools.DataTools")
 @:keep
@@ -58,89 +60,123 @@ class DataTools extends EventDispatcher {
 		super(param1);
 	}
 
-	// DataTools.as:57-64（write-tests stub：真身随 implement）
+	// DataTools.as:57-64
 	public static function getInstance():DataTools {
-		throw new Error("not implemented");
+		if (instance == null) {
+			instance = new DataTools();
+		}
+		return instance;
 	}
 
-	// DataTools.as:66-154（存取签名面全员 throw-stub，真身随 implement）
+	// DataTools.as:66-70（Number 槽 ← int 签名：隐式窄化原文，Haxe 截断
+	// 见类头 PORT-NOTE）
 	public var maxslotid(get, set):Int;
 
 	private function set_maxslotid(param1:Int):Int {
-		throw new Error("not implemented");
+		this._maxslotid = param1;
+		dispatchEvent(new Event(DataTools.SLOTID));
+		return param1;
 	}
 
+	// DataTools.as:152-155
 	private function get_maxslotid():Int {
-		throw new Error("not implemented");
+		return Std.int(this._maxslotid);
 	}
 
+	// DataTools.as:72-74 / :82-86
 	public var slotIng(get, set):Bool;
 
 	private function get_slotIng():Bool {
-		throw new Error("not implemented");
+		return this._slotIng;
 	}
 
 	private function set_slotIng(param1:Bool):Bool {
-		throw new Error("not implemented");
+		this._slotIng = param1;
+		dispatchEvent(new Event(DataTools.SLOTING));
+		return param1;
 	}
 
+	// DataTools.as:76-78 / :117-120
 	public var slotErr(get, set):String;
 
 	private function get_slotErr():String {
-		throw new Error("not implemented");
+		return this._slotError;
 	}
 
 	private function set_slotErr(param1:String):String {
-		throw new Error("not implemented");
+		this._slotError = param1;
+		dispatchEvent(new Event(DataTools.SLOT_ERROR));
+		return param1;
 	}
 
+	// DataTools.as:88-94
 	public var moralexp(get, set):Int;
 
 	private function get_moralexp():Int {
-		throw new Error("not implemented");
+		return this._moralexp;
 	}
 
 	private function set_moralexp(param1:Int):Int {
-		throw new Error("not implemented");
+		this._moralexp = param1;
+		dispatchEvent(new Event(DataTools.GET_MORALEXP));
+		return param1;
 	}
 
+	// DataTools.as:96-98 / :146-150
 	public var beastSlot(get, set):Array<Dynamic>;
 
 	private function get_beastSlot():Array<Dynamic> {
-		throw new Error("not implemented");
+		return this._beastSlot;
 	}
 
 	private function set_beastSlot(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new Error("not implemented");
+		this._beastSlot = param1;
+		dispatchEvent(new Event(DataTools.GET_SLOT));
+		return param1;
 	}
 
+	// DataTools.as:100-102 / :122-125
 	public var wildAnimals(get, set):Array<Dynamic>;
 
 	private function get_wildAnimals():Array<Dynamic> {
-		throw new Error("not implemented");
+		return this._wildAnimals;
 	}
 
 	private function set_wildAnimals(param1:Array<Dynamic>):Array<Dynamic> {
-		throw new Error("not implemented");
+		this._wildAnimals = param1;
+		dispatchEvent(new Event(DataTools.GET_WILDANIMALS));
+		return param1;
 	}
 
+	// DataTools.as:110-115（跨类常量原文：派的是 DataShell.REWARD_CHANGE
+	// ——DataShell.as:28 同值 "reward_change"，原文 quirk 照录）
 	public var hasReward(get, set):String;
 
 	private function set_hasReward(param1:String):String {
-		throw new Error("not implemented");
+		this._hasReward = param1;
+		dispatchEvent(new Event(DataShell.REWARD_CHANGE));
+		return param1;
 	}
 
+	// DataTools.as:135-137
 	private function get_hasReward():String {
-		throw new Error("not implemented");
+		return this._hasReward;
 	}
 
+	// DataTools.as:127-133（CmdAPI 事件桥原文：派发目标是
+	// CmdAPI.getInstance() 自身，不是 .api——原文 quirk 照录）
 	public var canReleaseNum(get, set):Int;
 
 	private function set_canReleaseNum(param1:Int):Int {
-		throw new Error("not implemented");
+		this._canReleaseNum = param1;
+		var _loc2_:EvtAPI = new EvtAPI("canReleaseNum");
+		_loc2_.data = {value: param1};
+		CmdAPI.getInstance().dispatchEvent(_loc2_);
+		return param1;
 	}
 
+	// DataTools.as:139-141
 	private function get_canReleaseNum():Int {
-		throw new Error("not implemented");
+		return this._canReleaseNum;
 	}
 }

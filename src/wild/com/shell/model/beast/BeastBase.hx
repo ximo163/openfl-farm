@@ -3,8 +3,8 @@ package wild.com.shell.model.beast;
 import wild.com.shell.model.crystal.CrystalDrop;
 
 /**
- * wild.com.Shell.model.beast.BeastBase —— write-tests stub（issue #247）。
- * 真身 1:1 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Shell/
+ * wild.com.Shell.model.beast.BeastBase —— 1:1 翻译（issue #247）。
+ * 出自 legacy/decompiled/WildShellNc_v_5/scripts/wild/com/Shell/
  * model/beast/BeastBase.as（24 行），规格 spec/modules/wild-shell-ui.json
  * 「模型：beastBase 三段聚合（info/bReturn/drop）」。
  * ctor 是原文全文（:14-20——三段各 new 一个空模型，没有可省的实现内容），

@@ -80,10 +80,15 @@
 `WildShell.initConfig` → URLLoader 拉 `api.beastConfigUrl` 配置 →
 onComplete `Xml.parse(loader.data)` → init → CmdSetup.setup → 后续
 getNick/checkUpdate 协议循环。ModuleManager.loadModule 按 wildmodule 节
-`@start/@end` ISO 串开区间时间窗判定（serverTime 秒 ×1000），过窗才建
-ModuleLoader：material 子元素 @url 逐个 addPrefix 入 CropLoader 队，
-compFn 里把 ApplicationDomain 值 pushToMaterialLib，再 `new Loader()` 拉
-主 swf——**无监听是原文**，失败无声。
+`@start/@end` **m/d/Y 美式斜杠串**开区间时间窗判定（serverTime 秒
+×1000），过窗才建 ModuleLoader：material 子元素 @url 逐个 addPrefix 入
+CropLoader 队，compFn 里把 ApplicationDomain 值 pushToMaterialLib，再
+`new Loader()` 拉主 swf——**无监听是原文**，失败无声。
+**解析通道是 `shim.As3.dateOf` 不是 `Date.fromString`**（review-impl #247
+round 1 驳回教训）：实配写 `start="1/1/2010 00:00:00"`（m/d/Y 带时分秒，
+deploy wild_v_37.xml:4,7 与 fixture wild-v37.xml 逐字可证），
+Date.fromString 只认 ISO、斜杠串直接抛异常——恒真窗会被翻成恒假窗，
+ModuleLoader 永不创建，与原文语义相反。
 
 ## LocalSwfLoader 替换点（本地化映射只在加载器类）
 
@@ -163,9 +168,10 @@ E4X 直写没有助手层，抽库即发明架构）。合流 XMLList 无 `[0]` 
   依赖的冷门分支）；PORT-NOTE 已标。
 - `attrFloat` 空串口径：AS3 `Number("")` 是 **0**、As3.floatOf("") 是
   NaN——实配属性全配满不可达，登记型偏差候选（deviations 代登面）。
-- `dateTimeOf` 时区：AS3 date-only 串按 UTC、Haxe Date.fromString 按
-  本地时区——小时级偏移，wildmodule 窗口实配 89 年（2010→2099）恒真
-  区间内，无可观察偏差。
+- `dateTimeOf` 解析面：实配斜杠串走 `As3.dateOf`（m/d/Y 通道），与
+  AS3 `new Date(str)` 同按本地时区解析、无时区口径差；不可解析串
+  dateOf 返 null，dateTimeOf 归一为 NaN 保原文 invalid-Date 恒假
+  语义（window 判定自动不通过）。
 - `showBeastPack` 空体维持（#238 登记者，本单不动）。
 
 ## 边界：与牧场同名家族的关系

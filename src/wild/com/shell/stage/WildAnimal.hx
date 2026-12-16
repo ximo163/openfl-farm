@@ -358,9 +358,11 @@ class WildAnimal extends Sprite {
 	}
 
 	// WildAnimal.as:348-356（attackInfo 是 Weapon 真字段——currentTarget
-	// 是 Weapon 实例，cast 到真类型读写）
+	// 是 Weapon 实例，cast 到真类型读写；`if(param1.currentTarget.
+	// attackInfo)` 是 AS3 真值门不是 null 判——falsy 非 null（0/""）
+	// 的攻击计数原版抑制提示，落 As3.truthy 保门极性）
 	private function onWeaponRollOver(param1:MouseEvent):Void {
-		if (cast(param1.currentTarget, Weapon).attackInfo != null) {
+		if (As3.truthy(cast(param1.currentTarget, Weapon).attackInfo)) {
 			this.isWeapon = true;
 			this._API.showTip("MouseTip", cast(param1.currentTarget, Weapon).attackInfo + "造成的伤痕 ");
 		}

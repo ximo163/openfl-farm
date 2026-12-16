@@ -3685,8 +3685,31 @@
   与 CI 签名逐字一致 / 不喂退 1 missing）——三态齐备才证明链真跑通，
   单看退 0 无法分辨「跑通」与「没跑」。
 - **pageerror 只有一行构造函数名时，用构造名反查 Haxe 类**：
-- **pageerror 只有一行构造函数名时，用构造名反查 Haxe 类**：
   `haxe_xml_XmlParserException` = `haxe.xml.XmlParserException`，下划线
   是包段点号的 JS 标识符化。全仓 Xml.parse 调用点有限（rg 一屏），
   逐个问「本分支让哪个输入变了」比猜栈快——CI 日志下载要 admin 权限，
   agent 容器拿不到全文，报错行本身就是全部线索。
+
+## 2026-12-16 · #247（implement round-1 驳回修：Date.fromString 只认 ISO——AS3 `new Date(串)` 手译一律走 As3.dateOf 斜杠/连字双通道）
+
+- **Haxe `Date.fromString` 是 ISO-only 解析器，不是 AS3 `new Date(串)` 的
+  等价物**：实配 `wild_v_37.xml:4,7` 写 `start="1/1/2010 00:00:00"`（m/d/Y
+  美式斜杠形），`Date.fromString` 对它直接抛 `Invalid date format`（eval
+  实测，长度 17≠19 走 default 分支即抛）；即使串长凑上，它的手解也只认
+  ISO 字段位。try/catch 吞异常落 NaN 看着「优雅降级」，实则把 spec note 7
+  写死的恒真窗翻成恒假窗——wildmodule 时间窗 `start<t<end` 两端 NaN，
+  ModuleLoader 永不创建，scene/tool 模块加载链整体哑掉。**这坑的隐蔽性
+  在于引导自己写错**：类头 PORT-NOTE 曾把实配错记成 ISO 形
+  `"2010-01-01"`，后续核对全在错的前提上做——translating 前先看
+  deploy 原文件的逐字串形态（fixture 逐字拷贝就是干这个的），别先写
+  PORT-NOTE 再让注释带着实现跑偏。修法：`As3.dateOf`（src/shim/As3.hx，
+  m/d/Y[ H:M[:S]] 斜杠 + Y-M-D 连字双通道，FarmLand.as:233/NPCView 同款
+  先例）——注意 dateOf 失败返 **null 不是 NaN**（裸 `null.getTime()` 会
+  抛），调用点先判 null、失败归一 NaN 才保 AS3 invalid-Date 恒假语义。
+  时区口径同构：AS3 斜杠串与 dateOf 都按本地时区解析，无偏移。
+- **`if(obj.falsy)` 是真值门不是 null 判，falsy 非 null 的形态别漏**：
+  WildAnimal.as:359 `if(param1.currentTarget.attackInfo)`——attackInfo
+  是 Dynamic 攻击计数，服务端下发 0/"" 时原版**抑制**伤痕提示，译本写
+  `!= null` 会弹出「0造成的伤痕」。防：AS3 `if(x)`/`if(!x)` 门里 x 是
+  Dynamic/Object/Number/String 任一可 falsy 形态的，落 `As3.truthy`，
+  `!= null` 只在 x 的静态类型就是对象引用（null 即唯一 falsy）时等价。

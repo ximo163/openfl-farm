@@ -19,8 +19,10 @@ import openfl.system.ApplicationDomain;
  * 按编译契约全集空体落地（签名面逐字对齐 main3 BeastAPI.as 成员表），
  * 行为仍随牧场片接入；唯一例外 addPrefix——原文是 Utils.addPrefix 一行
  * 透传且在启动链上被消费（web-smoke 实证空体炸站，见成员头注），按原文
- * 照翻。既有成员零改动（iniData 存取保持 Dynamic——
- * Dynamic 双向合一 Xml 型参契约，编译面等价）。
+ * 照翻。既有成员零改动——iniData 的实际形态：Haxe 接口实现是严格类型
+ * 比对，存取器型参随 `var iniData(get,set):Xml` 落 Xml（Dynamic 形参不
+ * 满足接口比对，eval 探针实证「Dynamic should be Xml」），背衬槽保持
+ * Dynamic 存留；行为零差论证见 iniData 成员头注。
  */
 @:keep
 class BeastAPI extends EventDispatcher implements IBeastAPI {

@@ -6,6 +6,7 @@ import openfl.events.IEventDispatcher;
 import openfl.net.URLRequest;
 import openfl.system.ApplicationDomain;
 import openfl.system.LoaderContext;
+import shim.As3;
 import shim.LocalSwfLoader;
 import wild.com.shell.command.CmdAPI;
 
@@ -16,13 +17,17 @@ import wild.com.shell.command.CmdAPI;
  * 加载调度（wildmodule 节时间窗判定 + material 预载 + 主 swf 加载；文件内
  * 私有类 ModuleLoader）」。
  *
- * PORT-NOTE(new Date(str))：AS3 `new Date("2010-01-01")` 的串解析构造在
- * Haxe 无直接对应物（Date 只收 epoch 毫秒）——落 Date.fromString（ISO
- * 日期/时间串解析，`@start`/`@end` 实配即 "2010-01-01"/"2099-01-01" ISO
- * 形），解析失败按 AS3 invalid-Date 语义返 NaN（NaN 参与 `<` 恒 false，
- * 窗口判定自动不通过，与原文同效）。时区口径差异（AS3 date-only 串按
- * UTC、Haxe fromString 按本地时区）只有小时级——wildmodule 窗口实配
- * 89 年恒真，无可观察偏差。
+ * PORT-NOTE(new Date(str))：AS3 `new Date("1/1/2010 00:00:00")` 的串解析
+ * 构造在 Haxe 无直接对应物（Date 只收 epoch 毫秒）——落 shim.As3.dateOf
+ * （m/d/Y[ H:M[:S]] 美式串通道，FarmLand/NPCView 先例；`@start`/`@end`
+ * 实配即 "1/1/2010 00:00:00"/"1/1/2099 00:00:00" 斜杠形，deploy
+ * source/core/module/mc/farm/wild/wild_v_37.xml:4,7）。**不可落
+ * Date.fromString**：它只认 ISO "Y-M-D H:M:S"，斜杠串抛 Invalid date
+ * format——实配两串全 NaN、窗口恒 false，与原文（Flash 斜杠串解析成功、
+ * 实配窗恒真，spec note 7）语义相反。dateOf 解析失败返 null（而非法，
+ * 不抛），这里 null 归一落 NaN 以保原文 invalid-Date 语义（NaN 参与 `<`
+ * 恒 false，窗口判定自动不通过，与原文同效）。时区口径：AS3 斜杠串与
+ * dateOf 都按本地时区解析，同口径、无偏移。
  * PORT-NOTE(E4X)：`.@start`/`.@end`/`@url` 属性轴缺失落空串（E4X 空
  * XMLList String 化）；`param1.material` for-in 下标键循环 → 文档序逐个
  * material 子元素遍历（语义同效）。
@@ -44,16 +49,14 @@ class ModuleManager extends EventDispatcher {
 		super(param1);
 	}
 
-	// `new Date(str).time` 手译（类头 PORT-NOTE）：解析失败/空串 → NaN
+	// `new Date(str).time` 手译（类头 PORT-NOTE）：dateOf 返 null（不可
+	// 解析/空串/null）→ NaN，保原文 invalid-Date 恒假语义
 	private static function dateTimeOf(str:String):Float {
-		if (str == null || str == "") {
+		var d:Date = As3.dateOf(str);
+		if (d == null) {
 			return Math.NaN;
 		}
-		try {
-			return Date.fromString(str).getTime();
-		} catch (e:Dynamic) {
-			return Math.NaN;
-		}
+		return d.getTime();
 	}
 
 	// E4X `.@attr`：缺失落空串（Haxe private 是型级可见性——同文件

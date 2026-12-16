@@ -51,8 +51,14 @@ jobs:
       - name: 反编译主代码 swf
         run: bash scripts/decompile-legacy.sh
 
-      - name: 生成资产清单
-        run: python3 scripts/swf-inventory.py
+      - name: 装 haxe（清单 merge 步要用，issue #95 接线）
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq haxe
+
+      - name: 生成资产清单（产物落临时文件；手写增补由下一步 merge 逐字保留）
+        run: python3 scripts/swf-inventory.py --out "$RUNNER_TEMP/gen-inventory.json"
+
+      - name: 合并手写增补（tools.SwfInventoryMergeRun：旧清单手写键逐字搬回）
+        run: haxe -cp tools --run tools.SwfInventoryMergeRun spec/swf-inventory.json "$RUNNER_TEMP/gen-inventory.json" spec/swf-inventory.json
 
       - name: 提交（有变化时）
         run: |

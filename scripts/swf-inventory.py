@@ -12,7 +12,9 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 import zlib
 
 
@@ -111,9 +113,42 @@ def main():
     items.sort(key=lambda e: e["path"])
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump({"version": 1, "source": args.root, "count": len(items), "swfs": items},
-                  f, ensure_ascii=False, indent=1)
+    # 写盘两形（issue #95 人管接线，2026-12-16 落地）：args.out 已存在 = 正常
+    # 再生成——产物先落系统临时文件，过 tools.SwfInventoryMergeRun 把旧清单里
+    # 的手写增补键（code/triage/…，机器键闭集外全是）逐字搬回再写回；直接
+    # json.dump 覆盖会把 pipeline:spec 交付的手写块整体抹掉（399a5faa /
+    # 3e87312d 两次同型事故）。args.out 不存在 = 首次生成，无手写面可保，
+    # 直接落盘。无 haxe / merge 非零退出都响亮失败，不静默退回直写覆盖。
+    doc = {"version": 1, "source": args.root, "count": len(items), "swfs": items}
+    if os.path.exists(args.out):
+        if not os.path.isdir("tools/tools"):
+            print("swf-inventory: merge 步需要仓库根下的 tools/（haxe -cp tools "
+                  "--run tools.SwfInventoryMergeRun）——请在仓库根运行", file=sys.stderr)
+            return 2
+        fd, tmp = tempfile.mkstemp(suffix=".json", prefix="gen-inventory-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        r = None
+        try:
+            r = subprocess.run(
+                ["haxe", "-cp", "tools", "--run", "tools.SwfInventoryMergeRun",
+                 args.out, tmp, args.out])
+        except FileNotFoundError:
+            print("swf-inventory: 找不到 haxe——merge 步（tools.SwfInventoryMergeRun）"
+                  "跑不了；拒绝直写覆盖手写增补键", file=sys.stderr)
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        if r is None:
+            return 2
+        if r.returncode != 0:
+            print("swf-inventory: merge 步退出 {}——{} 保持原状未写回（判式拒绝/"
+                  "环境错都不得静默绿）".format(r.returncode, args.out), file=sys.stderr)
+            return r.returncode if r.returncode > 0 else 2
+    else:
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
     cats = {}
     for it in items:
         cats[it["category"]] = cats.get(it["category"], 0) + 1

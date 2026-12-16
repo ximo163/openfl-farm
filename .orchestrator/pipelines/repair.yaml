@@ -49,6 +49,12 @@ stages:
     kind: agent
     model: strong
     prompt: prompts/repair.md
+    # 2026-12-16：#616 路由继承落地后，本阶段从默认 pipeline.yaml 同名 implement
+    # 段继承 protect_since/on_exhausted: write-tests——本线没有更早的 write-tests
+    # 阶段，校验拒绝（must name an EARLIER stage）。显式写空值＝「写了零值」阻断
+    # 继承，还原 #616 之前的独立语义（无分支保护基点；预算耗尽走 needs-human）。
+    protect_since: ""
+    on_exhausted: ""
     # 合同层写面（且仅此）：.github/ 工作流 + 引用其数值的 handbook 行。
     # 修复不动源码/测试——那些归默认与 chore 流水线，本线只收「写面之外」的
     # 合同层（收进来的正是其它流水线都写不了的那批文件）。

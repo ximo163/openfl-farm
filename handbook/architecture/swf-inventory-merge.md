@@ -90,8 +90,13 @@ issue 完成标准要求「死了无人察觉」不再可能。#95 落地后现�
 - **对账判式已交付**（`tools/tools/SwfInventoryReconcile.hx`）：三个面
   （再生成前后对账/单文件自检/接线静态对账）都是纯逻辑，进程面壳
   （走 exit 码进 checks/）与脚本/工作流接线 edit 都归人管路径。
-- **scripts/、checks/、.github/ 的人管接线仍待所有者落地**——在落地前，
-  `test_workflow_wiring_absent_on_current_main` 保持接线缺位期绿、接线落地
-  时转红的活体锚点语义（见上节：转红是预定信号，接线的人须在同一改动里
-  反转/重写该用例）；#95 完成标准「触发一次再生成七条全存活」只能在那之
-  后验证。
+- **scripts/ 与 .github/ 的人管接线已落地（2026-12-16）**：swf-inventory.py
+  写盘改两形（args.out 已存在＝产物先落系统临时文件、过
+  tools.SwfInventoryMergeRun 搬回手写键再写回；无 haxe 或 merge 非零退出
+  响亮失败，不静默退回直写覆盖）；legacy-decompile.yml 补装 haxe + 显式
+  merge 步。锚点用例同改动反转为 `test_workflow_wiring_present_on_current_
+  main`（接线在则绿，任一侧被拆当场转红）。探针分支实弹验证：再生成实跑
+  七条 keep 行全出（`keep <path> code` ×7）、探针分支落盘核验 7 块全在
+  （run 49689836249，探针 commit 3f28585b）——#95 完成标准「触发一次再
+  生成七条全存活」已机器实证。checks/ 侧的进程面壳（Reconcile 走 exit 码
+  进 checks/）仍按需后补，不阻塞再生成安全。

@@ -37,6 +37,39 @@
   型参落 Xml。其余壳消费不到的接口成员一律**空体默认值**（""/0/false/
   null），不发明透传行为——行为随牧场片接入（BeastAPI.as 真实现引用
   Session/Settings/WildData/WildCommand，全在范围外）。
+  **唯一例外 addPrefix**：原文是 `Utils.addPrefix` 一行透传，且它就在
+  initConfig 的拉配 URL 拼装点上——空体 "" 经浏览器空相对 URL 解析
+  变成「请求页面自身」、Xml.parse 吃 HTML 炸站（implement attempt 1 的
+  web-smoke 实证，详见 lessons 同日条目），按原文照翻透传。透传后
+  beastConfigUrl 是后端下发的绝对 URL——配置 xml 必须真能拉到
+  （静默 404 不是验收等价态：浏览器把网络 404 记 console.error，
+  web-smoke 判死），服侍机制见下「配置 xml 服侍面」。
+
+## 配置 xml 服侍面（implement attempt 2 补）
+
+- **拉起链无条件真跑**：spec note 0 的「发现 _beast 非空才装配」只是
+  FarmApplication 一支；`Main.as:354` 在启动收尾**无条件**调
+  loadAsyncWildModule（端口同构 Main.hx:354），且 user_run 恒发
+  `"beast":{"drop":[],"info":[],"return":[]}` 非 null——两支都活，
+  壳 swf 库 COMPLETE 后 initConfig 必发配置 XHR，每个账号皆然。
+- **wild_v_37.xml 是构建资产**（libraries.xml `<assets>` 行，**不进
+  legacy-assets.txt**——RenderGate/TimelineGate 全量迭代清单行、非
+  swf 行即红）：直引 `legacy/deploy/...` 原文件零副本，rename 到产物树
+  `home/qqfarm/core/module/mc/farm/wild/wild_v_37.xml`——与后端
+  common.php:15-17（HTTP_HOST+PHP_SELF，nginx 无 rewrite）下发的绝对
+  URL 逐字对齐。这是部署语义对偶不是 harness 迁就：原版后端在同一
+  www 树静态服侍它，移植侧 *.php 之外的静态文件只有产物树可服侍。
+- **服侍后下游链全程存活**（nodeboot 喂毒对照实证）：`beast` 三段空
+  数组 → ParserBeast.parse 空转 → setup → render：`new FarmStage` 三
+  API 交互全安全（`getMaterial("WildMaoPaoFlag")` stub null、cast 到
+  MovieClip 在 js/html5 对 null 安全；ISFARM stub 恒 1 与原文
+  BeastAPI.as:369-372 农场极性一致；`dy1` 配置 JSON 齐全）→ 空舞台
+  addChild 进 animalContainer（module/FarmStage.hx:240 已接线），
+  即原版无动物账号行为、画面零变化。getNick/updateServer 无动物即
+  无触发点，postRequest stub 空体即使被调也无网络。
+- nodeboot 的渲染基址同步修为 `…/home/qqfarm/core`（tools/nodeboot/
+  nodeboot.mjs renderXmls）——原来裸 host 渲染出的 URL 形状与生产/
+  CI 不一致，验证不到同一条路径；php 应答按后缀匹配不受影响。
 - **怪癖照抄**：`DataTools.set_canReleaseNum` 的 EvtAPI 事件派在
   `CmdAPI.getInstance()` **本体**上而不是 `.api` 上（原文笔误或有意，
   无从分辨——逐字）；`set_hasReward` 派的常量是 `DataShell.REWARD_CHANGE`

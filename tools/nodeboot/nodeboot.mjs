@@ -91,7 +91,15 @@ async function renderXmls() {
   for (const f of ["cropstime", "cropstype", "itemtype"]) {
     await copyFile(join(CORE, `config/nc/${f}.php`), join(work, `config/nc/${f}.php`));
   }
-  const base = `http://127.0.0.1:${PORT}`;
+  // issue #247 implement attempt 2：渲染基址补 /home/qqfarm/core 尾段——
+  // 真后端 common.php:15-17 的 $url 是 HTTP_HOST+PHP_SELF 裁出
+  // 「http://<host>/home/qqfarm/core」（nginx default.conf 无 rewrite，
+  // PHP_SELF 带全路径），nc_addon.php 的 beastLoaderUrl/wildXML 等绝对
+  // URL 全以此拼接。裸 host 渲染出来的 URL 形状与生产/CI 冒烟不一致
+  // （生产拉 /home/qqfarm/core/module/...，nodeboot 却在拉 /module/...），
+  // 静态资产的服侍面验证不到同一条路径。php 应答按后缀匹配（.php 结尾
+  // 即中），URL 尾段变化不影响 fixture 命中。
+  const base = `http://127.0.0.1:${PORT}/home/qqfarm/core`;
   const bodies = {};
   for (const [mod, php] of Object.entries(XMLMODS)) {
     bodies[mod] = execFileSync(

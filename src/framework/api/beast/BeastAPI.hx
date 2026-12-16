@@ -17,7 +17,9 @@ import openfl.system.ApplicationDomain;
  * issue #247 起补 `implements IBeastAPI`：壳 16 类的消费面（postRequest/
  * getURL/getMaterial/appCurrentDomain 等 IGameAPI 散员 + IBeastAPI 本员）
  * 按编译契约全集空体落地（签名面逐字对齐 main3 BeastAPI.as 成员表），
- * 行为仍随牧场片接入；既有成员零改动（iniData 存取保持 Dynamic——
+ * 行为仍随牧场片接入；唯一例外 addPrefix——原文是 Utils.addPrefix 一行
+ * 透传且在启动链上被消费（web-smoke 实证空体炸站，见成员头注），按原文
+ * 照翻。既有成员零改动（iniData 存取保持 Dynamic——
  * Dynamic 双向合一 Xml 型参契约，编译面等价）。
  */
 @:keep
@@ -318,10 +320,19 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 	// BeastAPI.as:232-235
 	public function openForName(param1:String, param2:Dynamic = null):Void {}
 
-	// BeastAPI.as:478-481（Utils.addPrefix 委托——空体落默认 ""，不自造
-	// 恒等透传；原文行为随牧场片接入）
+	// BeastAPI.as:475-477（`return Utils.addPrefix(param1)` 一行透传——
+	// 本成员**不能空体**（#247 implement attempt 1 的 web-smoke 实证）：
+	// 空体 "" 进 URLLoader 会被浏览器按「空相对 URL」解析成页面自身 URL
+	// ——XHR 200 拉回 index.html，WildShell.onComplete 的 Xml.parse 在
+	// HTML 上抛 XmlParserException、整站炸。透传后 beastConfigUrl 是后端
+	// 下发的绝对 URL 原样发出：配置 xml 由 libraries.xml 的 <assets>
+	// rename 行服侍（产物树 home/qqfarm/core/module/mc/farm/wild/
+	// wild_v_37.xml，与后端 URL 逐字对齐——静默 404 不是验收等价态，
+	// 浏览器级 console.error 在 web-smoke 判死，详见 handbook/
+	// architecture/wildshell.md「配置 xml 服侍面」节）。Utils.addPrefix
+	// 在 main3 内、已译可用，不构成「随片接入」行为）
 	public function addPrefix(param1:String):String {
-		return "";
+		return common.misc.Utils.addPrefix(param1);
 	}
 
 	// BeastAPI.as:263-266

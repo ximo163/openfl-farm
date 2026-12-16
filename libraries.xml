@@ -56,6 +56,20 @@
          不受 _beast 门控）与 FarmApplication.loadWildShell（:766-771）都会在
          启动窗口请求。与 assets/legacy-assets.txt 同 commit 增删 -->
     <library path="assets/legacy/source/core/module/mc/farm/wild/WildShellNc_v_5.swf" id="WildShellNc_v_5" />
+    <!-- nc_addon.php:82 wildXML（issue #247 implement attempt 2）：野生动物壳
+         initConfig 的配置拉取地址。这是**数据文件不是 swf 素材**——不进
+         legacy-assets.txt 清单（RenderGate/TimelineGate 全量迭代清单行、
+         非 swf 行即红），而是 <assets> 直引 legacy/deploy 原文（只读消费，
+         零副本），rename 到产物树的**生产等价路径**：
+         原版 common.php:15-17 用 HTTP_HOST+PHP_SELF 拼出
+         http://<host>/home/qqfarm/core/module/mc/farm/wild/wild_v_37.xml
+         绝对 URL 下发，nginx（deploy 包 nginx/default.conf，无 rewrite）
+         在同一 www 树静态服侍它；冒烟/部署环境里 *.php 以外的静态文件只有
+         产物树可服侍，此文件缺席即拉取 404——404 在 web-smoke 是浏览器级
+         console.error 判死（assets.md「缺一个 = CI web-smoke console.error
+         FAIL」同机理），且与原版「配置文件存在」的部署语义相悖。
+         rename 路径与后端 URL 逐字对齐，构建拷贝即服侍面。 -->
+    <assets path="legacy/deploy/QFarmFlash/source/core/module/mc/farm/wild/wild_v_37.xml" rename="home/qqfarm/core/module/mc/farm/wild/wild_v_37.xml" />
 
     <!-- V3b 农场场景（issue #8）：作物分档素材库。原版 Crop.setState 经
          requestClass 按需网络加载；移植版类编译期注册（Crop_&lt;cId&gt;_&lt;档&gt;

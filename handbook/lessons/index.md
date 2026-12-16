@@ -3641,3 +3641,52 @@
   `As3.neString`（本单新增，头注有矩阵）。防：译 `!= "串"` 时先想
   左操作数有没有数组形态，有就走 neString 别用 `!eqString`——
   `!eqString` 漏掉的正是 join 边。
+
+## 2026-12-16 · #247（implement attempt 2：宿主契约空体成员在活启动链上是炸点——XHR 空 URL = 页面自身 → Xml.parse 吃 HTML）
+
+- **「补空体」的成员若被活启动链消费，空体就是行为变更，不是惰性**：
+  BeastAPI.addPrefix 空体返 ""，WildShell.initConfig 拿它包野兽配置
+  URL 进 URLLoader——**浏览器把空字符串相对 URL 解析为文档自身地址**
+  （WHATWG URL 语义，node `new URL("", base)` 可证），XHR 以 200 拉回
+  index.html，`Xml.parse` 在 HTML 上抛 haxe_xml_XmlParserException
+  （doctype/未闭合 void 元素，eval 实证），整站 pageerror、web-smoke
+  必红。教训：反射拉起链从「恒 null 空转」变「真走」后，链上每个宿主
+  契约成员都要按「它现在真的会跑」重新审——上一轮按「壳消费面补空体」
+  一刀切，漏了 addPrefix 就在 initConfig 的第一行。防：**stub 成员返回
+  String/URL 类值时，先想消费方拿它干什么**——进 URLRequest/XHR 的
+  "" 不是无害默认值，是基址重写。原文是一行透传（Utils.addPrefix 在
+  main3 内、已译）就照翻透传——这不是发明行为，是空体反而造了行为。
+- **静态 XHR 404 在 web-smoke 是判死的 console.error，不是「静默」**
+  （本条第一版在此写错了结论，同日第三版更正）：冒烟 harness 只转发
+  *.php，nc_addon.php 下发的 beastLoaderUrl/wildXML 是绝对 URL
+  （common.php:15-17 用 HTTP_HOST+PHP_SELF 拼出
+  `http://<host>/home/qqfarm/core/...`，Host 头透传后指回冒烟服自己）
+  ——请求回冒烟服本地文件树，export/html5/bin/ 里没有即 404。游戏侧
+  openfl 对 404 走 promise error → IOErrorEvent、无监听不抛（与 Flash
+  Error #2044 不同，游戏内确实无声）——**但浏览器把网络 404 记为
+  console.error（"Failed to load resource"），harness 的
+  `page.on("console")` 抓到即判 FAIL**（assets.md「缺一个 = CI web-smoke
+  console.error FAIL」是同机理的既有判据；nodeboot 的 missing 计数
+  也对齐它——本单实证：nodeboot 对 404 的 wild_v_37.xml 退 1）。
+  **正确等价态不是静默 404，而是把数据 xml 当构建资产服侍**：原版
+  后端在同一 www 树静态服侍 wild_v_37.xml（nginx 无 rewrite，PHP_SELF
+  带 /home/qqfarm/core 全路径），移植侧部署语义的对偶是
+  `<assets path="legacy/deploy/...原文件" rename="home/qqfarm/core/..."/>`
+  （libraries.xml，构建拷贝到产物树同路径，直引 legacy 零副本——
+  **不进 legacy-assets.txt 清单**：RenderGate/TimelineGate 全量迭代
+  清单行、非 swf 行即红）。服侍后 init→setup→render 链在空 beast
+  （user_run 恒发 `"beast":{"drop":[],"info":[],"return":[]}`，
+  _beast 非 null——spec note 0「发现 _beast 非空才装配」与 Main.as:354
+  无条件 loadAsyncWildModule 并存，后者先到）下完整存活：FarmStage
+  ctor 三 API 交互全安全（getMaterial→null cast 安全、ISFARM stub 恒 1
+  与原文农场极性一致、dy1 JSON 配置齐全），空舞台入 animalContainer
+  即原版空账号行为，画面零变化。验证手段：nodeboot 喂毒对照实验
+  （服好 xml 退 0 / 喂坏 xml 退 1 且炸 haxe.xml.XmlParserException
+  与 CI 签名逐字一致 / 不喂退 1 missing）——三态齐备才证明链真跑通，
+  单看退 0 无法分辨「跑通」与「没跑」。
+- **pageerror 只有一行构造函数名时，用构造名反查 Haxe 类**：
+- **pageerror 只有一行构造函数名时，用构造名反查 Haxe 类**：
+  `haxe_xml_XmlParserException` = `haxe.xml.XmlParserException`，下划线
+  是包段点号的 JS 标识符化。全仓 Xml.parse 调用点有限（rg 一屏），
+  逐个问「本分支让哪个输入变了」比猜栈快——CI 日志下载要 admin 权限，
+  agent 容器拿不到全文，报错行本身就是全部线索。

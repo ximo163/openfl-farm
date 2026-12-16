@@ -2,14 +2,14 @@
  "version": 1,
  "module": "pasture-wild-tools",
  "swf": "ToolScene_v_24",
- "description": "野外工具模块（牧场侧）：module/mc/farm/wild/ToolScene_v_24.swf（49 类）。由 WildShell_v_33 按 wild_v_37.xml wildmodule tool 节加载（material 预载 wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 两件→pushToMaterialLib→裸 Loader.load 主 swf）。文档类 wild.com.Tools.ToolScene 构造即装配：BeastPack 进宿主 beastPackContainer（槽位格子三态 WeiKaiQi/LingYang/动物图标、翻页、帮助按钮 window.open 外链博客）、SHOW/HIDE_BEAST_PACK 切换显隐、进场景即 doEnterBeast+getUserBeast 拉槽位。六组 mod 全走 postRequest param5 \"mc\" 的 mymc.php 网关：raise_beast/adopt_beast/get_moralexp/get_userbeast/reward_beast/open_slot/donate_beast。窗口族 WindowCotent 基类 + Animals/BuyAnimal/AnimalStatus/CanRaise/Donatet/Raise/Reward 七窗（ lipin UI 库组件装配），悬停提示与状态染色文案逐字。49 类中 28 个与 Master2 同路径（25 个字节相同，LipiTile2/LipiScrollBar 平凡分歧、WildAnimal 实质分歧同 scene 版）、26 个与 scene 同路径全部字节相同——原版即各 swf 独立编译副本，翻译按撞名口径独立命名、不跨 swf 复用。",
+ "description": "野外工具模块（牧场侧）：module/mc/farm/wild/ToolScene_v_24.swf（49 类）。由 WildShell_v_33 按 wild_v_37.xml wildmodule tool 节加载（material 预载 wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 两件→pushToMaterialLib→裸 Loader.load 主 swf）。文档类 wild.com.Tools.ToolScene 构造即装配：BeastPack 进宿主 beastPackContainer（槽位格子三态 WeiKaiQi/LingYang/动物图标、翻页、帮助按钮 window.open 外链博客）、SHOW/HIDE_BEAST_PACK 切换显隐、进场景即 doEnterBeast+getUserBeast 拉槽位。九组 mod 全走 postRequest param5 \"mc\" 的 mymc.php 网关：CmdTools 七组（raise_beast/adopt_beast/get_moralexp/get_userbeast/reward_beast/open_slot/donate_beast）+ CmdSetup 两组（beast_getnick 昵称拉取、updateServer→hpage_beast 到点回发）。窗口族 WindowCotent 基类 + Animals/BuyAnimal/AnimalStatus/CanRaise/Donatet/Raise/Reward 七窗（ lipin UI 库组件装配），悬停提示与状态染色文案逐字。49 类中 28 个与 Master2 同路径（25 个字节相同，LipiTile2/LipiScrollBar 平凡分歧、WildAnimal 实质分歧同 scene 版）、26 个与 scene 同路径全部字节相同——原版即各 swf 独立编译副本，翻译按撞名口径独立命名、不跨 swf 复用。",
  "sources": [
   "legacy/deploy/QFarmFlash/source/core/module/mc/farm/wild/wild_v_37.xml（wildmodule tool 节：url=ToolScene_v_24.swf、material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 两件、时间窗 1/1/2010~1/1/2099；slot.@num 槽位上限、beast/info/weapon/crystal 数值表）",
   "legacy/decompiled/ToolScene_v_24/scripts/（49 类）",
   "legacy/decompiled/WildShell_v_33/scripts/wild/com/comm/ModuleManager.as（加载链）",
   "legacy/decompiled/Master2_v_142/scripts/McAPI.as:289-304（postRequest param5=\"mc\" → mymc.php 网关）",
-  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:7,31-34,106（网关前缀与素材 URL 配置）",
-  "legacy/deploy/QFarmFlash/source/core/mymc.php（cgi_farm_raise_beast 等七个 mod 白名单）",
+  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:7,21-24,32-35,106（postUrl.@url 为 \"mc\" 网关前缀、main material 五件预载、moduleList2 drop9/wildanimal/wildaction/wildaweapon 素材 URL 配置、wild 节点）",
+  "legacy/deploy/QFarmFlash/source/core/mymc.php（cgi_farm_raise_beast 等九个 mod 白名单，:95-:98 与 :102-:106）",
   "spec/protocol.json entries.mc.mods（mod 参数/返回权威，S1）"
  ],
  "notes": [
@@ -17,16 +17,16 @@
   "加载链：WildShell.onShowBeastPack 首到 SHOW_BEAST_PACK → loadToolScene → ModuleManager.loadModule(toolCfg)——与 scene 同链但 material 是两件（wild_ui_title_v_2.swf、wild_ui_tools_v_3.swf 顺序预载）。文档类构造器跑完即 DataShell.toolLoaded=2（ToolScene.as:35）。",
   "ToolScene 文档类带 [SWF(width=\"500\",height=\"375\",backgroundColor=\"#869ca7\",frameRate=\"24\")] 编译元数据（ToolScene.as:11）——作为被加载模块该元数据只影响编译产物头，运行期舞台尺寸/帧率由宿主 Master2 决定；翻译时 swf 资产原样消费即自动保留，不另行处理。",
   "BeastPack 槽位三态（BeastPackItem.as:83-107）：slotstatus 0=WeiKaiQi（未开启）、2=LingYang（领养中）、1=已领养显示动物图标；状态文案可放养/可捐赠红色 #ff0000，其余 #814b16。DataTools.STATUS 七态数组原文 [\"无动物\",\"可放养\",\"放养中\",\"已返回\",\"休息中\",\"可捐赠\",\"昏迷\"]。",
-  "关键文案逐字：「放养成功，人品 +x」（RaiseWindow.as:68）、「叼走一个<作物名>」（:75）、「您的 <动物名> 已经回来了。」「本次共为您赚取x金币。」「您的人品 +x」（RewardWindow.as:77-84）、「开启成功，共花费x金币，开启了1个槽位。」（CmdTools openSlotFn 约 :96 区）、「捐赠成功，获得x金币」（donateFn 约 :74 区）、「领养成功，共花费」（adoptFn 区）、「放养野生动物可以赚人品，捡水晶，快领取后去好友家放养吧！」（AnimalsWindow.as:126）、「去看动物」链接跨平台提示「您的动物放养在QQ校友/QQ空间<农场/牧场>中，请前往查看。」（AnimalStatusWindow.as:143-150——version==\"qzone\" 与 isqz 互斥判定，平台错位才弹）。错误兜底「系统繁忙,请重试。」（CmdTools.showErr:53——注意此处逗号是半角，与 scene 侧 CmdScene 的全角版本不同，各照原文）。",
+  "关键文案逐字：「放养成功，人品 +x」（RaiseWindow.as:68）、「叼走一个<作物名>」（:75）、「您的 <动物名> 已经回来了。」「本次共为您赚取x金币。」「您的人品 +x」（RewardWindow.as:77-84）、「开启成功，共花费x金币，开启了1个槽位。」（CmdTools openSlotFn 约 :96 区）、「捐赠成功，获得x金币」（donateFn 约 :74 区）、「领养成功，共花费」（adoptFn 区）、「放养野生动物可以赚人品，捡水晶，快领取后去好友家放养吧！」（AnimalsWindow.as:126）、「去看动物」链接跨平台提示「您的动物放养在QQ校友/QQ空间<农场/牧场>中，请前往查看。」（AnimalStatusWindow.as:143-150——version==\"qzone\" 与 isqz 互斥判定，平台错位才弹）。错误兜底「系统繁忙,请重试。」（CmdTools.showErr:53——半角逗号照原文；scene 侧 CmdScene.as:230 的同一错误串逐字节相同，两边无差异）。",
   "getUserBeast 的 ownerId 取 _API.host[\"uId\"]（CmdTools.as:330）——房主 uid 非当前用户，好友家看的是房主的槽位，原版如此。",
   "AdoptBeast 用 DataTools.SelectedSlot 作 slotid（CmdTools.as:86）——选中槽由 BeastPack 格子点击写入。",
   "验证串号（validateCode）错误分支在 getBeastFn（CmdTools.as:118 区）：errorType 分支处理，照译。",
   "BeastPack 帮助按钮 window.open 外链 http://blog.qq.com/qzone/1006666001/1293072967.htm（BeastPack.as:95-97，ExternalInterface.call(\"window.open\",...)）——农场侧 quickshoot/cards 同款外链 no-op 出口先例（#246/#245），翻译时走 shim 外链封装。",
   "AnimalStatusWindow 倒计时格式 Math.floor(t/60)+\"小时\"（:214）；CanRaiseWindow 体力百分比 int(100*curblood/totalblood) 喂 WildPowerBar（:208-210）。",
-  "素材引用链（记录不入库，入库随翻译批次）：wild_ui_title_v_2.swf/wild_ui_tools_v_3.swf（本模块两件 material）、wild_ui_v_10.swf（宿主侧）、drop9.swf/wildanimal_<id>.swf/动物照片 pic/*.jpg（WildMaterialLoaderProxy 三通道，同 scene 链）、窗口族界面符号（PackBarBg/LeftButton/RightButton/WeiKaiQi/LingYang/SuccessIcon/WildPowerBar/ButtonOrange/ButtonBlue/GoldIcon/QB/ErrorTips/Wild_Help_Icon_1/WildDataLoading/MaterialLoading/MaterialLoadError/MouseTip 等）。census 复核这些素材 swf 为帧脚本级（kw≤4、ABC≤3.2KB）资产型。",
+  "素材引用链（记录不入库，入库随翻译批次）：wild_ui_title_v_2.swf/wild_ui_tools_v_3.swf（本模块两件 material）、wild_ui_v_10.swf（mc_main.php:24 宿主侧 main material）。动物/掉落图全是 jpg 照片非 swf：wild_animal 与 wild_animal_big 通道取 farm/wild/pic/<type>_<id>.jpg（CmdSetup.getWildAnimalIcon :52-58）、wild_drop 通道取 farm/wild/pic/<type>_<icontype>_<id>.jpg（getWildIcon :35-41）——本 swf 无 drop9/wildanimal swf 引用；weapon 通道代码在类体内存在（requestClass Weapon_Icon_ 经 getURL(\"wildaweapon\")）但 ToolScene 内无 \"weapon\" 通道调用点，唯一调用方是 scene 侧 WildPackItem.as:37。窗口族界面符号按供给库分记：wild_ui_tools_v_3 导出 LeftButton/RightButton/WeiKaiQi/LingYang/WildPowerBar/Wild_Help_Icon_1/Wild_Help_Icon_2/MaterialLoading/MaterialLoadError，wild_ui_v_10 导出 ErrorTips/WildDataLoading/WildMaoPaoFlag/Wild_Animal_Num_txt/Wild_Animal_Back_txt/FightFlag（mc_main.php:24），farmui1_v_42 导出 PackBarBg/SuccessIcon/ButtonOrange/ButtonBlue/GoldIcon/QB（mc_main.php:21，农场侧对位 farmui_full_v_40），wildanimal_<id>.swf 导出 Wild_Animal_<id>（WildAnimal.as:109 编译副本消费）。同名双导出与解析序（照记）：本模块两件 material 与宿主侧全部素材合入预载器同一根域（mcloader_v_53/scripts/FarmWorld.as:81 CommonData.applicationDomain=ApplicationDomain.currentDomain、com/qzone/qfa/managers/LoadManager.as:49-50 _context.applicationDomain=currentDomain、:136 maxThreadCount=4 同批并发；野侧 ModuleManager 的 material 预载经 _API.appCurrentDomain（McAPI.as:340）=同一根域，且远晚于启动批次）——合入既有域同名类先注先得（Flash RSL 文档语义；容器内无 Flash 运行时不可实证，照记为文档依据），MaterialLib 查询走 mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass（FIFO、命中即返）。由此启动侧恒先注：LeftButton/RightButton 运行时取 farmui1_v_42 件（char#158/154；wild_ui_tools_v_3 的 char#22/18 同名件被遮蔽），MaterialLoading/MaterialLoadError 取 farmui2_v_44 件（char#268/271；wild_ui_tools_v_3 的 char#6/3 被遮蔽）；ErrorTips 为 farmui1_v_42（char#123）↔wild_ui_v_10（char#61）同批次并发双导出，先后无静态保证。MouseTip 是宿主提示窗口名（Master2 TipClassLib.as:12 注册的代码类，_API.showTip(\"MouseTip\",...) 经宿主解析）而非素材符号。census 复核这些素材 swf 为帧脚本级（kw≤4、ABC≤3.2KB）资产型。",
   "com.minutes lipin UI 库在 tools 侧比 scene 侧多编译了滚动条族（LipiTile2/LipiScrollBar/LipiScrollBarSkin/LipiContainer/Reservoir/ScrollBarDirection/ScrollPolicy）——AnimalsWindow 网格滚动需要。LipiScrollBar 与 Master2 副本分歧为字面量 \"vertical\" vs 常量引用（同值，平凡）；LipiTile2 为变量初始化位置差异（平凡）。",
   "cross_module_imports=pasture 含义同 scene：wild.com.Shell.command.CmdAPI/IBeastAPI/EvtAPI 宿主契约类在 Master2；本 swf 类 import 它们但运行期解析宿主域单例。",
-  "本 swf 待改名类清单（wild.com.* 全部 31 个编译副本）：wild.com.Tools 族（CmdTools/DataTools/ToolScene/wildtoolbar.*/window.*）、wild.com.Scene.DataScene、wild.com.Shell 族（同 scene 清单）、wild.com.comm 族（ErrorText/MaterialLoaderProxy/MoneyIcon/WildMaterialLoaderProxy）——按 wild.tools.* 分桶建议另起命名空间，定名权在翻译 issue。改名决议落地时须同步更新已翻译反射点 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（Type.resolveClass(\"wild.com.Shell.command.CmdAPI\"/\"CmdSetup\") 反射字符串是否随撞名口径调整由翻译 issue 裁决并登记 spec/deviations.json）；com.minutes/comm 库副本共存方针同由翻译 issue 定。"
+  "本 swf 待改名类清单（wild.com.* 全部 30 个编译副本）：wild.com.Tools 族（CmdTools/DataTools/ToolScene/wildtoolbar.*/window.*）、wild.com.Scene.DataScene、wild.com.Shell 族（同 scene 清单）、wild.com.comm 族（ErrorText/MaterialLoaderProxy/MoneyIcon/WildMaterialLoaderProxy）——按 wild.tools.* 分桶建议另起命名空间，定名权在翻译 issue。改名决议落地时须同步更新已翻译反射点 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（Type.resolveClass(\"wild.com.Shell.command.CmdAPI\"/\"CmdSetup\") 反射字符串是否随撞名口径调整由翻译 issue 裁决并登记 spec/deviations.json）；com.minutes/comm 库副本共存方针同由翻译 issue 定。"
  ],
  "counts": {
   "classes": 49
@@ -220,9 +220,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 WildDataLoading（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"WildDataLoading\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/comm/DataLoading.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "WildDataLoading（wild_ui_v_10.swf SymbolClass 导出，mc_main.php:24 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "DataLoading.as:24 CmdAPI.getInstance().api.getMaterial(\"WildDataLoading\") as MovieClip 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/comm/DataLoading.as:24；wild_ui_v_10.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:24"
     }
    ],
    "interactions": [
@@ -314,9 +314,18 @@
    "path": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Shell/command/CmdSetup.as",
    "class": "wild.com.Shell.command.CmdSetup",
    "swf": "ToolScene_v_24",
-   "subsystem": "壳命令编译副本（setup/render/昵称拉取，tools 侧作依赖打包）",
+   "subsystem": "壳命令编译副本（setup/render、昵称拉取 getNick、到点回发 updateServer/checkUpdate、动物/掉落照片 URL 拼装 getWildAnimalIcon/getWildIcon）",
    "loc": 213,
-   "mods": [],
+   "mods": [
+    {
+     "mod": "cgi_farm_hpage_beast",
+     "via": "CmdSetup.as:82-88 updateServer()（{isfarm:_API.ISFARM,ownerId:_API.currentUser[\"uId\"]}，param5 \"mc\"）→ postRequest → Master2 McAPI.as:289-304 → mymc.php:105 网关；触发条件 checkUpdate（CmdSetup.as:90-118）：returntime ≤ serverTime 或 stealtime+3600 ≤ serverTime 时回发，调用点 CmdTools.as:447、DataShell.as:123；回执 upFn 空体"
+    },
+    {
+     "mod": "cgi_farm_beast_getnick",
+     "via": "CmdSetup.as:144-157 getNick()（{ownerId,isfarm}，param5 \"mc\"）→ mymc.php:106；ecode==0 → DataShell.addNickList；调用点 WildAnimal.as:271（getnick，_getNickTimer 300ms 防抖 :364-365）"
+    }
+   ],
    "assets": [],
    "interactions": [],
    "cross_module_imports": [
@@ -425,7 +434,7 @@
    "path": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/CmdTools.as",
    "class": "wild.com.Tools.CmdTools",
    "swf": "ToolScene_v_24",
-   "subsystem": "工具命令单例（放养/领养/捐赠/开槽/领奖/人品拉取六组 postRequest 与回执处理、奖励窗与确认窗弹出）",
+   "subsystem": "工具命令单例（放养/领养/捐赠/开槽/领奖/人品/槽位拉取七组 postRequest 与回执处理、奖励窗与确认窗弹出；checkUpdate→updateServer 走 CmdSetup 链路 :447）",
    "loc": 472,
    "mods": [
     {
@@ -455,10 +464,6 @@
     {
      "mod": "cgi_farm_donate_beast",
      "via": "CmdTools.as:450-457 donateBeast()（param5 \"mc\"）→ 同通道"
-    },
-    {
-     "mod": "cgi_farm_beast_getnick",
-     "via": "CmdSetup.as:144-157 getNick()（{ownerId,isfarm}，param5 \"mc\"）→ 同通道（CmdTools 经 CmdSetup 昵称链路）"
     }
    ],
    "assets": [],
@@ -502,9 +507,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 PackBarBg/LeftButton/RightButton/Wild_Help_Icon_1（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"PackBarBg\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/wildtoolbar/BeastPack.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "PackBarBg（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载）+ LeftButton/RightButton（wild_ui_tools_v_3.swf 导出，但 farmui1_v_42 亦同名导出 LeftButton=char#158/RightButton=char#154 且启动批次先注——合入既有域同名类先注先得，运行时取 farmui1 件，wild_ui_tools 的 char#22/18 被遮蔽，见素材引用链 note）/Wild_Help_Icon_1/Wild_Help_Icon_2（wild_ui_tools_v_3.swf SymbolClass 导出，wild_v_37.xml wildmodule tool material 预载）——宿主 MaterialLib 域供给",
+     "via": "BeastPack.as:51/:54/:59/:88/:99 _API.getMaterial(\"PackBarBg\"/\"LeftButton\"/\"RightButton\"/\"Wild_Help_Icon_1\"/\"Wild_Help_Icon_2\") 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/wildtoolbar/BeastPack.as:51,54,59,88,99；farmui1_v_42.swf 与 wild_ui_tools_v_3.swf 导出表（php tools/dump_swf.php 复核，LeftButton/RightButton 两库同名双导出）；mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass；mc_main.php:21;wild_v_37.xml wildmodule tool 节"
     }
    ],
    "interactions": [
@@ -525,9 +530,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 WeiKaiQi（未开启）/LingYang（领养中）槽位图标（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"WeiKaiQi（未开启）\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/wildtoolbar/BeastPackItem.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "WeiKaiQi（未开启）/LingYang（领养中）槽位图标（wild_ui_tools_v_3.swf SymbolClass 导出，wild_v_37.xml wildmodule tool material 预载，宿主 MaterialLib 域供给）",
+     "via": "BeastPackItem.as:85/:90 _API.getMaterial(\"WeiKaiQi\"/\"LingYang\") as MovieClip 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/wildtoolbar/BeastPackItem.as:85,90；wild_ui_tools_v_3.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule tool 节"
     }
    ],
    "interactions": [
@@ -548,9 +553,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 SuccessIcon/ButtonOrange（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"SuccessIcon\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/RewardWindow.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "SuccessIcon/ButtonOrange（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "RewardWindow.as:73 _API.getMaterial(\"SuccessIcon\") as Sprite 与 :54 getMaterialClass(\"ButtonOrange\") 作 LipiSkin 按钮皮肤",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/RewardWindow.as:54,73；farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:21"
     }
    ],
    "interactions": [
@@ -599,9 +604,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 WildPowerBar/ButtonOrange/ButtonBlue（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"WildPowerBar\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/buy/BuyAnimalWindow.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "WildPowerBar（wild_ui_tools_v_3.swf 导出，wildmodule tool material 预载）+ ButtonOrange/ButtonBlue（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载）——宿主 MaterialLib 域供给",
+     "via": "BuyAnimalWindow.as:131 getMaterial(\"WildPowerBar\") as MovieClip 与 :96/:107 getMaterialClass(\"ButtonOrange\"/\"ButtonBlue\") 作 LipiSkin 双按钮皮肤",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/buy/BuyAnimalWindow.as:96,107,131；wild_ui_tools_v_3.swf 与 farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule tool 节;mc_main.php:21"
     }
    ],
    "interactions": [
@@ -620,9 +625,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 WildPowerBar/ButtonOrange（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"WildPowerBar\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/AnimalStatusWindow.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "WildPowerBar（wild_ui_tools_v_3.swf 导出，wildmodule tool material 预载）+ ButtonOrange（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载）——宿主 MaterialLib 域供给",
+     "via": "AnimalStatusWindow.as:131 getMaterial(\"WildPowerBar\") as MovieClip 与 :83 getMaterialClass(\"ButtonOrange\") 作 LipiSkin 按钮皮肤",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/AnimalStatusWindow.as:83,131；wild_ui_tools_v_3.swf 与 farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule tool 节;mc_main.php:21"
     }
    ],
    "interactions": [
@@ -642,9 +647,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 WildPowerBar/ButtonOrange（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"WildPowerBar\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/CanRaiseWindow.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "WildPowerBar（wild_ui_tools_v_3.swf 导出，wildmodule tool material 预载）+ ButtonOrange（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载）——宿主 MaterialLib 域供给",
+     "via": "CanRaiseWindow.as:125 getMaterial(\"WildPowerBar\") as MovieClip 与 :86 getMaterialClass(\"ButtonOrange\") 作 LipiSkin 按钮皮肤",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/CanRaiseWindow.as:86,125；wild_ui_tools_v_3.swf 与 farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;wild_v_37.xml wildmodule tool 节;mc_main.php:21"
     }
    ],
    "interactions": [
@@ -663,9 +668,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 SuccessIcon/ButtonOrange（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"SuccessIcon\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/DonatetWindow.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "SuccessIcon/ButtonOrange（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "DonatetWindow.as:73 getMaterial(\"SuccessIcon\") as Sprite 与 :94 getMaterialClass(\"ButtonOrange\") 作 LipiSkin 按钮皮肤",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/DonatetWindow.as:73,94；farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:21"
     }
    ],
    "interactions": [
@@ -684,9 +689,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 SuccessIcon/ButtonOrange（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"SuccessIcon\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/RaiseWindow.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "SuccessIcon/ButtonOrange（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "RaiseWindow.as:69 getMaterial(\"SuccessIcon\") as Sprite 与 :49 getMaterialClass(\"ButtonOrange\") 作 LipiSkin 按钮皮肤",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/Tools/window/slot/RaiseWindow.as:49,69；farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:21"
     }
    ],
    "interactions": [
@@ -721,9 +726,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 ErrorTips（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"ErrorTips\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/ErrorText.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "ErrorTips（wild_ui_v_10.swf SymbolClass 导出，mc_main.php:24 main material 预载，宿主 MaterialLib 域供给；farmui1_v_42 亦同名导出 ErrorTips=char#123——与 wild_ui_v_10 的 char#61 同在启动并发批次（LoadManager maxThreadCount=4，FarmWorld.as:136），合入同一根域先注先得、先后无静态保证，两库副本照记）",
+     "via": "ErrorText.as:18 CmdAPI.getInstance().api.getMaterial(\"ErrorTips\") as MovieClip 直取宿主素材库符号",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/ErrorText.as:18；wild_ui_v_10.swf 与 farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核，ErrorTips 同名双导出）;mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass;mc_main.php:21,24"
     }
    ],
    "interactions": [],
@@ -740,9 +745,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 MaterialLoading/MaterialLoadError（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"MaterialLoading\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/MaterialLoaderProxy.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "MaterialLoading/MaterialLoadError（wild_ui_tools_v_3.swf SymbolClass 导出，wild_v_37.xml wildmodule tool material 预载，宿主 MaterialLib 域供给；farmui2_v_44 亦同名导出 MaterialLoading=char#268/MaterialLoadError=char#271 且启动批次先注——合入既有域同名类先注先得，运行时取 farmui2 件，wild_ui_tools 的 char#6/3 被遮蔽，见素材引用链 note）",
+     "via": "MaterialLoaderProxy.as:42 构造即 getMaterial(\"MaterialLoading\") 作占位底、:48/:55 IO/安全错误分支 getMaterial(\"MaterialLoadError\")",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/MaterialLoaderProxy.as:42,48,55；wild_ui_tools_v_3.swf 与 farmui2_v_44.swf 导出表（php tools/dump_swf.php 复核，MaterialLoading/MaterialLoadError 两库同名双导出）；mcloader_v_53/scripts/common/MaterialLib.as:76-89 searchClass;wild_v_37.xml wildmodule tool 节"
     }
    ],
    "interactions": [
@@ -763,9 +768,9 @@
    "mods": [],
    "assets": [
     {
-     "pattern": "wild_ui 系素材符号 GoldIcon/QB（宿主 MaterialLib 域供给，wildmodule tool material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf 与 moduleList main material=wild_ui_v_10.swf 预载链）",
-     "via": "_API.getMaterial/getMaterialClass(\"GoldIcon\"...) 直取宿主素材库符号",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/MoneyIcon.as（getMaterial 调用点）;wild_v_37.xml wildmodule 节;mc_main.php:22-25"
+     "pattern": "GoldIcon/QB（farmui1_v_42.swf SymbolClass 导出，mc_main.php:21 main material 预载，宿主 MaterialLib 域供给）",
+     "via": "MoneyIcon.as:40-49 setIconType：GOLD→getMaterial(\"GoldIcon\")、FB→getMaterial(\"QB\")（字面量赋值 _loc2_=\"GoldIcon\"/_loc3_=\"QB\"）",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/MoneyIcon.as:37-49；farmui1_v_42.swf 导出表（php tools/dump_swf.php 复核）;mc_main.php:21"
     }
    ],
    "interactions": [],
@@ -777,19 +782,19 @@
    "path": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/WildMaterialLoaderProxy.as",
    "class": "wild.com.comm.WildMaterialLoaderProxy",
    "swf": "ToolScene_v_24",
-   "subsystem": "野生动物专用素材代理（wild_animal/wild_animal_big/wild_drop 三通道拼 URL、回调注入 data）",
+   "subsystem": "野生动物专用素材代理（wild_animal/wild_animal_big/wild_drop/weapon 四通道拼 URL、回调注入 data；wild_drop 因基类 setContent 与覆盖同判而 laodWild 跑两遍——同一 Loader 的重复 load 原版行为照记）",
    "loc": 60,
    "mods": [],
    "assets": [
     {
-     "pattern": "module/mc/farm/wild/wildanimal_<id>.swf 符号 Wild_Animal_<id> / farm/wild/pic/<type>_<id>.jpg 与 <type>_<icontype>_<id>.jpg 照片（wild_animal/wild_animal_big 通道）",
-     "via": "setContent(\"wild_animal\"/\"wild_animal_big\",type) → CmdSetup.getWildAnimalIcon/getWildIcon 拼 URL（CmdSetup.as:35-57）→ 加载",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/WildMaterialLoaderProxy.as;wild/com/Shell/command/CmdSetup.as:35-57"
+     "pattern": "farm/wild/pic/<type>_<id>.jpg 动物照片（wild_animal 与 wild_animal_big 通道同走 laodWildAnimal）与 farm/wild/pic/<type>_<icontype>_<id>.jpg 掉落照片（wild_drop 通道）——均为 jpg 位图经 Loader 裸加载，本 swf 无 drop9/wildanimal swf 符号引用",
+     "via": "setContent(\"wild_animal\"/\"wild_animal_big\") → laodWildAnimal（WildMaterialLoaderProxy.as:14-18）→ CmdSetup.getWildAnimalIcon(:52-58) 拼 farm/wild/pic/<type>_<id>.jpg；setContent(\"wild_drop\") → laodWild（:25-29）→ CmdSetup.getWildIcon(:35-41) 拼 farm/wild/pic/<type>_<icontype>_<id>.jpg；调用点 BeastPackItem.as:97/AnimalItem.as:84（wild_animal）、BuyAnimalWindow.as:169/AnimalStatusWindow.as:225/CanRaiseWindow.as:201（wild_animal_big）、WildGiftItem.as:75（wild_drop）",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/WildMaterialLoaderProxy.as:14-18,25-29,37-56;wild/com/Shell/command/CmdSetup.as:35-41,52-58;wild/com/Tools/window/slot/WildGiftItem.as:75"
     },
     {
-     "pattern": "module/mc/farm/wild/drop9.swf 符号 Drop_<type>_<id>（wild_drop 通道掉落图标）",
-     "via": "setContent(\"wild_drop\",id,data) → requestClass(\"Drop_\"+type+\"_\"+id,...,_API.getURL(\"drop9\"))；getURL(\"drop9\") ← mc_main.php:31",
-     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/WildMaterialLoaderProxy.as;wild/com/Tools/window/slot/WildGiftItem.as:75"
+     "pattern": "Weapon_Icon_<type>_<id>（weapon<id>.swf SymbolClass 导出，宿主按 getURL(\"wildaweapon\",{id}) 拼 URL 经 requestClass 装入）——weapon 通道代码在类体内存在但 ToolScene 内无调用点（本 swf 六处 setContent 全为 wild_animal/wild_animal_big/wild_drop），唯一调用方是 scene 侧 wild.com.Scene.fightbar.WildPackItem.as:37",
+     "via": "setContent(\"weapon\") → loadWeapon（WildMaterialLoaderProxy.as:20-23）→ _API.requestClass(\"Weapon_Icon_\"+_addOn[\"type\"]+\"_\"+_id,addWeapon,_API.getURL(\"wildaweapon\",{id}))，addWeapon(:31-35) getMaterial 同名符号 addChild",
+     "evidence": "legacy/decompiled/ToolScene_v_24/scripts/wild/com/comm/WildMaterialLoaderProxy.as:20-23,31-35,52-55；weapon1.swf 导出表 Weapon_Icon_Small_1/Weapon_Icon_Big_1（php tools/dump_swf.php 复核）；mc_main.php:35 wildaweapon 节；wild/com/Tools 全目录 setContent 调用 grep 复核"
     }
    ],
    "interactions": [],

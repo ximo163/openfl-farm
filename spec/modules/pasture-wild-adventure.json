@@ -2,7 +2,7 @@
  "version": 1,
  "module": "pasture-wild-adventure",
  "swf": "WildAdvMain_v_9",
- "description": "丛林寻宝/牧场大冒险活动主程序：module/wildAdv/WildAdvMain_v_9.swf（59 个 public 类 + 1 个 Flex 命名空间文件，共 60 个 .as）。mc_main.php activity_list 注册 act_id=1004 standalone=1 enter_type=icon，活动窗口期 start_time=\"2012-8-20 00:00\" expire_time=\"2012-9-3 23:59\"——已过期活动。宿主 Master2 经联盟活动框架加载：WildAdventureContext（文档类）initialize 后 execute(\"getEnterIcon\") 供入口图标（addTip「丛林寻宝」、2012-8-27 前 showNewTip「丛林搜寻新幼崽」）、execute(\"openActivityWin\") 开主窗。玩法：六关（gate 1-6）闯关寻宝，ResultPage 18 奖励位（3×6）走马灯（HorseLampRender Timer 80ms、randomTimes 8-11 随机停位）抽取，五组 cgi_risk_*/cgi_pasture_shop_pay 全经 appHelper.execute(\"sendRequest\") 宿主桥转发 mymc.php 白名单；QB 购买走 ExternalInterface.call(\"SwfAppLib.pay.showBuy\") 宿主支付桥；日程提醒 addAgenda 14 条硬编码 2012-08-24~2012-09-06 每天 08:30:00。 greensock/Flex mx 框架/联盟活动框架大半与 Master2 副本逐字节相同（19 个），活动专有 41 个。",
+ "description": "丛林寻宝/牧场大冒险活动主程序：module/wildAdv/WildAdvMain_v_9.swf（59 个 public 类 + 1 个 Flex 命名空间文件，共 60 个 .as）。mc_main.php activity_list 注册 act_id=1004 standalone=1 enter_type=icon，活动窗口期 start_time=\"2012-8-20 00:00\" expire_time=\"2012-9-3 23:59\"——已过期活动。宿主 Master2 经联盟活动框架加载：WildAdventureContext（文档类）initialize 后 execute(\"getEnterIcon\") 供入口图标（addTip「丛林寻宝」、2012-8-27 前 showNewTip「丛林搜寻新幼崽」）、execute(\"openActivityWin\") 开主窗。玩法：六关（gate 1-6）闯关寻宝，ResultPage 18 奖励位（3×6）走马灯（HorseLampRender Timer 80ms、randomTimes 8-11 随机停位）抽取，八处 sendRequest 全经 appHelper.execute(\"sendRequest\") 宿主桥转发（五组 CGI：cgi_risk_get_info/cancel_award/collect_single_award/break_checkpoint + cgi_pasture_shop_pay 走 mymc.php 白名单；三组日程：my_calendar_agenda_batch_get 在 mymc.php:127、batch_add/batch_del 不在白名单）；QB 购买走 ExternalInterface.call(\"SwfAppLib.pay.showBuy\") 宿主支付桥；日程提醒 addAgenda 14 条硬编码 2012-08-24~2012-09-06 每天 08:30:00。 greensock/Flex mx 框架/联盟活动框架大半与 Master2 副本逐字节相同（19 个），活动专有 41 个。",
  "sources": [
   "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:79-97（activity_list wildAdvanture 节：act_id=1004、standalone=1、enter_type=icon、mouse_tip=\"点击开始丛林寻宝\"、bubble_tip=\"牧场大冒险\"、start_time/expire_time、src=module/wildAdv/WildAdvMain_v_9.swf、rewards 15 项）",
   "legacy/decompiled/WildAdvMain_v_9/scripts/（60 个 .as）",
@@ -21,7 +21,7 @@
   "索引公式：getFreeGift 找 opt==4 项，奖励位 index=gate*3+slot（每关 3 槽）。",
   "HorseLampRender：Timer(param3=80) 步进，gears 1/3 两档变速，randomTimes=int(Math.random()*4)+8（8-11 步随机停位）——逐字照抄。",
   "分享：ShareWin 拼 cgi_qzshare_onekey URL 六参 encodeURIComponent（title/summary/pics 等，pics=http://appimg.qq.com/mc/icon/wildAdvanture2.jpg）——宿主平台分享 CGI，protocol.json 未覆盖（mods 里标 unknown）。",
-  "与 Master2 的关系：19 个类逐字节相同（greensock 四件、联盟活动框架九件、mx 六件），活动专有 41 个（含 OverwriteManager/TimelineLite/FlexSprite/SpriteAsset/StylesManager 这些 Master2 未编的）。相同副本是否复用农场侧翻译产物由撞名口径裁决（com.qzone.allianceActivity 与 com.greensock/mx 均不在 wild.com 撞名争议范围，但跨 swf 复用方针由翻译 issue 定）；本 swf 编译事实为自带副本。",
+  "与 Master2 的关系：19 个类逐字节相同（greensock 四件、联盟活动框架六件、mx 九件，2026-12-16 cmp 逐一复核），活动专有 41 个（含 OverwriteManager/TimelineLite/StylesManager/FlexSprite/SpriteAsset 这些 Master2 未编的）。相同副本是否复用农场侧翻译产物由撞名口径裁决（com.qzone.allianceActivity 与 com.greensock/mx 均不在 wild.com 撞名争议范围，但跨 swf 复用方针由翻译 issue 定）；本 swf 编译事实为自带副本。",
   "mx_internal.as 是 Flex 命名空间定义文件（package mx.core 内 namespace mx_internal 声明），非类——Haxe 无 namespace 概念，翻译对策（通常改为全档 @:allow 或省略带 PORT-NOTE）由翻译 issue 裁决；counts.classes=60 的口径说明见 counts.note。",
   "cross_module_imports 不标 pasture：本活动走联盟活动框架宿主桥（execute/sendRequest 命令分发），不 import wild.com 契约——与 wild 三模块的宿主契约形态不同族。",
   "撞名口径补充：本 swf 无 wild.com.* 类（走联盟活动框架宿主桥），不存在与 #247 农场壳的撞名；但 com.greensock/com.qzone.allianceActivity/mx 三族 19 个类与 Master2 宿主副本逐字节相同且同包同名——跨 swf 共存方针（复用宿主翻译产物还是自带副本独立命名）由翻译 issue 裁决。若裁决涉及宿主侧 wild.com 契约反射，同步更新点仍是 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（登记 spec/deviations.json）。"
@@ -220,7 +220,7 @@
    "path": "legacy/decompiled/WildAdvMain_v_9/scripts/com/qzone/allianceActivity/wildAdventure/model/WildAdventureModel.as",
    "class": "com.qzone.allianceActivity.wildAdventure.model.WildAdventureModel",
    "swf": "WildAdvMain_v_9",
-   "subsystem": "寻宝数据模型（STATE_START=1/SEARCHING=2/GOT_ONE=3/GOT_ALL=4 四态机；五组 sendRequest 经 appHelper.execute(\"sendRequest\")；QBGet 拼 payitem 后 ExternalInterface.call(\"SwfAppLib.pay.showBuy\")；addAgenda 14 条硬编码日程）",
+   "subsystem": "寻宝数据模型（STATE_START=1/SEARCHING=2/GOT_ONE=3/GOT_ALL=4 四态机；八处 sendRequest 经 appHelper.execute(\"sendRequest\")——五组 CGI 与三组日程；QBGet 拼 payitem 后 ExternalInterface.call(\"SwfAppLib.pay.showBuy\")；addAgenda 14 条硬编码日程）",
    "loc": 466,
    "mods": [
     {
@@ -229,11 +229,11 @@
     },
     {
      "mod": "cgi_risk_cancel_award",
-     "via": "WildAdventureModel.as:115-116 → execute(\"sendRequest\") 同桥 → mymc.php:126 白名单"
+     "via": "WildAdventureModel.as:115-116 → execute(\"sendRequest\") 同桥 → mymc.php:130 白名单"
     },
     {
      "mod": "cgi_risk_get_info",
-     "via": "WildAdventureModel.as:125-126 → execute(\"sendRequest\") 同桥 → mymc.php:128 白名单"
+     "via": "WildAdventureModel.as:125-126 → execute(\"sendRequest\") 同桥 → mymc.php:126 白名单"
     },
     {
      "mod": "cgi_risk_collect_single_award",
@@ -241,7 +241,23 @@
     },
     {
      "mod": "cgi_risk_break_checkpoint",
-     "via": "WildAdventureModel.as:371-372 → execute(\"sendRequest\") 同桥 → mymc.php:130 白名单"
+     "via": "WildAdventureModel.as:371-372（search()，{appid,level:nowGate+1}）→ execute(\"sendRequest\") 同桥 → mymc.php:128 白名单"
+    },
+    {
+     "mod": "my_calendar_agenda_batch_get",
+     "via": "WildAdventureModel.as:353-362 inquireAgenda()（url=this._agendaUrl+\"my_calendar_agenda_batch_get\"，:355；params {title,src:\"0\",scope:\"8\",uin:loginUin}）→ execute(\"sendRequest\") 同桥 → mymc.php:127 白名单；spec/protocol.json entries.mc.mods 有条目"
+    },
+    {
+     "mod": "my_calendar_agenda_batch_add",
+     "via": "WildAdventureModel.as:308-346 addAgenda()（url=this._agendaUrl+\"my_calendar_agenda_batch_add\"，:310；begin0..13/end0..13 等 14 条硬编码 2012-08-24~09-06 08:30:00）→ execute(\"sendRequest\") 同桥",
+     "act": "unknown",
+     "note": "unknown：my_calendar_agenda_batch_add 不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——但 _agendaUrl 基址为空串（AGENDA_URL=\"\" :29，pengyou 分支 AGENDA_PENGYOU_URL=\"\" :33），宿主联盟活动助手桥按裸 mod 名拼接发往平台侧日历服务，参数语义须查宿主平台文档或录包，S1 协议提取未覆盖"
+    },
+    {
+     "mod": "my_calendar_agenda_batch_del",
+     "via": "WildAdventureModel.as:278-287 deleteAgenda()（url=this._agendaUrl+\"my_calendar_agenda_batch_del\"，:280；params {title,src:1,scope:8,uin}——注意 src/scope 此处为数字、inquireAgenda 为字符串，原版两种写法并存照译）→ execute(\"sendRequest\") 同桥",
+     "act": "unknown",
+     "note": "unknown：my_calendar_agenda_batch_del 不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——同 batch_add 走宿主桥拼裸 mod 名发平台侧日历服务，S1 协议提取未覆盖"
     }
    ],
    "assets": [],
@@ -432,7 +448,14 @@
    "swf": "WildAdvMain_v_9",
    "subsystem": "活动主窗（六关 gate 1-6 + gateXOn 高亮、日程提醒开关、分享入口）",
    "loc": 268,
-   "mods": [],
+   "mods": [
+    {
+     "mod": "cgi_qzshare_onekey",
+     "via": "MainWindow.as:248-260 __share()：_loc2_ = \"cgi_qzshare_onekey\" 后直拼 \"url=\"+encodeURIComponent(\"\")+\"&desc=\"+…（六参，title=\"QQ牧场丛林寻宝，神奇宝贝天天拿！\"，pics=http://appimg.qq.com/mc/icon/wildAdvanture2.jpg）→ ExternalInterface.call(\"window.open\",_loc2_)——mod 名与 url= 之间无 ?/& 分隔符，逐字照记",
+     "act": "unknown",
+     "note": "unknown：cgi_qzshare_onekey 是宿主平台（QQ空间）分享接口，不在 mymc.php 白名单也不在 protocol.json entries.mc.mods——它是 qzone 平台侧 CGI，参数语义须查宿主平台文档或录包，S1 协议提取未覆盖"
+    }
+   ],
    "assets": [],
    "interactions": [
     "Event.ENTER_FRAME",

@@ -1,0 +1,162 @@
+{
+ "version": 1,
+ "module": "pasture-help",
+ "swf": "help(mc)",
+ "description": "牧场新手引导 swf：module/mc/main/outswf/help.swf（48865 字节，CWS v9、12fps、舞台 1010×780、1 帧，10 个 ABC 类 + 24 个 sprite）。宿主链：Master2.as:442-453 welcome() 在 mainData.welcome 为真时弹出；mc/view/main/OutSwf/HelpWindow.as 用 GetCropID.getSwfUrl()+\"main/outswf/help.swf\" 裸 Loader 加载、居中舞台、监听冒泡的 \"closeEvent\" 事件后 welcomeEnd+removeChild。swf 本体是四页（page1-page4）图文引导 + 第五页（page5）孤件：MainTimeline 帧脚本只给 page1-4 接 next/pre 按钮（page5 未接线、page4→page5 链路不存在——与农场版 help.swf 的五页完整链不同），S9bmp 九宫底（WindowBg 裁 Rectangle(50,50,100,25)、width=450 height=310）swapChildrenAt(numChildren-1,0) 换到最底层。closeButton2（page4/page5 内）派发自定义 Event(\"closeEvent\",true) 冒泡关闭。因与 ui/main/outswf/help.swf（农场版，#65 已翻译）basename 撞名、FFDec 扁平化会覆写，本 swf 不在 main_swfs 名单——本规格依据 ABC retarget 字节码分析（tools/DumpAbcMethod.hx 同款法，#58 FarmInfoPlus 先例），非 FFDec 导出。",
+ "sources": [
+  "legacy/deploy/QFarmFlash/source/core/module/mc/main/outswf/help.swf（swf 本体，ABC retarget 字节码分析 2026-12-16——非 FFDec 导出，因 basename 撞名不入 main_swfs，见 scripts/decompile-legacy.sh:57-59 注）",
+  "legacy/decompiled/Master2_v_142/scripts/Master2.as:442-453（welcome() 宿主弹出链）",
+  "legacy/decompiled/Master2_v_142/scripts/mc/view/main/OutSwf/HelpWindow.as（加载/居中/closeEvent 监听/removeChild）",
+  "tools/DumpAbcMethod.hx（retarget 法参照）与 tools/dump_swf.php（结构 census 复核）",
+  "spec/modules/wild-shell-ui.json（农场版 help.swf 对照族——#65 文本族翻译先例）"
+ ],
+ "notes": [
+  "提取口径警示：本规格全部类条目来源是 ABC retarget 字节码分析（非 FFDec 导出的 .as 文本），path 字段标 unknown 并在此注明；翻译时如需逐方法对照，用 tools/DumpAbcMethod.hx 同款 retarget 跑 module/mc/main/outswf/help.swf 现场再提取（报告写进翻译 PR 描述）。",
+  "与农场版 help.swf 的关键分歧（两版是不同 swf，不可互替）：农场版五页逻辑完整（page5 接线、page4→page5 链存在），牧场版 page5 未接线、翻页链断在 page4；牧场版独有 S9bmp 九宫底实现与 WindowBg/ShengChanButton/taskAwokeButton 三个符号类，农场版没有。两边各自 1:1 照译。",
+  "MainTimeline 帧 1 脚本（79 ops，retarget 逐 op 复核）：page1.visible=true、page2/page3/page4.visible=false（无 page5 行——page5 保持符号本身默认可见性）；page1-4 各接 nextButton→nextClick、page2-4 接 preButton→preClick（page1 只有 next，page5 完全未接线）；closeButton1.visible=false；new S9bmp(WindowBg 类引用,new Rectangle(50,50,100,25)) 后 width=450 height=310、addChild、swapChildrenAt(numChildren-1,0) 置底。",
+  "翻页链（逐字）：nextClick 先全隐 page1-4，然后 page1→page2、page2→page3、page3→page4 显示下一页（无 page4→page5）；preClick 反向 page2→page1、page3→page2、page4→page3。即牧场版实际可浏览页只有 1-4 四页。",
+  "关闭协议：page4_5 与 page5_1 两个符号类内 closeButton2→closeButtonClick 派发 new Event(\"closeEvent\",true)（bubbles=true 冒泡）、preButton→preButtonClick；宿主 HelpWindow 在容器上监听 \"closeEvent\" 字符串事件名。page1_9 只接 nextButton；page2_8/page3_7 各接 next+pre。",
+  "S9bmp 是真实九宫缩放实现（非素材）：构造签名 (bmpClass:Class, rect:Rectangle) 478 ops，字段 bg/bm1-bm9/_x1/_x2/_y1/_y2/bmpClass，width/height 双 setter（FMethod 各 57 ops）按九宫格重排九块 BitmapData——牧场版专有，翻译时按类照译。ShengChanButton/WindowBg/taskAwokeButton 为平凡构造的符号绑定类。",
+  "符号导出表（SymbolClass，census 复核）：help0316_fla.MainTimeline=#0、ShengChanButton=#2、WindowBg=#5、help0316_fla.page5_1=#25、help0316_fla.page1_9=#35、help0316_fla.page2_8=#85、help0316_fla.page3_7=#89、taskAwokeButton=#92、help0316_fla.page4_5=#94。类名 help0316 前缀带版本日期原味。",
+  "静态结构（census）：24 个 DefineSprite 中 6 个多帧——#20(6 帧)/#55(68)/#61(68)/#75(90)/#79(68)/#92(5 帧，即 taskAwokeButton 按钮动画)；根时间轴 13 个 StartSound（sound#9/13/26/29/31/37/81/82/83/84/86/87/93）；DefineFont3×5/DefineText×13/DefineEditText×4——图文内容全在 swf 内嵌，无外部素材依赖。openfl swf 库原样消费这些资产；ABC 不执行，故 10 个类须翻译。",
+  "sound#9 等一批 StartSound 在根时间轴帧 1——引导音效随 swf 加载即播，翻译侧无需接线（swf 库时间轴语义保留），列出备查。",
+  "撞名/翻译方针：包名 help0316_fla 与农场版相同（农场版翻译产物已占原始名）——牧场版按撞名口径另起命名空间（#247 裁决先例：先占者持原始名；本件农场版 #65 先翻译），定名权在翻译 issue。",
+  "撞名口径补充：本 swf 类在 help0316_fla 包与默认包（S9bmp/WindowBg/ShengChanButton/taskAwokeButton），与农场版 help.swf（#65 已翻译、持原始名）类名全同——牧场版全部 10 个类须另起命名空间（如 help0316_fla_mc.* 或 mc.help.* 分桶），定名权在翻译 issue。本件不涉及 wild.com 契约反射点，但如翻译中对牧场宿主契约（CmdAPI/CmdSetup）有解析需求，同步更新点仍是 src/mc/view/main/friend/Friend.hx:471/:477 与 src/mc/api/BeastAPI.hx:52（登记 spec/deviations.json）。"
+ ],
+ "counts": {
+  "classes": 10,
+  "note": "10 个 ABC 类（含 5 个 page/按钮符号绑定类与 S9bmp 实现类）；依据 ABC retarget 分析，非 FFDec 导出"
+ },
+ "classes": [
+  {
+   "path": "unknown：ABC retarget，非 FFDec 导出——无 legacy/decompiled 路径；swf 内 ABC 类 help0316_fla.MainTimeline",
+   "class": "help0316_fla.MainTimeline",
+   "swf": "help(mc)",
+   "subsystem": "主时间轴类（四页装配/翻页接线/S9bmp 底装配，见 notes 第 3-4 条逐 op 事实）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 help0316_fla.page1_9",
+   "class": "help0316_fla.page1_9",
+   "swf": "help(mc)",
+   "subsystem": "引导第 1 页符号类（只接 nextButton→下一页）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 help0316_fla.page2_8",
+   "class": "help0316_fla.page2_8",
+   "swf": "help(mc)",
+   "subsystem": "引导第 2 页符号类（next+pre 双接线）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 help0316_fla.page3_7",
+   "class": "help0316_fla.page3_7",
+   "swf": "help(mc)",
+   "subsystem": "引导第 3 页符号类（next+pre 双接线）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 help0316_fla.page4_5",
+   "class": "help0316_fla.page4_5",
+   "swf": "help(mc)",
+   "subsystem": "引导第 4 页符号类（closeButton2→closeEvent 冒泡关闭 + preButton；翻页链终点——无 page4→page5 接线）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 help0316_fla.page5_1",
+   "class": "help0316_fla.page5_1",
+   "swf": "help(mc)",
+   "subsystem": "引导第 5 页符号类（closeButton2/preButton 接线存在但主时间轴从未把它接入翻页链——死页，照译）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 S9bmp",
+   "class": "S9bmp",
+   "swf": "help(mc)",
+   "subsystem": "九宫位图缩放实现类（ctor(bmpClass:Class,rect:Rectangle) 478 ops、bg/bm1-bm9/_x1/_x2/_y1/_y2 字段、width/height setter 各 57 ops 重排九块）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 WindowBg",
+   "class": "WindowBg",
+   "swf": "help(mc)",
+   "subsystem": "窗口底图符号绑定类（平凡构造，位图 char#5 供 S9bmp 九宫切片）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 ShengChanButton",
+   "class": "ShengChanButton",
+   "swf": "help(mc)",
+   "subsystem": "生产按钮符号绑定类（平凡构造——ShengChan 拼音原味）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "unknown：ABC retarget——swf 内 ABC 类 taskAwokeButton",
+   "class": "taskAwokeButton",
+   "swf": "help(mc)",
+   "subsystem": "任务唤醒按钮符号绑定类（平凡构造，char#92 为 5 帧按钮动画 sprite）",
+   "loc": 0,
+   "mods": [],
+   "assets": [],
+   "interactions": [],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  }
+ ]
+}

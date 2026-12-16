@@ -1,0 +1,93 @@
+{
+ "version": 1,
+ "module": "pasture-wild-shell",
+ "swf": "WildShell_v_33",
+ "description": "野生动物壳（牧场侧）：module/mc/farm/wild/WildShell_v_33.swf（仅 3 类：wild.com.Shell.WildShell 入口壳 + wild.com.comm 的 CropLoader/ModuleManager）。与农场侧 WildShellNc_v_5（wild-shell-ui 模块，16 类）同源但分工不同：农场壳自含全部 16 个依赖类编译副本，牧场壳只编译这 3 个，其余 wild.com 依赖（DataShell/CmdSetup/FarmStage/WildAnimal/EvtAPI/CmdAPI/IBeastAPI…）在运行时由宿主 Master2_v_142 的 ApplicationDomain 解析——Master2 onWildComplete 把壳 swf 的域 push 进 MaterialLib 再反射 MaterialLib.getClass(\"wild.com.Shell.WildShell\") 实例化并 initConfig(_beastapi) 注入宿主 BeastAPI（mc.api.BeastAPI extends McAPI，ISFARM 恒 0）。行为与农场壳同构：initConfig 拉 wild_v_37.xml 配置（api.beastConfigUrl = mc_main.php:106 wild[0].@url），init 挂 EvtAPI 四事件（SHOW_BEAST_PACK/BEAST_DATA_CHANGE/SHOW_WILD_STAGE/SHOW_FARM_STAGE），首进野外舞台才懒加载 WildScene、首开野兽背包才懒加载 ToolScene（DataShell.sceneLoaded/toolLoaded 0→1），wildmodule 节的 ModuleManager.loadModule 按时间窗预载素材再 Loader.load 模块主 swf。",
+ "sources": [
+  "legacy/deploy/QFarmFlash/source/core/source/xml/mod/mc_main.php:106（<wild url=\"$url/module/mc/farm/wild/wild_v_37.xml\" loader=\"$url/module/mc/farm/wild/WildShell_v_33.swf\">）",
+  "legacy/decompiled/WildShell_v_33/scripts/（3 类；无 symbolclass 导出符号——文档类引用即 wild.com.Shell.WildShell，宿主经 MaterialLib 反射取得）",
+  "legacy/decompiled/Master2_v_142/scripts/mc/control/MainCommand.as:731-737（loadWildShell：GetCropID.addPrefix(INI.data.wild[0].@loader) → Loader.load，无 LoaderContext）与 :1774-1780（onWildComplete：push 域入 MaterialLib → getClass(\"wild.com.Shell.WildShell\") → new + initConfig(_beastapi)）与 :2783-2787（register()：beastapi 装配 beastConfigUrl=INI.data.wild[0].@url + beastBase 下发 + 首次 loadWildShell）",
+  "legacy/decompiled/Master2_v_142/scripts/mc/api/BeastAPI.as（宿主契约实现：ISFARM:212-215 恒 0、showWildStage/showFarmStage:201-226 双向 dispatch、容器四件套、:38-43 cmdSetupClassObj 经 getDefinitionByName(\"wild.com.Shell.command.CmdSetup\")）与 legacy/decompiled/Master2_v_142/scripts/McAPI.as（postRequest:289-304 按 param5 分 commonMc/commonNc 前缀 → mymc.php 网关；getURL:146-166 wildanimal/wildaction/wildaweapon/drop9 素材 URL 拼装；requestClass:131、getMaterial(:250)/getMaterialMC(:330)/pushToMaterialLib(:210)/appCurrentDomain(:340)/addPrefix(:245)/jsonDecode(:121)）",
+  "legacy/deploy/QFarmFlash/source/core/module/mc/farm/wild/wild_v_37.xml（wildmodule scene=WildScene_v_25.swf+material wild_ui_scene_v_6.swf、tool=ToolScene_v_24.swf+material wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf，时间窗 1/1/2010~1/1/2099；beast/weapon/crystal/slot 数据节）",
+  "legacy/deploy/QFarmFlash/source/core/mymc.php（cgi_farm_hpage_beast/cgi_farm_beast_getnick 白名单，牧场侧网关）",
+  "spec/protocol.json entries.mc.mods.cgi_farm_hpage_beast / cgi_farm_beast_getnick（mod 参数/返回权威，S1）",
+  "spec/modules/wild-shell-ui.json（农场侧同源壳 16 类的规格；本 3 类与其同路径类逐字节相同，diff 复核 2026-12-16）"
+ ],
+ "notes": [
+  "与农场壳的字节级关系：本 swf 的 3 个类与 WildShellNc_v_5 同路径类（wild/com/Shell/WildShell.as、wild/com/comm/CropLoader.as、wild/com/comm/ModuleManager.as）逐字节相同（diff 为空，2026-12-16 复核）——同一份源码两边各自编译；差异在打包范围：农场壳 16 类自含、牧场壳 3 类靠宿主域解析。因此翻译不是复制农场侧译文：两侧都是独立编译副本，撞名裁决（#247）下各自的 Haxe 类名必须区分（见下条）。",
+  "撞名口径（#247 裁决登记，spec 层写清）：农场壳 WildShellNc_v_5 持有 wild.com.Shell.* 原始名（src/wild/com/shell/** 配 @:native，#256 已落）。牧场侧 wild.com 同名类不能再用原 FQCN——Haxe 一个解析名只容一个类。翻译牧场批次时命名方案：宿主 Master2 内 15 个 wild.com 副本（pasture 350 口径内未翻）沿用 mc 宿主命名空间前缀方案（建议 src/mc/wild/…），WildScene_v_25/ToolScene_v_24/WildShell_v_33 三个 swf 内的副本各自独立命名（建议按 swf 分桶 wild.scene.*/wild.tools.*/wild.shell.*），每个副本 1:1 对应其反编译原文、不跨 swf 复用——原版就是这些类各自编译进各 swf（副本间有实质分歧：WildAnimal.as 宿主 Master2 版与 scene/tool 版行为不同，见 pasture-wild-scene 规格 notes）。已翻译的反射点需要同步重指：src/mc/api/BeastAPI.hx:52（getDefinitionByName(\"wild.com.Shell.command.CmdSetup\") → 宿主副本的新 Haxe 名）与 src/mc/view/main/friend/Friend.hx:471/:477（Type.resolveClass(\"wild.com.Shell.command.CmdAPI\") → 同上）。本规格仅登记口径，具体改名在翻译 issue 落地。",
+  "宿主契约类归属：IBeastAPI/EvtAPI（包级顶层）与 wild.com.Shell.command.CmdAPI 在 Master2 的 466 类内（pasture 模块 350 口径；activities.json 里登记的是 main3 侧同名副本——main3 与 Master2 各有一份 CmdAPI/EvtAPI/IBeastAPI，activities.json 条目按 swf 双记，unique_classes 口径已扣重）。本 swf 3 类全部 import 这些宿主类，cross_module_imports 记 pasture。",
+  "加载链与农场侧的差异：农场侧 main3 用 LoaderContext applicationDomain=CommonData.applicationDomain 共域加载；牧场侧 Master2 loadWildShell 的 Loader.load 不带 LoaderContext（MainCommand.as:735-736）——按 Flash 默认规则子 swf 进入 systemDomain 的新子域，其未定义的引用沿父域链解析到 Master2 的宿主副本（DataShell/CmdSetup/CmdAPI 等），加载完成后 Master2 把整个壳域 push 进 MaterialLib 供后续反射。原版行为照记。",
+  "postRequest 通道：牧场侧 McAPI.postRequest(param5=\"mc\") 走 _commonMc 前缀拼 mymc.php 网关（McAPI.as:289-304）——与农场侧「mc 仅是语义标记、实际统一 _ncCommUrl」不同，牧场侧 param5 真实分流网关 URL。cgi_farm_* 命名的 mod 在 mymc.php 白名单（不在 mync.php）——同名 mod 两侧后端都可能有实现，但本链路权威是 mymc.php。",
+  "时间窗判定：ModuleManager.loadModule 用 new Date(@start).time < _API.serverTime*1000 < new Date(@end).time；wild_v_37.xml 的 scene/tool 模块写死 1/1/2010~1/1/2099（恒真）——场景/工具两模块常规必定加载，时间窗逻辑原样照记。",
+  "首次懒加载：DataShell.sceneLoaded/toolLoaded 初 0；EvtAPI.SHOW_WILD_STAGE 首到→loadWildScene（sceneLoaded 0→1），SHOW_BEAST_PACK 首到→loadToolScene（toolLoaded 0→1）；模块 swf 构造器内各置 2（WildScene.as:46、ToolScene.as:34）——0/1/2 三态语义照记。hideStage/onHideBeastPack 空方法体原样照记。",
+  "ModuleLoader.compFn 行为：素材全部就位后 pushToMaterialLib 各素材域，然后 new Loader().load(new URLRequest(mainURL))——主模块 swf 的加载产物无任何引用持有、无完成监听（ModuleManager.as:79-80）。原版依赖 Flash 事件/显示树持有，Haxe 侧翻译时不得「修正」为持有引用（行为等价性照记，翻译批次的事）。",
+  "WildShell.initConfig 的 loaderInfo.hasOwnProperty(\"uncaughtErrorEvents\") duck-typing 订阅 uncaughtError 并 preventDefault——AS3 原版容错行为照记，openfl 无 uncaughtErrorEvents 等价物时按 shim 处理（同农场壳 wild-shell-ui notes 口径）。",
+  "素材引用链（记录不入库，入库随翻译批次）：wildmodule scene 的 material=wild_ui_scene_v_6.swf、tool 的 material=wild_ui_title_v_2.swf+wild_ui_tools_v_3.swf（均 $url/module/mc/farm/wild/ 下，wild_v_37.xml）；另 ModuleManager 之外壳本身不直接引用武器/动物素材（那些在 scene/tool 模块，见对应规格）。本批次全部素材按 tools/swf_code_audit.py census 复核为帧脚本级（kw≤4、ABC≤3.2KB）资产型，入库动作（assets/legacy-assets.txt + libraries.xml 同 commit）随翻译批次（#245 形状）。"
+ ],
+ "counts": {
+  "classes": 3
+ },
+ "classes": [
+  {
+   "path": "legacy/decompiled/WildShell_v_33/scripts/wild/com/Shell/WildShell.as",
+   "class": "wild.com.Shell.WildShell",
+   "swf": "WildShell_v_33",
+   "subsystem": "入口壳/文档类（initConfig 注入宿主 API、拉 wild_v_37.xml、挂 EvtAPI 事件、懒加载两模块）",
+   "loc": 145,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "wild_v_37.xml（wild 配置：wildmodule 模块加载表 + beast/weapon/crystal/slot 数据）",
+     "via": "WildShell.initConfig() → URLLoader.load(new URLRequest(api.addPrefix(api.beastConfigUrl)))；beastConfigUrl=INI.data.wild[0].@url ← mc_main.php:106 <wild url=\"$url/module/mc/farm/wild/wild_v_37.xml\" ...>",
+     "evidence": "WildShell_v_33/scripts/wild/com/Shell/WildShell.as:101-104,115-120；mc_main.php:106；Master2_v_142/scripts/mc/control/MainCommand.as:2784"
+    }
+   ],
+   "interactions": [
+    "Event.COMPLETE"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildShell_v_33/scripts/wild/com/comm/CropLoader.as",
+   "class": "wild.com.comm.CropLoader",
+   "swf": "WildShell_v_33",
+   "subsystem": "队列加载器（串行 loadNext、material 模式存 applicationDomain、完成拆监听）",
+   "loc": 132,
+   "mods": [],
+   "assets": [],
+   "interactions": [
+    "Event.COMPLETE",
+    "IOErrorEvent.IO_ERROR",
+    "HTTPStatusEvent.HTTP_STATUS",
+    "ProgressEvent.PROGRESS"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  },
+  {
+   "path": "legacy/decompiled/WildShell_v_33/scripts/wild/com/comm/ModuleManager.as",
+   "class": "wild.com.comm.ModuleManager",
+   "swf": "WildShell_v_33",
+   "subsystem": "模块加载管理（含文件内私有类 ModuleLoader：时间窗判定、素材预载、主 swf 裸加载）",
+   "loc": 110,
+   "mods": [],
+   "assets": [
+    {
+     "pattern": "wildmodule scene 素材 module/mc/farm/wild/wild_ui_scene_v_6.swf / tool 素材 wild_ui_title_v_2.swf + wild_ui_tools_v_3.swf（模块 material 预载）；scene 主 swf WildScene_v_25.swf / tool 主 swf ToolScene_v_24.swf",
+     "via": "ModuleManager.loadModule(sceneCfg/toolCfg) ← wildmodule.module.(@name==\"scene\"|\"tool\")（WildShell.as:44/:69）；ModuleLoader.addModule 遍历 material.@url 经 addPrefix 进 CropLoader（LoaderContext applicationDomain=_API.appCurrentDomain），compFn pushToMaterialLib 后 Loader.load 主 swf",
+     "evidence": "WildShell_v_33/scripts/wild/com/comm/ModuleManager.as:83-108；wild_v_37.xml wildmodule 节；mc_main.php:106 wild 节"
+    }
+   ],
+   "interactions": [
+    "Event.COMPLETE"
+   ],
+   "cross_module_imports": [
+    "pasture"
+   ]
+  }
+ ]
+}

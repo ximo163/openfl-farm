@@ -993,6 +993,26 @@ class TestMain {
 		runner.addCase(new com.adobe.images.JPGEncoderTest());
 		runner.addCase(new module.health.HealthModelTest());
 		runner.addCase(new module.quickshoot.QuickShootControllerTest());
+		// issue #247（write-tests 阶段，对 stub 失败）：WildShellNc_v_5.swf
+		// 野生动物壳 16 类 1:1 翻译——ParserBeast/BeastBase 三段组装与
+		// dynamic Array 子类逐项入列契约；CmdSetup checkUpdate 时间窗
+		// （returntime 剔除/stealtime+3600 到点/param2 抑制）与
+		// updateServer/getNick postRequest 五参面（common="mc" 语义标记
+		// 原样，spec note 3）、getWildIcon/getWildAnimalIcon URL 前缀拼装
+		// 表驱动（wild-v37.xml fixture + FakeBeastAPI 恒等 addPrefix）；
+		// DataShell E4X 静态查询（@id/@name 过滤、缺失落空/空串）与
+		// formatString 顺序三替、昵称字典三键面（fid 松等命中）、dy/dy1
+		// 站立位与 weapon rect 的 JSON 数组解码链；DataScene addDrops/drops
+		// 两 setter 的 concat/置换与派发；DataTools canReleaseNum 事件桥；
+		// EvtAPI 常量逐字核对 main3 EvtAPI.as（宿主契约闭环第 3 条）。
+		// 显示耦合（FarmStage/WildAnimal/Weapon 素材面）与网络耦合
+		// （CropLoader/ModuleManager/WildShell 拉起链）不进单测
+		runner.addCase(new wild.com.shell.business.analyzer.setup.ParserBeastTest());
+		runner.addCase(new wild.com.shell.command.CmdSetupTest());
+		runner.addCase(new wild.com.shell.DataShellTest());
+		runner.addCase(new wild.com.scene.DataSceneTest());
+		runner.addCase(new wild.com.tools.DataToolsTest());
+		runner.addCase(new EvtAPIConstantsTest());
 		Report.create(runner);
 		runner.run();
 	}

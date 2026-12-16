@@ -975,6 +975,24 @@ class TestMain {
 		runner.addCase(new module.cardsgame.CardsGameControllerTest());
 		runner.addCase(new module.cardsgame.CardsGameWindowTest());
 		runner.addCase(new module.cardsgame.CardsGameWindowItemTest());
+		// issue #246（write-tests 阶段，对 stub 失败）：quickshoot_v_0.swf
+		// 快拍+健康模式双功能模块 1:1 翻译——JPGEncoder 字节级对拍（SOI/
+		// APP0/DQT 质量表驱动/SOF0 尺寸大端/DHT 内联常量/SOS/EOI 与 8x8/
+		// 16x16 整帧 byte-exact，期望值经 Python 镜像与 eval Haxe 直译探针
+		// 双向互证；#86 先行入库的现存实现构造即崩是缺陷灯，implement 随
+		// 本单修正）；HealthModel 状态机（hmv2level parseInt/开关请求参数面/
+		// onOpened 中文区间串与 EVENT_RESULT/onError cmdid 门/set healthMode
+		// me 分叉与畸形 date 早退/checkTimeCanPick (hour+8)%24 窗口表与分钟
+		// 边界/updateHealthMode 超时链与 canCancel 翻转的 AS3 松等灯——
+		// 前导零 "08|30" 数值化比较判别行）；QuickShootController（bigmode
+		// cookie ctor、confirmQuickShoot 计数门 5 次拦截报警与死链
+		// UPLOADING→ERROR 序列、postScreen 的 /refer=[a-zA-Z]*/ig 写回替换
+		// + 参数序列与 encodeURIComponent 保留字符集、JPEG 尺寸两态、应答
+		// errno 门与正则剥尾/未知错误/null 字面三形态）。显示面/计时链/
+		// JS 回注链归 CI 画面比对与真机验收
+		runner.addCase(new com.adobe.images.JPGEncoderTest());
+		runner.addCase(new module.health.HealthModelTest());
+		runner.addCase(new module.quickshoot.QuickShootControllerTest());
 		Report.create(runner);
 		runner.run();
 	}

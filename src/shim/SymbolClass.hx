@@ -438,7 +438,10 @@ class SymbolClass {
 				DceAnchorCropStage4.entries(),
 				// #245 签到翻牌族（手写 12 条：CardsGameController 休眠交付
 				// 零引用 + 11 个素材符号 shim，见该块头注）
-				DceAnchorCardsGame.entries()
+				DceAnchorCardsGame.entries(),
+				// #246 快速拍照/健康模式族（手写 5 条：两控制器休眠交付
+				// 零引用 + 入口壳 + 2 个素材符号 shim，见该块头注）
+				DceAnchorQuickShoot.entries()
 			]) {
 				dceAnchor = dceAnchor.concat(chunkEntries);
 			}

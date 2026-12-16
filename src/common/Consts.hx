@@ -74,6 +74,12 @@ class Consts {
 	public static final WATER_POOL_COUNTDOWN:Int = 12;
 	// Consts.as:46（issue #37：FishAnimationMgr 鱼池 GC 倒计时秒数）
 	public static final FISH_POOL_GC_COUNTDOWN:Int = 300;
+	// Consts.as:44（issue #246：HealthController 健康模式倒计时秒数）
+	public static final HEALTH_MODE_COUNTDOWN:Int = 10;
+	// Consts.as:528/:530（issue #246：HealthModel.checkTimeCanPick 封禁窗
+	// 小时跨度/HealthController 健康模式总天数）
+	public static final HEALTH_MODE_TOTAL_HOURS:Int = 8;
+	public static final HEALTH_MODE_TOTAL_DAYS:Int = 7;
 
 	// 消息名
 	public static final MSG_SESSION_TIMEOUT:String = "SessionTimeout";

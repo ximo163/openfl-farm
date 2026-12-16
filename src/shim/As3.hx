@@ -692,4 +692,51 @@ class As3 {
 		var f:Null<Float> = Std.parseFloat(Std.string(v));
 		return f == null || Math.isNaN(f) ? Math.NaN : f;
 	}
+
+	/**
+	 * AS3 全局函数 encodeURIComponent(s)：保留字符集 A-Za-z0-9 与
+	 * `-_.!~*'()`（含 !~*'() 原样——StringTools.urlEncode 额外转义 ~!*'()
+	 * 且空格出 + 形态，不是等价物），其余按 UTF-8 字节百分号三联大写，
+	 * 空格是 %20。issue #246 QuickShootController.postScreen 的 picname/
+	 * desc 参数编码（QuickShootController.as:218-219）。
+	 */
+	public static function encodeURIComponent(s:String):String {
+		if (s == null) {
+			return "null";
+		}
+		var bytes = haxe.io.Bytes.ofString(s, haxe.io.Encoding.UTF8);
+		var buf = new StringBuf();
+		for (i in 0...bytes.length) {
+			var b:Int = bytes.get(i);
+			if ((b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || (b >= 0x30 && b <= 0x39) || b == 0x2D // -
+				|| b == 0x5F // _
+				|| b == 0x2E // .
+				|| b == 0x21 // !
+				|| b == 0x7E // ~
+				|| b == 0x2A // *
+				|| b == 0x27 // '
+				|| b == 0x28 // (
+				|| b == 0x29 // )
+			) {
+				buf.addChar(b);
+			} else {
+				buf.addChar("%".code);
+				buf.add(StringTools.hex(b, 2));
+			}
+		}
+		return buf.toString();
+	}
+
+	/**
+	 * AS3 Date.toDateString()：`"Wed Jun 15 2012"` 形态——英文星期/月缩写 +
+	 * 不补零的日 + 四位的年（空格分隔）。Haxe Date 无对应物；CameraShoot
+	 * cookie 的日期戳（QuickShootController.as:179/:269）写读两端同走本
+	 * 函数，格式内部的填充差异不出 cookie 串。不读真实时区换算——Date
+	 * 分量直接取。
+	 */
+	public static function dateToDateString(d:Date):String {
+		var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+		var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+		return days[d.getDay()] + " " + months[d.getMonth()] + " " + d.getDate() + " " + d.getFullYear();
+	}
 }

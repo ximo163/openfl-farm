@@ -123,9 +123,9 @@
   也不保证走 setter（js/eval 落影子字段）。三选一：openfl 真属性 →
   `cast(clip, 真类型).foo = x`；原版动态属性 → `shim.ClipProps` 侧表（读写同
   通道）；时间轴具名子件 → `As3.childOf` 取出再处理。收工前跑
-  `python tools/scan_dyn_writes.py`，新增的 Dynamic 写逐个按上述分流（见
+  `python3 tools/scan_dyn_writes.py`，新增的 Dynamic 写逐个按上述分流（见
   handbook/lessons「素材剪辑动态属性」条）。
-- **收工与审查的机械自检（必跑，不是可选）**：`python tools/scan_dyn_writes.py`
+- **收工与审查的机械自检（必跑，不是可选）**：`python3 tools/scan_dyn_writes.py`
   与 cpp typer 全量 include 扫描——后者 recipe 在 handbook/lessons #18/#29 条，
   固化脚本 `tools/scan_cpp_typer.sh`（issue #61 交付；分支上还没有就按 recipe
   手动跑）。eval/html5/单测全绿不代表静态目标编得过：hxcpp 的 null-Int、
@@ -135,14 +135,14 @@
   开 issue** 跟踪（归属 issue 已关闭就新开并把发现链路写全）——#44 曾把它
   记进 lesson 后归给已关闭的 #37，无人承接：教训日志不是工单池。
   任务动了 swf 资产入库（`assets/legacy-assets.txt` / `libraries.xml`）的，
-  加跑 `python tools/swf_code_audit.py`（CI swf-audit 同款门禁，见「资产」节）。
+  加跑 `python3 tools/swf_code_audit.py`（CI swf-audit 同款门禁，见「资产」节）。
 - 翻不过去（行为无法等价）的地方不要硬翻：`BLOCKED: <类名.方法名，卡在什么>`。
 
 ### 资产
 
 - **入库前先验内容（2026-11-24 help.swf 教训，#65）**：任何要按「素材」消费的
   swf（Loader 加载 / getMaterial / className 取符号）先跑
-  `python tools/swf_code_audit.py`——报 LEAK（带交互代码、既不在
+  `python3 tools/swf_code_audit.py`——报 LEAK（带交互代码、既不在
   `scripts/decompile-legacy.sh` 的 main_swfs 也不在 `tools/swf-code-baseline.json`
   登记账）的 swf **不是素材**，输出
   `BLOCKED: <swf> 自带 AS3，须进 main_swfs 反编译（人管）+ 立项翻译`，不要按

@@ -3612,3 +3612,104 @@
   的赋值链译成**裸调用**即可——两边都是原地翻转、引用本来就同一数组，
   净语义不变（HealthView ctor 的 _hourArray；DecorateModel.hx:226 先例注释
   早写了同一结论，本次补 eval 实证）。
+
+## 2026-12-16 · #247（implement：Haxe 接口实现严格类型比对 Dynamic 不豁免；同文件次类型访问私有要 @:allow；AS3 String 形参边界强转）
+
+- **`Dynamic` 不满足 Haxe 接口成员的类型比对——接口实现是严格类型匹配**：
+  上轮假设「Dynamic 双向合一，接口成员也能用 Dynamic 存取器实现」**是错的**，
+  eval 探针实证（最小复现：`interface I { var x(get,set):Xml; }` +
+  `class C implements I` 配 Dynamic 存取器 → 编译报 "Field x has different
+  type than in I — Dynamic should be Xml"，属性面与存取器面两侧同报）。
+  framework BeastAPI implements IBeastAPI 落地时 iniData 撞个正着。修法：
+  存取器型参随接口落真型（Xml），背衬槽保持 Dynamic 不动——原版 XML 真型
+  本就如此，消费点本就 cast 取用，行为零差。防：给既有 stub 类补
+  implements 时，先对照接口成员表逐个核型，别信「Dynamic 万能」。
+- **Haxe private 是型级可见性，不是文件级**：AS3 文件内私有类
+  （ModuleManager.as 内嵌 ModuleLoader）访问外包类的 private static
+  在原版天然合法；Haxe 同文件次类型**不能**访问主类型的 private
+  （ModuleLoader 调 ModuleManager.attrStr 编不过）。修法：私有成员加
+  `@:allow(包.次类型)` 开口——不落 public、不破坏 API 面。
+- **AS3 String 形参是边界强转点**：`function addNickList(param1:String)`
+  被数字 uId 调用时 AS3 在调用边界隐式转成 "42"；Haxe 经 Dynamic 通道
+  调用不做这个转换，原样数字进函数体——之后拿它当 Reflect/对象键用时
+  数字键与字符串键是**两个条目**，查表落空（DataShell nick 表三处）。
+  防：原版签名是 String 的形参，凡经 Reflect 键通道/Dynamic 调用进入的，
+  用点前 `Std.string()` 收口——这是边界强转的等价物，不是发明行为。
+- **数组 vs 字符串的松等有 join(",") 原语化边**：AS3 `[] == ""` 为**真**
+  （数组 toPrimitive = join(",") 空串），`attack != ""` 这类判空式在
+  attack 是空数组时原版为 false。eqString 只覆盖等值向，不等值要配
+  `As3.neString`（本单新增，头注有矩阵）。防：译 `!= "串"` 时先想
+  左操作数有没有数组形态，有就走 neString 别用 `!eqString`——
+  `!eqString` 漏掉的正是 join 边。
+
+## 2026-12-16 · #247（implement attempt 2：宿主契约空体成员在活启动链上是炸点——XHR 空 URL = 页面自身 → Xml.parse 吃 HTML）
+
+- **「补空体」的成员若被活启动链消费，空体就是行为变更，不是惰性**：
+  BeastAPI.addPrefix 空体返 ""，WildShell.initConfig 拿它包野兽配置
+  URL 进 URLLoader——**浏览器把空字符串相对 URL 解析为文档自身地址**
+  （WHATWG URL 语义，node `new URL("", base)` 可证），XHR 以 200 拉回
+  index.html，`Xml.parse` 在 HTML 上抛 haxe_xml_XmlParserException
+  （doctype/未闭合 void 元素，eval 实证），整站 pageerror、web-smoke
+  必红。教训：反射拉起链从「恒 null 空转」变「真走」后，链上每个宿主
+  契约成员都要按「它现在真的会跑」重新审——上一轮按「壳消费面补空体」
+  一刀切，漏了 addPrefix 就在 initConfig 的第一行。防：**stub 成员返回
+  String/URL 类值时，先想消费方拿它干什么**——进 URLRequest/XHR 的
+  "" 不是无害默认值，是基址重写。原文是一行透传（Utils.addPrefix 在
+  main3 内、已译）就照翻透传——这不是发明行为，是空体反而造了行为。
+- **静态 XHR 404 在 web-smoke 是判死的 console.error，不是「静默」**
+  （本条第一版在此写错了结论，同日第三版更正）：冒烟 harness 只转发
+  *.php，nc_addon.php 下发的 beastLoaderUrl/wildXML 是绝对 URL
+  （common.php:15-17 用 HTTP_HOST+PHP_SELF 拼出
+  `http://<host>/home/qqfarm/core/...`，Host 头透传后指回冒烟服自己）
+  ——请求回冒烟服本地文件树，export/html5/bin/ 里没有即 404。游戏侧
+  openfl 对 404 走 promise error → IOErrorEvent、无监听不抛（与 Flash
+  Error #2044 不同，游戏内确实无声）——**但浏览器把网络 404 记为
+  console.error（"Failed to load resource"），harness 的
+  `page.on("console")` 抓到即判 FAIL**（assets.md「缺一个 = CI web-smoke
+  console.error FAIL」是同机理的既有判据；nodeboot 的 missing 计数
+  也对齐它——本单实证：nodeboot 对 404 的 wild_v_37.xml 退 1）。
+  **正确等价态不是静默 404，而是把数据 xml 当构建资产服侍**：原版
+  后端在同一 www 树静态服侍 wild_v_37.xml（nginx 无 rewrite，PHP_SELF
+  带 /home/qqfarm/core 全路径），移植侧部署语义的对偶是
+  `<assets path="legacy/deploy/...原文件" rename="home/qqfarm/core/..."/>`
+  （libraries.xml，构建拷贝到产物树同路径，直引 legacy 零副本——
+  **不进 legacy-assets.txt 清单**：RenderGate/TimelineGate 全量迭代
+  清单行、非 swf 行即红）。服侍后 init→setup→render 链在空 beast
+  （user_run 恒发 `"beast":{"drop":[],"info":[],"return":[]}`，
+  _beast 非 null——spec note 0「发现 _beast 非空才装配」与 Main.as:354
+  无条件 loadAsyncWildModule 并存，后者先到）下完整存活：FarmStage
+  ctor 三 API 交互全安全（getMaterial→null cast 安全、ISFARM stub 恒 1
+  与原文农场极性一致、dy1 JSON 配置齐全），空舞台入 animalContainer
+  即原版空账号行为，画面零变化。验证手段：nodeboot 喂毒对照实验
+  （服好 xml 退 0 / 喂坏 xml 退 1 且炸 haxe.xml.XmlParserException
+  与 CI 签名逐字一致 / 不喂退 1 missing）——三态齐备才证明链真跑通，
+  单看退 0 无法分辨「跑通」与「没跑」。
+- **pageerror 只有一行构造函数名时，用构造名反查 Haxe 类**：
+  `haxe_xml_XmlParserException` = `haxe.xml.XmlParserException`，下划线
+  是包段点号的 JS 标识符化。全仓 Xml.parse 调用点有限（rg 一屏），
+  逐个问「本分支让哪个输入变了」比猜栈快——CI 日志下载要 admin 权限，
+  agent 容器拿不到全文，报错行本身就是全部线索。
+
+## 2026-12-16 · #247（implement round-1 驳回修：Date.fromString 只认 ISO——AS3 `new Date(串)` 手译一律走 As3.dateOf 斜杠/连字双通道）
+
+- **Haxe `Date.fromString` 是 ISO-only 解析器，不是 AS3 `new Date(串)` 的
+  等价物**：实配 `wild_v_37.xml:4,7` 写 `start="1/1/2010 00:00:00"`（m/d/Y
+  美式斜杠形），`Date.fromString` 对它直接抛 `Invalid date format`（eval
+  实测，长度 17≠19 走 default 分支即抛）；即使串长凑上，它的手解也只认
+  ISO 字段位。try/catch 吞异常落 NaN 看着「优雅降级」，实则把 spec note 7
+  写死的恒真窗翻成恒假窗——wildmodule 时间窗 `start<t<end` 两端 NaN，
+  ModuleLoader 永不创建，scene/tool 模块加载链整体哑掉。**这坑的隐蔽性
+  在于引导自己写错**：类头 PORT-NOTE 曾把实配错记成 ISO 形
+  `"2010-01-01"`，后续核对全在错的前提上做——translating 前先看
+  deploy 原文件的逐字串形态（fixture 逐字拷贝就是干这个的），别先写
+  PORT-NOTE 再让注释带着实现跑偏。修法：`As3.dateOf`（src/shim/As3.hx，
+  m/d/Y[ H:M[:S]] 斜杠 + Y-M-D 连字双通道，FarmLand.as:233/NPCView 同款
+  先例）——注意 dateOf 失败返 **null 不是 NaN**（裸 `null.getTime()` 会
+  抛），调用点先判 null、失败归一 NaN 才保 AS3 invalid-Date 恒假语义。
+  时区口径同构：AS3 斜杠串与 dateOf 都按本地时区解析，无偏移。
+- **`if(obj.falsy)` 是真值门不是 null 判，falsy 非 null 的形态别漏**：
+  WildAnimal.as:359 `if(param1.currentTarget.attackInfo)`——attackInfo
+  是 Dynamic 攻击计数，服务端下发 0/"" 时原版**抑制**伤痕提示，译本写
+  `!= null` 会弹出「0造成的伤痕」。防：AS3 `if(x)`/`if(!x)` 门里 x 是
+  Dynamic/Object/Number/String 任一可 falsy 形态的，落 `As3.truthy`，
+  `!= null` 只在 x 的静态类型就是对象引用（null 即唯一 falsy）时等价。

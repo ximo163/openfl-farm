@@ -512,12 +512,30 @@ class FrameScriptCompensation {
 		}
 	];
 
+	/** issue #249 牧场素材族登记（1622 行）：机械生成于
+	 *  PastureFrameScriptRegistry.hx（tools/gen_pasture_frame_registry.py，
+	 *  数据源 test/fixtures/pasture-frame-scripts.json 的 DoABC 全量提取
+	 *  权威数据，逐行行内 cite 注字节码出处），与手写 entries 同查。生成
+	 *  登记体量 ~8k 行，单独成文件整体重写，不挤进本文件手写登记表。 */
+	static final pastureEntries:Array<FrameScriptEntry> = PastureFrameScriptRegistry.rows();
+
+	/** 手写登记（农场侧，含 #58 点名三例）+ 生成登记（#249 牧场族）的
+	 *  合查视图；纯静态数据，首次查询后缓存。 */
+	static var mergedEntries:Array<FrameScriptEntry> = null;
+
+	static function allEntries():Array<FrameScriptEntry> {
+		if (mergedEntries == null) {
+			mergedEntries = entries.concat(pastureEntries);
+		}
+		return mergedEntries;
+	}
+
 	/** 查 (libraryId, symbolKey) 的全部补偿登记，按 frame 升序。未登记
 	 *  的组合返回 []——含空体脚本的键（空体=无行为可补）与整个 swf 无
 	 *  帧脚本的符号。 */
 	public static function entriesFor(libraryId:String, symbolKey:String):Array<FrameScriptEntry> {
 		var out:Array<FrameScriptEntry> = [
-			for (e in entries) if (e.libraryId == libraryId && e.symbolKey == symbolKey) {
+			for (e in allEntries()) if (e.libraryId == libraryId && e.symbolKey == symbolKey) {
 				libraryId: e.libraryId, symbolKey: e.symbolKey, frame: e.frame, actions: e.actions.copy()
 			}
 		];

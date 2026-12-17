@@ -13,12 +13,13 @@
 
 | 文件 | 内容 |
 |---|---|
-| `tools/RenderGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → 逐资产起 node 进程 → 聚合大报告（stdout + `export/render-gate/report.txt`）。`--only <子串>` 调试、`--update-baseline` 重建、`--source self\|references` 换源口、`--self-check` 注入自检 |
+| `tools/RenderGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → 批量模式跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，`--jobs N` 限宽并发池，缺行/坏行降级回单资产重跑归因；结果按清单序聚合逐字节同构）→ 聚合大报告（stdout + `export/render-gate/report.txt`）。`--only <子串>` 调试、`--update-baseline` 重建、`--source self\|references` 换源口、`--self-check` 注入自检、`--probe-all` 全量重探（跳过指纹分流，见下） |
+| `tools/render-inputs.json` | 输入指纹账本（**入库**，#249 规模修正 2026-12-17）：比对模式下指纹未变（swf/zip/probe.js 三个 SHA1 + k）的资产**不重探**——自回归基线的「输入没变 ⇒ 输出=基线」是定义性事实。重探收敛三面：指纹变了的资产、金丝雀样例（资产键 SHA1 首字节 %32==0，固定 ~1/32 子集跨跑恒同——栅格化链路的跨运行确定性保实探证据）、`--probe-all` 全量。基线缺条目不跳（残缺以 missing 红现身）。指纹随 `--update-baseline` 同程更新（同生同灭）；`--update-inputs` 是只算指纹不重探的首建/手工对齐口（常规路径不走它）。为什么不入基线本体：BaselineFile 形状被 write-tests 契约钉死，加字段要动 append-only 的 test/** |
 | `tools/RenderProbe.hx` | 实拍侧探针（编译到 `export/render-gate/render-probe.js`，单行 JSON）。装库 → 逐记录目标拍静态/播放拍点 → 软画布截图 → 哈希/比对（`--update` 吐基线条目、`--baseline` 对拍）。推进语义逐字复用 T3（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`） |
 | `tools/SoftCanvas.hx`/`SoftCanvasElement.hx`/`SoftCanvasContext.hx`/`SoftPath2D.hx`/`SoftDOMMatrix.hx`/`SoftGradient.hx`/`SoftPattern.hx`/`SoftImageData.hx`/`SoftTypes.hx` | 自研软画布（node 无浏览器）：`installNode()` 换掉 `document.createElement('canvas')` 并注册 Path2D/DOMMatrix/HTMLCanvasElement 全局，BitmapData.draw(clip) → openfl CanvasRenderer → CanvasGraphics → 软画布 context 着色（fill/stroke/gradient/pattern/drawImage/clip/arc）。光栅在纯 Haxe，逐字节可复算 |
 | `tools/DecodingImage.hx` | 位图解码钩子：顶替 `globalThis.Image`（原型上定义 `src` 访问器接住 lime 的裸 js 赋值）+ `URL.createObjectURL → null` 逼 lime 走 data URI 分支，PNG 真解码（format.png）、JPEG 取尺寸黑像素兜底（format 3.7.0 无解码器），计数进报告 |
 | `tools/tools/BaselineFile.hx`、`RenderDiff.hx`、`RenderPlan.hx`、`RenderHash.hx`、`PixelDiff.hx`、`RenderTypes.hx` | 纯逻辑契约（test/tools 五个契约测试钉死）：基线序列化（键升序/紧凑/字段序 hash-width-height）、拍点计划、MD5 哈希、容差像素差 |
-| `tools/render-baseline.json` | 基线（**入库**，先例 swf-code-baseline.json）：70 资产 7224 拍点 ~887KB。重建 `--update-baseline`（`--only` 子集替换），序列化两侧（Haxe/js）逐字节同构。2026-11-24 首跑 69 资产 6251 拍点；RedUp.swf 是 #58 后加清单的资产，2026-11-26 `--update-baseline --only RedUp.swf` 补采 973 拍点（增量纯加：旧键零变更零删除，脚本核过） |
+| `tools/render-baseline.json` | 基线（**入库**，先例 swf-code-baseline.json）：4598 资产 144330 拍点（#249 入库全量重采后，2026-12-17）。重建 `--update-baseline`（`--only` 子集替换），序列化两侧（Haxe/js）逐字节同构。2026-11-24 首跑 69 资产 6251 拍点；RedUp.swf 是 #58 后加清单的资产，2026-11-26 `--update-baseline --only RedUp.swf` 补采 973 拍点（增量纯加：旧键零变更零删除，脚本核过） |
 | `test/tools/*Test.hx`（5 个） | 契约门（write-tests 钉死，只读） |
 
 探针编译线（RenderGate.mjs 里）：`haxe -cp tools -cp test -lib format -lib
@@ -28,7 +29,7 @@ swf -lib openfl -lib lime -js render-probe.js -main RenderProbe`。
 
 ```sh
 haxelib run openfl build html5        # 前置：产出 export/html5/bin/lib/*.zip
-node tools/RenderGate.mjs             # 全量 69 对拍：报告 + 退出码（红/错=1）
+node tools/RenderGate.mjs             # 全量对拍：报告 + 退出码（红/错=1；比对模式按输入指纹跳探）
 node tools/RenderGate.mjs --self-check           # 注入自检（完成标准 2）
 node tools/RenderGate.mjs --update-baseline     # 重建基线（--only 子集替换）
 node tools/RenderGate.mjs --only fish_01        # 调试单资产
@@ -167,6 +168,16 @@ CI 红了先定性再动手，**豁免不是静默放行**（step 日志照打�
 |---|---|---|---|
 | `source/core/module/mc/main/farmui1_v_42.swf` | T3 | GiftIcon、farmui1_fla.Timeline_39、farmui1_fla.a_151 三剪辑帧脚本是 gotoAndPlay 族（含 `gotoAndPlay(Math.floor(Math.random()*100))`），脚本驱动播放头、期望侧 swf 结构静态提取推不出——非移植跑偏的诚实红（#56 全清单首跑发现，[timeline-gate.md](timeline-gate.md)「全清单现状」节） | 偏差候选待人裁（deviations 候选）；#94 接线（2026-11-26）按裁决流登记豁免，CI 照打红行带理由 |
 | `source/core/module/mc/main/farmui2_v_44.swf` | T3 | SpecialFeedEnd/SpecialFeedCanEnd 两剪辑末帧帧脚本是 `stop()+gotoAndStop(1)+parent.removeChild(this)`（scriptFrames=[1,33,60]/[1,31,45]，swf 字节实证），脚本驱动播放头+脚本卸载自身、期望侧静态提取推不出——与 farmui1 同型的诚实红（#89 入库首次进清单即暴露，2026-11-28 同片登记） | 偏差候选待人裁（deviations 候选）；按裁决流登记豁免，CI 照打红行带理由 |
+| `source/core/module/mc/farm/product/p1512.swf` | T3 | Timeline_10/Timeline_4 两剪辑第 1 帧脚本是 `gotoAndPlay(Math.floor(Math.random()*70))`（字节码实证 `OGetLex(Math) OCallProperty(random,0) OSmallInt(70) OOp(OpMul) OCallProperty(floor,1) OCallPropVoid(gotoAndPlay,1)`）——入场随机跳转，脚本驱动播放头、期望侧静态提取推不出（#249 牧场素材入库全量首跑发现，2026-12-17 同片登记） | 偏差候选待人裁（deviations 候选）；按裁决流登记豁免，CI 照打红行带理由 |
+| `source/core/module/mc/farm/aswf/a1501_0.swf` 等同族 14 件（a1501_0/1、a1588_0/1、a1589_0/1、a1590_0/1、a1591_0/1、a1592_0/1、a1608_0/1） | T3 | 每件 6–10 个 Timeline 剪辑的帧脚本是 gotoAndPlay 族末帧回跳循环（字节码实证逐件登记在 GateExemptions 条目理由里：`OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1|7) OCallPropVoid(gotoAndPlay,1)`，帧/参分布 frame25→(1)、frame16/19→(7)、frame17→(1) 三型）——脚本驱动播放头、期望侧静态提取推不出（#249 全量首跑发现，2026-12-17 同片登记；a1501_0 另有 Timeline_20 frame1 对嵌套子件的 gotoAndStop 指挥，同族定性）。探针帧事件归属修正（TimelineProbe recordRoot 判等）排掉 11 资产的嵌套子件假红后，这 14 件是当前切片上仅剩的 aswf 诚实红 | 偏差候选待人裁（deviations 候选）；按裁决流登记豁免（14 行逐资产条目在 GateExemptions.registered），CI 照打红行带理由 |
+| `source/core/module/mc/farm/intel/intel_134.swf` | T3 | Timeline_3 第 82 帧脚本是 `gotoAndPlay(2)`（字节码实证 `OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(2) OCallPropVoid(gotoAndPlay,1)`）——末帧回放循环，同族定性（#249 全量首跑发现，2026-12-17 同片登记） | 偏差候选待人裁（deviations 候选）；按裁决流登记豁免，CI 照打红行带理由 |
+
+**p1527 未登记在案（2026-12-17 备注）**：`Timeline_5` frame1 脚本同族
+（`gotoAndPlay(int(Math.random()*70))`），但 openfl 侧的 JS 转写运行时没有
+AS3 全局 `int()` 转换函数——脚本求值报 `int is not defined`、gotoAndPlay 从未
+执行，资产在 T3 上**工具误差偶然出绿**（覆盖率缺口，不是行为一致）。哪天
+转换层补了 int() 它会照实红，届时按裁决流补登记；现在登记反而是豁免一个不
+红的资产，无的放矢。
 
 ### 人管线（.github/、.orchestrator/，agent 不改）
 
@@ -185,12 +196,21 @@ job 里就位、html5 产物本地在位；`format` 探针编译线要——web-
 清单拉到 3.7×：实测撞 20m 墙、外推 job 需 27-49 分钟，自动诊断 #194）要给
 双闸全量对拍留余量（一轮自检+全量+判定在 883 规模实测约 2.5 分钟，
 2026-11-26 容器实测；随清单线性放大——3822 行规模外推一轮 ≈10 分钟），
-不够就调。**探针超时（RenderGate/TimelineGate 的 PROBE_TIMEOUT_MS）是
+不够就调。**#249 入库（2026-12-17）把清单拉到 4598 资产后的规模化事实**：
+单体构建（swf process FD 泄漏）本地 2 小时级，CI 构建步实测 19 分钟；门禁
+步串行形态在 attempt-1 实证 40 分钟未跑完被作业级超时砍掉。修法全在工具
+侧（.github/ 对 agent 只读，不能分片不能挂 cache，唯一出路是让单 job 稳态
+成本本身够小）：① 两闸批量模式（40 资产一进程摊掉 node boot ~0.5s CPU/资产
+的固定开销）+ `--jobs` 限宽并发池；② T2 输入指纹跳探（`tools/render-inputs.json`，
+「职责与组成」表里有账本条目）——重探收敛到指纹变了的资产 + 金丝雀 1/32
+样例，稳态 PR（不动素材/探针）的 T2 成本从全量重探塌缩到样例量级；T3 单
+资产成本轻（~0.5s CPU/资产批量后）保持全量重探，兼作运行链路的跨运行
+确定性证据。**探针超时（RenderGate/TimelineGate 的 PROBE_TIMEOUT_MS）是
 抓挂死的兜底、不是渲染耗时预算**：重资产（a6291_1 141 shape 133 步 /
 farmui2_v_58 2106 拍点 300 步）在节流容器 CPU 上自然完成要 165–175s
 （2026-12-02 #128 实测，两资产内容比对本身全绿），120s 曾在这类机器上
 必出 ETIMEDOUT 假错误行——T2 已按此校到 300s（RenderGate.mjs 常量处有
-同注）；T3 未命中过，命中同法。红＝web-build 红，无需新增
+同注）；批量模式超时按 chunk 资产数等比放大。红＝web-build 红，无需新增
 check 名；`required_checks` 不动。收口两处注释为事实陈述：
 `pipeline.yaml:15`（「T2 后加 visual-diff」的许诺——A 案没有独立
 visual-diff check，画面门禁在 web-build 内）与 `:19`（required_checks

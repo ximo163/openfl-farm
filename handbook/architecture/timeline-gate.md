@@ -8,12 +8,12 @@
 
 期望序列从 swf **结构**静态提取（帧数/标签表/脚本帧位），实跑序列由探针在
 html5 同一套运行时上**固定步长推进**录得，逐项 diff，报告定位到「哪个符号
-哪一步哪一项」。全清单 69 资产一条命令跑完。
+哪一步哪一项」。全清单（2026-12-17 #249 后 4598 资产）一条命令跑完。
 
 | 文件 | 内容 |
 |---|---|
-| `tools/TimelineGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → 逐资产起 node 进程跑探针 → 聚合大报告（stdout + `export/timeline-gate/report.txt`）。`--only <子串>` 调试、`--self-check` 注入自检 |
-| `tools/TimelineProbe.hx` | 实跑侧探针（编译到 `export/timeline-gate/timeline-probe.js`，出口单行 JSON；期望侧提取同进程）。步进语义逐字复用 `tools/StepAnimate.hx`（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`） |
+| `tools/TimelineGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → **批量模式**跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，限宽并发池 `--jobs N`，缺省 `os.availableParallelism`；缺行/坏行资产降级回单资产重跑归因）→ 聚合大报告按清单序逐字节同构（stdout + `export/timeline-gate/report.txt`）。`--only <子串>` 调试、`--self-check` 注入自检（单资产语义，不走批量）。为什么批量：#249 入库把清单拉到 4598 资产，单资产一进程的 boot 开销（~0.5s CPU/资产）在 CI 撞 60m 作业墙——attempt-1 实证门禁步 40 分钟未跑完被砍（2026-12-17） |
+| `tools/TimelineProbe.hx` | 实跑侧探针（编译到 `export/timeline-gate/timeline-probe.js`，出口单行 JSON；期望侧提取同进程）。步进语义逐字复用 `tools/StepAnimate.hx`（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`）。`--batch <listfile>`（行 `<swf>\t<zip>`）逐资产一行 JSON 即时落 stdout（writeSync），每资产重置步号/事件归属/日志缓冲增量——每行与同资产单跑逐字节同构 |
 | `tools/tools/TimelineExtract.hx` | 期望侧提取器：swf 字节 → 结构 JSON。format 3.7.0 Reader 主路 + 自带标签走查 fallback（a6291_1） |
 | `test/tools/TimelineTypes.hx` | 两侧共用的纯数据形状（typedef） |
 | `test/t3/TimelineSpec.hx` | 期望侧派生：多帧剪辑/步数/每步 currentFrame/标签命中/圈数终点（公式钉死，见下） |
@@ -30,7 +30,7 @@ TimelineProbe`——`-cp test` 是为了 t3.Spec/Diff 和 tools.TimelineTypes。
 
 ```sh
 haxelib run openfl build html5        # 前置：产出 export/html5/bin/lib/*.zip
-node tools/TimelineGate.mjs           # 全量 69：报告 + 退出码（红/错=1）
+node tools/TimelineGate.mjs           # 全量对拍：报告 + 退出码（红/错=1）
 node tools/TimelineGate.mjs --self-check --only fish_01.swf   # 注入自检
 ```
 
@@ -56,6 +56,26 @@ node tools/TimelineGate.mjs --self-check --only fish_01.swf   # 注入自检
   frameEvents 项降级：openfl 侧事件照录进报告、计入 GateReport.downgraded。
   **降级只护 frameEvents 一项**——脚本改播放头造成的 currentFrame/loops/
   endFrame/labelHits 红照红（诚实红，见下）。
+- **帧事件归属**（2026-12-17 #249 修正）：事件只记给「脚本所在时间轴 ==
+  当前记录目标」的剪辑（探针 wrapScripts 的 recordRoot 判等）。原实现把树内
+  一切嵌套子件的帧事件都记在根目标名下，而期望侧 scriptFrames 是逐剪辑建模
+  ——嵌套 SymbolClass 绑定子件（aswf 素材里成片存在）的 stop() 在父级目标里
+  冒泡成「期望无帧事件，实测有」假红（a1528_0/h_10/wildanimal_1 等 11 资产
+  实证）。修正后子件事件只在自己作为记录目标推进时录入（每个多帧 sprite
+  都是独立目标，不漏不双记），这些假红资产当场转绿——剩的红全是真
+  gotoAndPlay 族脚本驱动播放头（诚实红，登记见 render-gate.md 裁决记录）。
+- **随机帧脚本钉种子**（2026-12-17 #249，RenderProbe 同款）：
+  p1512 的 frame1 脚本 `gotoAndPlay(Math.floor(Math.random()*70))` 让红行数值
+  每跑漂移、批量与单跑对不上。installDeterministicRandom 装在 runOne 入口
+  （批量逐资产重置，行间不串态），mulberry32 定种子——脚本照原样执行，只是
+  每次取同值。
+- **零帧 sprite**（frameCount=0 的 DefineSprite，wild_ui_v_10 字节级实证
+  id=7/16）：原版 Flash 当惰性空显示对象；swf 库 AnimateTimeline.enterFrame
+  没设防（`frames[0].objects` 直索引），挂它的时间轴 attachMovieClip 瞬间
+  整树崩成资产级错误。运行时库改不得，探针补丁（patchZeroFrameTimeline）
+  按 Flash 原义补惰性：frames 空的 enterFrame 直返、非空逐位透传——探针
+  环境胶水，不进 src/shim。T2 首例先例是 levelUpUI 的 `frames:[]` 三符号
+  （T2 侧如实计 instantiateFail，见 render-gate.md）。
 
 ## 期望侧提取的两条读法
 
@@ -71,22 +91,25 @@ node tools/TimelineGate.mjs --self-check --only fish_01.swf   # 注入自检
   namespace 只认 public/internal/private/protected 家族），方法名
   `frame(\d+)` 取 1 基帧号。
 
-## 全清单现状（2026-11-24 首跑）
+## 全清单现状
 
-68/69 通过；唯一红 farmui1_v_42——三个剪辑（GiftIcon、farmui1_fla.Timeline_39、
-farmui1_fla.a_151）的帧脚本是 `gotoAndPlay` 族（含 `gotoAndPlay(Math.floor(
-Math.random()*100))`），改了播放头，属于**脚本驱动播放头的诚实红**：这不是
-移植跑偏，是「期望侧推不出脚本行为」这一盲区的行为面暴露。处置归人裁决
-（deviations 候选），门禁照实红。降级剪辑 43 个、分布 8 资产
-（FDog100/farmui_full/farmui2/water_ui/farmui1/fish_02/fish_15/Fertilizer）。
+2026-12-17 #249 牧场素材收口后（清单 4598 资产，批量+归属修正+零帧补丁
+就位）全量实测：**4580 通过 / 18 红 / 0 错误**，降级剪辑 1154 个分布 731
+资产，via=raw 238 个。18 红全是 gotoAndPlay 族诚实红（farmui1_v_42、
+farmui2_v_44 两旧 + p1512 与 aswf a1501/a1588-a1592/a1608 系 14 件 +
+intel_134 共 16 新——字节级证据逐条登记在 GateExemptions，红行定位的剪辑
+即证据里 addFrameScript 的符号）。p1527 的同型脚本
+（`gotoAndPlay(int(Math.random()*70))`）因 `int()` 截断恒定得 0（种子
+mulberry32 首值 < 1/70），播放头未被改走而偶然出绿——不是豁免对象也不
+是绿的证明力，种子换了它会红，届时照裁决流登记。
 
-CI 接线（#94，2026-11-26）后的机器面：全量对拍长到 70 资产（#58 加了
-RedUp.swf），红仍只有 farmui1 一处（同三剪辑）。本红已按裁决流登记进
-`tools/tools/GateExemptions.hx`（CI wrapper 判定豁免、step 日志照打红行带
-理由），所以 CI 全量对拍出绿而**本闸本身仍照实红**（exit 1）——裸跑
-`node tools/TimelineGate.mjs` 看到的红是预期，不是 CI 状态漂移。裁决流程
-与记录见 [render-gate.md](render-gate.md)「CI 接线与裁决流」节（#94 把
-两闸的裁决面统一归那页）。
+历史：2026-11-24 首跑 68/69（唯一红 farmui1_v_42）；#94 接线后 70 资产
+（#58 RedUp）红仍 farmui1 一处；#89 入库 farmui2 第二处。这些红已全部
+按裁决流登记进 `tools/tools/GateExemptions.hx`（CI wrapper 判定豁免、step
+日志照打红行带理由），所以 CI 全量对拍出绿而**本闸本身仍照实红**
+（exit 1）——裸跑 `node tools/TimelineGate.mjs` 看到的红是预期，不是 CI
+状态漂移。裁决流程与记录见 [render-gate.md](render-gate.md)「CI 接线与
+裁决流」节（#94 把两闸的裁决面统一归那页）。
 
 ## 非显然约定
 

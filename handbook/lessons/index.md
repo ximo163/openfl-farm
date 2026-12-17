@@ -3713,3 +3713,51 @@
   `!= null` 会弹出「0造成的伤痕」。防：AS3 `if(x)`/`if(!x)` 门里 x 是
   Dynamic/Object/Number/String 任一可 falsy 形态的，落 `As3.truthy`，
   `!= null` 只在 x 的静态类型就是对象引用（null 即唯一 falsy）时等价。
+
+## 2026-12-17 · #249（牧场素材收口 attempt-2：门禁规模化修组）
+
+- **`swf process` 单体转换的 FD 泄漏是系统性的，不是腐败**：openfl 构建
+  4598 库时 `AnimateLibraryExporter` 用 `File.write` + `haxe.zip.Writer`
+  写 zip 但**从不 close FileOutput**——中央目录只在 GC finalize/进程退出
+  时冲刷，构建中途 obj zips 全是无 EOCD 的半成品（实测 ~2970 个泄漏 FD）。
+  这不是资产坏了，别去修 zip。本地产证替代路：standalone 转换
+  `neko /usr/local/lib/haxelib/swf/3,4,0/run.n process <swf> <out> <dummy>`
+  ——**最后一个参数恒被 pop 成「工程目录」**（haxelib 调用约定），尾部
+  必须跟一个 dummy 目录参数，否则输出路径被当工程目录吃掉、zip 落在
+  输入 swf 旁边（会污染 assets/legacy！）；输出以 .zip 结尾逐字使用，
+  否则落 `<outdir>/<stem>.zip`。缓存有效判定只看 mtime（zip.mtime 比
+  swf 与 run.n 都新即命中）——standalone 转出的完整 zip 拷进
+  obj/libraries 与 bin/lib 后，warm-cache 构建秒级过。
+- **探针帧事件归属要按「脚本所在时间轴」记，不能按「当前推进根」记**：
+  aswf 素材里嵌套的 SymbolClass 绑定子件（`_fla.Timeline_N`）成片存在，
+  它们的帧脚本在父级目标的树内随 stepTree 执行——原实现把树内一切事件
+  记在根目标名下，而期望侧 scriptFrames 是逐剪辑建模（父级没有这些帧
+  的脚本条目）→ 「期望无帧事件，实测有」假红 11 资产。修正（recordRoot
+  判等，只有 scope==记录目标才录）后假红全灭，剩下的红全是真
+  gotoAndPlay 族——归属修正后剩红反而成了豁免登记的干净候选面。
+- **frameCount=0 的 DefineSprite 原版存在**（wild_ui_v_10 字节级实证
+  id=7/16）：Flash 当惰性空对象，swf 库 AnimateTimeline.enterFrame 没设防
+  （`frames[0].objects` 直索引）整树崩。资产级错误的归因路径：probe JSON
+  error 字段里的栈帧 `attachMovieClip → init → enterFrame` + zip 内
+  library.json 查 `frames:[]` 符号 + 原 swf 字节扫 DefineSprite frameCount。
+  修法是探针侧 monkeypatch 补 Flash 原义惰性（不进 src/shim——运行时库
+  的缺陷不是游戏胶水）。
+- **openfl JS 帧脚本转写没有 AS3 全局 `int()` 转换函数**：p1527 的
+  `gotoAndPlay(int(Math.random()*70))` 求值报 `int is not defined`、脚本
+  整体不执行——T3 上偶然出绿是**覆盖率缺口**不是行为一致。盘点红绿时
+  「绿」也要问一句为什么绿；scriptLog 里的 `Error evaluating frame script`
+  是这类缺口的路标。
+- **随机帧脚本的探针必须钉种子，且 runOne 每资产重装**：RenderProbe 早
+  有 installDeterministicRandom，TimelineProbe 缺——p1512 的红每跑数值
+  都漂（第 88 步实测 38/9/15 三跑三样），批量与单跑对不上、红行不可
+  复现。种子装在 runOne 入口（批量逐资产重置），不是 main（否则资产 N
+  的随机序列依赖前面 N-1 个资产消耗了多少次随机）。
+- **自回归门禁的规模化正确修法是「输入指纹跳探」，不是更快探针**：
+  T2 全量重探 4598 资产 ≈5s CPU/资产（软光栅化大头），2 核容器 36 分钟、
+  CI 必撞 60m 墙。但自回归基线的语义本来就把「输入没变 ⇒ 输出=基线」
+  当定义性事实——重探未变资产是同义反复。指纹（swf/zip/probe.js SHA1+k）
+  入库、变的才探 + 金丝雀 1/32 固定样例保确定性证据 + --probe-all 逃逸口。
+  zip 必须入指纹：vendored swf 库升级改变转换结果时 zip 变而 swf 不变，
+  不按 zip 跳会漏掉转换层行为变化。CI 工作流（.github/）对 agent 是只读
+  ——不能加分片 job、不能挂 actions/cache，所以唯一出路是让单 job 内
+  的稳态成本本身够小；这条约束决定方案形状，先认清再动手。

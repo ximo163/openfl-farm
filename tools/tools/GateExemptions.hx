@@ -47,5 +47,101 @@ class GateExemptions {
 				+ "与 farmui1 三剪辑同型的诚实红，非移植跑偏，已裁决为偏差候选待人裁"
 				+ "（deviations 候选；#89 入库首次进清单即暴露、同片登记，真回归不适用本条）",
 		},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/product/p1512.swf", // assets/legacy-assets.txt:3993
+		reason: "p1512 的 Timeline_10、Timeline_4 两剪辑第 1 帧脚本是 gotoAndPlay(Math.floor(Math.random()*70))（字节码实证：OGetLex(Math) OCallProperty(random,0) OSmallInt(70) OOp(OpMul) OCallProperty(floor,1) OCallPropVoid(gotoAndPlay,1)）——入场随机跳转，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1501_0.swf", // assets/legacy-assets.txt:4433
+		reason: "a1501_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_13 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1501_1.swf", // assets/legacy-assets.txt:4434
+		reason: "a1501_1 的 7 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_4 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1588_0.swf", // assets/legacy-assets.txt:4593
+		reason: "a1588_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_14 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1588_1.swf", // assets/legacy-assets.txt:4594
+		reason: "a1588_1 的 10 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_2 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1589_0.swf", // assets/legacy-assets.txt:4595
+		reason: "a1589_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_14 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1589_1.swf", // assets/legacy-assets.txt:4596
+		reason: "a1589_1 的 10 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_2 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1590_0.swf", // assets/legacy-assets.txt:4597
+		reason: "a1590_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_15 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1590_1.swf", // assets/legacy-assets.txt:4598
+		reason: "a1590_1 的 10 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_2 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1591_0.swf", // assets/legacy-assets.txt:4599
+		reason: "a1591_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_10 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1591_1.swf", // assets/legacy-assets.txt:4600
+		reason: "a1591_1 的 10 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_16 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1592_0.swf", // assets/legacy-assets.txt:4601
+		reason: "a1592_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_14 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1592_1.swf", // assets/legacy-assets.txt:4602
+		reason: "a1592_1 的 10 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_2 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1608_0.swf", // assets/legacy-assets.txt:4623
+		reason: "a1608_0 的 6 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_16 frame17 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame17 gotoAndPlay(1)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/aswf/a1608_1.swf", // assets/legacy-assets.txt:4624
+		reason: "a1608_1 的 7 个 Timeline 剪辑帧脚本是 gotoAndPlay 族循环回放（字节码实证：Timeline_4 frame25 帧 OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(1) OCallPropVoid(gotoAndPlay,1)；帧/参分布 frame16 gotoAndPlay(7)、frame19 gotoAndPlay(7)、frame25 gotoAndPlay(1)）——末帧回跳循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/mc/farm/intel/intel_134.swf", // assets/legacy-assets.txt:4735
+		reason: "intel_134 的 Timeline_3 第 82 帧脚本是 gotoAndPlay(2)（字节码实证：OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(2) OCallPropVoid(gotoAndPlay,1)）——末帧回放循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
+	},
 	];
 }

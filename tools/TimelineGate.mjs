@@ -22,8 +22,9 @@
 //
 // 退出码：0 全通过；1 有红或有错；2 基建坏（haxe 编译失败 / lib zip 整体缺失）。
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +36,17 @@ const argv = process.argv.slice(2);
 const only = flagValue('--only');
 const selfCheck = argv.includes('--self-check');
 const outFile = flagValue('--out') || path.join(REPO, 'export/timeline-gate/report.txt');
+// 探针并发度（issue #249 入库把清单拉到 4598 资产，串行逐探针在 CI 撞
+// web-build 60m 墙——2026-12-17 attempt-1 实证：门禁步 40m 未跑完被作业级
+// 超时砍掉，同批 RenderGate 同款处理）。每资产一个独立 node 进程的隔离
+// 语义不变，只是把「逐个 spawn 等死」换成限宽并发池；结果数组按清单序
+// 聚合，报告逐字节同构。缺省 availableParallelism（cgroup 感知），--jobs N
+// 手调。
+const jobs = Math.max(1, parseInt(flagValue('--jobs') || '0', 10) || defaultJobs());
+function defaultJobs() {
+  const n = typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length;
+  return Math.max(1, n);
+}
 
 function flagValue(name) {
   const i = argv.indexOf(name);
@@ -73,22 +85,88 @@ if (assets.length === 0) {
 }
 
 // ---- 4. 跑探针 ----
-function runProbe(asset, inject) {
-  const swf = path.join(REPO, 'assets/legacy', asset);
-  const id = libIdOf.get(asset);
-  if (!id) {
-    return { asset, kind: 'error', detail: `libraries.xml 里没有 ${asset} 的 <library> 行` };
-  }
-  const zip = path.join(REPO, 'export/html5/bin/lib', `${id}.zip`);
-  if (!fs.existsSync(zip)) {
-    return { asset, kind: 'error', detail: `缺 ${path.relative(REPO, zip)}（先 haxelib run openfl build html5）` };
-  }
-  const args = [path.join(REPO, 'tools/run-openfl-node.js'), PROBE_JS, swf, zip];
-  if (inject) args.push('--inject', 'skip-frame');
-  const r = spawnSync('node', args, {
-    cwd: REPO, timeout: PROBE_TIMEOUT_MS, maxBuffer: 512 * 1024 * 1024,
-    encoding: 'utf8',
+// spawnSync → 异步 spawn 的等价物（并发池的底座，RenderGate 同款，
+// 2026-12-17 #249）：返回 spawnSync 同款形状 {status, stdout, stderr, error}，
+// 下游解析逻辑逐字不变。timeout/maxBuffer 手实现：node 20 的 spawn 超时只杀
+// 进程不发 error 事件（实验实测 close(null, SIGTERM)），不额外标记的话超时
+// 会被误读成「探针正常退出但 stdout 不是 JSON」；maxBuffer 同理。
+function spawnCapture(cmd, args, opts) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd: opts.cwd });
+    let stdout = '';
+    let stderr = '';
+    let error = null;
+    let settled = false;
+    let killTimer = null;
+    const finish = (status) => {
+      if (settled) return;
+      settled = true;
+      if (killTimer) clearTimeout(killTimer);
+      resolve({ status, stdout, stderr, error });
+    };
+    const timeoutTimer = setTimeout(() => {
+      error = new Error('spawnSync node ETIMEDOUT');
+      error.code = 'ETIMEDOUT';
+      try { child.kill('SIGTERM'); } catch { /* 进程可能已退 */ }
+      killTimer = setTimeout(() => {
+        try { child.kill('SIGKILL'); } catch { /* 进程可能已退 */ }
+      }, 5000);
+    }, opts.timeout);
+    child.stdout.on('data', (buf) => {
+      stdout += buf.toString('utf8');
+      if (stdout.length > opts.maxBuffer && !error) {
+        error = new Error('spawnSync node ENOBUFS');
+        error.code = 'ENOBUFS';
+        try { child.kill('SIGTERM'); } catch { /* 进程可能已退 */ }
+      }
+    });
+    child.stderr.on('data', (buf) => { stderr += buf.toString('utf8'); });
+    child.on('error', (e) => {
+      error = error || e;
+      clearTimeout(timeoutTimer);
+      finish(null);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timeoutTimer);
+      finish(code);
+    });
   });
+}
+
+// 限宽并发池（#249，2026-12-17）：items 序发车、最多 width 个在飞，结果数组
+// 与 items 同序（聚合按原始下标回填——并发只改墙钟不改报告内容）。
+async function runPool(items, width, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+    }
+  }
+  const workers = [];
+  for (let w = 0; w < Math.min(width, items.length); w++) workers.push(worker());
+  await Promise.all(workers);
+  return results;
+}
+
+// 探针输出 JSON 行 → 资产结果（spawn 与解析分离，2026-12-17 #249：批量模式
+// 的逐行解析与单跑的末行解析共用同一套判定，报告逐字节同构的前提）。
+function analyzeJson(asset, d) {
+  if (d == null) return null;
+  if (d.error) {
+    return { asset, kind: 'error', detail: String(d.error).split('\n').slice(0, 3).join(' ') };
+  }
+  return {
+    asset, kind: d.pass ? 'pass' : 'red',
+    steps: d.steps, clips: d.recordedClips, downgraded: d.downgraded,
+    via: d.via, inject: d.inject || null, render: d.render,
+    scriptLog: (d.scriptLog || []).length,
+  };
+}
+
+// spawn 结果 → 资产结果（单资产模式：stdout 末行是 JSON）
+function analyzeRun(asset, r) {
   if (r.error) {
     return { asset, kind: 'error', detail: `探针进程失败: ${r.error.message}` };
   }
@@ -118,22 +196,104 @@ function runProbe(asset, inject) {
     }
     return { asset, kind: 'error', detail: `stdout 末行不是 JSON（exit=${r.status}）… ${errTail || stdoutPart}` };
   }
-  if (d.error) {
-    return { asset, kind: 'error', detail: String(d.error).split('\n').slice(0, 3).join(' ') };
+  return analyzeJson(asset, d);
+}
+
+async function runProbe(asset, inject) {
+  const swf = path.join(REPO, 'assets/legacy', asset);
+  const zip = zipOf(asset);
+  if (zip == null) return zipError(asset);
+  const args = [path.join(REPO, 'tools/run-openfl-node.js'), PROBE_JS, swf, zip];
+  if (inject) args.push('--inject', 'skip-frame');
+  const r = await spawnCapture('node', args, {
+    cwd: REPO, timeout: PROBE_TIMEOUT_MS, maxBuffer: 512 * 1024 * 1024,
+  });
+  return analyzeRun(asset, r);
+}
+
+function zipOf(asset) {
+  const id = libIdOf.get(asset);
+  if (!id) return null;
+  const zip = path.join(REPO, 'export/html5/bin/lib', `${id}.zip`);
+  if (!fs.existsSync(zip)) return null;
+  return zip;
+}
+
+function zipError(asset) {
+  const id = libIdOf.get(asset);
+  if (!id) {
+    return { asset, kind: 'error', detail: `libraries.xml 里没有 ${asset} 的 <library> 行` };
   }
-  return {
-    asset, kind: d.pass ? 'pass' : 'red',
-    steps: d.steps, clips: d.recordedClips, downgraded: d.downgraded,
-    via: d.via, inject: d.inject || null, render: d.render,
-    scriptLog: (d.scriptLog || []).length,
-  };
+  return { asset, kind: 'error', detail: `缺 export/html5/bin/lib/${id}.zip（先 haxelib run openfl build html5）` };
+}
+
+// 批量模式编排（issue #249 规模修正，2026-12-17）：资产分 chunk 进
+// --batch 清单，一个探针进程跑整 chunk——单资产一进程在 4598 资产时代的
+// boot 开销（node 启动 + 探针 js 解析，容器实测 0.5s+ CPU/资产）吃掉 CI
+// 60 分钟墙的大半，attempt-1 实证门禁步 40m 未跑完被作业级超时砍掉。
+// 探针逐资产一行 JSON 即时落 stdout（进程中途崩只丢未跑的行）；缺行/坏行
+// 的资产降级回单资产重跑——崩溃归因精确到资产，不让一个炸点拖全批。
+// 报告形状不变：结果数组仍按清单序（runPool 下标回填），逐字节同构。
+const BATCH_SIZE = 40;
+async function runBatched(assets, jobs) {
+  // zip 缺失的资产先分流（与单跑同形状的错误行，不进批量清单）
+  const runnable = [];
+  const preErrors = new Map();
+  for (const asset of assets) {
+    if (zipOf(asset) == null) preErrors.set(asset, zipError(asset));
+    else runnable.push(asset);
+  }
+  const chunks = [];
+  for (let i = 0; i < runnable.length; i += BATCH_SIZE) {
+    chunks.push(runnable.slice(i, i + BATCH_SIZE));
+  }
+  const byAsset = new Map();
+  await runPool(chunks, jobs, async (chunk, chunkIndex) => {
+    const listFile = path.join(REPO, 'export/timeline-gate', `batch-${process.pid}-${chunkIndex}.txt`);
+    fs.mkdirSync(path.dirname(listFile), { recursive: true });
+    fs.writeFileSync(listFile, chunk.map(a =>
+      `${path.join(REPO, 'assets/legacy', a)}\t${zipOf(a)}`).join('\n') + '\n');
+    // 超时按 chunk 规模等比放大（单资产预算 × 资产数）：批内一个挂死资产
+    // 拖死整批是最坏形态，缺失行降级回单资产重跑兜住归因
+    const r = await spawnCapture('node', [
+      path.join(REPO, 'tools/run-openfl-node.js'), PROBE_JS, '--batch', listFile,
+    ], { cwd: REPO, timeout: PROBE_TIMEOUT_MS * chunk.length, maxBuffer: 512 * 1024 * 1024 });
+    try { fs.unlinkSync(listFile); } catch { /* 清理失败无碍 */ }
+    const lines = (r.stdout || '').split('\n').filter(l => l.trim() && l.startsWith('{'));
+    const parsed = [];
+    for (const line of lines) {
+      let d = null;
+      try { d = JSON.parse(line); } catch { d = null; }
+      parsed.push(d);
+    }
+    // 批量 JSON 行与 chunk 按下标一一对应（探针逐行即时输出）；坏行/缺行
+    // 的资产收集起来回退单跑。行数比资产多不可能（逐资产恰好一行）。
+    const retry = [];
+    for (let i = 0; i < chunk.length; i++) {
+      const d = i < parsed.length ? parsed[i] : null;
+      if (d == null || d.batchError) {
+        retry.push(chunk[i]);
+        continue;
+      }
+      const result = analyzeJson(chunk[i], d);
+      if (result == null) retry.push(chunk[i]);
+      else byAsset.set(chunk[i], result);
+    }
+    if (retry.length > 0) {
+      // 降级回单资产逐个重跑（spawn 级失败/崩溃的归因路径与串行时代同款）
+      for (const asset of retry) {
+        byAsset.set(asset, await runProbe(asset, false));
+      }
+    }
+  });
+  return assets.map(a => preErrors.get(a) || byAsset.get(a));
 }
 
 // ---- 5. 自检模式 ----
 if (selfCheck) {
   const target = assets[0];
-  const normal = runProbe(target, false);
-  const injected = runProbe(target, true);
+  const normal = await runProbe(target, false);
+  const injected = await runProbe(target, true);
   const lines = [];
   lines.push(`注入式自检（issue #56 完成标准 2）：${target}`);
   const normalOk = normal.kind === 'pass';
@@ -153,7 +313,9 @@ if (selfCheck) {
 }
 
 // ---- 5'. 全量模式 ----
-const results = assets.map(a => runProbe(a, false));
+// 批量编排（BATCH_SIZE 资产一进程摊掉 boot；自检仍是单资产跑——注入语义
+// 按「第一个记录目标」定义，天然单资产）。结果与串行逐资产逐字节同构。
+const results = await runBatched(assets, jobs);
 const pass = results.filter(r => r.kind === 'pass');
 const red = results.filter(r => r.kind === 'red');
 const err = results.filter(r => r.kind === 'error');

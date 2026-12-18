@@ -304,7 +304,24 @@ class TestMain {
 		// 按 issue 走 implement 阶段
 		runner.addCase(new tools.FrameScriptSurveyTest());
 		runner.addCase(new shim.FrameScriptCompensationTest());
+		// issue #249（write-tests 阶段，对实现前状态失败）：牧场素材收口——
+		// 帧脚本补偿登记门（test/fixtures/pasture-frame-scripts.json 1622 行
+		// 逐行精确匹配，行内 cite 是部署 swf DoABC 字节码 op 流原文；删掉
+		// 任一登记即红，#58 完成标准 3 同款）+ 五族入库对账门（926 件
+		// libraries.xml 声明/legacy-assets.txt 行/库 id 唯一 + 不入库件
+		// 负断言，逐件出处见测试类头）。动物 mov/stop 上报链断则
+		// Animal.hx:467-468 状态机冻住、Product frame2 不补件数文本永不
+		// 落上、upgrade frame114 不报 complete 升级收尾链断
+		runner.addCase(new shim.PastureFrameScriptCompensationTest());
+		runner.addCase(new PastureMaterialLibrariesTest());
 		runner.addCase(new UpgradeAnimLibrariesTest());
+		// issue #249（review-impl 驳回回归，implement 补）：补偿动作执行
+		// 通道门（test/shim/FrameScriptCompensationChannelTest——驱动 run()
+		// 跑真登记行，不是只对查表数据断言）：SetText/InitSelfProp 的动态
+		// 属性读写必须同通道（写 ClipProps 侧表、读也得查侧表），
+		// farmui_full MaoPaoFlag 的声明字段分支同时保住；把 SetText 读
+		// 通道退回 childOf-only 即红
+		runner.addCase(new shim.FrameScriptCompensationChannelTest());
 		// issue #59：T1 视觉升级——场景视觉对拍（write-tests 阶段，对 stub
 		// 失败）——连拍规格判定纯逻辑（tools.SceneShotPlan：检查点
 		// screenshot/burst 声明解析与校验、未声明的默认单张、场景级逐步

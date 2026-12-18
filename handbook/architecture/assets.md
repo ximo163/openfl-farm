@@ -195,6 +195,26 @@
   的静态方法体内才保证不进 dce full 产物。种子族与其余 1133 条锚留
   SymbolClass 原位（gen_seed_shims.py 的单数组机制不变）。
 
+### 牧场素材五族（#249：对账入库 + 帧脚本登记先行）
+
+上面「反射查名家族」预测的牧场批就是这一单：**入库按消费对账，登记
+按清查**，两条线分开走。五族 926 件（product 293 / aswf 594 / hunter 13
+/ 单件 6 / wild 素材 20）逐件消费链与不入库件（enemy/mouse 死功能、
+hunter_v_1 旧壳、tmptitle×2、flopGift×2+nokia_v_0、updataDen_v_4+
+firstIn_v_0 死副本、Hallow 双件、submodule 16 件）的处置全部钉在
+`test/PastureMaterialLibrariesTest.hx` 类头，负断言把「不入库」也钉死。
+入库枚举**只认部署目录**（三目录全收 + 六单件 + wild 目录减四模块——
+四模块是 #248 的 main_swfs 翻译批次资产），生成器
+`tools/gen_pasture_frame_registry.py` 同时补三件套缺行（清单 + libraries.xml
+声明，不 preload；a6291_1 是 V1 探路 preload 遗留豁免）与帧脚本登记表
+`src/shim/PastureFrameScriptRegistry.hx`（机制、分流与「登记先行」的
+理由见 [frame-scripts.md](frame-scripts.md) #249 节）。**入库当轮必须补采
+T2 基线**（上文 #89/#124 教训）：五族 `--only` 子串九个跑
+`node tools/RenderGate.mjs --update-baseline --only <子串>`
+（`mc/farm/product`、`mc/farm/aswf`、`mc/farm/hunter`、`mc/farm/intel`、
+`mc/farm/wild`、`mc/main/upgrade_v_1`、`mc/main/task_v_1`、`mc/main/title_v_7`、
+`mc/main/updateDen`——子串即清单路径段，无大小写坑）。
+
 ## 音效（#86 R12 探针结论：时间轴 StartSound 全链缺位，但牧场音频不依赖它）
 
 **openfl 侧时间轴音效三链全缺**（haxelib swf 3.4.0 + openfl 9.5.2 源码核实）：

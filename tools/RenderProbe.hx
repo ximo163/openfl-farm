@@ -4,6 +4,7 @@ import haxe.Json;
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.MovieClip;
+import openfl.display.Sprite;
 import openfl.geom.Matrix;
 import swf.exporters.animate.AnimateBitmapSymbol;
 import swf.exporters.animate.AnimateButtonSymbol;
@@ -66,7 +67,25 @@ import tools.TimelineTypes.AssetSpec;
  *        -js render-probe.js -main RenderProbe
  *   node tools/run-openfl-node.js render-probe.js <swf> <lib.zip> \
  *        [--baseline <file>] [--update] [--k 10] [--inject scale]
- * 退出码：0 通过/更新完成 / 1 比对红 / 2 错误（lib 缺失、基线文件坏等）。
+ *   node tools/run-openfl-node.js render-probe.js --batch <listfile> \
+ *        [--baseline <file>] [--update] [--k 10]
+ * 退出码：单资产 0 通过/更新完成 / 1 比对红 / 2 错误（lib 缺失、基线文件坏等）；
+ * 批量恒 0（逐资产结果在各自 JSON 行里，崩溃只丢未跑的行）。
+ *
+ * 批量模式（issue #249 规模修正）：清单行 `<swf>\t<zip>` 逐资产跑 runOne，
+ * 每资产一行 JSON **即时**落 stdout（writeSync 同步写，进程中途崩也不丢已出
+ * 的行——gate 侧按缺失行逐个降级回单资产重跑）。为什么需要：4598 资产时代
+ * 单资产一进程的开销大头根本不是资产工作而是 boot（node 启动 + 94k 行探针
+ * js 解析，容器实测 0.5s+ CPU/资产，p1001 十拍点总耗 2.7s 里 boot 占 2.5s），
+ * CI 60 分钟墙进不去。批量不共享任何资产态：每资产重置随机种子/计数器/日志
+ * 缓冲增量 **加上跨资产进程级静态**（见 resetCrossAssetStatics 与 runOne 尾部
+ * 的 lib.unload——2026-12-18 #249 attempt-3 实证：openfl CanvasGraphics 的
+ * pendingMatrix 一族 render() 自身不复位，前资产最后一笔填充的渐变矩阵被
+ * 下一资产的第一笔填充吃进 CTM，M·M⁻¹ 浮点不可逆留下 1e-16 漂移，路径坐标
+ * 第 15 位有效数字移位、一个 AA 覆盖像素翻转，哈希就变——CardsGameWindowActivity
+ * _v_0 → Crop_2_2|#2|f1 的 cbb5696d→fae03f88 一字节差实证）。每行 JSON 与同
+ * 资产单跑的输出逐字节同构（确定性由复位保证）。
+ * 注入自检（--inject）只有单资产模式（「人为改坏一处」语义按首个目标定义）。
  *
  * --inject scale：注入式自检（issue #57 完成标准 2）——第一个记录目标
  * scaleX=2 再拍，画面尺寸/像素全变，门禁必须红在该目标的拍点键上。
@@ -78,6 +97,7 @@ typedef ParsedArgs = {
 	update:Bool,
 	inject:Bool,
 	k:Int,
+	batch:String,
 };
 
 class RenderProbe {
@@ -102,34 +122,58 @@ class RenderProbe {
 		};
 		captureConsole();
 		var a = args();
+		var parsed = parseArgs(a);
+		if (parsed == null) {
+			println("用法: render-probe.js <swf> <lib.zip> [--baseline <file>] [--update] [--k 10] [--inject scale]");
+			println("      render-probe.js --batch <listfile> [--baseline <file>] [--update] [--k 10]");
+			exitNow(2);
+			return;
+		}
+
+		// 渲染通道安装与随机种子（进程级一次：装通道是幂等的；种子在 runOne
+		// 每资产重装，批量模式行输出与同资产单跑同构的保证）
+		SoftCanvas.installNode();
+		DecodingImage.install();
+
+		if (parsed.batch != null) {
+			runBatch(parsed);
+			return;
+		}
+
+		var r = runOne(parsed.swf, parsed.zip, parsed.baseline, parsed.update, parsed.inject, parsed.k);
+		println(Json.stringify(r.out));
+		exitNow(r.code);
+	}
+
+	/** 单资产全流程（原 main 的主体）：结构侧步数 → 实拍 → 覆盖数 → 比对/更新。
+	 * 返回 {out, code}，out 即单行 JSON 的内容（scriptLog 已并入）。
+	 * 状态复位在入口做全：随机种子、实例化失败计数、解码与软画布计数器、日志
+	 * 缓冲增量——批量模式逐资产调用时行间不串态（单跑进程本就全部初始态）。 */
+	static function runOne(swf:String, zip:String, baseline:String, update:Bool, inject:Bool, k:Int):{out:Dynamic, code:Int} {
+		installDeterministicRandom();
+		DecodingImage.resetCounters();
+		instantiateFails = [];
+		instantiateFailCount = 0;
+		SoftCanvasContext.fillTextCalls = 0;
+		SoftCanvasContext.fallbackImageSources = 0;
+		resetCrossAssetStatics();
+		var scriptBase = scriptLog.length;
+		var consoleBase = consoleLog.length;
+
+		var lib:AnimateLibrary = null;
 		var out:Dynamic = {};
 		var code = 2;
 		try {
-			var parsed = parseArgs(a);
-			if (parsed == null) {
-				println("用法: render-probe.js <swf> <lib.zip> [--baseline <file>] [--update] [--k 10] [--inject scale]");
-				exitNow(2);
-				return;
-			}
-
-			// 渲染通道安装（顺序在最前：库装载期的位图解码就走软画布/解码钩子）
-			SoftCanvas.installNode();
-			DecodingImage.install();
-			DecodingImage.resetCounters();
-			// 定种子随机（顺序同最前：farmui1 a_151 的帧脚本在实例化/入帧时
-			// 就调 Math.random，装库晚于本行没关系但越早越稳）
-			installDeterministicRandom();
-
 			// ---- 结构侧：资产级步数（T3 stepsFor 同式）----
-			var structure = TimelineExtract.extractStructure(assetOf(parsed.swf), getBytes(parsed.swf));
+			var structure = TimelineExtract.extractStructure(assetOf(swf), getBytes(swf));
 			var spec:AssetSpec = TimelineSpec.parseAssetStructure(structure.json);
 			var steps = TimelineSpec.stepsFor(spec);
 			out.asset = spec.asset;
 			out.steps = steps;
-			out.k = parsed.k;
+			out.k = k;
 
 			// ---- 实拍 ----
-			var lib = loadLib(parsed.zip);
+			lib = loadLib(zip);
 			out.census = census(lib);
 			var targets = enumTargets(lib);
 			out.targets = targets.length;
@@ -142,15 +186,15 @@ class RenderProbe {
 				// scaleX=2 后仍是空拍点，注入不红 → 自检假阴。全空资产选不出
 				// 目标时 inject 报 null，gate 侧按自检失败报出来。
 				var bounds = t.clip.getBounds(t.clip);
-				var doInject = parsed.inject && !injectDone && bounds.width > 0 && bounds.height > 0;
+				var doInject = inject && !injectDone && bounds.width > 0 && bounds.height > 0;
 				if (doInject) {
 					injectDone = true;
 					injectKey = t.key;
 					t.clip.scaleX = 2;
 				}
-				shootTarget(t, spec.asset, steps, parsed.k, shots);
+				shootTarget(t, spec.asset, steps, k, shots);
 			}
-			out.inject = parsed.inject ? injectKey : null;
+			out.inject = inject ? injectKey : null;
 			out.shots = shots.length;
 
 			// ---- 覆盖数（盲区如实计数，见 DecodingImage/SoftCanvasContext 类头）----
@@ -164,7 +208,7 @@ class RenderProbe {
 				instantiateFails: instantiateFails.slice(0, 16)
 			};
 
-			if (parsed.update) {
+			if (update) {
 				// 更新模式：吐本资产条目（gate 合并进全局基线文件），不比对
 				var entries:Array<BaselineEntry> = [];
 				for (shot in shots) {
@@ -183,45 +227,122 @@ class RenderProbe {
 				code = 0;
 			} else {
 				// 比对模式：本资产条目子集比对（基线文件是全资产共库的）
-				if (parsed.baseline == null) {
-					println("比对模式须给 --baseline <file>（或用 --update 生成基线）");
-					exitNow(2);
-					return;
+				if (baseline == null) {
+					out.error = "比对模式须给 --baseline <file>（或用 --update 生成基线）";
+					code = 2;
+				} else {
+					var baselineJson = getString(baseline);
+					var doc:BaselineDoc = BaselineFile.parse(baselineJson);
+					var filtered = filterAsset(doc, spec.asset);
+					var report = RenderDiff.compareShots(shots, filtered);
+					out.mode = "compare";
+					out.pass = report.pass;
+					out.failed = report.failed;
+					out.missing = report.missing;
+					out.extra = report.extra;
+					out.render = RenderDiff.render(report);
+					code = report.pass ? 0 : 1;
 				}
-				var baselineJson = getString(parsed.baseline);
-				var doc:BaselineDoc = BaselineFile.parse(baselineJson);
-				var filtered = filterAsset(doc, spec.asset);
-				var report = RenderDiff.compareShots(shots, filtered);
-				out.mode = "compare";
-				out.pass = report.pass;
-				out.failed = report.failed;
-				out.missing = report.missing;
-				out.extra = report.extra;
-				out.render = RenderDiff.render(report);
-				code = report.pass ? 0 : 1;
 			}
 		} catch (e:Dynamic) {
 			out.error = "异常: " + e + "\n" + haxe.CallStack.toString(haxe.CallStack.exceptionStack());
 			code = 2;
 		}
-		var all = scriptLog.concat(consoleLog);
+		unloadLib(lib);
+		// 日志缓冲按本资产的增量并入（批量模式行间不串：单跑时增量即全部）
+		var all = scriptLog.slice(scriptBase).concat(consoleLog.slice(consoleBase));
 		if (all.length > 0) out.scriptLog = all; // JSON 转义换行，仍是单行
-		println(Json.stringify(out));
-		exitNow(code);
+		return {out: out, code: code};
+	}
+
+	/** 跨资产进程级静态复位（批量模式逐资产调用时的行间隔离，#249 attempt-3）。
+	 * 依据链：
+	 * - openfl 的 CanvasGraphics.render()（haxelib 9.5.2 :1987 起）每次渲染只
+	 *   初始化 fillCommands/strokeCommands/hasFill/hasStroke/bitmapFill/
+	 *   bitmapRepeat/windingRule——**pendingMatrix/inversePendingMatrix/
+	 *   strokePattern/bitmapStroke/bitmapStrokeMatrix/fillScale9Bounds/
+	 *   strokeScale9Bounds 七个私有 static 不在复位清单**（scratch 语义是「填充
+	 *   进行中」的暂存，openfl 假定渲染一口气跑完；资产尾部最后一笔填充若留
+	 *   下非空 pendingMatrix，会被下一资产第一笔填充照吃不误）。像素级实证见
+	 *   类头：transform(M) 后 transform(M⁻¹) 浮点不可逆（M·M⁻¹≠I 精确成立），
+	 *   CTM 末位漂移 → 路径累积坐标第 15 位有效数字移位 → AA 覆盖像素翻转
+	 *   → MD5 变。单跑进程进场时这些 static 全是 null，批量要逐字节同构，
+	 *   逐资产照抄该初态。
+	 * - Sprite.__constructor（AnimateSpriteSymbol.__init 每符号设值、Sprite
+	 *   new() 消费即清——实例化中途炸会留残渣，下一资产的下一个裸 new Sprite
+	 *   会被附上前资产的时间轴）。null 回新进程初态。
+	 * 全空操作幂等：首个资产/单跑模式调用是无操作（本来就全 null）。 */
+	static function resetCrossAssetStatics():Void {
+		@:privateAccess openfl.display._internal.CanvasGraphics.pendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.inversePendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokePattern = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStroke = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStrokeMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.fillScale9Bounds = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokeScale9Bounds = null;
+		@:privateAccess Sprite.__constructor = null;
+	}
+
+	/** 逐资产卸载（批量模式行间隔离的另一半，#249 attempt-3）：swf 库自带
+	 * unload() 就是 canonical 的进程级清理（AnimateLibrary.hx:447-469：
+	 * instances.remove(uuid)、逐 className unregisterBinding、逐位图符号
+	 * Assets.cache.removeBitmapData）——这三处全局只增不减的话，位图路径
+	 * 跨资产撞名会吃到前资产的缓存像素。单跑进程跑完即退，卸载无可观察差异；
+	 * 批量必须逐资产照做。卸载失败不让资产结果从「成功」翻成「错误」——
+	 * out 的像素/条目在卸载前已全部定型，清账失败不否决已拍下的画面。 */
+	static function unloadLib(lib:AnimateLibrary):Void {
+		if (lib == null) return;
+		try {
+			lib.unload();
+		} catch (e:Dynamic) {
+			// 同上注释：卸载是批量隔离内务，失败不否决本资产已定型结果
+		}
+	}
+
+	/** 批量模式（类头「批量模式」节）：清单行 `<swf>\t<zip>` 逐资产 runOne，
+	 * 每资产一行 JSON 即时落 stdout。进程级错误（清单不存在/行格式坏）退 2；
+	 * 资产级错误全在各自 JSON 行的 error 字段，进程恒退 0——gate 侧缺行的
+	 * 资产自己降级回单资产重跑归因。 */
+	static function runBatch(parsed:ParsedArgs):Void {
+		var listText:String;
+		try {
+			listText = getString(parsed.batch);
+		} catch (e:Dynamic) {
+			println(Json.stringify({batchError: "清单读取失败: " + parsed.batch + " —— " + e}));
+			exitNow(2);
+			return;
+		}
+		for (line in listText.split("\n")) {
+			if (StringTools.trim(line) == "") continue;
+			var parts = line.split("\t");
+			if (parts.length != 2) {
+				println(Json.stringify({batchError: "清单行格式坏（须 `<swf>\\t<zip>`）: " + line}));
+				continue;
+			}
+			var r = runOne(parts[0], parts[1], parsed.baseline, parsed.update, false, parsed.k);
+			println(Json.stringify(r.out));
+		}
+		exitNow(0);
 	}
 
 	// ---- 参数 ----
 
 	static function parseArgs(a:Array<String>):ParsedArgs {
-		if (a.length < 2) return null;
+		// --batch 形态不定位置参数（清单文件自身就是资产清单）；单资产形态
+		// 照旧首两个位置参数 swf/zip。两种形态共用旗标位。
+		var batch:String = null;
+		var positional:Array<String> = [];
 		var baseline:String = null;
 		var update = false;
 		var inject = false;
 		var k = 10;
-		var i = 2;
+		var i = 0;
 		while (i < a.length) {
 			var f = a[i];
-			if (f == "--baseline" && i + 1 < a.length) {
+			if (f == "--batch" && i + 1 < a.length) {
+				batch = a[i + 1];
+				i += 2;
+			} else if (f == "--baseline" && i + 1 < a.length) {
 				baseline = a[i + 1];
 				i += 2;
 			} else if (f == "--update") {
@@ -234,11 +355,18 @@ class RenderProbe {
 				k = Std.parseInt(a[i + 1]);
 				if (k == null) return null;
 				i += 2;
+			} else if (!StringTools.startsWith(f, "--")) {
+				positional.push(f);
+				i += 1;
 			} else {
 				return null;
 			}
 		}
-		return {swf: a[0], zip: a[1], baseline: baseline, update: update, inject: inject, k: k};
+		if (batch != null) {
+			return {swf: null, zip: null, baseline: baseline, update: update, inject: false, k: k, batch: batch};
+		}
+		if (positional.length < 2) return null;
+		return {swf: positional[0], zip: positional[1], baseline: baseline, update: update, inject: inject, k: k, batch: null};
 	}
 
 	// ---- 库装载与目标枚举 ----

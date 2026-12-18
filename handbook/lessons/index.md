@@ -3713,3 +3713,129 @@
   `!= null` 会弹出「0造成的伤痕」。防：AS3 `if(x)`/`if(!x)` 门里 x 是
   Dynamic/Object/Number/String 任一可 falsy 形态的，落 `As3.truthy`，
   `!= null` 只在 x 的静态类型就是对象引用（null 即唯一 falsy）时等价。
+
+## 2026-12-17 · #249（牧场素材收口 attempt-2：门禁规模化修组）
+
+- **`swf process` 单体转换的 FD 泄漏是系统性的，不是腐败**：openfl 构建
+  4598 库时 `AnimateLibraryExporter` 用 `File.write` + `haxe.zip.Writer`
+  写 zip 但**从不 close FileOutput**——中央目录只在 GC finalize/进程退出
+  时冲刷，构建中途 obj zips 全是无 EOCD 的半成品（实测 ~2970 个泄漏 FD）。
+  这不是资产坏了，别去修 zip。本地产证替代路：standalone 转换
+  `neko /usr/local/lib/haxelib/swf/3,4,0/run.n process <swf> <out> <dummy>`
+  ——**最后一个参数恒被 pop 成「工程目录」**（haxelib 调用约定），尾部
+  必须跟一个 dummy 目录参数，否则输出路径被当工程目录吃掉、zip 落在
+  输入 swf 旁边（会污染 assets/legacy！）；输出以 .zip 结尾逐字使用，
+  否则落 `<outdir>/<stem>.zip`。缓存有效判定只看 mtime（zip.mtime 比
+  swf 与 run.n 都新即命中）——standalone 转出的完整 zip 拷进
+  obj/libraries 与 bin/lib 后，warm-cache 构建秒级过。
+  **补充（2026-12-18 #249 attempt-3 实证）：standalone 转换有低率随机
+  腐败**——4598 并行转换出 166 件 zip 容器结构完好但 data.json CRC 错/
+  内容串味（`7,,132` 空槽畸形 JSON，解压长度与声明不符——出口序列化
+  本身的偶发垃圾，neko 运行时内部机理，非资产固有：同资产串行连转三次
+  全好，20 件并行压力复测全好）。防御只能是**转换后校验+重试收敛**：
+  zipfile.testzip CRC + data.json/library.json 必须真 JSON.parse 通过，
+  坏件重转（166/166 件一轮内收敛）。校验别只查 EOCD/namelist——那种
+  验不出 CRC 层腐败。另注：`openfl build html5` 在本容器**不吃**
+  obj/libraries 的 warm cache（mtime 关系明明命中仍全量重转重写，
+  cache-miss 机理未查明，haxelib 只读不可修）——构建后 bin/lib 的 zip
+  必须重新校验再用于门禁。
+- **探针帧事件归属要按「脚本所在时间轴」记，不能按「当前推进根」记**：
+  aswf 素材里嵌套的 SymbolClass 绑定子件（`_fla.Timeline_N`）成片存在，
+  它们的帧脚本在父级目标的树内随 stepTree 执行——原实现把树内一切事件
+  记在根目标名下，而期望侧 scriptFrames 是逐剪辑建模（父级没有这些帧
+  的脚本条目）→ 「期望无帧事件，实测有」假红 11 资产。修正（recordRoot
+  判等，只有 scope==记录目标才录）后假红全灭，剩下的红全是真
+  gotoAndPlay 族——归属修正后剩红反而成了豁免登记的干净候选面。
+- **frameCount=0 的 DefineSprite 原版存在**（wild_ui_v_10 字节级实证
+  id=7/16）：Flash 当惰性空对象，swf 库 AnimateTimeline.enterFrame 没设防
+  （`frames[0].objects` 直索引）整树崩。资产级错误的归因路径：probe JSON
+  error 字段里的栈帧 `attachMovieClip → init → enterFrame` + zip 内
+  library.json 查 `frames:[]` 符号 + 原 swf 字节扫 DefineSprite frameCount。
+  修法是探针侧 monkeypatch 补 Flash 原义惰性（不进 src/shim——运行时库
+  的缺陷不是游戏胶水）。
+- **openfl JS 帧脚本转写没有 AS3 全局 `int()` 转换函数**：p1527 的
+  `gotoAndPlay(int(Math.random()*70))` 求值报 `int is not defined`、脚本
+  整体不执行——T3 上偶然出绿是**覆盖率缺口**不是行为一致。盘点红绿时
+  「绿」也要问一句为什么绿；scriptLog 里的 `Error evaluating frame script`
+  是这类缺口的路标。
+- **随机帧脚本的探针必须钉种子，且 runOne 每资产重装**：RenderProbe 早
+  有 installDeterministicRandom，TimelineProbe 缺——p1512 的红每跑数值
+  都漂（第 88 步实测 38/9/15 三跑三样），批量与单跑对不上、红行不可
+  复现。种子装在 runOne 入口（批量逐资产重置），不是 main（否则资产 N
+  的随机序列依赖前面 N-1 个资产消耗了多少次随机）。
+- **自回归门禁的规模化正确修法是「输入指纹跳探」，不是更快探针**：
+  T2 全量重探 4598 资产 ≈5s CPU/资产（软光栅化大头），2 核容器 36 分钟、
+  CI 必撞 60m 墙。但自回归基线的语义本来就把「输入没变 ⇒ 输出=基线」
+  当定义性事实——重探未变资产是同义反复。指纹（swf/zip/probe.js SHA1+k）
+  入库、变的才探 + 金丝雀 1/32 固定样例保确定性证据 + --probe-all 逃逸口。
+  zip 必须入指纹：vendored swf 库升级改变转换结果时 zip 变而 swf 不变，
+  不按 zip 跳会漏掉转换层行为变化。CI 工作流（.github/）对 agent 是只读
+  ——不能加分片 job、不能挂 actions/cache，所以唯一出路是让单 job 内
+  的稳态成本本身够小；这条约束决定方案形状，先认清再动手。
+
+## 2026-12-18 · #249（门禁批量隔离修复 attempt-3）
+
+- **openfl CanvasGraphics 的 scratch 静态是跨渲染串态通道，render() 自己
+  不复位**：9.5.2 的 render() 只初始化 fill/stroke 命令缓冲与
+  hasFill/hasStroke/bitmapFill/bitmapRepeat/windingRule——
+  pendingMatrix/inversePendingMatrix/strokePattern/bitmapStroke/
+  bitmapStrokeMatrix/fillScale9Bounds/strokeScale9Bounds 七个私有 static
+  是「填充进行中」的暂存，openfl 假定渲染一口气跑完即弃。资产尾部最后
+  一笔填充留下的 pendingMatrix 会被**下一个 render() 的第一笔填充**照吃
+  （apply 点 :1961-1966），单进程跑资产序列时逐资产串毒。像素级机制：
+  apply 是 `transform(M); fill(); transform(M⁻¹)`，浮点上 M·M⁻¹≠I 精确
+  成立——CTM 末位漂移 1e-16，路径累积坐标第 15 位有效数字移位，抗锯齿
+  覆盖率翻转一个像素，MD5 就变。实证链：CardsGameWindowActivity_v_0 →
+  Crop_2_2|#2|f1（row 20 col 19 单像素 66,143,52→129,171,50），单跑绿/
+  批量红/逆向序绿三态逐位复现。**排障方法**：bisect 二分 chunk 找毒源对
+  （毒源+受害者最小对 2 资产复现）→ 探针插 ctx 调用日志比对 fill 前的
+  transform 序列（多出的一对 transform/inverse 即残留矩阵）→ openfl
+  源码对照 render() 复位清单。凡给「批量逐字节同构单跑」做契约的工具，
+  复位清单要抄**库自身不初始化**的静态，不是抄库里初始化的那批。
+- **Sprite.__constructor 是符号实例化的静态钩子，实例化中途炸会留残渣**：
+  AnimateSpriteSymbol.__init 每符号设值、Sprite new() 消费即清——但
+  createInstance 中途抛异常时钩子残留，下一资产的下一个裸 `new Sprite`
+  会被附上前资产的时间轴（静默错绑，不报错）。逐资产复位连同上一条
+  一起进 resetCrossAssetStatics。
+- **swf 库的 unload() 就是进程级清理的 canonical 答案**
+  （AnimateLibrary.hx:447-469）：instances.remove(uuid) + 逐 className
+  unregisterBinding + 逐位图符号 Assets.cache.removeBitmapData。批量
+  探针每资产收尾照调——位图路径跨资产撞名（不同 swf 导出同名 images/x.png）
+  不清缓存会吃到前资产的像素；unload 失败不否决已定型结果（像素先提取
+  后卸载）。
+- **zip 转换内容对构建机不确定：uuid 只是冰山一角，连总字节数都变**：
+  swf 库每次转换把新随机 20 字符 uuid 写进 data.json 并在 library.json
+  libraryArgs 回声——两 JSON 条目是 deflate 压缩，输入变压缩流全变
+  （实测同 swf 两 zip 差 2 字节总长度）。「zip 字节 SHA1 入指纹」跨
+  构建机永不命中。修法：内容语义指纹——中心目录逐条目解压（zlib
+  inflateRawSync，node 内置）、uuid 串归一化、条目名排序后哈希链；
+  原始字节/mtime/条目序全不进指纹。验证方法：同 swf 连转两次 +
+  第三次独立转换，三个 zip 归一化后哈希必须一致（轻资产 + 含位图
+  重资产各验一遍）。
+- **既有 25652 条单进程时代基线是天然的清洁 oracle**：批量污染只影响
+  attempt-2 新采的条目；旧条目 pre-#249 就是单进程（无污染态）采集且
+  attempt-2 零变更——修复态批量重采与它们逐字节比对，一致即隔离完备
+  的全资产面证据，差异即遗漏的串态通道清单。排查门禁「批量/单跑不一致」
+  类问题时，先找这样的天然对照面再动手，省掉逐资产人工比对。
+
+## 2026-12-18 · #249（review-impl 驳回：补偿原语的动态属性读写通道分裂）
+
+- **帧脚本补偿原语写读各挑一条通道，帧间往还即恒 null、画面印字面
+  "null"**：InitSelfProp 写 ClipProps 侧表、SetText 只读 As3.childOf
+  （实例字段/具名子件）——wild_ui_v_10 WildMaoPaoFlag frame1 置
+  talkInfo=""、frame24 印 infoTxt.text=talkInfo，接上就渲染 "null" 而
+  不是气泡文本；消费方（wild FarmStage.hx:205 的侧表写）也永远接不进
+  同一条属性。缺陷从 write-tests 到两轮 implement 全绿、漏到
+  review-impl 才现形：查表门（fixture 逐行精确匹配）只钉「登记了
+  什么」，钉不住「执行时走哪条通道」。判定方法：把原版 frameN 体的
+  this.<prop> 当**一条**属性看，先问端口里它落在哪条通道（符号有
+  Haxe 镜像类 → 声明字段，消费方写面是真字段写；纯素材剪辑 →
+  ClipProps 侧表，消费方写面认同一张表），再让补偿原语读写都走那条。
+  修法：SetText 先查侧表键在则读侧表、缺则回 childOf——两通道按
+  端口纪律互斥（有真声明字段时不用侧表，GrassCutter.hx:41
+  PORT-NOTE），任一实例只有一条真通道，farm 分支不受优先序影响。
+  红测按 #202 窄门注册进 TestMain
+  （FrameScriptCompensationChannelTest——驱动 run() 跑真登记行，run
+  因此对单测公开；eval 构造剪辑/文本件不渲染、Stop 无 Timeline 静默
+  都是 eval 安全面）。今后给补偿原语加新形态：登记门与执行语义的
+  红测一起补，只钉数据不钉执行就会重演这一坑。

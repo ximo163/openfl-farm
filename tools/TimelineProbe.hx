@@ -30,7 +30,21 @@ import tools.TimelineTypes.StepName;
  *   haxe -cp tools -cp test -lib format -lib swf -lib openfl -lib lime \
  *        -js timeline-probe.js -main TimelineProbe
  *   node tools/run-openfl-node.js timeline-probe.js <swf> <lib.zip> [--inject skip-frame]
- * 退出码：0 通过 / 1 红 / 2 错误（lib 缺失、实例化异常等）。
+ *   node tools/run-openfl-node.js timeline-probe.js --batch <listfile>
+ * 退出码：单资产 0 通过 / 1 红 / 2 错误（lib 缺失、实例化异常等）；
+ * 批量恒 0（逐资产结果在各自 JSON 行里，崩溃只丢未跑的行）。
+ *
+ * 批量模式（issue #249 规模修正）：清单行 `<swf>\t<zip>` 逐资产跑全流程，
+ * 每资产一行 JSON 即时落 stdout（writeSync 同步写，进程中途崩也不丢已出的
+ * 行——gate 侧按缺失行逐个降级回单资产重跑归因）。为什么需要：4598 资产
+ * 时代单资产一进程的开销大头不是资产工作而是 boot（node 启动 + 探针 js
+ * 解析，容器实测 0.5s+ CPU/资产），CI 60 分钟墙进不去（attempt-1 实证门禁
+ * 步 40m 未跑完被砍）。批量不共享资产态：每资产重置步号/事件归属/日志缓冲
+ * 增量，**加上跨资产进程级静态**（resetCrossAssetStatics 复位 + probeRecord
+ * 尾部 lib.unload——RenderProbe 同款，2026-12-18 #249 attempt-3：openfl
+ * CanvasGraphics scratch 静态与 Sprite.__constructor 钩子是行间串态通道，
+ * T2 已在像素级实证，T3 按同一契约复位）——每行 JSON 与同资产单跑的输出
+ * 逐字节同构。注入自检（--inject）只有单资产模式。
  *
  * 推进语义与 tools/StepAnimate.hx 一字不差：stopTree（:107-113）整树先冻结
  * 第 1 帧；每步根 gotoAndStop((currentFrame % totalFrames) + 1)（:79）、
@@ -48,6 +62,15 @@ import tools.TimelineTypes.StepName;
  * （@:privateAccess），触发时记 {step, frame}——帧脚本改播放头（gotoAndPlay 族）
  * 属实跑行为照录；openfl 侧没有原版 AS3 可执行的（scriptSource 空串被丢一族）
  * 记不到事件，期望侧 scriptFrames 非空的剪辑在比对里降级标注（不判红不假绿）。
+ * 事件归属按「脚本所在时间轴 == 当前记录目标」（wrapScripts 的 recordRoot 判等，
+ * 2026-12-17 #249 修正）——嵌套 SymbolClass 绑定子件的帧脚本在父级目标里执行
+ * 但不冒泡成父级的事件（父级期望侧 scriptFrames 空，会假红）；子件自己也是
+ * 独立记录目标，同一事件在那边照录，不漏不双记。
+ *
+ * 零帧 sprite（frameCount=0 的 DefineSprite，wild_ui_v_10 字节级实证 id=7/16）：
+ * 原版 Flash 惰性空对象；swf 库 AnimateTimeline.enterFrame 未设防（frames[0]
+ * 直索引崩整树）。patchZeroFrameTimeline() 按 Flash 原义补惰性——frames 空的
+ * 时间轴 enterFrame 直返，非空逐位透传。探针环境胶水，不进 src/shim。
  *
  * --inject skip-frame：注入式自检（完成标准 2）——第一个记录目标第 2 步多跳
  * 1 帧gotoAndStop((cur % total) + 2)，门禁必须红在第 2 步 currentFrame。
@@ -77,15 +100,54 @@ class TimelineProbe {
 			}
 		};
 		captureConsole();
+		patchZeroFrameTimeline();
 		var a = args();
+
+		// 批量模式（类头「批量模式」节）：--batch 吃掉第一个位置参数时转入
+		var batch:String = null;
+		var rest:Array<String> = [];
+		{
+			var i = 0;
+			while (i < a.length) {
+				if (a[i] == "--batch" && i + 1 < a.length) {
+					batch = a[i + 1];
+					i += 2;
+				} else {
+					rest.push(a[i]);
+					i += 1;
+				}
+			}
+		}
+		if (batch != null) {
+			runBatch(batch);
+			return;
+		}
+
+		var r = runOne(rest);
+		if (r == null) {
+			println("用法: timeline-probe.js <swf> <lib.zip> [--inject skip-frame]");
+			println("      timeline-probe.js --batch <listfile>");
+			exitNow(2);
+			return;
+		}
+		println(Json.stringify(r.out));
+		exitNow(r.code);
+	}
+
+	/** 单资产全流程（原 main 的主体）：期望侧提取 → 实跑推进 → 比对。
+	 * 返回 {out, code}；参数非法返回 null。状态复位在入口做全（步号/事件归属
+	 * /日志缓冲增量），批量模式逐资产调用时行间不串态。 */
+	static function runOne(a:Array<String>):{out:Dynamic, code:Int} {
+		curStep = 0;
+		curEvents = null;
+		installDeterministicRandom();
+		var scriptBase = scriptLog.length;
+		var consoleBase = consoleLog.length;
+
 		var out:Dynamic = {};
 		var code = 2;
+		if (a.length < 2) return null;
 		try {
-			if (a.length < 2) {
-				println("用法: timeline-probe.js <swf> <lib.zip> [--inject skip-frame]");
-				exitNow(2);
-				return;
-			}
 			var swf = a[0];
 			var zip = a[1];
 			// 注入标记两种形态都收：--inject skip-frame（两 token）或合写单 token
@@ -100,9 +162,8 @@ class TimelineProbe {
 					inject = true;
 					i += 1;
 				} else {
-					println("未知参数: " + f + "（只支持 --inject skip-frame）");
-					exitNow(2);
-					return;
+					out.error = "未知参数: " + f + "（只支持 --inject skip-frame）";
+					return {out: out, code: 2};
 				}
 			}
 			out.inject = inject ? "skip-frame" : null;
@@ -130,10 +191,36 @@ class TimelineProbe {
 			out.error = "异常: " + e + "\n" + haxe.CallStack.toString(haxe.CallStack.exceptionStack());
 			code = 2;
 		}
-		var all = scriptLog.concat(consoleLog);
+		// 日志缓冲按本资产的增量并入（批量模式行间不串：单跑时增量即全部）
+		var all = scriptLog.slice(scriptBase).concat(consoleLog.slice(consoleBase));
 		if (all.length > 0) out.scriptLog = all; // JSON 转义换行，仍是单行
-		println(Json.stringify(out));
-		exitNow(code);
+		return {out: out, code: code};
+	}
+
+	/** 批量模式（类头「批量模式」节）：清单行 `<swf>\t<zip>` 逐资产 runOne，
+	 * 每资产一行 JSON 即时落 stdout。进程级错误（清单不存在）退 2；资产级
+	 * 错误全在各自 JSON 行的 error 字段，进程恒退 0——gate 侧缺行的资产自己
+	 * 降级回单资产重跑归因。注入不支持（自检是单资产语义）。 */
+	static function runBatch(batchFile:String):Void {
+		var listText:String;
+		try {
+			listText = getString(batchFile);
+		} catch (e:Dynamic) {
+			println(Json.stringify({batchError: "清单读取失败: " + batchFile + " —— " + e}));
+			exitNow(2);
+			return;
+		}
+		for (line in listText.split("\n")) {
+			if (StringTools.trim(line) == "") continue;
+			var parts = line.split("\t");
+			if (parts.length != 2) {
+				println(Json.stringify({batchError: "清单行格式坏（须 `<swf>\\t<zip>`）: " + line}));
+				continue;
+			}
+			var r = runOne(parts);
+			println(Json.stringify(r.out));
+		}
+		exitNow(0);
 	}
 
 	// ---- 探针本体 ----
@@ -144,6 +231,12 @@ class TimelineProbe {
 		if (@:privateAccess AnimateLibrary.instances == null) {
 			@:privateAccess AnimateLibrary.instances = new Map();
 		}
+		// 行间隔离（RenderProbe 同款，2026-12-18 #249 attempt-3）：符号实例化经
+		// Sprite.__constructor 静态钩子——实例化中途炸会留残渣，下一资产的下一
+		// 个裸 new Sprite 会被附上前资产的时间轴；逐资产 null 回新进程初态。
+		// CanvasGraphics scratch 静态同理复位（T3 不光栅化吃不到像素差，但「与
+		// 单跑逐字节同构」的契约按同清单执行，防住未来包装层引入渲染的那天）。
+		resetCrossAssetStatics();
 		var lib:AnimateLibrary = null;
 		var loadError:String = null;
 		AnimateLibrary.loadFromBytes(cast getBytes(zip)).onComplete(function(l) {
@@ -153,46 +246,82 @@ class TimelineProbe {
 		});
 		if (lib == null) throw "AnimateLibrary 加载失败: " + loadError;
 
-		// 记录目标：主时间轴（多帧才记）+ 每个多帧 sprite 符号（跳过主轴符号本体）
-		var targets:Array<{key:String, clip:MovieClip}> = [];
-		var rootClip:MovieClip = lib.getMovieClip("");
-		if (rootClip != null && rootClip.totalFrames > 1) {
-			targets.push({key: "", clip: rootClip});
-		}
-		var rootSym:AnimateSymbol = @:privateAccess lib.root;
-		for (sym in @:privateAccess lib.symbols) {
-			if (sym == rootSym) continue;
-			if (!Std.isOfType(sym, AnimateSpriteSymbol)) continue;
-			var spriteSym:AnimateSpriteSymbol = cast sym;
-			if (spriteSym.frames.length < 2) continue; // 单帧不是比对单元
-			var key = sym.className != null ? sym.className : "#" + sym.id;
-			var instance = @:privateAccess spriteSym.__createObject(lib);
-			if (instance == null || !Std.isOfType(instance, MovieClip)) {
-				// 自定义基类不是 MovieClip（无时间轴）：不记录 → 比对侧 clipMissing 红，
-				// 诚实暴露「探针无法实例化」而不是静默放过
-				continue;
+		var err:Dynamic = null;
+		var result:Dynamic = null;
+		try {
+			// 记录目标：主时间轴（多帧才记）+ 每个多帧 sprite 符号（跳过主轴符号本体）
+			var targets:Array<{key:String, clip:MovieClip}> = [];
+			var rootClip:MovieClip = lib.getMovieClip("");
+			if (rootClip != null && rootClip.totalFrames > 1) {
+				targets.push({key: "", clip: rootClip});
 			}
-			targets.push({key: key, clip: cast instance});
-		}
+			var rootSym:AnimateSymbol = @:privateAccess lib.root;
+			for (sym in @:privateAccess lib.symbols) {
+				if (sym == rootSym) continue;
+				if (!Std.isOfType(sym, AnimateSpriteSymbol)) continue;
+				var spriteSym:AnimateSpriteSymbol = cast sym;
+				if (spriteSym.frames.length < 2) continue; // 单帧不是比对单元
+				var key = sym.className != null ? sym.className : "#" + sym.id;
+				var instance = @:privateAccess spriteSym.__createObject(lib);
+				if (instance == null || !Std.isOfType(instance, MovieClip)) {
+					// 自定义基类不是 MovieClip（无时间轴）：不记录 → 比对侧 clipMissing 红，
+					// 诚实暴露「探针无法实例化」而不是静默放过
+					continue;
+				}
+				targets.push({key: key, clip: cast instance});
+			}
 
-		var injectDone = false;
-		var injectKey:String = null;
-		var clips:Array<Dynamic> = [];
-		for (t in targets) {
-			// 注入只打第一个记录目标（「人为改坏一处」，完成标准 2）
-			var doInject = inject && !injectDone;
-			if (doInject) {
-				injectDone = true;
-				injectKey = t.key;
+			var injectDone = false;
+			var injectKey:String = null;
+			var clips:Array<Dynamic> = [];
+			for (t in targets) {
+				// 注入只打第一个记录目标（「人为改坏一处」，完成标准 2）
+				var doInject = inject && !injectDone;
+				if (doInject) {
+					injectDone = true;
+					injectKey = t.key;
+				}
+				clips.push(advanceAndRecord(t.key, t.clip, steps, doInject));
 			}
-			clips.push(advanceAndRecord(t.key, t.clip, steps, doInject));
+			result = {
+				asset: spec.asset,
+				steps: steps,
+				clips: clips,
+				injectKey: injectKey
+			};
+		} catch (e:Dynamic) {
+			err = e;
 		}
-		return {
-			asset: spec.asset,
-			steps: steps,
-			clips: clips,
-			injectKey: injectKey
-		};
+		// 逐资产卸载（RenderProbe 同款注释，#249 attempt-3）：swf 库自带 unload()
+		// 是 canonical 进程级清理（instances/bindings/位图缓存三处全局），批量
+		// 行间不串态以它收尾；出错路径也照卸（Haxe 无 finally，err 暂存后重抛）。
+		unloadLib(lib);
+		if (err != null) throw err;
+		return result;
+	}
+
+	/** 跨资产进程级静态复位（RenderProbe 同名函数同款，#249 attempt-3，依据链
+	 * 见 RenderProbe.resetCrossAssetStatics 注释）：CanvasGraphics scratch 静态
+	 * + Sprite.__constructor 全部 null 回新进程初态。全空操作幂等。 */
+	static function resetCrossAssetStatics():Void {
+		@:privateAccess openfl.display._internal.CanvasGraphics.pendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.inversePendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokePattern = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStroke = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStrokeMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.fillScale9Bounds = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokeScale9Bounds = null;
+		@:privateAccess openfl.display.Sprite.__constructor = null;
+	}
+
+	/** 逐资产卸载（RenderProbe.unloadLib 同款，#249 attempt-3）。 */
+	static function unloadLib(lib:AnimateLibrary):Void {
+		if (lib == null) return;
+		try {
+			lib.unload();
+		} catch (e:Dynamic) {
+			// 卸载是批量隔离内务，失败不否决本资产已定型结果
+		}
 	}
 
 	/** 单个目标：整树冻结 → steps 步推进 → 序列项四件。 */
@@ -205,7 +334,7 @@ class TimelineProbe {
 		stopTree(clip);
 		curEvents = events;
 		curStep = 0;
-		wrapScripts(clip);
+		wrapScripts(clip, clip);
 
 		for (s in 1...steps + 1) {
 			curStep = s;
@@ -251,7 +380,7 @@ class TimelineProbe {
 			if (Std.isOfType(child, MovieClip)) {
 				var mc:MovieClip = cast child;
 				if (mc.totalFrames > 1) {
-					wrapScripts(mc);
+					wrapScripts(mc, null);
 					mc.gotoAndStop((mc.currentFrame % mc.totalFrames) + 1);
 				}
 			}
@@ -262,8 +391,17 @@ class TimelineProbe {
 	}
 
 	/** 包装树内 MovieClip 的 __frameScripts 回调：触发记 {step, frame} 后调原函数。
-	 * 同帧多脚本只包一次（wrapper 上打 __tlWrapped 标记）。 */
-	static function wrapScripts(mc:MovieClip):Void {
+	 * 同帧多脚本只包一次（wrapper 上打 __tlWrapped 标记）。
+	 *
+	 * 归属语义（2026-12-17 #249 修正）：事件只记给「自己时间轴上的脚本」——
+	 * recordRoot 非空且 scope === recordRoot 时才进当前目标的事件列。原实现把
+	 * 树内一切嵌套子件的帧事件都记在根目标名下（curEvents 全局归属），期望侧
+	 * 的 scriptFrames 却是逐剪辑建模：嵌套 SymbolClass 绑定子件（自家有独立
+	 * 记录目标）的 stop() 在父级目标记录里冒泡成「期望无帧事件，实测有」假红
+	 * ——a1528_0 的 #46/#67、wildanimal_1 的 Wild_Animal_1 等 11 件实证。脚本
+	 * 本体照样执行（original 必调）：语义不变，只修归属。嵌套子件的事件在它
+	 * 自己的记录目标推进时照录（每个多帧 sprite 都是独立目标，不漏不双记）。 */
+	static function wrapScripts(mc:MovieClip, recordRoot:MovieClip):Void {
 		var timeline:Timeline = @:privateAccess mc.__timeline;
 		if (timeline == null) return;
 		var frameScripts:Map<Int, MovieClip->Void> = @:privateAccess timeline.__frameScripts;
@@ -275,7 +413,7 @@ class TimelineProbe {
 			var frameNum = frame;
 			var original = fn;
 			var wrapper:MovieClip->Void = function(scope:MovieClip):Void {
-				if (curEvents != null && curStep >= 1) {
+				if (curEvents != null && curStep >= 1 && recordRoot != null && scope == recordRoot) {
 					curEvents.push({step: curStep, frame: frameNum});
 				}
 				original(scope);
@@ -333,6 +471,55 @@ class TimelineProbe {
 		#end
 	}
 
+	/** 把 Math.random 换成定种子 mulberry32（探针环境胶水，RenderProbe 同款
+	 * ——p1512 的 frame1 脚本 gotoAndPlay(Math.floor(Math.random()*70)) 原版
+	 * 本意就是随机相位，不钉种子的话同一份红每跑数值都漂、批量/单跑对不上）。
+	 * 装在 runOne 入口而非 main：批量模式逐资产重置，行间不串态、每行与单跑
+	 * 逐字节同构。整数运算全在 32 位（Math.imul），跨 node 版本逐位稳定。 */
+	static function installDeterministicRandom():Void {
+		#if js
+		js.Syntax.code("(function() {
+			var a = 0x249; // 种子取发现缺口的 issue 号：无语义偏好，只要每次一样
+			Math.random = function() {
+				a |= 0; a = a + 0x6D2B79F5 | 0;
+				var t = Math.imul(a ^ a >>> 15, 1 | a);
+				t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+				return ((t ^ t >>> 14) >>> 0) / 4294967296;
+			};
+		})()");
+		#end
+	}
+
+	/** 零帧 sprite 时间轴惰性化（探针环境胶水，2026-12-17 issue #249）：
+	 * 原版 swf 存在 frameCount=0 的 DefineSprite——wild_ui_v_10 字节级实证
+	 * id=7/16（spritemap 转换忠实搬成 frames=[]）。原版 Flash 运行时对这种
+	 * sprite 是惰性空显示对象：无帧可播、无内容可渲、不报错；swf 库的
+	 * AnimateTimeline.enterFrame 没设防（frames[0].objects 直接索引），挂
+	 * 它的时间轴在 attachMovieClip 瞬间整树崩——wild_ui_v_10 资产级错误
+	 * 「Cannot read properties of undefined (reading objects)」实证。
+	 * 运行时库不能改（haxelib 公共依赖），探针按 Flash 原义补惰性：frames
+	 * 为空的时间轴 enterFrame 直返（无帧可进即无事可做）；frames 非空的
+	 * 时间轴原样透传，行为逐位不变。与 installDeterministicRandom 同类：
+	 * 探针环境胶水，不进 src/shim（游戏代码路径）。 */
+	static function patchZeroFrameTimeline():Void {
+		#if js
+		js.Syntax.code("(function() {
+			var T = swf_exporters_animate_AnimateTimeline;
+			if (!T || !T.prototype || T.prototype.enterFrame.__zeroFramePatched) return;
+			var original = T.prototype.enterFrame;
+			var guarded = function(currentFrame) {
+				if (this.__symbol != null && this.__symbol.frames != null
+						&& this.__symbol.frames.length === 0) {
+					return;
+				}
+				return original.call(this, currentFrame);
+			};
+			guarded.__zeroFramePatched = true;
+			T.prototype.enterFrame = guarded;
+		})()");
+		#end
+	}
+
 	// ---- 跨目标 IO 适配（StepAnimate 同款，仅本工具用） ----
 
 	static function getBytes(path:String):haxe.io.Bytes {
@@ -341,6 +528,17 @@ class TimelineProbe {
 		#elseif js
 		var fs:Dynamic = js.Syntax.code("require('fs')");
 		return haxe.io.Bytes.ofData(fs.readFileSync(path));
+		#else
+		throw "unsupported target";
+		#end
+	}
+
+	static function getString(path:String):String {
+		#if sys
+		return sys.io.File.getContent(path);
+		#elseif js
+		var fs:Dynamic = js.Syntax.code("require('fs')");
+		return fs.readFileSync(path, "utf8");
 		#else
 		throw "unsupported target";
 		#end

@@ -40,8 +40,11 @@ import tools.TimelineTypes.StepName;
  * 时代单资产一进程的开销大头不是资产工作而是 boot（node 启动 + 探针 js
  * 解析，容器实测 0.5s+ CPU/资产），CI 60 分钟墙进不去（attempt-1 实证门禁
  * 步 40m 未跑完被砍）。批量不共享资产态：每资产重置步号/事件归属/日志缓冲
- * 增量——每行 JSON 与同资产单跑的输出逐字节同构。注入自检（--inject）只有
- * 单资产模式。
+ * 增量，**加上跨资产进程级静态**（resetCrossAssetStatics 复位 + probeRecord
+ * 尾部 lib.unload——RenderProbe 同款，2026-12-18 #249 attempt-3：openfl
+ * CanvasGraphics scratch 静态与 Sprite.__constructor 钩子是行间串态通道，
+ * T2 已在像素级实证，T3 按同一契约复位）——每行 JSON 与同资产单跑的输出
+ * 逐字节同构。注入自检（--inject）只有单资产模式。
  *
  * 推进语义与 tools/StepAnimate.hx 一字不差：stopTree（:107-113）整树先冻结
  * 第 1 帧；每步根 gotoAndStop((currentFrame % totalFrames) + 1)（:79）、
@@ -228,6 +231,12 @@ class TimelineProbe {
 		if (@:privateAccess AnimateLibrary.instances == null) {
 			@:privateAccess AnimateLibrary.instances = new Map();
 		}
+		// 行间隔离（RenderProbe 同款，2026-12-18 #249 attempt-3）：符号实例化经
+		// Sprite.__constructor 静态钩子——实例化中途炸会留残渣，下一资产的下一
+		// 个裸 new Sprite 会被附上前资产的时间轴；逐资产 null 回新进程初态。
+		// CanvasGraphics scratch 静态同理复位（T3 不光栅化吃不到像素差，但「与
+		// 单跑逐字节同构」的契约按同清单执行，防住未来包装层引入渲染的那天）。
+		resetCrossAssetStatics();
 		var lib:AnimateLibrary = null;
 		var loadError:String = null;
 		AnimateLibrary.loadFromBytes(cast getBytes(zip)).onComplete(function(l) {
@@ -237,46 +246,82 @@ class TimelineProbe {
 		});
 		if (lib == null) throw "AnimateLibrary 加载失败: " + loadError;
 
-		// 记录目标：主时间轴（多帧才记）+ 每个多帧 sprite 符号（跳过主轴符号本体）
-		var targets:Array<{key:String, clip:MovieClip}> = [];
-		var rootClip:MovieClip = lib.getMovieClip("");
-		if (rootClip != null && rootClip.totalFrames > 1) {
-			targets.push({key: "", clip: rootClip});
-		}
-		var rootSym:AnimateSymbol = @:privateAccess lib.root;
-		for (sym in @:privateAccess lib.symbols) {
-			if (sym == rootSym) continue;
-			if (!Std.isOfType(sym, AnimateSpriteSymbol)) continue;
-			var spriteSym:AnimateSpriteSymbol = cast sym;
-			if (spriteSym.frames.length < 2) continue; // 单帧不是比对单元
-			var key = sym.className != null ? sym.className : "#" + sym.id;
-			var instance = @:privateAccess spriteSym.__createObject(lib);
-			if (instance == null || !Std.isOfType(instance, MovieClip)) {
-				// 自定义基类不是 MovieClip（无时间轴）：不记录 → 比对侧 clipMissing 红，
-				// 诚实暴露「探针无法实例化」而不是静默放过
-				continue;
+		var err:Dynamic = null;
+		var result:Dynamic = null;
+		try {
+			// 记录目标：主时间轴（多帧才记）+ 每个多帧 sprite 符号（跳过主轴符号本体）
+			var targets:Array<{key:String, clip:MovieClip}> = [];
+			var rootClip:MovieClip = lib.getMovieClip("");
+			if (rootClip != null && rootClip.totalFrames > 1) {
+				targets.push({key: "", clip: rootClip});
 			}
-			targets.push({key: key, clip: cast instance});
-		}
+			var rootSym:AnimateSymbol = @:privateAccess lib.root;
+			for (sym in @:privateAccess lib.symbols) {
+				if (sym == rootSym) continue;
+				if (!Std.isOfType(sym, AnimateSpriteSymbol)) continue;
+				var spriteSym:AnimateSpriteSymbol = cast sym;
+				if (spriteSym.frames.length < 2) continue; // 单帧不是比对单元
+				var key = sym.className != null ? sym.className : "#" + sym.id;
+				var instance = @:privateAccess spriteSym.__createObject(lib);
+				if (instance == null || !Std.isOfType(instance, MovieClip)) {
+					// 自定义基类不是 MovieClip（无时间轴）：不记录 → 比对侧 clipMissing 红，
+					// 诚实暴露「探针无法实例化」而不是静默放过
+					continue;
+				}
+				targets.push({key: key, clip: cast instance});
+			}
 
-		var injectDone = false;
-		var injectKey:String = null;
-		var clips:Array<Dynamic> = [];
-		for (t in targets) {
-			// 注入只打第一个记录目标（「人为改坏一处」，完成标准 2）
-			var doInject = inject && !injectDone;
-			if (doInject) {
-				injectDone = true;
-				injectKey = t.key;
+			var injectDone = false;
+			var injectKey:String = null;
+			var clips:Array<Dynamic> = [];
+			for (t in targets) {
+				// 注入只打第一个记录目标（「人为改坏一处」，完成标准 2）
+				var doInject = inject && !injectDone;
+				if (doInject) {
+					injectDone = true;
+					injectKey = t.key;
+				}
+				clips.push(advanceAndRecord(t.key, t.clip, steps, doInject));
 			}
-			clips.push(advanceAndRecord(t.key, t.clip, steps, doInject));
+			result = {
+				asset: spec.asset,
+				steps: steps,
+				clips: clips,
+				injectKey: injectKey
+			};
+		} catch (e:Dynamic) {
+			err = e;
 		}
-		return {
-			asset: spec.asset,
-			steps: steps,
-			clips: clips,
-			injectKey: injectKey
-		};
+		// 逐资产卸载（RenderProbe 同款注释，#249 attempt-3）：swf 库自带 unload()
+		// 是 canonical 进程级清理（instances/bindings/位图缓存三处全局），批量
+		// 行间不串态以它收尾；出错路径也照卸（Haxe 无 finally，err 暂存后重抛）。
+		unloadLib(lib);
+		if (err != null) throw err;
+		return result;
+	}
+
+	/** 跨资产进程级静态复位（RenderProbe 同名函数同款，#249 attempt-3，依据链
+	 * 见 RenderProbe.resetCrossAssetStatics 注释）：CanvasGraphics scratch 静态
+	 * + Sprite.__constructor 全部 null 回新进程初态。全空操作幂等。 */
+	static function resetCrossAssetStatics():Void {
+		@:privateAccess openfl.display._internal.CanvasGraphics.pendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.inversePendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokePattern = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStroke = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStrokeMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.fillScale9Bounds = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokeScale9Bounds = null;
+		@:privateAccess openfl.display.Sprite.__constructor = null;
+	}
+
+	/** 逐资产卸载（RenderProbe.unloadLib 同款，#249 attempt-3）。 */
+	static function unloadLib(lib:AnimateLibrary):Void {
+		if (lib == null) return;
+		try {
+			lib.unload();
+		} catch (e:Dynamic) {
+			// 卸载是批量隔离内务，失败不否决本资产已定型结果
+		}
 	}
 
 	/** 单个目标：整树冻结 → steps 步推进 → 序列项四件。 */

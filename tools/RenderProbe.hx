@@ -4,6 +4,7 @@ import haxe.Json;
 import openfl.display.BitmapData;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.MovieClip;
+import openfl.display.Sprite;
 import openfl.geom.Matrix;
 import swf.exporters.animate.AnimateBitmapSymbol;
 import swf.exporters.animate.AnimateButtonSymbol;
@@ -77,7 +78,13 @@ import tools.TimelineTypes.AssetSpec;
  * 单资产一进程的开销大头根本不是资产工作而是 boot（node 启动 + 94k 行探针
  * js 解析，容器实测 0.5s+ CPU/资产，p1001 十拍点总耗 2.7s 里 boot 占 2.5s），
  * CI 60 分钟墙进不去。批量不共享任何资产态：每资产重置随机种子/计数器/日志
- * 缓冲增量——每行 JSON 与同资产单跑的输出逐字节同构（确定性由复位保证）。
+ * 缓冲增量 **加上跨资产进程级静态**（见 resetCrossAssetStatics 与 runOne 尾部
+ * 的 lib.unload——2026-12-18 #249 attempt-3 实证：openfl CanvasGraphics 的
+ * pendingMatrix 一族 render() 自身不复位，前资产最后一笔填充的渐变矩阵被
+ * 下一资产的第一笔填充吃进 CTM，M·M⁻¹ 浮点不可逆留下 1e-16 漂移，路径坐标
+ * 第 15 位有效数字移位、一个 AA 覆盖像素翻转，哈希就变——CardsGameWindowActivity
+ * _v_0 → Crop_2_2|#2|f1 的 cbb5696d→fae03f88 一字节差实证）。每行 JSON 与同
+ * 资产单跑的输出逐字节同构（确定性由复位保证）。
  * 注入自检（--inject）只有单资产模式（「人为改坏一处」语义按首个目标定义）。
  *
  * --inject scale：注入式自检（issue #57 完成标准 2）——第一个记录目标
@@ -149,9 +156,11 @@ class RenderProbe {
 		instantiateFailCount = 0;
 		SoftCanvasContext.fillTextCalls = 0;
 		SoftCanvasContext.fallbackImageSources = 0;
+		resetCrossAssetStatics();
 		var scriptBase = scriptLog.length;
 		var consoleBase = consoleLog.length;
 
+		var lib:AnimateLibrary = null;
 		var out:Dynamic = {};
 		var code = 2;
 		try {
@@ -164,7 +173,7 @@ class RenderProbe {
 			out.k = k;
 
 			// ---- 实拍 ----
-			var lib = loadLib(zip);
+			lib = loadLib(zip);
 			out.census = census(lib);
 			var targets = enumTargets(lib);
 			out.targets = targets.length;
@@ -239,10 +248,55 @@ class RenderProbe {
 			out.error = "异常: " + e + "\n" + haxe.CallStack.toString(haxe.CallStack.exceptionStack());
 			code = 2;
 		}
+		unloadLib(lib);
 		// 日志缓冲按本资产的增量并入（批量模式行间不串：单跑时增量即全部）
 		var all = scriptLog.slice(scriptBase).concat(consoleLog.slice(consoleBase));
 		if (all.length > 0) out.scriptLog = all; // JSON 转义换行，仍是单行
 		return {out: out, code: code};
+	}
+
+	/** 跨资产进程级静态复位（批量模式逐资产调用时的行间隔离，#249 attempt-3）。
+	 * 依据链：
+	 * - openfl 的 CanvasGraphics.render()（haxelib 9.5.2 :1987 起）每次渲染只
+	 *   初始化 fillCommands/strokeCommands/hasFill/hasStroke/bitmapFill/
+	 *   bitmapRepeat/windingRule——**pendingMatrix/inversePendingMatrix/
+	 *   strokePattern/bitmapStroke/bitmapStrokeMatrix/fillScale9Bounds/
+	 *   strokeScale9Bounds 七个私有 static 不在复位清单**（scratch 语义是「填充
+	 *   进行中」的暂存，openfl 假定渲染一口气跑完；资产尾部最后一笔填充若留
+	 *   下非空 pendingMatrix，会被下一资产第一笔填充照吃不误）。像素级实证见
+	 *   类头：transform(M) 后 transform(M⁻¹) 浮点不可逆（M·M⁻¹≠I 精确成立），
+	 *   CTM 末位漂移 → 路径累积坐标第 15 位有效数字移位 → AA 覆盖像素翻转
+	 *   → MD5 变。单跑进程进场时这些 static 全是 null，批量要逐字节同构，
+	 *   逐资产照抄该初态。
+	 * - Sprite.__constructor（AnimateSpriteSymbol.__init 每符号设值、Sprite
+	 *   new() 消费即清——实例化中途炸会留残渣，下一资产的下一个裸 new Sprite
+	 *   会被附上前资产的时间轴）。null 回新进程初态。
+	 * 全空操作幂等：首个资产/单跑模式调用是无操作（本来就全 null）。 */
+	static function resetCrossAssetStatics():Void {
+		@:privateAccess openfl.display._internal.CanvasGraphics.pendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.inversePendingMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokePattern = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStroke = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.bitmapStrokeMatrix = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.fillScale9Bounds = null;
+		@:privateAccess openfl.display._internal.CanvasGraphics.strokeScale9Bounds = null;
+		@:privateAccess Sprite.__constructor = null;
+	}
+
+	/** 逐资产卸载（批量模式行间隔离的另一半，#249 attempt-3）：swf 库自带
+	 * unload() 就是 canonical 的进程级清理（AnimateLibrary.hx:447-469：
+	 * instances.remove(uuid)、逐 className unregisterBinding、逐位图符号
+	 * Assets.cache.removeBitmapData）——这三处全局只增不减的话，位图路径
+	 * 跨资产撞名会吃到前资产的缓存像素。单跑进程跑完即退，卸载无可观察差异；
+	 * 批量必须逐资产照做。卸载失败不让资产结果从「成功」翻成「错误」——
+	 * out 的像素/条目在卸载前已全部定型，清账失败不否决已拍下的画面。 */
+	static function unloadLib(lib:AnimateLibrary):Void {
+		if (lib == null) return;
+		try {
+			lib.unload();
+		} catch (e:Dynamic) {
+			// 同上注释：卸载是批量隔离内务，失败不否决本资产已定型结果
+		}
 	}
 
 	/** 批量模式（类头「批量模式」节）：清单行 `<swf>\t<zip>` 逐资产 runOne，

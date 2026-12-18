@@ -14,8 +14,8 @@
 | 文件 | 内容 |
 |---|---|
 | `tools/RenderGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → 批量模式跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，`--jobs N` 限宽并发池，缺行/坏行降级回单资产重跑归因；结果按清单序聚合逐字节同构）→ 聚合大报告（stdout + `export/render-gate/report.txt`）。`--only <子串>` 调试、`--update-baseline` 重建、`--source self\|references` 换源口、`--self-check` 注入自检、`--probe-all` 全量重探（跳过指纹分流，见下） |
-| `tools/render-inputs.json` | 输入指纹账本（**入库**，#249 规模修正 2026-12-17）：比对模式下指纹未变（swf/zip/probe.js 三个 SHA1 + k）的资产**不重探**——自回归基线的「输入没变 ⇒ 输出=基线」是定义性事实。重探收敛三面：指纹变了的资产、金丝雀样例（资产键 SHA1 首字节 %32==0，固定 ~1/32 子集跨跑恒同——栅格化链路的跨运行确定性保实探证据）、`--probe-all` 全量。基线缺条目不跳（残缺以 missing 红现身）。指纹随 `--update-baseline` 同程更新（同生同灭）；`--update-inputs` 是只算指纹不重探的首建/手工对齐口（常规路径不走它）。为什么不入基线本体：BaselineFile 形状被 write-tests 契约钉死，加字段要动 append-only 的 test/** |
-| `tools/RenderProbe.hx` | 实拍侧探针（编译到 `export/render-gate/render-probe.js`，单行 JSON）。装库 → 逐记录目标拍静态/播放拍点 → 软画布截图 → 哈希/比对（`--update` 吐基线条目、`--baseline` 对拍）。推进语义逐字复用 T3（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`） |
+| `tools/render-inputs.json` | 输入指纹账本（**入库**，#249 规模修正 2026-12-17）：比对模式下指纹未变（swf 字节 SHA1 + zip 内容 SHA1 + probe.js SHA1 + k）的资产**不重探**——自回归基线的「输入没变 ⇒ 输出=基线」是定义性事实。重探收敛三面：指纹变了的资产、金丝雀样例（资产键 SHA1 首字节 %32==0，固定 ~1/32 子集跨跑恒同——栅格化链路的跨运行确定性保实探证据）、`--probe-all` 全量。基线缺条目不跳（残缺以 missing 红现身）。指纹随 `--update-baseline` 同程更新（同生同灭）；`--update-inputs` 是只算指纹不重探的首建/手工对齐口（常规路径不走它）。为什么不入基线本体：BaselineFile 形状被 write-tests 契约钉死，加字段要动 append-only 的 test/**。**zip 指纹是内容语义哈希不是原始字节**（2026-12-18 #249 attempt-3 修正）：每次转换把新随机 uuid 写进 data.json/library.json，原始字节 SHA1 跨构建机永不命中、跳探永远不生效——zipContentHash 解压逐条目、归一化 uuid 后按条目名排序哈希（实证：同 swf 两次转换解压内容仅 uuid 一处差异，连 zip 总字节数都会变） |
+| `tools/RenderProbe.hx` | 实拍侧探针（编译到 `export/render-gate/render-probe.js`，单行 JSON）。装库 → 逐记录目标拍静态/播放拍点 → 软画布截图 → 哈希/比对（`--update` 吐基线条目、`--baseline` 对拍）。推进语义逐字复用 T3（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`）。**批量行间隔离（2026-12-18 #249 attempt-3，像素级实证后补）**：`runOne` 入口 `resetCrossAssetStatics()` 复位 openfl CanvasGraphics 七个 scratch 静态 + `Sprite.__constructor`，尾部 `lib.unload()` 清 swf 库三处进程级全局（instances/bindings/位图缓存）——缺这层时隔壁资产会串态，见「批量隔离」节 |
 | `tools/SoftCanvas.hx`/`SoftCanvasElement.hx`/`SoftCanvasContext.hx`/`SoftPath2D.hx`/`SoftDOMMatrix.hx`/`SoftGradient.hx`/`SoftPattern.hx`/`SoftImageData.hx`/`SoftTypes.hx` | 自研软画布（node 无浏览器）：`installNode()` 换掉 `document.createElement('canvas')` 并注册 Path2D/DOMMatrix/HTMLCanvasElement 全局，BitmapData.draw(clip) → openfl CanvasRenderer → CanvasGraphics → 软画布 context 着色（fill/stroke/gradient/pattern/drawImage/clip/arc）。光栅在纯 Haxe，逐字节可复算 |
 | `tools/DecodingImage.hx` | 位图解码钩子：顶替 `globalThis.Image`（原型上定义 `src` 访问器接住 lime 的裸 js 赋值）+ `URL.createObjectURL → null` 逼 lime 走 data URI 分支，PNG 真解码（format.png）、JPEG 取尺寸黑像素兜底（format 3.7.0 无解码器），计数进报告 |
 | `tools/tools/BaselineFile.hx`、`RenderDiff.hx`、`RenderPlan.hx`、`RenderHash.hx`、`PixelDiff.hx`、`RenderTypes.hx` | 纯逻辑契约（test/tools 五个契约测试钉死）：基线序列化（键升序/紧凑/字段序 hash-width-height）、拍点计划、MD5 哈希、容差像素差 |
@@ -100,7 +100,8 @@ source=self，报告头会提示这一立场。
   异步，紧随的 process.exit 截掉大 JSON 尾巴——farmui2 的 280KB 实测丢
   60KB）。writeSync 单发也不够：POSIX 管道 write 不保证全量（实测 reader
   早退时 1MB 只落 219KB，2026-11-29 #89 复验）——返回值必须看、循环到写完。
-- **每资产一个独立 node 进程**，DisplayObject/软画布静态表不跨资产串。
+- **每资产一个独立 node 进程**——批量模式下由探针内复位代偿（见「批量隔离」
+  节），单资产模式仍是裸跑。
 - **`run-openfl-node.js` 传探针绝对路径**（相对路径 require 解析失败）。
 - **js 上 `Bytes.get` 被内联进 `.b[i]`**：像素读出来要静态定型
   `var px:haxe.io.Bytes` 再 `px.get()`——Dynamic 接收者找不到运行时方法
@@ -119,6 +120,55 @@ source=self，报告头会提示这一立场。
   生产加载链上接线」的资产，T2 哈希翻转与否都不再是该修复生效与否的
   证据——别被「基线不翻转」误导成「修复没生效」，也别指望 T2 拦住
   这类修复的跑偏；真实流验收归 tools/HelpRealFlowProbe.hx 一类探针。
+
+## 批量隔离（2026-12-18 #249 attempt-3，像素级根因实证）
+
+批量模式（40 资产一进程）的**逐字节同构契约**——每行 JSON 与同资产单跑
+输出一致——在 attempt-2 被 openfl 的进程级静态打破，CI 红在
+Crop_2_2/Crop_2_3 的 `#2|f1` 拍点（单跑绿/批量红，逐位复现）。根因链：
+
+1. openfl 9.5.2 `CanvasGraphics.render()`（haxelib 源码 :1987 起）每次渲染
+   只初始化 fillCommands/strokeCommands/hasFill/hasStroke/bitmapFill/
+   bitmapRepeat/windingRule——**pendingMatrix/inversePendingMatrix/
+   strokePattern/bitmapStroke/bitmapStrokeMatrix/fillScale9Bounds/
+   strokeScale9Bounds 七个私有 scratch 静态不在复位清单**。它们的语义是
+   「一次填充进行中」的暂存，openfl 假定渲染一口气跑完即弃；但资产尾部
+   最后一笔填充若留下非空 pendingMatrix，**下一个 render() 的第一笔填充
+   会照吃**（:1961-1966 apply 点）。
+2. apply 的数学是 `transform(M); fill(); transform(M⁻¹)`——浮点上
+   M·M⁻¹≠I 精确成立，逆变换在 CTM 第 15-16 位有效数字留漂移。之后路径
+   累积的坐标在末位移位，抗锯齿覆盖率翻转一个像素，MD5 就变。实证：
+   CardsGameWindowActivity_v_0（chunk-0 清单位 15）残留的
+   `transform(0.842102,…,11.15,15.9)` 被 Crop_2_2（位 20）第一笔填充
+   吃进，row 20 col 19 一个像素 66,143,52 → 129,171,50。
+3. 单跑/逆向序全绿：单跑进程进场时这批静态是 null（初态）；批量进程里
+   它们带着前资产的残渣。attempt-2 的批量采集基线因此混着**脏拍**条目
+   （哪个资产脏取决于它在 chunk 里的前驱——同一资产在不同 chunk 切分
+   下哈希不同，这正是 CI 比对 chunk 与采集 chunk 不同构时两笔 Crop 红、
+   其余凑巧全绿的机制）。
+
+修法全在探针内（运行时库是公共 haxelib 不能改）：
+
+- `RenderProbe.runOne` / `TimelineProbe.probeRecord` 入口
+  `resetCrossAssetStatics()`：上述七个静态 + `Sprite.__constructor`（符号
+  实例化钩子，实例化中途炸会留残渣——下一资产的下一个裸 `new Sprite`
+  会被附上前资产的时间轴）全部 null 回新进程初态。首个资产调用是无操作
+  （本就全 null），幂等。
+- 每资产收尾 `lib.unload()`：swf 库自带的 canonical 进程级清理
+  （AnimateLibrary.hx:447-469——instances.remove(uuid)、逐 className
+  unregisterBinding、逐位图符号 `Assets.cache.removeBitmapData`）。不清
+  的话位图路径跨资产撞名会吃到前资产的缓存像素，且内存随 chunk 长度
+  单调涨。卸载失败不否决已定型结果（像素/条目在卸载前已全部提取）。
+
+**验收**（attempt-3 实证）：毒对（CardsGameWindowActivity_v_0 →
+Crop_2_2/Crop_2_3）批量正逆序均回到干净值 cbb5696d…/9a7a447d…。隔离
+完备性的端到端证据链：pre-#249 的 25652 条基线是**单进程时代**采集的
+（天然无污染），attempt-2 入库时这批旧键零变更零删除——修复态批量
+重采若与它们逐字节一致，即证明批量==单跑在全资产面上成立（任何遗漏
+的串态通道都会在旧条目里现形为差异）。**给后来者的规则**：往探针/
+render 链路加任何进程级状态时，必须同时进 `resetCrossAssetStatics` 或
+证明它初态即新进程值；批量与单跑输出不一致一律按探针 bug 修，**不许
+走豁免捷径**（红的是探针不是资产）。
 
 ## CI 接线与裁决流（issue #94）
 

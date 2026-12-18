@@ -44,16 +44,25 @@
 //   ② 金丝雀样例（资产键 SHA1 取模的固定 ~1/32 子集，跨跑恒同——无输入
 //      变化时栅格化链路的跨运行确定性仍有实探证据，只是成本有界）；
 //   ③ --probe-all 强制全量（确定性审计/排障逃逸口）。
-// 指纹 = swf 字节 SHA1 + 转换 zip 字节 SHA1 + 探针 js SHA1 + k。zip 入指纹
+// 指纹 = swf 字节 SHA1 + 转换 zip 内容 SHA1 + 探针 js SHA1 + k。zip 入指纹
 // 是因为转换管线（vendored swf 库版本）变了 zip 内容就变——不按它跳会漏
 // 「转换层行为变了」的重探。基线缺条目的指纹不变资产照常重探（基线残缺
 // 该以 missing 红现身，不许跳过藏起来）。
+// zip 指纹不是原始字节 SHA1（2026-12-18 #249 attempt-3 修正）：每次转换都把
+// 一枚新随机 uuid 写进 data.json（"uuid":"…"）并在 library.json 的
+// libraryArgs 里回声——同一 swf 转换两次 zip 字节必然不同，跨构建机（本地
+// 预热 vs CI 现转）指纹永不命中、跳探永远不生效。指纹改按**内容语义**算：
+// zip 条目逐条取解压后内容（data.json/library.json 先把 uuid 串归一化成
+// 定值），按条目名排序后哈希链（uuid-determinism 实证：同 swf 两次转换的
+// 解压内容仅 uuid 一处差异，见 zipContentHash）。条目顺序/mtime 等容器噪声
+// 天然不进指纹。
 
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -167,12 +176,93 @@ function probeFingerprint() {
   return crypto.createHash('sha1').update(normalized, 'utf8').digest('hex');
 }
 
+// zip 内容指纹（文件头「输入指纹跳探」节，#249 attempt-3）：中心目录逐条目
+// 取解压后内容哈希，data.json/library.json 先归一化随机 uuid（同一 swf 两次
+// 转换的解压内容仅此一处差异——2026-12-17 实证：data.json 第 18 字节起
+// "uuid":"…"、library.json 的 libraryArgs 回声同一 token，其余逐字节同）。
+// 条目名排序后进哈希链 ⇒ 条目顺序、容器 mtime、压缩实现差异全不进指纹；
+// 指纹关心的只是「这批符号/位图/脚本源是不是同一转换输入的产物」。
+// 解析失败（zip 截断/结构坏）返回 null——调用侧按指纹不匹配照常重探，
+// 坏 zip 会在探针侧以错误行现身，不在指纹层藏。
+function zipContentHash(zipPath) {
+  let buf;
+  try { buf = fs.readFileSync(zipPath); } catch { return null; }
+  try {
+    // EOCD：尾部 22 字节起找 PK\x05\x06（swf 库写出的 zip 无 comment，但
+    // 按规范从尾扫描兼容任意 comment 长度）
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65536); i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return null;
+    const count = buf.readUInt16LE(eocd + 10);
+    let off = buf.readUInt32LE(eocd + 16);
+    const entries = [];
+    let uuid = null;
+    for (let e = 0; e < count; e++) {
+      if (buf.readUInt32LE(off) !== 0x02014b50) return null;
+      const method = buf.readUInt16LE(off + 10);
+      const compSize = buf.readUInt32LE(off + 20);
+      const nameLen = buf.readUInt16LE(off + 28);
+      const extraLen = buf.readUInt16LE(off + 30);
+      const commentLen = buf.readUInt16LE(off + 32);
+      const localOff = buf.readUInt32LE(off + 42);
+      const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
+      // local header 的可变长字段与中心目录不一定一致，按 local 自重定界
+      const lNameLen = buf.readUInt16LE(localOff + 26);
+      const lExtraLen = buf.readUInt16LE(localOff + 28);
+      const dataOff = localOff + 30 + lNameLen + lExtraLen;
+      const comp = buf.subarray(dataOff, dataOff + compSize);
+      let content;
+      if (method === 0) content = Buffer.from(comp);
+      else if (method === 8) content = zlib.inflateRawSync(comp);
+      else return null; // 未知压缩方法：内容语义取不出
+      if (name === 'data.json' || name === 'library.json') {
+        let text = content.toString('utf8');
+        if (name === 'data.json') {
+          const m = text.match(/"uuid":"([^"]+)"/);
+          if (m) uuid = uuid || m[1];
+        }
+        if (uuid != null) {
+          // 定值替换：uuid 本体（data.json）与 libraryArgs 回声（library.json）
+          // 同 token——带引号整体替换，20 字符随机串误撞语义内容的概率可忽略
+          text = text.split(`"${uuid}"`).join('"NORMALIZEDUUID0000000"');
+        }
+        // data.json 先于 library.json 处理（zip 写出顺序如此），但顺序不作
+        // 契约假设：library.json 若先遇、uuid 还没挖到，第二遍补归一化
+        entries.push({ name, text, content });
+      } else {
+        entries.push({ name, content });
+      }
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    // 第二遍：library.json 先于 data.json 出现时补归一化（正常转换顺序下无操作）
+    if (uuid != null) {
+      for (const en of entries) {
+        if (en.text != null && en.text.includes(`"${uuid}"`)) {
+          en.text = en.text.split(`"${uuid}"`).join('"NORMALIZEDUUID0000000"');
+        }
+      }
+    }
+    const hash = crypto.createHash('sha1');
+    entries.sort((x, y) => (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+    for (const en of entries) {
+      const bytes = en.text != null ? Buffer.from(en.text, 'utf8') : en.content;
+      hash.update(en.name, 'utf8');
+      hash.update(crypto.createHash('sha1').update(bytes).digest());
+    }
+    return hash.digest('hex');
+  } catch {
+    return null;
+  }
+}
+
 function assetFingerprint(asset) {
   const swf = path.join(REPO, 'assets/legacy', asset);
   const zip = zipOf(asset);
   return {
     swf: fs.existsSync(swf) ? sha1File(swf) : null,
-    zip: zip != null ? sha1File(zip) : null,
+    zip: zip != null ? zipContentHash(zip) : null,
   };
 }
 

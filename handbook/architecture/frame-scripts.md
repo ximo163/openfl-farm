@@ -150,6 +150,21 @@ cite = 字节码 op 流原文）——登记门因此从「行内注释 + PR 报
 
 ## 关键行为细节（补偿写法前先核对）
 
+- **动态属性类原语（`SetText` 读 / `InitSelfProp` 写）的读写必须同通道**
+  （#249 review-impl 驳回点）：原版 frameN 体里 `this.<prop>` 是**一条**
+  属性，端口里它落在哪条通道取决于符号宿主——有 Haxe 镜像类 → 声明字段
+  （farmui_full `MaoPaoFlag.talkInfo` → `src/MaoPaoFlag.hx:18`，消费方写真
+  字段：LandTalkTip.hx:65 `Reflect.setField` 形），纯素材剪辑 → ClipProps
+  侧表（wild_ui_v_10 `WildMaoPaoFlag`，消费方写面 wild
+  `FarmStage.hx:205` 同侧表，原文 ToolScene_v_24/scripts/wild/com/Shell/
+  stage/FarmStage.as:179）。补偿原语写读各挑一条通道（曾发生：InitSelfProp
+  写侧表、SetText 只读 childOf）即静默断链：帧间往还恒 null、画面印字面
+  "null" 而不是气泡文本，且查表门（fixture 逐行匹配）全绿发现不了——
+  它只钉「登记了什么」。SetText 的读法：先查侧表键在则读侧表、缺则回
+  `As3.childOf`；两通道按端口纪律互斥（有真声明字段时不用侧表，
+  GrassCutter.hx:41 PORT-NOTE），任一实例只有一条真通道，farm 分支不受
+  优先序影响。执行通道的红测：`test/shim/FrameScriptCompensationChannelTest`
+  （驱动 `run()` 跑真登记行——`run` 因此自 #249 起对单测公开）。
 - `gotoAndStop(N)` / `gotoAndPlay(标签)` 在帧脚本或其闭包里跳帧后，
   openfl `Timeline.__goto` 会评估目标帧**自己的**帧脚本（含再挂监听）
   ——与 Flash 进帧即跑帧脚本同序。PackageTab 的页签帧脚本每进帧重挂按钮

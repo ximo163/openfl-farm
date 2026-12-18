@@ -62,7 +62,12 @@ enum FrameScriptAction {
 	 *  PackageTab 帧脚本的页签切换事件）。 */
 	DispatchEvent(name:String);
 	/** 具名子件 target 的 text 属性 ← 本实例同名属性 prop（MaoPaoFlag
-	 *  frame24：infoTxt.text = talkInfo）。 */
+	 *  frame24：infoTxt.text = talkInfo）。prop 的宿主通道按符号分流：有
+	 *  Haxe 镜像类的是声明字段（farmui_full MaoPaoFlag.talkInfo →
+	 *  src/MaoPaoFlag.hx:18，As3.childOf 的 Reflect.field 命中），纯素材
+	 *  剪辑是 ClipProps 侧表动态属性（wild_ui_v_10 WildMaoPaoFlag——写面
+	 *  是本表 InitSelfProp 与消费方 wild/com/shell/stage/FarmStage.hx:205，
+	 *  读写同通道）；run() 先查侧表键在则读侧表，缺则回 childOf。 */
 	SetText(target:String, prop:String);
 	/** gotoAndPlay(label)（FarmLoading frame48 / FarmLoading_Lite frame48
 	 *  的 "loop"、GiftIcon frame42 的 "GiftMove"；标签在 swf FrameLabel
@@ -567,14 +572,28 @@ class FrameScriptCompensation {
 	 *  同形。子件缺失留痕不抛（原版此处 NPE，deviations 候选级差异）。
 	 *  gotoAndStop/gotoAndPlay 在方法体内跳帧后，openfl Timeline.__goto
 	 *  会评估目标帧自己的帧脚本（含再挂监听）——与 Flash 进帧即跑帧脚本
-	 *  同序。 */
-	private static function run(actions:Array<FrameScriptAction>, target:MovieClip):Void {
+	 *  同序。对单测公开（#249 review-impl 起）：执行通道（SetText/
+	 *  InitSelfProp 动态属性的读写同源）是 eval 可驱动的行为面，红测
+	 *  test/shim/FrameScriptCompensationChannelTest 直接跑登记行钉通道；
+	 *  attach 全链要 Timeline 显示层，照旧不进单测。 */
+	public static function run(actions:Array<FrameScriptAction>, target:MovieClip):Void {
 		for (a in actions) {
 			switch (a) {
 				case SetText(childName, propName):
 					var child:Dynamic = As3.childOf(target, childName);
 					if (Std.isOfType(child, TextField)) {
-						var value:Dynamic = As3.childOf(target, propName);
+						// 读通道与写通道同源（review-impl 驳回点）：原版
+						// frameN 体的 this.<prop> 是同一条属性，端口里它落在
+						// 哪条通道取决于符号宿主——侧表键在则读侧表（写面：
+						// 本表 InitSelfProp 与无镜像类符号的消费方，wild
+						// FarmStage.hx:205），否则回 childOf（镜像类声明字段/
+						// 具名子件）。两通道按端口纪律互斥（有真声明字段时
+						// 消费方写真字段不用侧表——GrassCutter.hx:41
+						// PORT-NOTE），任一实例只有一条真通道，先查侧表不
+						// 改 farm 侧行为
+						var value:Dynamic = ClipProps.has(target, propName)
+							? ClipProps.get(target, propName)
+							: As3.childOf(target, propName);
 						cast(child, TextField).text = Std.string(value);
 					} else {
 						trace("FrameScriptCompensation: 子件缺失 " + childName + "（" + Type.getClass(target) + "）");

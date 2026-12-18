@@ -3817,3 +3817,25 @@
   attempt-2 零变更——修复态批量重采与它们逐字节比对，一致即隔离完备
   的全资产面证据，差异即遗漏的串态通道清单。排查门禁「批量/单跑不一致」
   类问题时，先找这样的天然对照面再动手，省掉逐资产人工比对。
+
+## 2026-12-18 · #249（review-impl 驳回：补偿原语的动态属性读写通道分裂）
+
+- **帧脚本补偿原语写读各挑一条通道，帧间往还即恒 null、画面印字面
+  "null"**：InitSelfProp 写 ClipProps 侧表、SetText 只读 As3.childOf
+  （实例字段/具名子件）——wild_ui_v_10 WildMaoPaoFlag frame1 置
+  talkInfo=""、frame24 印 infoTxt.text=talkInfo，接上就渲染 "null" 而
+  不是气泡文本；消费方（wild FarmStage.hx:205 的侧表写）也永远接不进
+  同一条属性。缺陷从 write-tests 到两轮 implement 全绿、漏到
+  review-impl 才现形：查表门（fixture 逐行精确匹配）只钉「登记了
+  什么」，钉不住「执行时走哪条通道」。判定方法：把原版 frameN 体的
+  this.<prop> 当**一条**属性看，先问端口里它落在哪条通道（符号有
+  Haxe 镜像类 → 声明字段，消费方写面是真字段写；纯素材剪辑 →
+  ClipProps 侧表，消费方写面认同一张表），再让补偿原语读写都走那条。
+  修法：SetText 先查侧表键在则读侧表、缺则回 childOf——两通道按
+  端口纪律互斥（有真声明字段时不用侧表，GrassCutter.hx:41
+  PORT-NOTE），任一实例只有一条真通道，farm 分支不受优先序影响。
+  红测按 #202 窄门注册进 TestMain
+  （FrameScriptCompensationChannelTest——驱动 run() 跑真登记行，run
+  因此对单测公开；eval 构造剪辑/文本件不渲染、Stop 无 Timeline 静默
+  都是 eval 安全面）。今后给补偿原语加新形态：登记门与执行语义的
+  红测一起补，只钉数据不钉执行就会重演这一坑。

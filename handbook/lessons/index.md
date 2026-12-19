@@ -3918,3 +3918,29 @@
   留下的截断件才是真实腐蚀，#262 的「kill 构建 → 3538 个 zip 腐蚀」
   正是这族。防护闸门放在消费方（gate 开跑前校验+修复）而不是生产侧
   修补，两族都兜得住。
+
+## 2026-12-19 · #264（write-tests：eval 静态换装捕获缝与首次使用整类 JIT 编译）
+
+- **eval 目标上 `Reflect.setField` 静态换装能否生效，取决于换装与调用方
+  类编译的先后**：eval 的类是**首次使用即整类 JIT 编译**——静态调用在
+  编译时固化为当时读到的字段引用，之后换装对该类永久无效。实证三针：
+  ① 换装先于首用 → 捕获对之后所有调用永久生效；② 同类任何一个方法先跑
+  （UpgradeBlackWindowTest 跑 formatNumber 就把整类编译掉，onShare 体内的
+  QzoneJSAPI.openWindow 引用随之固化）→ 之后换装捕获恒空；③ 换装-复原-
+  再换装 → 已编译调用方固化的是第一枚闭包，第二枚闭包的捕获静默落空
+  （round1 有 round2 归零）。防：测试要截获静态出口时，换装必须注册期
+  一次到位、永不复原、持久槽 mark/since 增量读（test/support/
+  QQOutletCapture.hx 先例，配注册在最前的安装器看门狗用例）；出口真身
+  本来无副作用（QQOutlets.call 恒返 null）时换装语义透明，否则这条
+  路根本走不通——别以为「用例内 patch/restore」是稳妥形态。
+- **被测串期望字面量用独立 oracle 生成再验证粘贴**：百分号编码的期望串
+  若从 shim（As3.encodeURIComponent）生成，测试与实现互为循环证据——
+  shim 错则两边同错全绿。用 python3 urllib.parse.quote(safe="-_.!~*'()")
+  （与 AS3 encodeURIComponent 保留字集、UTF-8 字节、百分号大写逐点同义）
+  从 legacy .as 源文件正则抽取原文串再编码，零转写误差；粘贴进测试后
+  再跑一遍重组比对（剥 // 注释→var expected 拼装重组↔oracle 逐字节）。
+- **issue 正文与本仓库既有口径矛盾时按原版/规格为准并登记**：#264 正文
+  写「百分号小写」，但 AS3 encodeURIComponent 与 As3.hx shim 及 #246
+  QuickShootControllerTest 的既有钉死口径都是大写——大写才有出处
+  （语言参考 + shim 头注 + 独立 oracle 三方互证），小写无据。期望按
+  大写钉，矛盾进 PR 说明、代码为准（CLAUDE.md 依据优先级）。

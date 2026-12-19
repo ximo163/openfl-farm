@@ -92,7 +92,7 @@ typed AST 扫 src 里「经 Dynamic / Reflect 访问 openfl 存取器属性」�
 - **门交付 ≠ 门生效**：#182 扫描器与基线都进了 main，但没接
   `tools/ci-gates.sh`——门在、牙齿没装，#245/#246/#247 三个翻译批次合并
   就把 19 笔 Dynamic 裸读带进了 main（全在基线登记面外，机器差集事后
-  才补收口，issue #262）。此后本门是 ci-gates.sh 的 [3/4] 步：
+  才补收口，issue #262）。此后本门是 ci-gates.sh 的 [3/5] 步：
   `bash tools/scan_dyn_access.sh --ci-injection`，rc≠0 直接红——内容门
   不走「gate 基建问题非渲染回归」的基建分流标注（它拦的是代码缺陷不是
   基建），定位行在扫描器自己的输出里。

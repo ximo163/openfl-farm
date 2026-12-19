@@ -13,7 +13,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `tools/RenderGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → 批量模式跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，`--jobs N` 限宽并发池，缺行/坏行降级回单资产重跑归因；结果按清单序聚合逐字节同构）→ 聚合大报告（stdout + `export/render-gate/report.txt`）。`--only <子串>` 调试、`--update-baseline` 重建、`--source self\|references` 换源口、`--self-check` 注入自检、`--probe-all` 全量重探（跳过指纹分流，见下） |
+| `tools/RenderGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → **zip 腐蚀防护闸门**（#263，见下「zip 腐蚀防护」节）→ 批量模式跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，`--jobs N` 限宽并发池，缺行/坏行降级回单资产重跑归因；结果按清单序聚合逐字节同构）→ 聚合大报告（stdout + `export/render-gate/report.txt`）。`--only <子串>` 调试、`--update-baseline` 重建、`--source self\|references` 换源口、`--self-check` 注入自检（渲染注入 + zip 腐蚀防护牙齿证明两组）、`--probe-all` 全量重探（跳过指纹分流，见下） |
 | `tools/render-inputs.json` | 输入指纹账本（**入库**，#249 规模修正 2026-12-17）：比对模式下指纹未变（swf 字节 SHA1 + zip 内容 SHA1 + probe.js SHA1 + k）的资产**不重探**——自回归基线的「输入没变 ⇒ 输出=基线」是定义性事实。重探收敛三面：指纹变了的资产、金丝雀样例（资产键 SHA1 首字节 %32==0，固定 ~1/32 子集跨跑恒同——栅格化链路的跨运行确定性保实探证据）、`--probe-all` 全量。基线缺条目不跳（残缺以 missing 红现身）。指纹随 `--update-baseline` 同程更新（同生同灭）；`--update-inputs` 是只算指纹不重探的首建/手工对齐口（常规路径不走它）。为什么不入基线本体：BaselineFile 形状被 write-tests 契约钉死，加字段要动 append-only 的 test/**。**zip 指纹是内容语义哈希不是原始字节**（2026-12-18 #249 attempt-3 修正）：每次转换把新随机 uuid 写进 data.json/library.json，原始字节 SHA1 跨构建机永不命中、跳探永远不生效——zipContentHash 解压逐条目、归一化 uuid 后按条目名排序哈希（实证：同 swf 两次转换解压内容仅 uuid 一处差异，连 zip 总字节数都会变） |
 | `tools/RenderProbe.hx` | 实拍侧探针（编译到 `export/render-gate/render-probe.js`，单行 JSON）。装库 → 逐记录目标拍静态/播放拍点 → 软画布截图 → 哈希/比对（`--update` 吐基线条目、`--baseline` 对拍）。推进语义逐字复用 T3（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`）。**批量行间隔离（2026-12-18 #249 attempt-3，像素级实证后补）**：`runOne` 入口 `resetCrossAssetStatics()` 复位 openfl CanvasGraphics 七个 scratch 静态 + `Sprite.__constructor`，尾部 `lib.unload()` 清 swf 库三处进程级全局（instances/bindings/位图缓存）——缺这层时隔壁资产会串态，见「批量隔离」节 |
 | `tools/SoftCanvas.hx`/`SoftCanvasElement.hx`/`SoftCanvasContext.hx`/`SoftPath2D.hx`/`SoftDOMMatrix.hx`/`SoftGradient.hx`/`SoftPattern.hx`/`SoftImageData.hx`/`SoftTypes.hx` | 自研软画布（node 无浏览器）：`installNode()` 换掉 `document.createElement('canvas')` 并注册 Path2D/DOMMatrix/HTMLCanvasElement 全局，BitmapData.draw(clip) → openfl CanvasRenderer → CanvasGraphics → 软画布 context 着色（fill/stroke/gradient/pattern/drawImage/clip/arc）。光栅在纯 Haxe，逐字节可复算 |
@@ -120,6 +120,45 @@ source=self，报告头会提示这一立场。
   生产加载链上接线」的资产，T2 哈希翻转与否都不再是该修复生效与否的
   证据——别被「基线不翻转」误导成「修复没生效」，也别指望 T2 拦住
   这类修复的跑偏；真实流验收归 tools/HelpRealFlowProbe.hx 一类探针。
+
+## zip 腐蚀防护（issue #263，2026-12-19）
+
+**为什么必须有**：转换器 AnimateLibraryExporter（haxelib swf 3.4.0，只读
+不可修——修复归上游/所有者）的出口序列化有**非确定性腐败**：#249 实证
+166/4598（~3.6%）zip 容器结构完好（EOCD/namelist 粗检拦不住）但条目
+CRC 错/data.json 内容畸形（空槽 JSON `7,,132` 等）；同资产串行重转即好。
+构建侧（`openfl build html5` 内嵌的 swf process）同受感染——FD 泄漏族
+（FileOutput 不 close）在本容器还产零字节/截断 zip。不验就用 = 每轮 CI
+全量批量跑被同一只坏 zip 反复打断（重建基线整体中止不写库是保全语义，
+但白烧一轮 4598 资产的构建+对拍）。
+
+**机制**（全在 `tools/RenderGate.mjs`，比对/重建基线/重建指纹三模式共用）：
+
+1. **三关校验** `inspectZip`（与指纹同一趟解压，不重复 inflate）：① CRC
+   校验（中心目录声明值 vs 解压内容实测 PKZIP crc32——node 20 无
+   `zlib.crc32` 故纯 JS 表驱动，实测 ~128MB/s；同时核解压长度）；
+   ② data.json 真实 `JSON.parse` 且结果非空对象；③ library.json 同款。
+   健康资产的**指纹语义逐字节不变**（hash 链与 uuid 归一化一字未动，
+   三关是纯增的校验维度——已用旧实现对照实证 4 资产哈希全等）。
+2. **重转换收敛** `repairZip`：判腐蚀 → 删产物 → standalone 重转
+   （`neko <haxelib swf>/run.n process <swf> <zip> <dummy>`，#249 实证
+   同一路；产物先落 `*.convtmp-*` 再原子 rename——坏输出绝不在正式路径
+   驻留）→ 复检。至多 4 轮（`ZIP_CONVERT_MAX_ROUNDS`，166/166 一轮收敛
+   的安全余量）；4 轮仍腐蚀**响亮红**：错误行 `zip 腐蚀不收敛：zip 腐蚀
+   修复 4 轮不收敛——第 4 轮：…（逐轮：…）` 点名资产/轮次/最后一轮错误
+   形态，绝不静默跳过（跳过＝基线缺行，比红更糟）。修复并发池
+   `min(jobs*2, 16)`——批量腐蚀面（本容器 FD 泄漏族动辄成百上千件）
+   串行转不过来。
+3. **自检牙齿证明**（`--self-check` 第二组，三组注入同一资产、try/finally
+   写回备份字节对磁盘零净效应）：正例 A CRC 层腐蚀（deflate 流翻字节）
+   检出+修复收敛且**内容指纹=腐蚀前健康值**（uuid 归一化端到端证据）；
+   正例 B JSON 层腐蚀（rewriteZipEntry 换 CRC 合法垃圾）必须红在
+   data.json 的 JSON.parse 关；反例 C afterConvert 试验缝持续腐蚀 →
+   恰 4 轮转换后响亮失败且详情点名轮次+错误形态。
+
+**边界**（issue 划定）：T3 TimelineGate 消费同一批 zip 但不在本 issue
+写面——CI 跑序 T3 在前，T3 遇未修复坏 zip 的归因归后续跟进（T2 修复
+先行则同 zip 后续消费方自然受益）。
 
 ## 批量隔离（2026-12-18 #249 attempt-3，像素级根因实证）
 

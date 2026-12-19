@@ -29,7 +29,7 @@ typed AST 扫 src 里「经 Dynamic / Reflect 访问 openfl 存取器属性」�
 |---|---|---|
 | 判式（纯逻辑） | `tools/tools/DynAccessVerdict.hx` | DYN-ACCESS 扫描行解析、基线键、差集判定、首跑登记、注入自检恰等判据、基线 JSON 形状；契约由 `test/tools/DynAccessVerdictTest.hx` 钉死（`haxe test.hxml`） |
 | 扫描器（宏） | `tools/tools/DynAccessMacro.hx` | cpp typer 全量 include（#61 同一 recipe，行变换复用 `CppTyperPlan`）的同一次 typer 运行挂 `Context.onAfterTyping`，遍历 TypedExpr；存取器名集合从 openfl 类型**机械导出**（不手写清单） |
-| 脚本侧胶水 | `tools/tools/DynAccessScan.hx` | 扫描 hxml 装配、差集/自检收尾、首跑登记、退出码 |
+| 脚本侧胶水 | `tools/tools/DynAccessScan.hx` | 扫描 hxml 装配、差集/自检收尾、首跑登记、ci-injection 临时件生成与两腿判定收尾、退出码 |
 | 入口壳 | `tools/scan_dyn_access.sh` | 一条命令；退出码 0 干净 / 1 命中或自检红 / 2 环境错 |
 
 **改判式只能改 `DynAccessVerdict`**；扫描面（哪些 AST 形状算命中）只能改
@@ -87,12 +87,60 @@ typed AST 扫 src 里「经 Dynamic / Reflect 访问 openfl 存取器属性」�
 - 独立快跑：`bash tools/scan_dyn_access.sh --self-check`（只扫 fixture 树，
   秒级到十几秒；全量扫描里自检同跑，两面互不埋）。
 
+## CI 接线（#262）
+
+- **门交付 ≠ 门生效**：#182 扫描器与基线都进了 main，但没接
+  `tools/ci-gates.sh`——门在、牙齿没装，#245/#246/#247 三个翻译批次合并
+  就把 19 笔 Dynamic 裸读带进了 main（全在基线登记面外，机器差集事后
+  才补收口，issue #262）。此后本门是 ci-gates.sh 的 [3/4] 步：
+  `bash tools/scan_dyn_access.sh --ci-injection`，rc≠0 直接红——内容门
+  不走「gate 基建问题非渲染回归」的基建分流标注（它拦的是代码缺陷不是
+  基建），定位行在扫描器自己的输出里。
+- **ci-injection 的形状**：临时注入件先落 src/（模板与注入笔期望五元组
+  双钉在 `DynAccessScan` 的 `INJECT_TEMPLATE`/`INJECT_HIT`，行位是契约），
+  同一棵树跑**一次**全量 typer 扫描，跑完即删（trap 兜底，勿入库）；
+  命中清单剥两份——剥掉注入件命中即净树面（注入件是独立新模块，不扰动
+  其他文件的发射），全量即注入后面——喂 `DynAccessVerdict.ciInjection`
+  两腿判定（判式契约 `test/tools/DynAccessCiGateTest.hx`）：
+  - **前提腿**＝净树差集（内容门本体）：基线外/超计数命中逐条定位红；
+  - **证明腿**＝注入笔恰红：注入后差集与 `[注入笔]` 多重集恰等——
+    注入笔没红（门没牙/没造到基线外）、多红（临时件多造/模板行位漂移）
+    都红。注入件被登记进基线骗过证明腿也会红（注入笔没红面）。
+- fixture 自检在该模式照跑（judge 模式同款）——宏发射面漂移不该只有
+  注入笔这一处能抓。
+
+## 登记分流：命中不都是要修的（#262）
+
+- **每笔先对照反编译原文**（该属性在原版 AS3 里挂在什么上）再选通道：
+  - 挂在 **openfl 显示对象**上（DisplayObject/TextField 存取器，#178 形
+    读恒 null、#177 形写抛 Invalid field）→ 必须修，CLAUDE.md 三选一：
+    openfl 真属性 `cast` 真类型 / 原版动态属性 `shim.ClipProps` 侧表 /
+    时间轴具名子件 `As3.childOf`；
+  - 挂在**数据载荷**上（协议回包、Settings 配置对象、事件 data、窗口
+    data 参数——cpp 上匿名对象是真字段读：不炸、不改语义，即 issue 原文
+    的「by-design 安全」）→ `--register` 登记进基线，PR 说明逐笔写理由。
+    登记不是遮羞布，是分类账：接收者类型对不上时基线条目就是误登，
+    下一轮对账会现形。
+- **#262 批次**：#245/#246/#247 带入的 19 笔全是 reflectGet 数据载荷读
+  （折 14 键；登记后基线 202 键/295 计数，2026-12-19）——cards 五文件是
+  `Settings.getCardsGameReward(...)` 配置对象读 name/type
+  （CardsGameController.as:93-99 原形）、HealthConfirmWindow 是窗口 data
+  载荷读 text（HealthConfirmWindow.as:81-83）、wild 四文件是 EvtAPI 事件
+  data 载荷与动物数据载荷读 type（CmdSetup.as:164-167、
+  FarmStage.as onChange、WildAnimal.as:211/338/402）。零修复、全登记，
+  逐笔理由见该 PR 说明。
+- **`--register` 整盘重建基线**（不保留可摘键）：登记前先看 judge 输出
+  有没有「可摘」行——有就是有存量键缩水/消失，register 会把它们静默
+  摘掉；正常收口（只增不改）时 diff 应是纯增量。基线文件是工作树改动，
+  对它的 git checkout 会连登记一起回退。
+
 ## 用法
 
 ```bash
 bash tools/scan_dyn_access.sh              # 全量扫描 + 差集 + 自检（分钟级）
 bash tools/scan_dyn_access.sh --self-check # 只跑自检（快，迭代扫描器用）
 bash tools/scan_dyn_access.sh --register   # 全量扫描后把 src 命中再登记进基线
+bash tools/scan_dyn_access.sh --ci-injection # 净树差集 + 注入笔恰红两腿判定（CI 步）
 ```
 
 前置：`export/html5/haxe/debug.hxml` 不在时壳侧先跑

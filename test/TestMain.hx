@@ -913,6 +913,18 @@ class TestMain {
 		// 基线登记 tools/dyn-access-baseline.json 与入口
 		// tools/scan_dyn_access.sh 按 issue 走 implement 阶段
 		runner.addCase(new tools.DynAccessVerdictTest());
+		// issue #262（write-tests 阶段，对 stub/未登记基线失败）：机器门
+		// 差集收口——#245/#246/#247 三翻译批次带入 19 笔 Dynamic 裸读
+		// （全是 reflectGet）的登记面 + scan_dyn_access 接进 ci-gates.sh
+		// 的注入自检判据。两件：①19 笔权威清单（重跑对账）对实际基线
+		// judge 必须零基线外/零超计数——接收者逐笔对照反编译原文全是
+		// 协议/配置数据载荷（CLAUDE.md 三选一都是显示对象通道不适用），
+		// 预期去向是「by-design 安全」登记分支，implement `--register`
+		// 登记后才绿；②tools.DynAccessVerdict.ciInjection（stub，implement
+		// 原地填充）：净树绿前提下「临时造一笔基线外命中」必须恰红在那笔
+		// 上（两闸自检「精确红在那步那项」同款标准——门没牙/多红/净树
+		// 不绿皆步红）。逐笔理由行与 CI 实跑红样例归 implement 的 PR 说明
+		runner.addCase(new tools.DynAccessCiGateTest());
 		// issue #184（write-tests 阶段，对 stub 失败）：真机诊断会话日志
 		// shim.DiagLog 的纯逻辑面——脱敏硬要求（farmKey/g_tk/cookie/uinY
 		// 与任何形如 key/token/sign 的字段一律 ***、白名单 mod/act/ownerId/

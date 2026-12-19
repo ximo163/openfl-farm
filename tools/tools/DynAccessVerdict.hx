@@ -25,8 +25,9 @@ import haxe.Json;
  *
  * 交付形态三层（handbook/architecture/test-tree-gates.md「判式单源」同形）：
  * - 判式（本类，纯逻辑）：DYN-ACCESS 扫描行解析、基线键、差集判定、首跑
- *   登记、注入自检恰等判据、基线 JSON 形状。不读文件、不起进程、不碰
- *   openfl 类型（宏半边的职责不进本类）。
+ *   登记、注入自检恰等判据、CI 步注入自检判据（#262 门禁接线）、基线
+ *   JSON 形状。不读文件、不起进程、不碰 openfl 类型（宏半边的职责不进
+ *   本类）。
  * - 扫描器（宏半边）：tools/tools/DynAccessMacro.hx——复用
  *   tools/tools/CppTyperPlan.hx 行变换的 cpp typer 全量 include 配置
  *   （classPaths 限 ['src']），同一次 typer 运行挂 --macro，
@@ -80,6 +81,24 @@ import haxe.Json;
  *    100` 是强类型 FInstance 写，不该进扫描面）都红。自检样本放扫描器自己
  *    的 fixture 目录（tools/fixtures/dyn-access/：#177/#178 修复前原形两个
  *    红样本 + 一个绿样本），不进 src（issue 原文）。
+ * 8. ciInjection(cleanHits, injectedHits, baselineJson, injectedHit)（// issue
+ *    #262：scan_dyn_access 接进 tools/ci-gates.sh 的门禁接线——「该步要有
+ *    自检注入（临时造一笔基线外命中证明会红，跑完清理，勿入库）」的判据
+ *    半边；临时件由步侧生成/清理，判式只收两次扫描的命中清单）。CI 步两
+ *    腿判据，两腿全绿才 pass：
+ *    - 前提腿：judge(cleanHits, baselineJson) 须 pass——净树自己就红时注入
+ *      证明无从谈起，lines 标「净树不绿」并带净树基线外命中定位行（门本体
+ *      照红；本门是内容门不是基建门，ci-gates.sh 侧直接红、不走「gate 基
+ *      建问题非渲染回归」分流——issue 原文）；
+ *    - 证明腿：judge(injectedHits, baselineJson).newHits 与 [injectedHit]
+ *      按 (file,line,fn,kind,prop) 多重集恰等（selfCheck 同判据；ci-gates.sh
+ *      既有两闸自检「闸必须精确红在那步那项/那笔拍点键上」的同款标准）。
+ *      注入笔不在 newHits（差集没红：门没牙，或临时件没造到基线外）标
+ *      「注入笔没红」+注入笔定位行；newHits 多出的红（临时件多造命中/
+ *      模板行位漂移的错位对）标「多红」+定位行。
+ *    成功面 lines 带注入笔定位（step 日志看得见「证明了哪笔」）。注入笔
+ *    模板行位固定、行号进恰等比较（expectedFixtureHits 双钉同款：改模板
+ *    行布局必须同步期望面）。
  *
  * 边界登记（不纳入本门红面的，issue 原文 + agent 裁决）：
  * - Dynamic **读**存取器（`d.width` 右值位）：hxcpp 行为仓内**尚无实证**
@@ -299,6 +318,42 @@ class DynAccessVerdict {
 		}
 		return {pass: missing.length == 0 && extra.length == 0, missing: missing, extra: extra};
 	}
+
+	/** CI 步注入自检判据（契约见类头 8；// issue #262 ci-gates.sh 门禁
+	 *  接线的自检半边）。 */
+	static public function ciInjection(cleanHits:Array<DynAccessHit>, injectedHits:Array<DynAccessHit>, baselineJson:String, injectedHit:DynAccessHit):DynAccessInjectionCheck {
+		// 前提腿：净树差集须绿。净树自己就红时注入证明无从谈起，不跑
+		// 证明腿——净树红行进 newHits 会被证明腿错标「多红」，误导定位
+		// （门本体照红：内容门直接红，ci-gates.sh 不走基建分流）
+		var clean = judge(cleanHits, baselineJson);
+		if (!clean.pass) {
+			var lines:Array<String> = ["净树不绿——净树基线外命中 " + clean.newHits.length
+				+ " 条（注入证明无从谈起，先收口再自检；内容门直接红）："];
+			for (hit in clean.newHits) {
+				lines.push("净树不绿 " + hit.file + ":" + hit.line + " " + hit.kind + " " + hit.prop + "（" + hit.fn + "）");
+			}
+			return {pass: false, lines: lines};
+		}
+		// 证明腿：注入后差集恰红在注入笔一笔上（与 [injectedHit] 多重集恰等，
+		// selfCheck 同判据——ci-gates.sh 既有两闸自检「闸必须精确红在那步
+		// 那项/那笔拍点键上」的同款标准）
+		var injected = judge(injectedHits, baselineJson);
+		var sc = selfCheck(injected.newHits, [injectedHit]);
+		if (sc.pass) {
+			return {pass: true, lines: ["注入笔 " + injectedHit.file + ":" + injectedHit.line + " "
+				+ injectedHit.kind + " " + injectedHit.prop + "（" + injectedHit.fn + "）"]};
+		}
+		var lines:Array<String> = [];
+		for (hit in sc.missing) {
+			lines.push("注入笔没红 " + hit.file + ":" + hit.line + " " + hit.kind + " " + hit.prop
+				+ "（" + hit.fn + "）——注入没造到基线外，或门没牙");
+		}
+		for (hit in sc.extra) {
+			lines.push("多红 " + hit.file + ":" + hit.line + " " + hit.kind + " " + hit.prop
+				+ "（" + hit.fn + "）——临时件多造命中/模板行位漂移的错位对");
+		}
+		return {pass: false, lines: lines};
+	}
 }
 
 /** 一条命中：宏半边扫描面的记录（DYN-ACCESS 行的解析结果）。 */
@@ -350,4 +405,16 @@ typedef DynAccessSelfCheck = {
 	var missing:Array<DynAccessHit>;
 	/** actual 多出的（绿样本命中＝门误伤）。 */
 	var extra:Array<DynAccessHit>;
+};
+
+/** ciInjection 的判定结果（// issue #262：scan_dyn_access 接进 ci-gates.sh
+ *  的门禁接线，新步的自检半边）。 */
+typedef DynAccessInjectionCheck = {
+	/** CI 步绿：净树差集绿（前提腿），且注入恰红在临时件那笔上（证明腿）。
+	 *  两腿任一红即步红——内容门直接红，不走基建分流。 */
+	var pass:Bool;
+
+	/** step 日志块：失败模式各带定位行（「净树不绿」/「注入笔没红」/
+	 *  「多红」），成功面带注入笔定位（看得见「证明了哪笔」）。 */
+	var lines:Array<String>;
 };

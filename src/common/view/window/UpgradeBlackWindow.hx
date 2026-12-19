@@ -53,8 +53,10 @@ class UpgradeBlackWindow extends BaseWindow {
 		}
 	}
 
-	// UpgradeBlackWindow.as:40-66。`encodeURIComponent` ≡ StringTools.urlEncode
-	// （FarmLandsView 先例）；`"" + _loc2_` 的 int→字符串照 AS3 显式 Std.string
+	// UpgradeBlackWindow.as:40-66。AS3 encodeURIComponent → As3.encodeURIComponent
+	// （保留字符集 `-_.!~*'()` 原样、百分号三联大写——StringTools.urlEncode
+	// 非等价物，差异表见 As3.hx:717-718 头注）；`"" + _loc2_` 的 int→字符串
+	// 照 AS3 显式 Std.string
 	private function onShare(param1:MouseEvent):Void {
 		var _loc2_:Int = 21 + As3.intOf(Reflect.field(this.data, "place"));
 		var _loc3_:Dynamic = {
@@ -69,12 +71,12 @@ class UpgradeBlackWindow extends BaseWindow {
 			_loc4_ = Language.replaceText("BlackUpShare2", _loc3_);
 		}
 		var _loc5_:String = "mod=cgi_qzshare_onekey";
-		_loc5_ = _loc5_ + ("url=" + StringTools.urlEncode(Std.string(_loc2_)));
-		_loc5_ = _loc5_ + ("&desc=" + StringTools.urlEncode(""));
-		_loc5_ = _loc5_ + ("&summary=" + StringTools.urlEncode(_loc4_));
-		_loc5_ = _loc5_ + ("&title=" + StringTools.urlEncode("点击进农场>>升级黑土地"));
-		_loc5_ = _loc5_ + ("&site=" + StringTools.urlEncode("QQ农场升级黑土地"));
-		_loc5_ = _loc5_ + ("&pics=" + StringTools.urlEncode("module/ui/icons/blackland.jpg"));
+		_loc5_ = _loc5_ + ("url=" + As3.encodeURIComponent(Std.string(_loc2_)));
+		_loc5_ = _loc5_ + ("&desc=" + As3.encodeURIComponent(""));
+		_loc5_ = _loc5_ + ("&summary=" + As3.encodeURIComponent(_loc4_));
+		_loc5_ = _loc5_ + ("&title=" + As3.encodeURIComponent("点击进农场>>升级黑土地"));
+		_loc5_ = _loc5_ + ("&site=" + As3.encodeURIComponent("QQ农场升级黑土地"));
+		_loc5_ = _loc5_ + ("&pics=" + As3.encodeURIComponent("module/ui/icons/blackland.jpg"));
 		QzoneJSAPI.openWindow(_loc5_);
 		super.close();
 	}

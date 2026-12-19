@@ -44,8 +44,10 @@ import shim.QQOutlets;
  * PORT-NOTE(qq-outlet)：shareHandler 的 `ExternalInterface.call(
  * "window.open",...)` → QQOutlets.call（no-qzone-jsapi 偏差同族，
  * 出口不发送，html5 宿主无 window.open 包装）；
- * `encodeURIComponent` ≡ StringTools.urlEncode（encodeURIComponent 族
- * 先例 ToolCommand.hx:346）。
+ * 原文 AS3 全局 encodeURIComponent → As3.encodeURIComponent（保留字符集
+ * `-_.!~*'()` 原样、百分号三联大写——StringTools.urlEncode 非等价物，
+ * 差异表见 As3.hx:717-718 头注；encodeURIComponent 族先例
+ * ToolCommand.hx 的 _SaveQuick）。
  * PORT-NOTE(getAnimalHandler 双录，:589-600)：errorType 在时
  * recordErrorEvent 之后**恒落** recordSueecssEvent（原文无 else——
  * 上报成功事件不判别错误是原版行为，照抄不改）。
@@ -465,16 +467,17 @@ class ResearchModel extends EventDispatcher {
 	}
 
 	// ResearchModel.as:416-426（shareHandler——qq 一键分享出口拼装：
-	// url/desc/summary/title/site/pics 六键 urlEncode 后 window.open——
-	// ExternalInterface → QQOutlets 见类头 PORT-NOTE）
+	// url/desc/summary/title/site/pics 六键 encodeURIComponent 后
+	// window.open——ExternalInterface → QQOutlets 与编码 shim 见类头
+	// PORT-NOTE）
 	public function shareHandler(param1:String, param2:String, param3:String, param4:String, param5:String):Void {
 		var _loc6_:String = "cgi_qzshare_onekey";
-		_loc6_ = _loc6_ + ("url=" + StringTools.urlEncode(param1));
-		_loc6_ = _loc6_ + ("&desc=" + StringTools.urlEncode(""));
-		_loc6_ = _loc6_ + ("&summary=" + StringTools.urlEncode(param2));
-		_loc6_ = _loc6_ + ("&title=" + StringTools.urlEncode(param3));
-		_loc6_ = _loc6_ + ("&site=" + StringTools.urlEncode(param4));
-		_loc6_ = _loc6_ + ("&pics=" + StringTools.urlEncode(param5));
+		_loc6_ = _loc6_ + ("url=" + As3.encodeURIComponent(param1));
+		_loc6_ = _loc6_ + ("&desc=" + As3.encodeURIComponent(""));
+		_loc6_ = _loc6_ + ("&summary=" + As3.encodeURIComponent(param2));
+		_loc6_ = _loc6_ + ("&title=" + As3.encodeURIComponent(param3));
+		_loc6_ = _loc6_ + ("&site=" + As3.encodeURIComponent(param4));
+		_loc6_ = _loc6_ + ("&pics=" + As3.encodeURIComponent(param5));
 		QQOutlets.call("window.open", _loc6_);
 	}
 

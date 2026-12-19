@@ -8,6 +8,11 @@ class TestMain {
 	 * orchestrator 的 expect:fail / verify 都按退出码判定（无 junit）。 */
 	static function main() {
 		var runner = new Runner();
+		// issue #264：QQOutletCapture 安装器必须最前注册——构造器在注册段
+		// 求值时完成 openWindow/QQOutlets.call 的持久换装（eval 的类首次
+		// 使用即整类 JIT 编译固化静态引用，换装必须先于一切测试执行，
+		// 机制见 test/support/QQOutletCapture.hx 类头）
+		runner.addCase(new support.QQOutletCaptureInstallTest());
 		runner.addCase(new SanityTest()); // 保底用例：utest 把零用例运行当失败，main 必须绿
 		// issue #3：V2 预加载器（flashvar 解析、config URL、资源类型、
 		// useflag 开关/双条件门/加载队列状态机与进度公式）
@@ -259,6 +264,14 @@ class TestMain {
 		runner.addCase(new common.view.window.RequestErrorWindowTest());
 		runner.addCase(new common.view.window.RedUpWindowTest());
 		runner.addCase(new common.view.window.UpgradeBlackWindowTest());
+		// issue #264（write-tests 阶段，判别行对现状失败）：StringTools.urlEncode
+		// 冒充 AS3 encodeURIComponent 的四处既有调用点扫尾——四处的分享/上传
+		// 串拼装按反编译原文（六段拼接、保留字符集 ~!*'() 原样、转义集百分号
+		// 三联大写、mod 与 url 间无分隔符的原版缺陷）逐字钉死：UpgradeBlackWindow
+		// .onShare（模板分派 + rank 判别注入）、ToolCommand._SaveQuick（picName/
+		// picDesc 表驱动）、ResearchModel.shareHandler（五参表驱动）、
+		// FarmLandsView.askSharePlane（summary 原文含 ~ 判别）
+		runner.addCase(new common.view.window.UpgradeBlackWindowShareTest());
 		// issue #56：T3 时间轴行为对拍门禁（write-tests 阶段，对 stub 失败）——
 		// 期望侧纯逻辑（tools.TimelineSpec：结构 JSON 解析/键推导（""=主轴、
 		// "#<charId>"=无导出名）、多帧过滤、stepsFor=最大帧数、推进契约的
@@ -533,6 +546,7 @@ class TestMain {
 		runner.addCase(new mc.control.TaskCommandTest());
 		runner.addCase(new mc.control.DonateAnimalCommandTest());
 		runner.addCase(new mc.control.ToolCommandTest());
+		runner.addCase(new mc.control.ToolCommandSaveQuickTest()); // issue #264（见上）
 		runner.addCase(new mc.control.DiyItemCommandTest());
 		runner.addCase(new mc.control.TinItemCommandTest());
 		runner.addCase(new mc.control.FarmCommandTest());
@@ -625,6 +639,7 @@ class TestMain {
 		runner.addCase(new mc.view.farm.land.ProductInfoTest());
 		runner.addCase(new mc.view.farm.land.ClockOperateFloatingTest());
 		runner.addCase(new mc.view.farm.research.ResearchModelTest());
+		runner.addCase(new mc.view.farm.research.ResearchModelShareTest()); // issue #264（见上）
 		runner.addCase(new mc.view.farm.research.ResearchControllerTest());
 		runner.addCase(new mc.view.farm.research.ResearchWinTest());
 		runner.addCase(new mc.view.farm.research.ResearchAnimalWinTest());
@@ -724,6 +739,7 @@ class TestMain {
 		// 能量曲线每点 > 0 的场景判定层（plant.json:56 契约 +
 		// HarvestAnimation.as:55-64，对现行基线即绿的回归护网）
 		runner.addCase(new module.mainScene.farmLand.FarmLandsViewHarvestFloatTest());
+		runner.addCase(new module.mainScene.farmLand.FarmLandsViewSharePlaneTest()); // issue #264（见上）
 		runner.addCase(new framework.layers.FloatingLayerTest());
 		runner.addCase(new HarvestBurstCurveContractTest());
 		// issue #112（write-tests 阶段，除注明外对现状失败）：收获附属动画

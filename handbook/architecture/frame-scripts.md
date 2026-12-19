@@ -94,6 +94,15 @@ cite = 字节码 op 流原文）——登记门因此从「行内注释 + PR 报
 - **生成器**：`tools/gen_pasture_frame_registry.py` 从 fixture 整体重写
   `src/shim/PastureFrameScriptRegistry.hx`（~8k 行勿手改），同 commit 只补
   差集地补入库三件套（清单行 + libraries.xml 声明）。
+- **分块形状（#265，2026-12-19）**：生成件不是单体 `rows()`——1622 项
+  单函数数组字面量被 hxcpp 编成一个巨型 .cpp 函数，android armv7 debug
+  的 clang-17 编译段错误（signal 11 → obj 缺失链接红，android CI run
+  50293582526；web/eval/html5 不走 cpp 全绿、cpp typer 扫描也绿——类型
+  没错，是编译器资源崩，红只有 android CI 看得见）。`rows()` 只做
+  concat，登记行分在 7 个私有 `chunkN()` 函数（每块 ≤ 250 行，边界纯
+  机械切分，行序/内容与单体版逐字节一致，门禁测试零变化）。若 250 仍
+  崩，对半（生成器 `CHUNK_TARGET` 一处改）再试。**教训同类：巨型机械
+  生成表按 ≤250 行分块函数出，别出单体字面量。**
 - **九个新原语**（枚举项注释带字节码出处，`run()` 执行 case 同批落地）：
   `GotoAndPlayFrame`（数值帧号重载，不并入标签形 `GotoAndPlay`）、
   `DispatchEventOnParent`（动物嵌套时间轴 mov/stop 自报——Animal.hx:467

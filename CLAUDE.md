@@ -136,6 +136,12 @@
   记进 lesson 后归给已关闭的 #37，无人承接：教训日志不是工单池。
   任务动了 swf 资产入库（`assets/legacy-assets.txt` / `libraries.xml`）的，
   加跑 `python3 tools/swf_code_audit.py`（CI swf-audit 同款门禁，见「资产」节）。
+- **2026-12-19 #262 起的第四条**：动了 `src/` 的任务加跑
+  `bash tools/scan_dyn_access.sh`（Dynamic 裸读差集——CI web-build 门禁第
+  [3/4] 步同款）。新增命中先按 `handbook/architecture/dyn-access-gate.md`
+  「登记分流」节对照反编译原文分流：openfl 显示对象上的走本节三选一修掉；
+  数据载荷读（协议回包/Settings 配置/事件 data）判 by-design 安全后
+  `--register` 登记并在 PR 说明逐笔写理由——别到 web-build 才发现。
 - 翻不过去（行为无法等价）的地方不要硬翻：`BLOCKED: <类名.方法名，卡在什么>`。
 
 ### 资产

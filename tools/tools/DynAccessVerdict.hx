@@ -322,9 +322,37 @@ class DynAccessVerdict {
 	/** CI 步注入自检判据（契约见类头 8；// issue #262 ci-gates.sh 门禁
 	 *  接线的自检半边）。 */
 	static public function ciInjection(cleanHits:Array<DynAccessHit>, injectedHits:Array<DynAccessHit>, baselineJson:String, injectedHit:DynAccessHit):DynAccessInjectionCheck {
-		// write-tests 阶段 stub：契约由 test/tools/DynAccessCiGateTest.hx
-		// 钉死，implement 原地填充（「stub 归树」规矩——判式的完工地本类）
-		throw new haxe.Exception("not implemented");
+		// 前提腿：净树差集须绿。净树自己就红时注入证明无从谈起，不跑
+		// 证明腿——净树红行进 newHits 会被证明腿错标「多红」，误导定位
+		// （门本体照红：内容门直接红，ci-gates.sh 不走基建分流）
+		var clean = judge(cleanHits, baselineJson);
+		if (!clean.pass) {
+			var lines:Array<String> = ["净树不绿——净树基线外命中 " + clean.newHits.length
+				+ " 条（注入证明无从谈起，先收口再自检；内容门直接红）："];
+			for (hit in clean.newHits) {
+				lines.push("净树不绿 " + hit.file + ":" + hit.line + " " + hit.kind + " " + hit.prop + "（" + hit.fn + "）");
+			}
+			return {pass: false, lines: lines};
+		}
+		// 证明腿：注入后差集恰红在注入笔一笔上（与 [injectedHit] 多重集恰等，
+		// selfCheck 同判据——ci-gates.sh 既有两闸自检「闸必须精确红在那步
+		// 那项/那笔拍点键上」的同款标准）
+		var injected = judge(injectedHits, baselineJson);
+		var sc = selfCheck(injected.newHits, [injectedHit]);
+		if (sc.pass) {
+			return {pass: true, lines: ["注入笔 " + injectedHit.file + ":" + injectedHit.line + " "
+				+ injectedHit.kind + " " + injectedHit.prop + "（" + injectedHit.fn + "）"]};
+		}
+		var lines:Array<String> = [];
+		for (hit in sc.missing) {
+			lines.push("注入笔没红 " + hit.file + ":" + hit.line + " " + hit.kind + " " + hit.prop
+				+ "（" + hit.fn + "）——注入没造到基线外，或门没牙");
+		}
+		for (hit in sc.extra) {
+			lines.push("多红 " + hit.file + ":" + hit.line + " " + hit.kind + " " + hit.prop
+				+ "（" + hit.fn + "）——临时件多造命中/模板行位漂移的错位对");
+		}
+		return {pass: false, lines: lines};
 	}
 }
 

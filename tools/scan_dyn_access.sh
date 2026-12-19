@@ -18,6 +18,10 @@
 #   bash tools/scan_dyn_access.sh              全量扫描 + 差集判定 + 注入自检
 #   bash tools/scan_dyn_access.sh --self-check 只跑自检（fixture 小扫，快）
 #   bash tools/scan_dyn_access.sh --register   全量扫描后把 src 命中再登记进基线
+#   bash tools/scan_dyn_access.sh --ci-injection（#262 CI 接线步）一次全量扫描
+#                                               同时出净树差集（内容门）与注入笔
+#                                               恰红（牙齿证明——临时件步侧生
+#                                               成/清理，勿入库），两腿判定
 #
 # 退出码（scan_cpp_typer.sh 同约定）：0 干净 / 1 基线外命中或自检红 / 2 环境错。
 # 基线在 tools/dyn-access-baseline.json（键 file|fn|kind|prop、计数在值位——
@@ -39,6 +43,7 @@ case "${1:-}" in
     "") ;;
     --self-check) MODE="selfcheck" ;;
     --register) MODE="register" ;;
+    --ci-injection) MODE="ciinjection" ;;
     *)
         echo "scan_dyn_access: 未知参数 $1（用法见脚本头注）" >&2
         exit 2
@@ -55,13 +60,16 @@ if [ ! -f "$DEBUG_HXML" ]; then
     fi
 fi
 
-# 2) 临时件（scan_cpp_typer.sh 同一形：单工作目录、trap 一次清干净）
+# 2) 临时件（scan_cpp_typer.sh 同一形：单工作目录、trap 一次清干净）。
+#    INJECT_PATH：#262 ci-injection 的临时注入件（src/ 下真临时件勿入库，
+#    typer 跑完即删、trap 兜底中断/残件不留在 src——路径由胶水单源打印）
 WORK="$(mktemp -d /tmp/dynscan.XXXXXX)" || exit 2
 SCAN_HXML="$WORK/scan.hxml"
 OUT_TXT="$WORK/out.txt"
 CPP_OUT="$WORK/cpp"
+INJECT_PATH=""
 mkdir -p "$CPP_OUT" || exit 2
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK"; if [ -n "$INJECT_PATH" ]; then rm -f "$REPO_ROOT/$INJECT_PATH"; fi' EXIT
 
 # 3) 扫描 hxml 装配（CppTyperPlan 行变换 + 本门 include/install 挂载）
 PLAN_EXTRA=""
@@ -74,8 +82,19 @@ if ! haxe -cp tools --run tools.DynAccessScan plan "$DEBUG_HXML" "$CPP_OUT" "$SC
 fi
 
 # 4) cpp typer 全量 include 扫描（2>&1 合并捕获；退出码不判——hxcpp 未装时
-#    判据绿 haxe 也退 1，文本判据归判式）
+#    判据绿 haxe 也退 1，文本判据归判式）。ciinjection 模式：临时注入件
+#    先落 src/ 再扫（同一棵树一次 typer 同时喂净树差集与注入差集两面——
+#    注入件是独立新模块，不扰动其他文件的发射），扫完立刻删
+if [ "$MODE" = "ciinjection" ]; then
+    if ! INJECT_PATH="$(haxe -cp tools --run tools.DynAccessScan inject)"; then
+        echo "scan_dyn_access: 临时注入件生成失败" >&2
+        exit 2
+    fi
+fi
 haxe "$SCAN_HXML" >"$OUT_TXT" 2>&1
+if [ -n "$INJECT_PATH" ]; then
+    rm -f "$REPO_ROOT/$INJECT_PATH"
+fi
 
 # 5) 收尾分派
 case "$MODE" in
@@ -98,5 +117,12 @@ case "$MODE" in
         printf '%s\n' "$NEW_JSON" > "$BASELINE"
         echo "scan_dyn_access: 已登记 $BASELINE（$(printf '%s' "$NEW_JSON" | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("entries",{})))' 2>/dev/null || echo '?') 键）"
         exit 0
+        ;;
+    ciinjection)
+        # #262 ci-gates.sh 接线步的收尾：净树差集（内容门）+ 注入笔恰红
+        # （牙齿证明）两腿判定，fixture 自检同跑；临时件已在上面删过
+        # （trap 兜底），判式只收命中清单
+        haxe -cp tools --run tools.DynAccessScan ciinjection "$OUT_TXT" "$BASELINE"
+        exit $?
         ;;
 esac

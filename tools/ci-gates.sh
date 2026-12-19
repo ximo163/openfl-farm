@@ -3,18 +3,26 @@
 # web.yml 接线步的实体（A 案：红＝web-build 红，不加新 check 名）。
 #
 # 为什么存在：两闸机器件（tools/TimelineGate.mjs、tools/RenderGate.mjs）并入
-# main 后零调用，渲染/时间轴跑偏的 PR 照常自动合并。本脚本一次跑三件：
+# main 后零调用，渲染/时间轴跑偏的 PR 照常自动合并。本脚本一次跑四件：
 #
 #   1. 两闸 --self-check 注入自检——门禁有牙齿的证明（注入一处播放头跑偏/
 #      一处渲染改坏，闸必须精确红在那步那项/那笔拍点键上）；
 #   2. 两闸全量对拍（69 清单资产；**不短路**——`&&` 会把先红那闸的基建错
 #      埋掉，两闸探针编译线各自独立，// issue #94 要什么 1 尾）；
-#   3. 判定（tools/tools/CiGatesVerdict.judge，契约由 test/tools/
+#   3. dyn-access 差集门（tools/scan_dyn_access.sh --ci-injection，issue
+#      #262 接线）：净树基线外/超计数的 Dynamic/Reflect 存取器访问＝内容门
+#      **直接红**（不走 infra_fail 的「gate 基建问题非渲染回归」标注），
+#      ＋注入笔恰红的差集牙齿证明（临时件步侧生成/清理，勿入库）。#182
+#      扫描器进 main 时没接 CI，三个翻译批次（#245/#246/#247）合并把 19 笔
+#      Dynamic 裸读带进了 main——门在、牙齿没装，本步补上门禁缺口；
+#   4. 判定（tools/tools/CiGatesVerdict.judge，契约由 test/tools/
 #      CiGatesVerdictTest.hx 钉死；机读胶水 tools/tools/CiGatesScan.hx）：
 #      退出码分流（0 绿 / 1 红·错 / 2 及未声明非零＝基建坏——也判 CI 红，
 #      行里标注「gate 基建问题非渲染回归」，先修基建别查渲染回归）、定位行
 #      进 step 日志（哪笔拍点键/哪步哪项）、已裁决候选按 tools.GateExemptions
-#      登记豁免（豁免照进步日志带裁决理由，不静默放行；错误行不可豁免）。
+#      登记豁免（豁免照进步日志带裁决理由，不静默放行；错误行不可豁免）；
+#      dyn-access 步的 rc 不进 CiGatesVerdict（内容门自持红绿——差集定位行
+#      在扫描器自己的输出里），只在收尾一起判红。
 #
 # 用法（仓库根，web.yml web-build 的构建+单测之后接一步）：
 #
@@ -22,10 +30,11 @@
 #   bash tools/ci-gates.sh
 #
 # 前置：haxelib run openfl build html5 已跑（探针装库要 export/html5/bin/lib/
-# *.zip）；haxelib 有 format（探针编译线 -lib format——web-build 本来只装
-# lime/openfl/swf/utest）。
-# 退出码：0＝双闸对拍全绿（已裁决候选豁免后）；1＝CI 红——红/错/基建坏/
-# 自检红都算（CI 只认红绿，基建坏靠标注说清）。
+# *.zip；dyn-access 扫描的 debug.hxml 同源）；haxelib 有 format（探针编译线
+# -lib format——web-build 本来只装 lime/openfl/swf/utest）。
+# 退出码：0＝双闸对拍全绿（已裁决候选豁免后）＋ dyn-access 差集零基线外；
+# 1＝CI 红——红/错/基建坏/自检红/dyn-access 红都算（CI 只认红绿，基建坏靠
+# 标注说清）。
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,14 +63,14 @@ haxelib list 2>/dev/null | grep -q "^format:" \
 ls export/html5/bin/lib/*.zip >/dev/null 2>&1 \
     || infra_fail "缺 export/html5/bin/lib/*.zip（探针装库要它；先 haxelib run openfl build html5）"
 
-# ---- 1/3 注入自检（// issue #94 完成标准：注入红过闸的 CI 同跑） ----
+# ---- 1/4 注入自检（// issue #94 完成标准：注入红过闸的 CI 同跑） ----
 # T3 自检目标用 fish_01.swf（多帧剪辑、注入必红——handbook/architecture/
 # timeline-gate.md「用法」节的原例）；T2 用缺省 assets[0]（注入目标选「首个
 # 有可见画面的」，目标资产是谁不敏感——#212 移除清单首行 Crop_1056_3 后
 # 落 a6291_1 同样满足，render-gate.md 先例）。
 # 自检报告 --out 分流到 self-check.txt：两闸的 --out 缺省就是全量报告路径，
 # 不分流的话自检文本会覆盖全量报告（judge 半边读的是全量报告）。
-echo "[1/3] 注入自检（两闸 --self-check——门禁有牙齿的证明）"
+echo "[1/4] 注入自检（两闸 --self-check——门禁有牙齿的证明）"
 echo "---- T3 --self-check（--only fish_01.swf；报告 $T3_SELFCHECK）----"
 node tools/TimelineGate.mjs --self-check --only fish_01.swf --out "$T3_SELFCHECK"
 T3_SC_RC=$?
@@ -77,17 +86,28 @@ if [ "$T3_SC_RC" -ne 0 ] || [ "$T2_SC_RC" -ne 0 ]; then
     echo "  ③ 自检前置缺基线一类，同属 gate 基建问题非渲染回归"
 fi
 
-# ---- 2/3 全量对拍（不短路：一闸红/基建坏不埋另一闸） ----
+# ---- 2/4 全量对拍（不短路：一闸红/基建坏不埋另一闸） ----
 # 闸 stdout 是全量报告原文（report.txt 里已有同一份），转 /dev/null 免得
 # step 日志变成大报告转储；stderr 放行（探针编译错/「报告已落」在那）。
-echo "[2/3] 全量对拍（T3 在前——接线跑序；两闸探针编译线各自独立）"
+echo "[2/4] 全量对拍（T3 在前——接线跑序；两闸探针编译线各自独立）"
 node tools/TimelineGate.mjs >/dev/null
 T3_RC=$?
 node tools/RenderGate.mjs >/dev/null
 T2_RC=$?
 
-# ---- 3/3 判定 + step 日志块 ----
-echo "[3/3] 判定（CiGatesVerdict.judge：退出码分流 + 定位行 + 豁免登记）"
+# ---- 3/4 dyn-access 差集门（issue #262 接线）----
+# #182 扫描器差集门——净树基线外/超计数的 Dynamic/Reflect 存取器访问。内容门
+# 不是基建门：红（含注入自检红、扫描器自身环境错 rc=2——typer 残树/装配漂移
+# /基线损坏）都直接红，不走 infra_fail 的「gate 基建问题非渲染回归」标注；
+# 定位行在扫描器自己的输出里自带（不重打）。--ci-injection 一次全量 typer
+# 扫描同时出净树差集（内容门本体）与注入笔恰红（牙齿证明：临时件步侧生成
+# /清理，勿入库），不与上面两闸短路——三者定位面互不埋。
+echo "[3/4] dyn-access 差集门＋注入自检（tools/scan_dyn_access.sh --ci-injection）"
+bash tools/scan_dyn_access.sh --ci-injection
+DYN_RC=$?
+
+# ---- 4/4 判定 + step 日志块 ----
+echo "[4/4] 判定（CiGatesVerdict.judge：退出码分流 + 定位行 + 豁免登记）"
 JUDGE="$(haxe -cp tools --run tools.CiGatesScan judge "$T3_RC" "$T3_REPORT" "$T2_RC" "$T2_REPORT" 2>&1)"
 JUDGE_RC=$?
 if [ "$JUDGE_RC" -ne 0 ] || [ -z "$JUDGE" ]; then
@@ -105,8 +125,13 @@ if [ "$PASS" != "true" ]; then
 fi
 if [ "$SC_FAIL" -ne 0 ]; then
     echo ""
-    echo "ci-gates: FAIL —— 全量对拍豁免后绿，但注入自检红（见 [1/3] 输出：正常跑红＝真回归信号，或门禁失牙/缺基线＝gate 基建问题非渲染回归）"
+    echo "ci-gates: FAIL —— 全量对拍豁免后绿，但注入自检红（见 [1/4] 输出：正常跑红＝真回归信号，或门禁失牙/缺基线＝gate 基建问题非渲染回归）"
     exit 1
 fi
-echo "ci-gates: PASS —— T3/T2 双闸全量对拍出绿（已裁决候选按 tools.GateExemptions 登记豁免、照进步日志）"
+if [ "$DYN_RC" -ne 0 ]; then
+    echo ""
+    echo "ci-gates: FAIL —— dyn-access 门红（见 [3/4] 扫描器输出：净树基线外/超计数命中，或注入自检红——内容门直接红；rc=$DYN_RC，含扫描器环境错 2 时先修扫描前置）"
+    exit 1
+fi
+echo "ci-gates: PASS —— T3/T2 双闸全量对拍出绿（已裁决候选按 tools.GateExemptions 登记豁免、照进步日志）＋ dyn-access 差集零基线外（注入笔恰红）"
 exit 0

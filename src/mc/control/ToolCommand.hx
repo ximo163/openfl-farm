@@ -343,9 +343,12 @@ class ToolCommand extends EventDispatcher {
 		this._saveUld.addEventListener(Event.COMPLETE, this.__onSaveQuickShootCompleteHandler);
 		this._saveUld.addEventListener(IOErrorEvent.IO_ERROR, this.__onSaveQuickShootErrorHandler);
 		this._saveUld.addEventListener(SecurityErrorEvent.SECURITY_ERROR, this.__onSaveQuickShootErrorHandler);
-		// AS3 encodeURIComponent ≡ StringTools.urlEncode（FarmLandsView 同款）
-		var _loc1_:String = StringTools.urlEncode(this._quickShootWindow.picName);
-		var _loc2_:String = StringTools.urlEncode(this._quickShootWindow.picDesc);
+		// AS3 encodeURIComponent → As3.encodeURIComponent（保留字符集
+		// `-_.!~*'()` 原样、百分号三联大写——StringTools.urlEncode 非等价
+		// 物，差异表见 As3.hx:717-718 头注；农场侧分享链 FarmLandsView/
+		// UpgradeBlackWindow 同款）
+		var _loc1_:String = As3.encodeURIComponent(this._quickShootWindow.picName);
+		var _loc2_:String = As3.encodeURIComponent(this._quickShootWindow.picDesc);
 		var _loc3_:URLRequest = new URLRequest(LocalData.saveQuickShootUrl
 			+ "needcompress=0&feeds=1&charset=utf-8&output_charset=utf-8&albumid=&refer=qqpasturesnap&picname="
 			+ _loc1_ + ".jpg&desc=" + _loc2_);

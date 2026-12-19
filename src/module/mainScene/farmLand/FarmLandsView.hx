@@ -763,14 +763,16 @@ class FarmLandsView extends Sprite {
 	private function askSharePlane():Void {
 		var onPlaneShareConfirmed:Void->Void = null;
 		onPlaneShareConfirmed = function():Void {
-			// AS3 encodeURIComponent ≡ StringTools.urlEncode
+			// AS3 encodeURIComponent → As3.encodeURIComponent（保留字符集
+			// `-_.!~*'()` 原样、百分号三联大写——StringTools.urlEncode 非等价
+			// 物，差异表见 As3.hx:717-718 头注；summary 原文含 `~` 是判别位）
 			var _loc1_:String = "mod=cgi_qzshare_onekey";
-			_loc1_ += "url=" + StringTools.urlEncode("");
-			_loc1_ += "&desc=" + StringTools.urlEncode("");
-			_loc1_ += "&summary=" + StringTools.urlEncode("我已经使用了飞机施肥，真的一下子全熟了！感觉爽翻~你也快来体验呐！");
-			_loc1_ += "&title=" + StringTools.urlEncode("飞机施肥，一键全熟！");
-			_loc1_ += "&site=" + StringTools.urlEncode("QQ农场");
-			_loc1_ += "&pics=" + StringTools.urlEncode("module/ui/icons/planeshare.jpg");
+			_loc1_ += "url=" + As3.encodeURIComponent("");
+			_loc1_ += "&desc=" + As3.encodeURIComponent("");
+			_loc1_ += "&summary=" + As3.encodeURIComponent("我已经使用了飞机施肥，真的一下子全熟了！感觉爽翻~你也快来体验呐！");
+			_loc1_ += "&title=" + As3.encodeURIComponent("飞机施肥，一键全熟！");
+			_loc1_ += "&site=" + As3.encodeURIComponent("QQ农场");
+			_loc1_ += "&pics=" + As3.encodeURIComponent("module/ui/icons/planeshare.jpg");
 			QzoneJSAPI.openWindow(_loc1_);
 		};
 		this.m_controller.openWindow(Consts.WINDOW_NAME_CONFIRM, {

@@ -25,12 +25,32 @@ import shim.FrameScriptCompensation.FrameScriptEntry;
  * Security.allowDomain 平台原语（product/aswf 主轴 174 行）、mouse.swf
  * 死功能与 mc/submodule 16 件（class 级 AS3 归 main_swfs 收编裁决）。
  *
+ * 分块形状（issue #265）：rows() 只做 concat，登记行分在 7 个 chunkN()
+ * 函数里（每块 ≤ 250 行，边界纯机械切分——行序与内容和单体版逐字节
+ * 一致，逐行 cite 注释随行保留）。原 rows() 单体返回 1622 项数组字面量，
+ * hxcpp 把它编成一个巨型 .cpp 函数，android armv7 debug 下 clang-17 编译
+ * 段错误（signal 11 → obj 缺失、链接红，android CI run 50293582526 实证；
+ * web/eval/html5 不走 cpp 全绿、cpp typer 扫描也绿——类型没错，是编译器
+ * 资源崩）。250 是经验起点：若 android CI 仍崩，对半后再试（生成器
+ * CHUNK_TARGET 一处改）。
+ *
  * 重跑：python3 tools/gen_pasture_frame_registry.py（本文件整体重写；
  * assets/legacy-assets.txt 与 libraries.xml 只补差集）。
  */
 class PastureFrameScriptRegistry {
 
 	public static function rows():Array<FrameScriptEntry> {
+		return chunk1()
+			.concat(chunk2())
+			.concat(chunk3())
+			.concat(chunk4())
+			.concat(chunk5())
+			.concat(chunk6())
+			.concat(chunk7());
+	}
+
+	// ---- 分块 1/7（登记行 1-250） ----
+	private static function chunk1():Array<FrameScriptEntry> {
 		return [
 
 			// ==== mc/farm/aswf：动物库族（Animal.hx:413 getMaterial("Animal_"+type+"_"+d)，GetCropID.getAnimalURL 按 stage 拼 _0/_1 两档；嵌套 _fla.* 时间轴的 mov/stop 自报驱动 Animal.hx:467-468 状态机）（955 行） ====
@@ -1284,6 +1304,12 @@ class PastureFrameScriptRegistry {
 				libraryId: "a1089_1", symbolKey: "a1089_1_fla.Timeline_27", frame: 4,
 				actions: [DispatchEventOnParent("mov")]
 			},
+		];
+	}
+
+	// ---- 分块 2/7（登记行 251-500） ----
+	private static function chunk2():Array<FrameScriptEntry> {
+		return [
 			{
 				// mc/farm/aswf/a1089_1.swf a1089_1_fla.Timeline_27 frame10: OThis OScope OGetLex(parent) OFindPropStrict(Event) OStr("stop") OConstructProp(Event,1) OCallPropVoid(dispatchEvent,1) ORetVoid
 				libraryId: "a1089_1", symbolKey: "a1089_1_fla.Timeline_27", frame: 10,
@@ -2534,6 +2560,12 @@ class PastureFrameScriptRegistry {
 				libraryId: "a1542_1", symbolKey: "a1542_1_fla.Timeline_14", frame: 10,
 				actions: [Stop]
 			},
+		];
+	}
+
+	// ---- 分块 3/7（登记行 501-750） ----
+	private static function chunk3():Array<FrameScriptEntry> {
+		return [
 			{
 				// mc/farm/aswf/a1543_1.swf a1543_1_fla.taotie_zhua_9 frame23: OThis OScope OFindPropStrict(stop) OCallPropVoid(stop,0) ORetVoid
 				libraryId: "a1543_1", symbolKey: "a1543_1_fla.taotie_zhua_9", frame: 23,
@@ -3784,6 +3816,12 @@ class PastureFrameScriptRegistry {
 				libraryId: "a1591_0", symbolKey: "a1591_0_fla.Timeline_2", frame: 25,
 				actions: [GotoAndPlayFrame(1)]
 			},
+		];
+	}
+
+	// ---- 分块 4/7（登记行 751-1000） ----
+	private static function chunk4():Array<FrameScriptEntry> {
+		return [
 			{
 				// mc/farm/aswf/a1591_0.swf a1591_0_fla.Timeline_22 frame1: OThis OScope OGetLex(tou) OGetProp(l3) OInt(0) OSetProp(visible) OGetLex(tou) OGetProp(jm) OInt(0) OSetProp(visible) OGetLex(tou) OGetProp(hl) OInt(0) OSetProp(visible) ORetVoid
 				libraryId: "a1591_0", symbolKey: "a1591_0_fla.Timeline_22", frame: 1,
@@ -5042,6 +5080,12 @@ class PastureFrameScriptRegistry {
 				libraryId: "p1016", symbolKey: "Product1016", frame: 1,
 				actions: [Stop]
 			},
+		];
+	}
+
+	// ---- 分块 5/7（登记行 1001-1250） ----
+	private static function chunk5():Array<FrameScriptEntry> {
+		return [
 			{
 				// mc/farm/product/p1016.swf Product1016 frame2: OThis OScope OThis OGetProp(p) OGetProp(num) OStr("X") OThis OGetProp(num) OOther(OOp) OSetProp(text) ORetVoid
 				libraryId: "p1016", symbolKey: "Product1016", frame: 2,
@@ -6292,6 +6336,12 @@ class PastureFrameScriptRegistry {
 				libraryId: "p1166", symbolKey: "Product1166", frame: 1,
 				actions: [Stop]
 			},
+		];
+	}
+
+	// ---- 分块 6/7（登记行 1251-1500） ----
+	private static function chunk6():Array<FrameScriptEntry> {
+		return [
 			{
 				// mc/farm/product/p1166.swf Product1166 frame2: OThis OScope OGetLex(p) OGetProp(num) OStr("X") OGetLex(num) OOther(OOp) OSetProp(text) ORetVoid
 				libraryId: "p1166", symbolKey: "Product1166", frame: 2,
@@ -7542,6 +7592,12 @@ class PastureFrameScriptRegistry {
 				libraryId: "p1634", symbolKey: "Product1634", frame: 1,
 				actions: [Stop]
 			},
+		];
+	}
+
+	// ---- 分块 7/7（登记行 1501-1622） ----
+	private static function chunk7():Array<FrameScriptEntry> {
+		return [
 			{
 				// mc/farm/product/p1634.swf Product1634 frame2: OThis OScope OGetLex(p) OGetProp(num) OStr("X") OGetLex(num) OOther(OOp) OSetProp(text) ORetVoid
 				libraryId: "p1634", symbolKey: "Product1634", frame: 2,

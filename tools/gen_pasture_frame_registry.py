@@ -15,6 +15,13 @@ test/PastureMaterialLibrariesTest.hx 同款枚举（部署目录是权威清单�
      FrameScriptAction 构造表达式原文：门禁测试
      test/shim/PastureFrameScriptCompensationTest.hx 的 actionString 用同
      一套拼写逐行比对，串形态只承载同一性语义。
+     分块形状（issue #265）：rows() 不再返回单体巨型数组字面量——1622
+     项单函数字面量被 hxcpp 编成一个巨型 .cpp 函数，android armv7 debug
+     的 clang-17 编译时段错误（signal 11 → obj 缺失链接红，实证
+     android CI run 50293582526；web/eval/html5 不走 cpp 全绿，cpp typer
+     扫描也绿——类型没错，是编译器资源崩）。改成 rows() 纯 concat 若干
+     chunkN() 分块函数（每块 ≤ CHUNK_TARGET 行，边界纯机械切分，登记
+     行序与内容和单体版逐字节一致）。
   2. assets/legacy-assets.txt 追加缺行（五族分组注释；已有行跳过）。
   3. libraries.xml 追加缺 <library> 声明（不 preload：原版按需网络加载；
      a6291_1 的 preload 是 V1 探路遗留的唯一既有例外，本脚本跳过已声明
@@ -58,6 +65,12 @@ WILD_DIR = "mc/farm/wild"
 WILD_EXCLUDED_MODULES = [
     "WildShell_v_33.swf", "WildScene_v_25.swf", "ToolScene_v_24.swf", "WildShellNc_v_5.swf",
 ]
+
+# 单分块函数的行数上限（issue #265）：1622 项单体字面量炸 clang-17 armv7
+# debug（signal 11，android CI run 50293582526）——250 是经验起点（1622→
+# 7 块，单块 .cpp 函数体量降到约 1/6.5）；若 android CI 仍崩先对半（125）
+# 再往上探。块边界纯机械切分：与族段无关，行序全局不动。
+CHUNK_TARGET = 250
 
 # fixture cite 的 swf 路径 → 登记表族段头（消费链出处一行；不对账全量见
 # test/PastureMaterialLibrariesTest.hx 类头）。
@@ -143,12 +156,13 @@ def family_of(cite):
 def write_registry(rows):
     """src/shim/PastureFrameScriptRegistry.hx 整体重写（幂等由「整体重写」保证）。"""
     fam_counts = {}
-    fams_in_order = []
     for r in rows:
         f = family_of(r["cite"])
         fam_counts[f] = fam_counts.get(f, 0) + 1
-        if f not in fams_in_order:
-            fams_in_order.append(f)
+
+    # issue #265 分块：行序全局不动，纯机械切成 ≤ CHUNK_TARGET 行的块，
+    # rows() 只做 concat——单体巨型字面量炸 clang-17 armv7（见 CHUNK_TARGET 注）。
+    chunks = [rows[i:i + CHUNK_TARGET] for i in range(0, len(rows), CHUNK_TARGET)]
 
     lines = []
     a = lines.append
@@ -179,29 +193,53 @@ def write_registry(rows):
     a(" * Security.allowDomain 平台原语（product/aswf 主轴 174 行）、mouse.swf")
     a(" * 死功能与 mc/submodule 16 件（class 级 AS3 归 main_swfs 收编裁决）。")
     a(" *")
+    a(" * 分块形状（issue #265）：rows() 只做 concat，登记行分在 %d 个 chunkN()" % len(chunks))
+    a(" * 函数里（每块 ≤ %d 行，边界纯机械切分——行序与内容和单体版逐字节" % CHUNK_TARGET)
+    a(" * 一致，逐行 cite 注释随行保留）。原 rows() 单体返回 1622 项数组字面量，")
+    a(" * hxcpp 把它编成一个巨型 .cpp 函数，android armv7 debug 下 clang-17 编译")
+    a(" * 段错误（signal 11 → obj 缺失、链接红，android CI run 50293582526 实证；")
+    a(" * web/eval/html5 不走 cpp 全绿、cpp typer 扫描也绿——类型没错，是编译器")
+    a(" * 资源崩）。250 是经验起点：若 android CI 仍崩，对半后再试（生成器")
+    a(" * CHUNK_TARGET 一处改）。")
+    a(" *")
     a(" * 重跑：python3 tools/gen_pasture_frame_registry.py（本文件整体重写；")
     a(" * assets/legacy-assets.txt 与 libraries.xml 只补差集）。")
     a(" */")
     a("class PastureFrameScriptRegistry {")
     a("")
     a("\tpublic static function rows():Array<FrameScriptEntry> {")
-    a("\t\treturn [")
-    fam = None
-    for r in rows:
-        f = family_of(r["cite"])
-        if f != fam:
-            fam = f
-            a("")
-            a("\t\t\t// ==== %s：%s（%d 行） ===="
-              % (f, FAMILY_HEADERS.get(f, "【族头缺失，生成器补 FAMILY_HEADERS】"), fam_counts[f]))
-        a("\t\t\t{")
-        a("\t\t\t\t// %s" % r["cite"])
-        a('\t\t\t\tlibraryId: "%s", symbolKey: "%s", frame: %d,'
-          % (r["libraryId"], r["symbol"], r["frame"]))
-        a("\t\t\t\tactions: [%s]" % ", ".join(r["actions"]))
-        a("\t\t\t},")
-    a("\t\t];")
+    if len(chunks) == 1:
+        a("\t\treturn chunk1();")
+    else:
+        a("\t\treturn chunk1()")
+        for ci in range(1, len(chunks)):
+            end = ";" if ci == len(chunks) - 1 else ""
+            a("\t\t\t.concat(chunk%d())%s" % (ci + 1, end))
     a("\t}")
+    fam = None
+    row_index = 0
+    for ci, chunk_rows in enumerate(chunks):
+        a("")
+        a("\t// ---- 分块 %d/%d（登记行 %d-%d） ----"
+          % (ci + 1, len(chunks), row_index + 1, row_index + len(chunk_rows)))
+        a("\tprivate static function chunk%d():Array<FrameScriptEntry> {" % (ci + 1))
+        a("\t\treturn [")
+        for r in chunk_rows:
+            row_index += 1
+            f = family_of(r["cite"])
+            if f != fam:
+                fam = f
+                a("")
+                a("\t\t\t// ==== %s：%s（%d 行） ===="
+                  % (f, FAMILY_HEADERS.get(f, "【族头缺失，生成器补 FAMILY_HEADERS】"), fam_counts[f]))
+            a("\t\t\t{")
+            a("\t\t\t\t// %s" % r["cite"])
+            a('\t\t\t\tlibraryId: "%s", symbolKey: "%s", frame: %d,'
+              % (r["libraryId"], r["symbol"], r["frame"]))
+            a("\t\t\t\tactions: [%s]" % ", ".join(r["actions"]))
+            a("\t\t\t},")
+        a("\t\t];")
+        a("\t}")
     a("}")
     path = os.path.join(ROOT, "src", "shim", "PastureFrameScriptRegistry.hx")
     with open(path, "w", encoding="utf-8") as fh:

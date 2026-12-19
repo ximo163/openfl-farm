@@ -3944,3 +3944,15 @@
   QuickShootControllerTest 的既有钉死口径都是大写——大写才有出处
   （语言参考 + shim 头注 + 独立 oracle 三方互证），小写无据。期望按
   大写钉，矛盾进 PR 说明、代码为准（CLAUDE.md 依据优先级）。
+
+## 2026-12-19 · #265（implement：hxcpp 单函数巨型字面量炸 clang 资源）
+
+- **cpp 目标的红分两层：typer 错与编译器资源崩，前者全绿不代表后者不在**：
+  cpp typer 扫描（scan_cpp_typer.sh）只证类型层干净——1622 项单函数匿名
+  结构数组字面量类型完全正确，hxcpp 照样把它编成一个单体巨型 .cpp 函数，
+  android armv7 debug（-fwrapv -g）下 clang-17 编译 2 秒即 signal 11，
+  obj 缺失、链接红（android CI run 50293582526；web/eval/html5 不走 cpp
+  全绿，扫描也绿——红只有 android CI 看得见）。防：机械生成的巨型登记
+  表按 ≤250 行分块函数出（rows() 只做 concat，块边界纯机械切分、内容
+  逐字节不变——gen_pasture_frame_registry.py 的 CHUNK_TARGET）；生成器
+  写新表时就分块，别等 android 红了再拆。若 250 仍崩先对半再试。

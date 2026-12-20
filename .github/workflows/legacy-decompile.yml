@@ -60,6 +60,16 @@ jobs:
       - name: 合并手写增补（tools.SwfInventoryMergeRun：旧清单手写键逐字搬回）
         run: haxe -cp tools --run tools.SwfInventoryMergeRun spec/swf-inventory.json "$RUNNER_TEMP/gen-inventory.json" spec/swf-inventory.json
 
+      # 入库零 LEAK 审计（issue #271）：本工作流的 bot 提交带 [skip ci]，push
+      # 触发的 swf-audit 对它永远静默——main_swfs 扩名单后的入库合规过去悬空
+      # 到「下一笔人工 push」才顺带补跑（#248 收编 7 件后的 bot 提交 3e87312d
+      # 实证）。本步把同款审计（tools/swf_code_audit.py，与 swf-audit 工作流
+      # 共用同一脚本）挂在本流程尾部：workflow_dispatch 触发不受 [skip ci]
+      # 影响，产物刚落盘即审；红则本步失败、下面的提交步不跑——扩名单缺登记
+      # 当场现形，bot 提交被拦下，不再悬空。
+      - name: 入库零 LEAK 审计（#271）
+        run: python3 tools/swf_code_audit.py
+
       - name: 提交（有变化时）
         run: |
           git config user.name "github-actions[bot]"

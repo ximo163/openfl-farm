@@ -148,9 +148,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          # 标记标签先确保存在（issue create 遇不存在标签会报错；标签预建
-          # 过，这里是防误删后的幂等兜底）
-          if ! gh label list -R "$GITHUB_REPOSITORY" --json name --jq '.[].name' | grep -qx 'ci:red-android'; then
+          # 标记标签先确保存在（issue create 遇不存在标签会报错；用 jq 的
+          # any() 判定输出 true/false，避开引号/空白导致的 grep 误判）
+          if [ "$(gh label list -R "$GITHUB_REPOSITORY" --json name --jq 'any(.[]; . == "ci:red-android")')" != "true" ]; then
             gh label create ci:red-android -R "$GITHUB_REPOSITORY" --color D93F0B \
               --description "android 主构建失败的自动开工单标记（#270；红着期间去重只开一张）"
           fi

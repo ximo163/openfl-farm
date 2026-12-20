@@ -49,6 +49,17 @@ import shim.SymbolClass;
  * requestClass 被 shim 短路后符号可能仍在 bind 的异步装载窗口里，帧落点
  * 经 SymbolClass.afterAttach 登记（Crop 先例）——原版回调发生在装载完成
  * 后、必落已挂实例，重放时读现场与之一致。
+ *
+ * #274 同族补雷：金牌页签开窗的同步链（init → requestClass 短路 →
+ * onRedBannerLoaded → showTheTab(2) → refreshJPLand → updateGoldLandBtn
+ * → updateBtnStatus；updateGoldLandNote 派 GOLD_LAND_UPDATE_TIME 经
+ * FarmLandController 同步回呼 updateGoldLandTimeShow）上 buyTime/
+ * chanceTime/allIsGoldLand 具名子件裸接线恒 null 硬崩——四处（refreshJPLand
+ * 的 gotoAndStop(3)+两子件接线、updateBtnStatus 的 chanceTime 读改、
+ * updateGoldLandTimeShow 的 allIsGoldLand 写+_landFlag 定型、
+ * updateGoldLandBtn 的 confirmEnable 计算）同经 afterAttach 登记
+ * （方法体 PORT-NOTE(#274 同族) 各注）；同参 FIFO 重放序与原版同步
+ * 求值序一致，接线值/分支值登记时定型。
  */
 @:keep
 class RedUpWindow extends ConfirmWindow {
@@ -471,13 +482,26 @@ class RedUpWindow extends ConfirmWindow {
 
 	// RedUpWindow.as:470-482。`_confirmIcon["chanceTime"]` 时间轴具名子件
 	// → As3.childOf + cast TextField（Dynamic 裸写在 cpp 上会 Invalid field）
+	// PORT-NOTE(#274 同族)：chanceTime 读改整体经 SymbolClass.afterAttach——
+	// 金牌页签开窗的同步链（showTheTab → refreshJPLand → updateGoldLandBtn）
+	// 上壳态裸取子件恒 null；重放到 attach 完成即原版时序。重放序天然跟
+	// 在 refreshJPLand 的 chanceTime 写入登记之后（同参 afterAttach FIFO），
+	// 原版「先写后读」的求值序不变；永久空壳上判空跳过，_goldCarFlag
+	// 保持原值（原版此时此路恒抛 #1009）。
 	private function updateBtnStatus():Void {
-		var _loc1_:Int = As3.intOf(As3.parseInt(cast(As3.childOf(_confirmIcon, "chanceTime"), TextField).text));
-		if (_loc1_ <= 0) {
-			cast(As3.childOf(_confirmIcon, "chanceTime"), TextField).text = "0";
-			this._goldCarFlag = false;
-		} else {
-			this._goldCarFlag = true;
+		if (_confirmIcon != null && Std.isOfType(_confirmIcon, MovieClip)) {
+			SymbolClass.afterAttach(cast(_confirmIcon, MovieClip), function(panel:MovieClip):Void {
+				var _loc1txt:Dynamic = As3.childOf(panel, "chanceTime");
+				if (_loc1txt != null) {
+					var _loc1_:Int = As3.intOf(As3.parseInt(cast(_loc1txt, TextField).text));
+					if (_loc1_ <= 0) {
+						cast(_loc1txt, TextField).text = "0";
+						this._goldCarFlag = false;
+					} else {
+						this._goldCarFlag = true;
+					}
+				}
+			});
 		}
 	}
 
@@ -827,29 +851,56 @@ class RedUpWindow extends ConfirmWindow {
 	}
 
 	// RedUpWindow.as:879-899
+	// PORT-NOTE(#274 同族)：allIsGoldLand 写与 _landFlag 定型经
+	// SymbolClass.afterAttach——调用链 GOLD_LAND_UPDATE_TIME 派发
+	// （updateGoldLandNote → FarmLandController.onUpdateGoldLandTime）
+	// 全程同步，金牌页签开窗时本方法在构造链上执行，壳态裸取子件恒
+	// null 硬崩。param1 是 Int 值参、闭包捕获即登记时定型（原版同步
+	// 求值）；_landFlag 留在子件判空外（原版在写文之后无条件定型——
+	// 永久空壳上跳过即原版抛点；库就绪目标零差异）。重放序在
+	// updateGoldLandBtn 的 confirmEnable 登记之前（调用序：note 先行）。
 	public function updateGoldLandTimeShow(param1:Int):Void {
 		if (this._tabNav.selectedIndex == 2) {
-			if (param1 == 3) {
-				cast(As3.childOf(_confirmIcon, "allIsGoldLand"),
-					TextField).text = "提示：您的所有土地都已经升级至金牌土地！";
-				this._landFlag = false;
-			} else if (param1 == 1) {
-				cast(As3.childOf(_confirmIcon, "allIsGoldLand"), TextField).text = "提示：您需要扩地后才能升级！";
-				this._landFlag = false;
-			} else {
-				cast(As3.childOf(_confirmIcon, "allIsGoldLand"), TextField).text = "测试测试";
-				this._landFlag = true;
+			if (_confirmIcon != null && Std.isOfType(_confirmIcon, MovieClip)) {
+				SymbolClass.afterAttach(cast(_confirmIcon, MovieClip), function(panel:MovieClip):Void {
+					var _loc2_:Dynamic = As3.childOf(panel, "allIsGoldLand");
+					if (param1 == 3) {
+						if (_loc2_ != null) {
+							cast(_loc2_, TextField).text = "提示：您的所有土地都已经升级至金牌土地！";
+						}
+						this._landFlag = false;
+					} else if (param1 == 1) {
+						if (_loc2_ != null) {
+							cast(_loc2_, TextField).text = "提示：您需要扩地后才能升级！";
+						}
+						this._landFlag = false;
+					} else {
+						if (_loc2_ != null) {
+							cast(_loc2_, TextField).text = "测试测试";
+						}
+						this._landFlag = true;
+					}
+				});
 			}
 		}
 	}
 
 	// RedUpWindow.as:901-912
+	// PORT-NOTE(#274 同族)：confirmEnable 的计算经 SymbolClass.afterAttach
+	// 登记到同一目标——_landFlag/_goldCarFlag 在金牌页签开窗链上是
+	// afterAttach 重放里才定型的状态（updateGoldLandTimeShow/updateBtnStatus
+	// 登记在先、同参 FIFO 序与原版同步求值序一致）；就地计算会在待定型的
+	// 标志上钉死 confirmEnable。库就绪目标立即执行、零差异。
 	private function updateGoldLandBtn():Void {
 		this.updateBtnStatus();
-		if (this._landFlag && this._goldCarFlag) {
-			this.confirmEnable = true;
-		} else {
-			this.confirmEnable = false;
+		if (_confirmIcon != null && Std.isOfType(_confirmIcon, MovieClip)) {
+			SymbolClass.afterAttach(cast(_confirmIcon, MovieClip), function(panel:MovieClip):Void {
+				if (this._landFlag && this._goldCarFlag) {
+					this.confirmEnable = true;
+				} else {
+					this.confirmEnable = false;
+				}
+			});
 		}
 	}
 
@@ -930,14 +981,29 @@ class RedUpWindow extends ConfirmWindow {
 			}
 			NetHelper.sendRequest(CommandDefs.CMD_ALLIANCE_PRICE, postValue, onSuccess, onRequestFailed);
 		};
+		// PORT-NOTE(#274 同族)：gotoAndStop(3) 与 buyTime/chanceTime 接线经
+		// SymbolClass.afterAttach——金牌页签开窗时本方法在 onRedBannerLoaded
+		// → showTheTab(2) 链上同步执行，库仍在按需装载窗口内（shell 短路
+		// requestClass 闸），壳态裸取子件恒 null 链式硬崩。重放到 attach
+		// 完成即还原原版时序；upGoldTime 在登记时定型（原版同步求值）。
+		// 永久空壳上子件永缺：逐件判空跳过 + 留痕不抛。后续 updateBtnStatus/
+		// updateGoldLandTimeShow 的读改按登记序重排在其后（原同步序一致）。
 		if (_confirmIcon != null) {
+			var goldTimeText:String = Std.string(Reflect.field(this.data, "upGoldTime"));
 			if (Std.isOfType(_confirmIcon, MovieClip)) {
-				cast(_confirmIcon, MovieClip).gotoAndStop(3);
+				SymbolClass.afterAttach(cast(_confirmIcon, MovieClip), function(panel:MovieClip):Void {
+					panel.gotoAndStop(3);
+					var _loc2_:Dynamic = As3.childOf(panel, "buyTime");
+					if (_loc2_ != null) {
+						cast(_loc2_, Sprite).buttonMode = true;
+						cast(_loc2_, Sprite).addEventListener(MouseEvent.CLICK, onClick, false, 0, true);
+					}
+					_loc2_ = As3.childOf(panel, "chanceTime");
+					if (_loc2_ != null) {
+						cast(_loc2_, TextField).text = goldTimeText;
+					}
+				});
 			}
-			cast(As3.childOf(_confirmIcon, "buyTime"), Sprite).buttonMode = true;
-			cast(As3.childOf(_confirmIcon, "buyTime"), Sprite).addEventListener(MouseEvent.CLICK, onClick, false, 0, true);
-			cast(As3.childOf(_confirmIcon, "chanceTime"),
-				TextField).text = Std.string(Reflect.field(this.data, "upGoldTime"));
 		}
 		_alertText.htmlText = "";
 		_confirmButton.text = "升级";

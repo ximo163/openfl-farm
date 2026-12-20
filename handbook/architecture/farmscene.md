@@ -181,8 +181,17 @@ Loader；RedUpWindow 三页签（红/黑/金牌，jinPaiLand 配置窗口期才�
 CMD_UPGRADE_BLACK(op=0)、金牌购买 CMD_ALLIANCE_PRICE + getInGamePay。
 `redUpBanner` 是非预载库符号且 requestClass 被 shim 短路：gotoAndStop
 帧落点经 `SymbolClass.afterAttach` 登记（Crop 先例，见 assets.md 的
-按需拉起）；bindBitmap 的位图路径同款按需拉起（#41 起，pendingBitmaps
-+ ensureLibraryLoaded，两队列合并一次 loadLibrary）。
+按需拉起）；#274 同族补雷——金牌页签开窗的同步链（init → requestClass
+短路 → onRedBannerLoaded → showTheTab(2) → refreshJPLand →
+updateGoldLandBtn/updateBtnStatus，updateGoldLandNote 派
+GOLD_LAND_UPDATE_TIME 经 FarmLandController 同步回呼
+updateGoldLandTimeShow）上 buyTime/chanceTime/allIsGoldLand 子件接线
+与 _landFlag/_goldCarFlag/confirmEnable 定型同经 afterAttach（同参 FIFO
+重放序与原版同步求值序一致，接线值登记时定型、永久空壳逐件判空+
+留痕不抛；onInGameBuySuccess 的 chanceTime 写在 QzoneJSAPI 回调内、
+可达性上只在 attach 后，不是雷）。bindBitmap 的位图路径同款按需拉起
+（#41 起，pendingBitmaps + ensureLibraryLoaded，两队列合并一次
+loadLibrary）。
 `Button` 也是真身（Button.as 逐句，
 `selected/toggle` 是 get/set 属性，跨类互斥走 Reflect.setProperty，
 见 uitools.md 约定）。`BaseWindow.m_msgCenter` 是原版真成员

@@ -13,6 +13,11 @@ class TestMain {
 		// 使用即整类 JIT 编译固化静态引用，换装必须先于一切测试执行，
 		// 机制见 test/support/QQOutletCapture.hx 类头）
 		runner.addCase(new support.QQOutletCaptureInstallTest());
+		// issue #274：AttachCapture 安装器同位最前——构造器在注册段求值时完成
+		// SymbolClass.afterAttach 的持久换装（eval 类首用即整类编译固化静态
+		// 引用，换装必须先于一切 afterAttach 调用点的首次执行，机制与实证见
+		// test/support/AttachCapture.hx 类头）
+		runner.addCase(new support.AttachCaptureInstallTest());
 		runner.addCase(new SanityTest()); // 保底用例：utest 把零用例运行当失败，main 必须绿
 		// issue #3：V2 预加载器（flashvar 解析、config URL、资源类型、
 		// useflag 开关/双条件门/加载队列状态机与进度公式）
@@ -1058,6 +1063,12 @@ class TestMain {
 		runner.addCase(new wild.com.scene.DataSceneTest());
 		runner.addCase(new wild.com.tools.DataToolsTest());
 		runner.addCase(new EvtAPIConstantsTest());
+		// issue #274（write-tests 阶段，对修复前实现失败）：升级窗素材壳
+		// pending 态 createPanel 裸取子件真机崩——eval 无库空壳即 pending
+		// 等价物，五 shareType 形构造不崩 + 子件接线经 afterAttach 登记 +
+		// attach 仿真重放后接线生效（htmlText/y 三档漂移/双按钮显隐四件套/
+		// shut/share/notYellow 点击路由）、捕获为空即「去掉包裹」红
+		runner.addCase(new module.levelup.LevelUpWindowTest());
 		Report.create(runner);
 		runner.run();
 	}

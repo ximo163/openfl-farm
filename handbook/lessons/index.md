@@ -4006,3 +4006,65 @@
   子进程（本任务实测：setsid 的 sleep 与组内 sleep 同灭）。所以「后台
   任务 2h 上限 + 长构建」的组合里，超时即全灭，别指望进程树残部续命
   ——要么拆成每次都能在时限内完成的批次，要么接受重跑。
+
+## 2026-12-20 · #274（真机闪退：素材待绑壳短路 RSLLoader 等待闸 → 裸取具名子件 null 链式硬崩）
+
+- **SymbolClass 壳实例把原版「就绪才开门」的时序闸短路成恒过**：
+  main3/Master2 的升级窗靠 RSLLoader 等待分支守门——getClass 非空
+  即 swf 内容就绪、具名子件恒在。且短路后 requestClass 自己连拉取
+  都不发起——库的按需拉起只在首个壳构造的 bind 里才开始
+  （CardsGameWindow 的 10ms 定时器远短于此，#245 的等待链全断）。
+  端口里类是编译期注册的 shim 壳
+  （@:native 点路径），getClass/getMaterial 恒解析非空、按需库在途时
+  实例是**待绑壳**（非空 Sprite、时间轴未挂、numChildren=0）——
+  `!= null` 门放行后 As3.childOf 恒 null，eval/html5 是 Null Object
+  Reference，cpp 真机 `null.addEventListener` 进程级闪退（logcat 顶帧
+  即 createPanel）。单测全绿拦不住：eval 无库，农场窗实例非空壳（三
+  形测试曾一路裸崩进改）、牧场窗实例 null 走不到接线面——真正在途
+  时序只在真机/有库目标现形。防：素材消费点的子件接线经
+  `SymbolClass.afterAttach` 重放（Crop.hx:213-226 先例），接线值在
+  登记时定型（原版同步求值语义）；摘听（closeWin）与传参的
+  holder/holdr 逐件判空——关窗/装配可发生在 attach 完成之前。
+- **afterAttach 的「值在登记时定型」是还原原版同步求值的唯一通道**：
+  原版在判空门内同步算 htmlText/tip 串（含 getLandTip 只在两形下求值
+  ——ONLY_SEEDS 形 `_landInfo` 为 null，提前读反而引入原版没有的崩）。
+  闭包内再求值会让时序漂到 attach 完成时，与原版不一致。防：能在
+  登记点算出来的串/开关/分支值全部在登记点定型进捕获，闭包里只做
+  子件取出与写。
+- **永久空壳要「判空跳过 + 留痕不抛」，不是抛**：库加载失败丢弃
+  待绑条目（SymbolClass.hx:527-535）、部署包缺符号（Update.landPanel/
+  nextLandPanel/landRender 无 swf 导出）两条路都会让 attach 永不到来——
+  afterAttach 此时立即在空壳上执行（第三分支）。接线体对缺子件逐件
+  判空跳过 + trace 留痕；原版在这些点同样 null 后抛 #1009，是原版
+  既有缺陷路径，端口用「可观测的跳过」保住窗口其余功能（偏差留痕，
+  详注在方法体 PORT-NOTE）。
+- **afterAttach 同参 FIFO 序可保原版跨方法的「先写后读」求值序**：
+  多个方法在同一素材壳上各自接线（RedUpWindow：refreshJPLand 写
+  chanceTime → updateBtnStatus 读它定型 _goldCarFlag →
+  updateGoldLandTimeShow 定 _landFlag → updateGoldLandBtn 按两标志算
+  confirmEnable——原版全程同步链）时，各自包一层 afterAttach 登记到
+  同一目标，重放按登记 FIFO 执行即原版序；派生状态（confirmEnable）
+  绝不能在登记点就地计算——会在未定型的标志上钉死。接线值在登记时
+  定型只适用于值参/快照，状态标志的正确读点在重放内。
+- **同族普查要按「库加载时序」分类而不是按调用点形态**：素材消费
+  childOf 调用点逐文件平摊看不出哪些真雷——判据是：消费点构造时
+  所在库是否已在 Assets。boot 预载库（lime preload / FarmLite 开局
+  CmdLoadFile / 开局 0.5-1.4s 定时器批）消费方非雷；**在消费链内部
+  构造**的渲染件（createLandView/createSeedsView 里的 LandRender/
+  SeedItemRender）不是雷——它们只在 afterAttach 重放内构造，库彼时
+  已在 Assets 壳同步绑定。真雷是「用户首次触发即按需拉库、构造点
+  在等待完成之前」的窗口级装配面。缺壳类（无任何 shim 注册的符号，
+  如 Update.denShedRender）是缺壳另案、不是本族时序雷，别把两类混
+  在一张工单里。
+- **接线进重放后，尺寸相关定位也是接线**：凡量面板/窗口宽高定位置
+  的代码留在重放外同步执行，竞速路径量到的是空壳 0 宽高——农场
+  LevelUpWindow 尾部 addPopUp 默认居中把空壳窗钉在 stageW/2（右偏
+  半面板，PopUpLayer 无 resize 重排、**永久**错位，真机首开必现）；
+  牧场窗 `_panelUI.x=-width/2` 钉死 0,0 同理。这不是「首开等一拍」
+  的登记 trade-off——内容晚到可接受，位置错了不会自己回来。修法：
+  定位随接线进重放（牧场窗负半宽高两行直进；农场窗在重放末段——
+  createLandView/createSeedsView 扩完包围盒后——补一次
+  `PopUpManager.centerPopUp(this)`）。就绪路径重放同步执行、求值点
+  与原版逐字同位或被后续居中覆写，零差；竞速路径 attach 时宽高已
+  真。判据一句话：**重放外只留不依赖素材尺寸的步骤**（addChild/
+  open/reportClick），依赖尺寸的（居中/偏移/锚定）一律进重放。

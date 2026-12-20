@@ -23,6 +23,7 @@ import shim.As3;
 import shim.ClipProps;
 import shim.NavigateToURL;
 import shim.QQOutlets;
+import shim.SymbolClass;
 
 /**
  * module.cardsgame.CardsGameWindow —— CardsGameWindow.as 逐句对应（issue #245
@@ -39,7 +40,11 @@ import shim.QQOutlets;
  * SellFishWindow 同款先例）；素材窗/兑换窗的时间轴具名子件（loginDays/
  * yellowText/yellowBtn/giftText1-3/Activity/giftBtn1-3/hd_btn/giftNameMc1-2/
  * giftMc/dhNum/copyBtn/dhBtn/closeBtn）→ As3.childOf 取出再按真类型 cast
- * 读写；素材剪辑动态属性 `.ID`/`.type`（giftBtn 里程碑位与三态标记）→
+ * 读写；#274 同族——addWindow 的 _window 子件接线经 SymbolClass.afterAttach
+ * （requestClass 的等待闸被编译期壳短路：shim 类恒解析命中即同步回调，
+ * 库拉取只在首个 shell 构造的 bind 里才真正发起；10ms 定时器远短于
+ * swf 拉取，壳态裸取子件恒 null 链式硬崩——接线重放到 attach 完成即
+ * 还原原版时序，详注见 addWindow 方法体）；素材剪辑动态属性 `.ID`/`.type`（giftBtn 里程碑位与三态标记）→
  * shim.ClipProps 侧表（读写同通道）；`int(x)`/`parseInt` → As3.intOf/
  * As3.parseInt（int 槽位组合 As3.intOf(As3.parseInt(...))，MyBagController
  * 先例）；`code == 1` 宽松相等 → As3.floatOf 双转再比；`direction || "…"`
@@ -420,6 +425,20 @@ class CardsGameWindow extends BaseWindow {
 	// 两监听、9 格上按钮；活动期——礼包图标 x=63、窗口 x=-100、giftBtn1-3
 	// 按 isGetDraw/签到天数三态（已兑/可兑 gotoAndStop(1)+ID+CLICK，不足
 	// gotoAndStop(2)+type="noin"+ROLL_OVER/OUT）与 hd_btn 外链监听）
+	// PORT-NOTE(#274 同族)：:432 起的 _window 子件接线整体经
+	// SymbolClass.afterAttach——initalize 的 requestClass 等待闸被编译期壳
+	// 短路（shim 类恒解析命中即同步回调、库拉取只在下面 getMaterial 首个
+	// 壳构造的 bind 里才发起），10ms 定时器（addWindowTimer）远短于 swf
+	// 拉取，壳态裸取子件恒 null、null 上链式 htmlText/addEventListener/
+	// removeChild 静态目标硬崩。afterAttach 重放到 attach 完成即还原原版
+	// 时序（module/levelup/LevelUpWindow 同款修法）；接线值在登记时定型
+	// （原版 :432 起同步求值——loginDays/remainPlays/_yellowstatus/
+	// isGetDraw 等此刻读定）。永久空壳（库加载失败丢弃待绑条目）上子件
+	// 永缺：逐件判空跳过 + 留痕不抛。MaterialProxy 三件构造/定位、
+	// addChildAt、_window 自身的两事件监听、9 格 addButton 与壳属性
+	// x=-100 均不是具名子件消费——保持同步原位（BoxButton/TurnOverBg
+	// 壳实例作 SimpleButton 状态只经 addChild 无 childOf 链，attach 后
+	// 渲染自解）。
 	private function addWindow():Void {
 		var _loc2_:Dynamic = null;
 		var _loc3_:Dynamic = null;
@@ -430,38 +449,107 @@ class CardsGameWindow extends BaseWindow {
 		}
 		var _loc1win:Dynamic = Utils.getMaterial(cardsGameWindowClass);
 		this._window = Std.isOfType(_loc1win, MovieClip) ? cast(_loc1win, MovieClip) : null;
-		cast(As3.childOf(this._window, "loginDays"), TextField).htmlText = this.m_controller.model.loginDays;
 		var _loc1_:Int = this.m_controller.model.remainPlays;
-		if (Session.getInstance().host._yellowstatus != 0 && _loc1_ == 1) {
-			cast(As3.childOf(this._window, "yellowText"), TextField).htmlText = "您还可以翻<font color = '#FF6600'> " + _loc1_ + " </font>张牌哟";
+		var loginDaysHtml:Dynamic = this.m_controller.model.loginDays;
+		var yellowStatus:Dynamic = Session.getInstance().host._yellowstatus;
+		var yellowTextHtml:String = null;
+		if (yellowStatus != 0 && _loc1_ == 1) {
+			yellowTextHtml = "您还可以翻<font color = '#FF6600'> " + _loc1_ + " </font>张牌哟";
 		} else {
-			cast(As3.childOf(this._window, "yellowText"), TextField).htmlText = "VIP用户可翻<font color = '#FF6600'> 2 </font>张牌哟";
+			yellowTextHtml = "VIP用户可翻<font color = '#FF6600'> 2 </font>张牌哟";
 		}
-		cast(As3.childOf(this._window, "yellowText"), TextField).selectable = false;
-		if (Session.getInstance().host._yellowstatus != 0) {
-			this._window.removeChild(cast(As3.childOf(this._window, "yellowBtn"), DisplayObject));
-		} else {
-			this._window.removeChild(cast(As3.childOf(this._window, "yellowBtn_vip"), DisplayObject));
-		}
+		var isActivity:Bool = this.m_controller.isCardGameActivity();
+		var isGetDraw:Array<Dynamic> = this.m_controller.model.isGetDraw;
+		var loginDaysNum:Dynamic = this.m_controller.model.loginDays;
+		var activityDays:Array<Dynamic> = this._ActivityDays;
 		_loc2_ = Settings.getInstance().getCardsGameReward(Consts.CARDS_GAME_GIFT_1);
-		cast(As3.childOf(this._window, "giftText1"), TextField).htmlText = Reflect.field(_loc2_, "name");
-		cast(As3.childOf(this._window, "giftText1"), TextField).selectable = false;
+		_loc3_ = Settings.getInstance().getCardsGameReward(Consts.CARDS_GAME_GIFT_2);
+		_loc4_ = Settings.getInstance().getCardsGameReward(Consts.CARDS_GAME_GIFT_3);
+		if (this._window != null) {
+			SymbolClass.afterAttach(this._window, function(panel:MovieClip):Void {
+				if (panel.numChildren == 0) {
+					// 留痕不抛：面板壳无子件（库加载失败/缺符号），接线无处落
+					trace("CardsGameWindow: 面板子件未挂，接线跳过");
+				}
+				var _loc6_:Dynamic = As3.childOf(panel, "loginDays");
+				if (_loc6_ != null) {
+					cast(_loc6_, TextField).htmlText = loginDaysHtml;
+				}
+				_loc6_ = As3.childOf(panel, "yellowText");
+				if (_loc6_ != null) {
+					cast(_loc6_, TextField).htmlText = yellowTextHtml;
+					cast(_loc6_, TextField).selectable = false;
+				}
+				if (yellowStatus != 0) {
+					_loc6_ = As3.childOf(panel, "yellowBtn");
+					if (_loc6_ != null) {
+						panel.removeChild(cast(_loc6_, DisplayObject));
+					}
+				} else {
+					_loc6_ = As3.childOf(panel, "yellowBtn_vip");
+					if (_loc6_ != null) {
+						panel.removeChild(cast(_loc6_, DisplayObject));
+					}
+				}
+				_loc6_ = As3.childOf(panel, "giftText1");
+				if (_loc6_ != null) {
+					cast(_loc6_, TextField).htmlText = Reflect.field(_loc2_, "name");
+					cast(_loc6_, TextField).selectable = false;
+				}
+				_loc6_ = As3.childOf(panel, "giftText2");
+				if (_loc6_ != null) {
+					cast(_loc6_, TextField).htmlText = Reflect.field(_loc3_, "name");
+					cast(_loc6_, TextField).selectable = false;
+				}
+				_loc6_ = As3.childOf(panel, "giftText3");
+				if (_loc6_ != null) {
+					cast(_loc6_, TextField).htmlText = Reflect.field(_loc4_, "name");
+					cast(_loc6_, TextField).selectable = false;
+				}
+				if (isActivity) {
+					var _actMc:Dynamic = As3.childOf(panel, "Activity");
+					if (_actMc != null) {
+						var _btnIdx:Int = 0;
+						while (_btnIdx < activityDays.length) {
+							_loc6_ = As3.childOf(_actMc, "giftBtn" + (_btnIdx + 1));
+							if (_loc6_ != null) {
+								if (As3.truthy(As3.arrAt(isGetDraw, _btnIdx))) {
+									cast(_loc6_, MovieClip).gotoAndStop(1);
+									cast(_loc6_, MovieClip).buttonMode = true;
+									ClipProps.set(_loc6_, "ID", _btnIdx + 1);
+									cast(_loc6_, MovieClip).addEventListener(MouseEvent.CLICK, this.ActivityGiftClick);
+								} else if (As3.floatOf(loginDaysNum) >= As3.floatOf(As3.arrAt(activityDays, _btnIdx))) {
+									cast(_loc6_, MovieClip).gotoAndStop(1);
+									cast(_loc6_, MovieClip).buttonMode = true;
+									ClipProps.set(_loc6_, "ID", _btnIdx + 1);
+									cast(_loc6_, MovieClip).addEventListener(MouseEvent.CLICK, this.ActivityGiftClick);
+								} else {
+									cast(_loc6_, MovieClip).gotoAndStop(2);
+									ClipProps.set(_loc6_, "type", "noin");
+									cast(_loc6_, MovieClip).addEventListener(MouseEvent.ROLL_OVER, this.ActivityGiftRollOver);
+									cast(_loc6_, MovieClip).addEventListener(MouseEvent.ROLL_OUT, this.ActivityGiftRollOut);
+								}
+							}
+							_btnIdx++;
+						}
+						_loc6_ = As3.childOf(_actMc, "hd_btn");
+						if (_loc6_ != null) {
+							cast(_loc6_, InteractiveObject).addEventListener(MouseEvent.CLICK, this.hdBtnHandler);
+						}
+					}
+				}
+			});
+		}
 		this._gift1IDMaterialProxy = new MaterialProxy();
 		this._gift1IDMaterialProxy.x = 163;
 		this._gift1IDMaterialProxy.y = -78;
 		this._gift1IDMaterialProxy.setContent(Reflect.field(_loc2_, "type"), As3.intOf(As3.parseInt(Reflect.field(_loc2_, "cId"))));
 		addChild(this._gift1IDMaterialProxy);
-		_loc3_ = Settings.getInstance().getCardsGameReward(Consts.CARDS_GAME_GIFT_2);
-		cast(As3.childOf(this._window, "giftText2"), TextField).htmlText = Reflect.field(_loc3_, "name");
-		cast(As3.childOf(this._window, "giftText2"), TextField).selectable = false;
 		this._gift2IDMaterialProxy = new MaterialProxy();
 		this._gift2IDMaterialProxy.x = 163;
 		this._gift2IDMaterialProxy.y = 20;
 		this._gift2IDMaterialProxy.setContent(Reflect.field(_loc3_, "type"), As3.intOf(As3.parseInt(Reflect.field(_loc3_, "cId"))));
 		addChild(this._gift2IDMaterialProxy);
-		_loc4_ = Settings.getInstance().getCardsGameReward(Consts.CARDS_GAME_GIFT_3);
-		cast(As3.childOf(this._window, "giftText3"), TextField).htmlText = Reflect.field(_loc4_, "name");
-		cast(As3.childOf(this._window, "giftText3"), TextField).selectable = false;
 		this._gift3IDMaterialProxy = new MaterialProxy();
 		this._gift3IDMaterialProxy.x = 163;
 		this._gift3IDMaterialProxy.y = 114;
@@ -480,29 +568,6 @@ class CardsGameWindow extends BaseWindow {
 			this._gift2IDMaterialProxy.x = 63;
 			this._gift3IDMaterialProxy.x = 63;
 			this._window.x = -100;
-			_loc5_ = 0;
-			while (_loc5_ < this._ActivityDays.length) {
-				var _loc6_:MovieClip = cast(As3.childOf(As3.childOf(this._window, "Activity"), "giftBtn" + (_loc5_ + 1)), MovieClip);
-				if (As3.truthy(As3.arrAt(this.m_controller.model.isGetDraw, _loc5_))) {
-					_loc6_.gotoAndStop(1);
-					_loc6_.buttonMode = true;
-					ClipProps.set(_loc6_, "ID", _loc5_ + 1);
-					_loc6_.addEventListener(MouseEvent.CLICK, this.ActivityGiftClick);
-				} else if (As3.floatOf(this.m_controller.model.loginDays) >= As3.floatOf(As3.arrAt(this._ActivityDays, _loc5_))) {
-					_loc6_.gotoAndStop(1);
-					_loc6_.buttonMode = true;
-					ClipProps.set(_loc6_, "ID", _loc5_ + 1);
-					_loc6_.addEventListener(MouseEvent.CLICK, this.ActivityGiftClick);
-				} else {
-					_loc6_.gotoAndStop(2);
-					ClipProps.set(_loc6_, "type", "noin");
-					_loc6_.addEventListener(MouseEvent.ROLL_OVER, this.ActivityGiftRollOver);
-					_loc6_.addEventListener(MouseEvent.ROLL_OUT, this.ActivityGiftRollOut);
-				}
-				_loc5_++;
-			}
-			cast(As3.childOf(As3.childOf(this._window, "Activity"), "hd_btn"), InteractiveObject).addEventListener(MouseEvent.CLICK,
-				this.hdBtnHandler);
 		}
 	}
 

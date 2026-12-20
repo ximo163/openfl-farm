@@ -101,7 +101,25 @@ Label/ScrollBase/Style/PopUpManager 等基类是 farm-basic 公共面——副�
 - needLevel：Settings hmv2level 黄钻等级门槛，未达走 HM_UPDATING 文案
   （规格 note 7）。
 
+## #274 同族普查去向（逐个点名：非雷）
+
+`As3.childOf(素材壳, …)` 裸链式调用普查（issue #274 完成标准 2）对本片的
+书面去向：
+
+- **QuickShootWindow 构造器 13 处链式 childOf（:109-116 等）**：`_ui` 是
+  `CameraShootWindow` 壳实例，SymbolClass.bind 绑 **farmui_full_v_40**——
+  boot 批库（libraries.xml 注释：V2 预加载器经 CmdLoadFile→LoadManager
+  开局拉起），开窗远在开局之后、库已在 Assets，壳构造即同步绑定，判据
+  按「消费点构造时所在库是否已在 Assets」**非雷**；QuickShootController.
+  buildPreview 的 CameraShootLogo 水印同绑该库同理非雷；HealthView/
+  ComboBox 的三枚 qui 皮肤符号 shim 亦同库。
+- **quickshoot_v_0 库本体在 src/ 无 bind 消费者**：族内类全是代码类
+  （符号消费全指 farmui_full_v_40 的撞名/宿主符号），库只凭
+  FarmApplication 500/1400ms setTimeout 的 MSG_LOAD_QUICKSHOOT 链按
+  原版时序拉起——无可消费符号即无待绑窗口，非雷。
+
 ## 语义坑（本片）
+
 
 - **Haxe `new Date(y,m,d,h,mi,s)` 构造器自动归一化溢出小时**（eval 实证
   `new Date(2009,11,1,30,30,0).getHours()==6`）——AS3 的

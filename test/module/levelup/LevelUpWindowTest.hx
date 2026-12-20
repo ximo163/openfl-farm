@@ -15,6 +15,8 @@ import openfl.display.Sprite;
 import openfl.display.Stage;
 import openfl.events.MouseEvent;
 import openfl.events.UncaughtErrorEvents;
+import openfl.geom.ColorTransform;
+import openfl.geom.Matrix;
 import openfl.text.TextField;
 import shim.QQOutlets;
 import support.AttachCapture;
@@ -72,8 +74,10 @@ import utest.Assert;
  *
  * PopUpManager 装载链在 eval 的钉法（write-tests 探针实证，Probe5-7 +
  * 收官 Probe274 复验 modal=true 全程）：`_stage` 私有静态经 Reflect 钉入
- * 补钉 `__children`/stageWidth/stageHeight 的空 Stage（FakeStage 手法 +
- * addChild 可用化），Lib.current 先物化一次（不先读一次，Stage.root
+ * 补钉 `__children`/stageWidth/stageHeight/矩阵色变四钉 的空 Stage
+ *（FakeStage 手法 + addChild 可用化 + MouseEvent 派发可走 openfl 的
+ * transform 上溯链——不钉崩在 openfl 自身、实现救不了，见 makePopupStage
+ * 注），Lib.current 先物化一次（不先读一次，Stage.root
  * getter 在 eval 上拿到 null——probe7 实证）。share 点击链的宿主桥槽
  * CommonData.addCallBackProxy（生产由 FarmLite.hx:487 启动期装配）在
  * setup 逐字镜像装配形钉入、teardown 复原——eval 无预加载器引导该槽恒
@@ -148,13 +152,27 @@ class LevelUpWindowTest {
 	// __uncaughtErrorEvents/window+backend frameRate）外加 addChild 可用的
 	// __children 与居中公式要读的 stageWidth/stageHeight（860×500，
 	// Project.xml:11；centerPopUp 读 _stage.stage.stageWidth，
-	// PopUpManager.hx:147-152）
+	// PopUpManager.hx:147-152）。再加四枚矩阵/色变换钉（review round 1
+	// 驳回点；openfl 9.5.2 源核实）：MouseEvent 派发必算 stageX/stageY
+	//（DisplayObject.hx:1200-1201）→ __getRenderTransform（:1659）→
+	// __getWorldTransform（:1665-1694）逐级 __update 到窗为止，每一级读
+	// **父级（=本垫子）**的 __worldTransform/__renderTransform
+	//（__calculateAbsoluteTransform :1437-1442 读矩阵字段）与
+	// __worldColorTransform（__update :1882 __copyFrom(renderParent.
+	// __worldColorTransform)）——createEmptyInstance 不跑字段初始化器，
+	// 不钉则三点击用例崩在 openfl 自己身上、任何实现都救不了（InsectSceneTest
+	// 三件套 / PackItemTest 同手法；__transform 是 Stage 自身
+	// __updateTransforms 的 local 源 :1954，一并钉防兜底路径）。
 	static function makePopupStage():Stage {
 		var stage = Type.createEmptyInstance(Stage);
 		Reflect.setField(stage, "stage", stage);
 		Reflect.setField(stage, "__children", []);
 		Reflect.setField(stage, "stageWidth", 860);
 		Reflect.setField(stage, "stageHeight", 500);
+		Reflect.setField(stage, "__worldTransform", new Matrix());
+		Reflect.setField(stage, "__renderTransform", new Matrix());
+		Reflect.setField(stage, "__transform", new Matrix());
+		Reflect.setField(stage, "__worldColorTransform", new ColorTransform());
 		Reflect.setField(stage, "__uncaughtErrorEvents", new UncaughtErrorEvents());
 		var backend = Type.createEmptyInstance(NativeWindow);
 		Reflect.setField(backend, "frameRate", 24);

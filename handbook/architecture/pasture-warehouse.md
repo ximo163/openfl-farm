@@ -116,6 +116,15 @@ activeHunter/hideHunter 真身）见 [pasture-commands.md](pasture-commands.md)�
   装配）。initData 先查窝棚表命中 level+1 再查种子；onSeedInfo 按
   cType 4（餐厅菜）/6（限销）/vip 过滤后匹配等级入列（每次应答先
   重置数组）；checkAllReady 按 panel 类三件齐门控。
+  **createPanel 的子件接线经 `SymbolClass.afterAttach`（#274
+  同族修）**：素材经 MaterialLib→ApplicationDomain 解析到农场
+  levelUpUI_v_1 的同一批 @:native 壳类（UpdateBigPanel 等）——
+  壳恒非空短路 initUI 的 RSLLoader 等待闸，待绑窗口内裸取子件
+  恒 null、链式 addEventListener 静态目标硬崩；接线重放到 attach
+  完成即原版时序（逐件判空 + 留痕不抛、closeWin 摘听同判空、
+  接线值登记时定型；详注见模块窗 architecture/levelup.md 约定）。
+  DenShedItemRender 的 `Update.denShedRender` 无壳类属缺壳另案
+  （#274 后续登记），不是本族时序雷。
 - **DenShedItemRender/SeedItemRender**：窝棚/种子条目渲染件（素材
   装配面）；DenShedItemRender 的 num 变化公式按 level<=8 查 NUM 表、
   否则科研线。

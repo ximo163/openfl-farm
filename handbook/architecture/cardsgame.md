@@ -90,3 +90,17 @@ main3 侧 V3b/V3c 翻译的闭包 stub（issue #7），#245 不动它——onMod
 - eval 单测驱动面：initalize 直调（事件从哑 Sprite 捕获），
   RSLManager.applicationDomain 钉 currentDomain 使 requestClass 静默 miss
   ——addWindow 永不执行，素材落位面不在单测内（CI 画面比对负责）。
+- **addWindow 的 _window 子件接线整体经 SymbolClass.afterAttach（#274
+  同族补雷）**：requestClass 的等待闸被编译期壳短路（shim 恒解析命中
+  即同步回调、库拉取只在 addWindow 首个壳构造的 bind 里才发起），10ms
+  定时器远短于 swf 拉取，壳态裸取子件恒 null 链式硬崩。接线重放到
+  attach 完成即还原原版时序；接线值在登记时定型（loginDays/remainPlays/
+  _yellowstatus/isGetDraw 同步求值），永久空壳逐件判空 + 留痕不抛。
+  MaterialProxy 三件构造/定位、addChildAt、_window 两事件监听、9 格
+  addButton 与壳属性 x=-100 不消费具名子件——保持同步原位
+  （BoxButton/TurnOverBg 壳实例作 SimpleButton 状态只经 addChild 无
+  childOf 链，attach 后渲染自解）。**非雷（可及性论证）**：onReward/
+  ActivityDHWindow/closeDHHandler/copyDHNumHandler 的子件链结构上只在
+  attach 完成后可达（item 点击监听只在 attach 后挂在有 hitTest 子件的
+  BoxButton 上；兑换窗 giftBtn 监听同），且兑换窗与活动窗同一库——
+  永久空壳（库加载失败）下窗口永不打开、这些路径不可达。

@@ -9,11 +9,13 @@ import mc.model.MData;
 import mc.model.MainData;
 import mc.view.common.BaseWindow;
 import mc.view.main.windowControl.WControl;
+import openfl.display.MovieClip;
 import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.events.MouseEvent;
 import openfl.text.TextField;
 import shim.As3;
+import shim.SymbolClass;
 
 /**
  * mc.view.main.levelup.LevelUpWindow —— LevelUpWindow.as 逐句对应（issue
@@ -47,6 +49,12 @@ import shim.As3;
  * （createEmptyInstance 实例不触发 createPanel——_panelClass 注入
  *  `{}` 假类后 createPanel 的素材面 null 直出；write-tests 类头
  * 「eval 钉到 shareType 写位为止」即此分界）。
+ * PORT-NOTE（#274 同族）：createPanel :253 起的子件接线经
+ * SymbolClass.afterAttach——getClass 经 ApplicationDomain 恒解析到
+ * 已注册壳类（UpdateBigPanel 等 @:native 壳 bind 的是按需库
+ * levelUpUI_v_1），initUI 的 RSLLoader 等待闸被壳短路，待绑窗口内
+ * 裸取子件恒 null（同族真机种植/收获升级链闪退 #274，农场窗已修，
+ * 本窗牧场升级链同修）。详见方法体 PORT-NOTE(#274)。
  * PORT-NOTE（`param1:*` onPageShareBtnClick）：AS3 `*` 型 → Dynamic。
  * PORT-NOTE（`String(this._level)`）：AS3 String() 强转 → Std.string。
  */
@@ -89,10 +97,25 @@ class LevelUpWindow extends BaseWindow {
 			if (contains(this._panelUI)) {
 				removeChild(this._panelUI);
 			}
-			cast(As3.childOf(this._panelUI, "isYellowBtn"), Sprite).removeEventListener(MouseEvent.CLICK, this.gotoYellow);
-			cast(As3.childOf(this._panelUI, "notYellowBtn"), Sprite).removeEventListener(MouseEvent.CLICK, this.gotoYellow);
-			cast(As3.childOf(this._panelUI, "shutBtn"), Sprite).removeEventListener(MouseEvent.CLICK, this.closeWin);
-			cast(As3.childOf(this._panelUI, "shareBtn"), Sprite).removeEventListener(MouseEvent.CLICK, this.share);
+			// PORT-NOTE(#274)：四钮摘听逐件判空——关窗可发生在 attach 完成
+			// （afterAttach 重放挂听）之前，壳态子件缺席；判空跳过即原版
+			// 「无听可摘」（原版此时此路同点 null 后 #1009，库就绪不可达）。
+			var _loc2_:Dynamic = As3.childOf(this._panelUI, "isYellowBtn");
+			if (_loc2_ != null) {
+				cast(_loc2_, Sprite).removeEventListener(MouseEvent.CLICK, this.gotoYellow);
+			}
+			_loc2_ = As3.childOf(this._panelUI, "notYellowBtn");
+			if (_loc2_ != null) {
+				cast(_loc2_, Sprite).removeEventListener(MouseEvent.CLICK, this.gotoYellow);
+			}
+			_loc2_ = As3.childOf(this._panelUI, "shutBtn");
+			if (_loc2_ != null) {
+				cast(_loc2_, Sprite).removeEventListener(MouseEvent.CLICK, this.closeWin);
+			}
+			_loc2_ = As3.childOf(this._panelUI, "shareBtn");
+			if (_loc2_ != null) {
+				cast(_loc2_, Sprite).removeEventListener(MouseEvent.CLICK, this.share);
+			}
 		}
 		WControl.close(this);
 	}
@@ -278,6 +301,19 @@ class LevelUpWindow extends BaseWindow {
 	// htmlText + y 纵偏；isYellow 分流双钮显隐与监听；shutBtn/shareBtn
 	// 监听；按态装窝棚/种子/纯文位；末段负半宽高居中、addChild、
 	// WControl.open、ClickReport 上报）
+	// PORT-NOTE(#274)：:253 起的子件接线整体经 SymbolClass.afterAttach——
+	// 素材库按需拉起在途时 getMaterial 给的是已注册的壳类实例（非空
+	// Sprite，时间轴要等 attach 才挂、具名子件才在），:251 的非空门放行后
+	// 裸取子件恒 null，null 上调 addEventListener 在静态目标硬崩（真机
+	// 升级链，#274 同族；本窗 initUI :282 的 RSLLoader 等待闸被壳短路，
+	// 原版 getClass 非空即内容就绪）。afterAttach 把接线重放到 attach
+	// 完成即还原原版时序（module/levelup/LevelUpWindow 同款修法，
+	// Crop.hx:213-226 先例）；接线值在登记时定型（原版 :253 起同步
+	// 求值）。永久空壳（库加载失败丢弃待绑条目）上子件永缺：逐件判空
+	// 跳过 + 留痕不抛（SymbolClass「类不存在」同款惯例）；seedsHolder/
+	// denShedHolder 判空后才进 createSeedsView/createDenShedView（壳态
+	// holder 恒缺，null.x 崩在 createSeedsView 内 :134——
+	// DenShedItemRender 的 Update.denShedRender 缺壳类属另案登记，不在此）。
 	private function createPanel():Void {
 		if (this._shareType == DEN_SHED_AND_SEEDS) {
 			var _matBig:Dynamic = MaterialLib.getInstance().getMaterial("Update.bigPanel");
@@ -293,36 +329,81 @@ class LevelUpWindow extends BaseWindow {
 			this._panelUI = Std.isOfType(_matEmpty, Sprite) ? cast _matEmpty : null;
 		}
 		if (this._panelUI != null) {
-			cast(As3.childOf(this._panelUI, "levelTxt"), TextField).htmlText = "<font size='" + this.getLevelTxtSize() + "'>"
-				+ Std.string(this._level) + "</font>";
-			var _levelTxt = cast(As3.childOf(this._panelUI, "levelTxt"), TextField);
-			_levelTxt.y += this.getLevelTxtY();
-			if (this._model.isYellow()) {
-				cast(As3.childOf(this._panelUI, "isYellowBtn"), Sprite).visible = true;
-				cast(As3.childOf(this._panelUI, "notYellowBtn"), Sprite).visible = false;
-				cast(As3.childOf(this._panelUI, "isYellowBtn"), Sprite).buttonMode = true;
-				cast(As3.childOf(this._panelUI, "isYellowBtn"), Sprite).addEventListener(MouseEvent.CLICK, this.gotoYellow);
-			} else {
-				cast(As3.childOf(this._panelUI, "isYellowBtn"), Sprite).visible = false;
-				cast(As3.childOf(this._panelUI, "notYellowBtn"), Sprite).visible = true;
-				cast(As3.childOf(this._panelUI, "notYellowBtn"), Sprite).buttonMode = true;
-				cast(As3.childOf(this._panelUI, "notYellowBtn"), Sprite).addEventListener(MouseEvent.CLICK, this.gotoYellow);
-			}
-			cast(As3.childOf(this._panelUI, "shutBtn"), Sprite).buttonMode = true;
-			cast(As3.childOf(this._panelUI, "shareBtn"), Sprite).buttonMode = true;
-			cast(As3.childOf(this._panelUI, "shutBtn"), Sprite).addEventListener(MouseEvent.CLICK, this.closeWin);
-			cast(As3.childOf(this._panelUI, "shareBtn"), Sprite).addEventListener(MouseEvent.CLICK, this.share);
-			if (this._shareType == DEN_SHED_AND_SEEDS) {
-				this.createDenShedView(cast As3.childOf(this._panelUI, "denShedHolder"));
-				this.createSeedsView(cast As3.childOf(this._panelUI, "seedsHolder"));
-			} else if (this._shareType == ONLY_SEEDS) {
-				this.createSeedsView(cast As3.childOf(this._panelUI, "seedsHolder"));
-			} else if (this._shareType == ONLY_DEN_SHED) {
-				this.createDenShedView(cast As3.childOf(this._panelUI, "denShedHolder"));
-			} else if (this._shareType == ONLY_TEXT) {
-				cast(As3.childOf(this._panelUI, "tipTxt"), TextField).htmlText = "<font color='#714423'>您升级到<font color='#FF781E'>"
-					+ this._level + "</font>级了，快来分享给好友吧！</font>";
-			}
+			var levelHtml:String = "<font size='" + this.getLevelTxtSize() + "'>" + Std.string(this._level) + "</font>";
+			var levelYDrift:Int = this.getLevelTxtY();
+			var yellow:Bool = this._model.isYellow();
+			var shareType:Int = this._shareType;
+			var onlyTextTip:String = "<font color='#714423'>您升级到<font color='#FF781E'>" + this._level
+				+ "</font>级了，快来分享给好友吧！</font>";
+			SymbolClass.afterAttach(cast(this._panelUI, MovieClip), function(panel:MovieClip):Void {
+				if (panel.numChildren == 0) {
+					// 留痕不抛：面板壳无子件（缺符号/库加载失败），接线无处落
+					trace("LevelUpWindow: 面板子件未挂，接线跳过");
+				}
+				var _loc1_:Dynamic = As3.childOf(panel, "levelTxt");
+				if (_loc1_ != null) {
+					cast(_loc1_, TextField).htmlText = levelHtml;
+					cast(_loc1_, TextField).y += levelYDrift;
+				}
+				if (yellow) {
+					_loc1_ = As3.childOf(panel, "isYellowBtn");
+					if (_loc1_ != null) {
+						cast(_loc1_, Sprite).visible = true;
+						cast(_loc1_, Sprite).buttonMode = true;
+						cast(_loc1_, Sprite).addEventListener(MouseEvent.CLICK, this.gotoYellow);
+					}
+					_loc1_ = As3.childOf(panel, "notYellowBtn");
+					if (_loc1_ != null) {
+						cast(_loc1_, Sprite).visible = false;
+					}
+				} else {
+					_loc1_ = As3.childOf(panel, "isYellowBtn");
+					if (_loc1_ != null) {
+						cast(_loc1_, Sprite).visible = false;
+					}
+					_loc1_ = As3.childOf(panel, "notYellowBtn");
+					if (_loc1_ != null) {
+						cast(_loc1_, Sprite).visible = true;
+						cast(_loc1_, Sprite).buttonMode = true;
+						cast(_loc1_, Sprite).addEventListener(MouseEvent.CLICK, this.gotoYellow);
+					}
+				}
+				_loc1_ = As3.childOf(panel, "shutBtn");
+				if (_loc1_ != null) {
+					cast(_loc1_, Sprite).buttonMode = true;
+					cast(_loc1_, Sprite).addEventListener(MouseEvent.CLICK, this.closeWin);
+				}
+				_loc1_ = As3.childOf(panel, "shareBtn");
+				if (_loc1_ != null) {
+					cast(_loc1_, Sprite).buttonMode = true;
+					cast(_loc1_, Sprite).addEventListener(MouseEvent.CLICK, this.share);
+				}
+				if (shareType == DEN_SHED_AND_SEEDS) {
+					_loc1_ = As3.childOf(panel, "denShedHolder");
+					if (_loc1_ != null) {
+						this.createDenShedView(cast _loc1_);
+					}
+					_loc1_ = As3.childOf(panel, "seedsHolder");
+					if (_loc1_ != null) {
+						this.createSeedsView(cast _loc1_);
+					}
+				} else if (shareType == ONLY_SEEDS) {
+					_loc1_ = As3.childOf(panel, "seedsHolder");
+					if (_loc1_ != null) {
+						this.createSeedsView(cast _loc1_);
+					}
+				} else if (shareType == ONLY_DEN_SHED) {
+					_loc1_ = As3.childOf(panel, "denShedHolder");
+					if (_loc1_ != null) {
+						this.createDenShedView(cast _loc1_);
+					}
+				} else if (shareType == ONLY_TEXT) {
+					_loc1_ = As3.childOf(panel, "tipTxt");
+					if (_loc1_ != null) {
+						cast(_loc1_, TextField).htmlText = onlyTextTip;
+					}
+				}
+			});
 		}
 		this._panelUI.x = -this._panelUI.width / 2;
 		this._panelUI.y = -this._panelUI.height / 2;

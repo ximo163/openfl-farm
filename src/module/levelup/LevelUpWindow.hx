@@ -7,6 +7,7 @@ import common.Settings;
 import common.misc.QzoneJSAPI;
 import common.misc.Utils;
 import entities.Seed;
+import openfl.display.MovieClip;
 import openfl.display.Sprite;
 import openfl.events.Event;
 import openfl.events.MouseEvent;
@@ -14,6 +15,7 @@ import module.FarmApplication;
 import report.ClickReportManager;
 import shim.As3;
 import shim.QQOutlets;
+import shim.SymbolClass;
 
 /**
  * module.levelup.LevelUpWindow —— LevelUpWindow.as 逐句对应（issue #18 升级
@@ -28,6 +30,13 @@ import shim.QQOutlets;
  * - `this._landInfo.xxx`（匿名记录）→ Reflect.field / setField。
  * - ExternalInterface.available/call → QQOutlets（deviations no-qzone-jsapi）。
  * - Update.landPanel / nextLandPanel 部署包缺符号（UpdateLandPanel 空壳注）。
+ * - #274：createPanel 的子件接线经 SymbolClass.afterAttach——素材库按需
+ *   拉起在途时 getMaterial 给的是壳（非空、无子件），原版 :330 的 RSLLoader
+ *   等待闸被壳短路（getClass 恒非空），裸接线 null 上调硬崩；接线重放到
+ *   attach 完成即还原原版时序。壳态子件判空逐件跳过+留痕（缺符号/库失败
+ *   的永久空壳，原版同处 #1009）。getClass/hasDefinition 把待绑壳当
+ *   definition 的更根本修法影响全部 getMaterial 消费者，不在本单（取舍
+ *   登记见 PR 说明：修好本类后降级为「首开等一拍」的体验问题）。
  */
 @:keep
 class LevelUpWindow extends Sprite {
@@ -155,7 +164,12 @@ class LevelUpWindow extends Sprite {
 			AlignUtils.align_LEFT_CENTER(param1, _loc4_);
 		}
 		if (!param2 && _loc5_ == 1) {
-			Reflect.setProperty(As3.childOf(this._panelUI, "landTxt"), "y", 230);
+			// PORT-NOTE(#274)：landTxt 判空——缺符号壳上子件永缺（接线只在
+			// afterAttach 重放里到达这里，空壳时裸写 null 上调硬崩）
+			_loc3_ = As3.childOf(this._panelUI, "landTxt");
+			if (_loc3_ != null) {
+				Reflect.setProperty(_loc3_, "y", 230);
+			}
 			_loc4_.y -= 18;
 		}
 		_loc4_.x += param1.x;
@@ -170,17 +184,32 @@ class LevelUpWindow extends Sprite {
 		ClickReportManager.reportClick("share.levelUp.page_share_btn_click_nc");
 	}
 
-	// :177-192
+	// :177-192（PORT-NOTE(#274)：removeEventListener 链逐件判空——库加载
+	// 失败/缺符号的面板壳子件永缺（createPanel 接线已跳过），null 上调
+	// removeEventListener 与 addEventListener 同款硬崩）
 	private function closeWin(param1:Event = null):Void {
+		var _loc2_:Dynamic = null;
 		this._model.removeEventListener(LevelUpModel.EVENT_SEEDS_DATA_LOADED, this.__onSeedInfo);
 		if (this._panelUI != null) {
 			if (contains(this._panelUI)) {
 				removeChild(this._panelUI);
 			}
-			As3.childOf(this._panelUI, "isYellowBtn").removeEventListener(MouseEvent.CLICK, this.gotoYellow);
-			As3.childOf(this._panelUI, "notYellowBtn").removeEventListener(MouseEvent.CLICK, this.gotoYellow);
-			As3.childOf(this._panelUI, "shutBtn").removeEventListener(MouseEvent.CLICK, this.closeWin);
-			As3.childOf(this._panelUI, "shareBtn").removeEventListener(MouseEvent.CLICK, this.share);
+			_loc2_ = As3.childOf(this._panelUI, "isYellowBtn");
+			if (_loc2_ != null) {
+				_loc2_.removeEventListener(MouseEvent.CLICK, this.gotoYellow);
+			}
+			_loc2_ = As3.childOf(this._panelUI, "notYellowBtn");
+			if (_loc2_ != null) {
+				_loc2_.removeEventListener(MouseEvent.CLICK, this.gotoYellow);
+			}
+			_loc2_ = As3.childOf(this._panelUI, "shutBtn");
+			if (_loc2_ != null) {
+				_loc2_.removeEventListener(MouseEvent.CLICK, this.closeWin);
+			}
+			_loc2_ = As3.childOf(this._panelUI, "shareBtn");
+			if (_loc2_ != null) {
+				_loc2_.removeEventListener(MouseEvent.CLICK, this.share);
+			}
 		}
 		PopUpManager.removePopUp(this);
 	}
@@ -340,6 +369,19 @@ class LevelUpWindow extends Sprite {
 
 	// :368-440（每个分支 `Utils.getMaterial(...) as Sprite`：取一次素材再
 	// isOfType 门 + 直取，别双调 getMaterial——符号壳会构造两份）
+	// PORT-NOTE(#274)：:392 起的子件接线整体经 SymbolClass.afterAttach——
+	// levelUpUI 库按需拉起在途时 getMaterial 给的是已注册的壳类实例（非空
+	// Sprite，时间轴要等 attach 才挂、具名子件才在），:388 的非空门放行后
+	// 裸取子件恒 null，null 上调 addEventListener 在静态目标硬崩（真机
+	// 种植/收获升级链，logcat 顶帧即本方法）。原版没有这个窗口：swf 经
+	// :330 的 RSLLoader 等待闸，getClass 非空即内容就绪。afterAttach 把接线
+	// 重放到 attach 完成即还原原版时序（Crop.hx:213-226 先例）；接线值在
+	// 登记时定型（原版 :392 起同步求值，getLandTip 只在用到它的两形下求值
+	// ——_landInfo 在 ONLY_SEEDS/ONLY_TEXT 下为 null，别提前读）。永久
+	// 空壳（Update.landPanel/nextLandPanel 部署包缺符号、库加载失败丢弃
+	// 待绑条目）上子件永缺：逐件判空跳过 + 留痕不抛（SymbolClass「类不
+	// 存在」同款惯例；原版在这些处同样 null 后抛 #1009，见 levelup.md
+	// 面板素材节）。
 	private function createPanel():Void {
 		var _loc1_:Dynamic = null;
 		var _loc2_:Dynamic = null;
@@ -360,44 +402,107 @@ class LevelUpWindow extends Sprite {
 			this._panelUI = Std.isOfType(_loc2_, Sprite) ? cast(_loc2_, Sprite) : null;
 		}
 		if (this._panelUI != null) {
-			_loc1_ = As3.childOf(this._panelUI, "levelTxt");
-			Reflect.setProperty(_loc1_, "htmlText",
-				"<font size='" + this.getLevelTxtSize() + "'>" + Std.string(this._level) + "</font>");
-			Reflect.setProperty(_loc1_, "y", Reflect.getProperty(_loc1_, "y") + this.getLevelTxtY());
-			if (this._model.isYellow()) {
-				Reflect.setProperty(As3.childOf(this._panelUI, "isYellowBtn"), "visible", true);
-				Reflect.setProperty(As3.childOf(this._panelUI, "notYellowBtn"), "visible", false);
-				Reflect.setProperty(As3.childOf(this._panelUI, "isYellowBtn"), "buttonMode", true);
-				As3.childOf(this._panelUI, "isYellowBtn").addEventListener(MouseEvent.CLICK, this.gotoYellow);
-			} else {
-				Reflect.setProperty(As3.childOf(this._panelUI, "isYellowBtn"), "visible", false);
-				Reflect.setProperty(As3.childOf(this._panelUI, "notYellowBtn"), "visible", true);
-				Reflect.setProperty(As3.childOf(this._panelUI, "notYellowBtn"), "buttonMode", true);
-				As3.childOf(this._panelUI, "notYellowBtn").addEventListener(MouseEvent.CLICK, this.gotoYellow);
+			var levelHtml:String = "<font size='" + this.getLevelTxtSize() + "'>" + Std.string(this._level) + "</font>";
+			var levelYDrift:Int = this.getLevelTxtY();
+			var yellow:Bool = this._model.isYellow();
+			var shareType:Int = this._shareType;
+			var landTip:String = null;
+			if (shareType == LAND_AND_SEEDS || shareType == ONLY_LAND) {
+				landTip = this.getLandTip();
 			}
-			Reflect.setProperty(As3.childOf(this._panelUI, "shutBtn"), "buttonMode", true);
-			Reflect.setProperty(As3.childOf(this._panelUI, "shareBtn"), "buttonMode", true);
-			As3.childOf(this._panelUI, "shutBtn").addEventListener(MouseEvent.CLICK, this.closeWin);
-			As3.childOf(this._panelUI, "shareBtn").addEventListener(MouseEvent.CLICK, this.share);
-			if (this._shareType == LAND_AND_SEEDS) {
-				Reflect.setProperty(As3.childOf(this._panelUI, "landTxt"), "htmlText", this.getLandTip());
-				this.createLandView(cast As3.childOf(this._panelUI, "landHoldr"), false);
-				this.createSeedsView(cast As3.childOf(this._panelUI, "seedsHolder"), false);
-			} else if (this._shareType == ONLY_SEEDS) {
-				this.createSeedsView(cast As3.childOf(this._panelUI, "seedsHolder"), true);
-			} else if (this._shareType == ONLY_LAND_NEXT) {
-				Reflect.setProperty(As3.childOf(this._panelUI, "landTxt"), "htmlText",
-					"<font color='#714423'>再升<font color='#FF6600'>1</font>级，您就可以扩第<font color='#FF6600'>"
-					+ Reflect.field(this._landInfo, "index") + "</font>块黑土地了！</font>");
-				this.createLandView(cast As3.childOf(this._panelUI, "landHoldr"), true);
-			} else if (this._shareType == ONLY_LAND) {
-				Reflect.setProperty(As3.childOf(this._panelUI, "landTxt"), "htmlText", this.getLandTip());
-				this.createLandView(cast As3.childOf(this._panelUI, "landHoldr"), true);
-			} else if (this._shareType == ONLY_TEXT) {
-				Reflect.setProperty(As3.childOf(this._panelUI, "tipTxt"), "htmlText",
-					"<font color='#714423'>您升级到<font color='#FF6600'>" + this._level
-					+ "</font>级了，快来分享给好友吧！</font>");
+			var nextLandTip:String = null;
+			if (shareType == ONLY_LAND_NEXT) {
+				nextLandTip = "<font color='#714423'>再升<font color='#FF6600'>1</font>级，您就可以扩第<font color='#FF6600'>"
+					+ Reflect.field(this._landInfo, "index") + "</font>块黑土地了！</font>";
 			}
+			var onlyTextTip:String = "<font color='#714423'>您升级到<font color='#FF6600'>" + this._level
+				+ "</font>级了，快来分享给好友吧！</font>";
+			SymbolClass.afterAttach(cast(this._panelUI, MovieClip), function(panel:MovieClip):Void {
+				if (panel.numChildren == 0) {
+					// 留痕不抛：面板壳无子件（缺符号/库加载失败），接线无处落
+					trace("LevelUpWindow: 面板子件未挂，接线跳过");
+				}
+				_loc1_ = As3.childOf(panel, "levelTxt");
+				if (_loc1_ != null) {
+					Reflect.setProperty(_loc1_, "htmlText", levelHtml);
+					Reflect.setProperty(_loc1_, "y", Reflect.getProperty(_loc1_, "y") + levelYDrift);
+				}
+				if (yellow) {
+					_loc1_ = As3.childOf(panel, "isYellowBtn");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "visible", true);
+						Reflect.setProperty(_loc1_, "buttonMode", true);
+						_loc1_.addEventListener(MouseEvent.CLICK, this.gotoYellow);
+					}
+					_loc1_ = As3.childOf(panel, "notYellowBtn");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "visible", false);
+					}
+				} else {
+					_loc1_ = As3.childOf(panel, "isYellowBtn");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "visible", false);
+					}
+					_loc1_ = As3.childOf(panel, "notYellowBtn");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "visible", true);
+						Reflect.setProperty(_loc1_, "buttonMode", true);
+						_loc1_.addEventListener(MouseEvent.CLICK, this.gotoYellow);
+					}
+				}
+				_loc1_ = As3.childOf(panel, "shutBtn");
+				if (_loc1_ != null) {
+					Reflect.setProperty(_loc1_, "buttonMode", true);
+					_loc1_.addEventListener(MouseEvent.CLICK, this.closeWin);
+				}
+				_loc1_ = As3.childOf(panel, "shareBtn");
+				if (_loc1_ != null) {
+					Reflect.setProperty(_loc1_, "buttonMode", true);
+					_loc1_.addEventListener(MouseEvent.CLICK, this.share);
+				}
+				if (shareType == LAND_AND_SEEDS) {
+					_loc1_ = As3.childOf(panel, "landTxt");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "htmlText", landTip);
+					}
+					_loc1_ = As3.childOf(panel, "landHoldr");
+					if (_loc1_ != null) {
+						this.createLandView(cast _loc1_, false);
+					}
+					_loc1_ = As3.childOf(panel, "seedsHolder");
+					if (_loc1_ != null) {
+						this.createSeedsView(cast _loc1_, false);
+					}
+				} else if (shareType == ONLY_SEEDS) {
+					_loc1_ = As3.childOf(panel, "seedsHolder");
+					if (_loc1_ != null) {
+						this.createSeedsView(cast _loc1_, true);
+					}
+				} else if (shareType == ONLY_LAND_NEXT) {
+					_loc1_ = As3.childOf(panel, "landTxt");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "htmlText", nextLandTip);
+					}
+					_loc1_ = As3.childOf(panel, "landHoldr");
+					if (_loc1_ != null) {
+						this.createLandView(cast _loc1_, true);
+					}
+				} else if (shareType == ONLY_LAND) {
+					_loc1_ = As3.childOf(panel, "landTxt");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "htmlText", landTip);
+					}
+					_loc1_ = As3.childOf(panel, "landHoldr");
+					if (_loc1_ != null) {
+						this.createLandView(cast _loc1_, true);
+					}
+				} else if (shareType == ONLY_TEXT) {
+					_loc1_ = As3.childOf(panel, "tipTxt");
+					if (_loc1_ != null) {
+						Reflect.setProperty(_loc1_, "htmlText", onlyTextTip);
+					}
+				}
+			});
 		}
 		addChild(this._panelUI);
 		PopUpManager.addPopUp(this, true);

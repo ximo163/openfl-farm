@@ -148,10 +148,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          # 标记标签先确保存在（issue create 遇不存在标签会报错）。gh 的
-          # --json 输出是对象数组，判定须比较 .name 字段（对象≠字符串，上一版
-          # 探针实证了拿整个对象比对恒 false 的坑）。
-          if [ "$(gh label list -R "$GITHUB_REPOSITORY" --json name --jq 'any(.[]; .name == "ci:red-android")')" != "true" ]; then
+          # 标记标签先确保存在（issue create 遇不存在标签会报错）。判定走
+          # REST：404=不存在→建，200=已存在跳过（探针实证 jq any() 在
+          # runner 内嵌 jq 上不可靠，别在 gh 输出上做字符串判定）。
+          if gh api "repos/$GITHUB_REPOSITORY/labels/ci:red-android" >/dev/null 2>&1; then
+            echo "标签已存在，跳过创建"
+          else
             gh label create ci:red-android -R "$GITHUB_REPOSITORY" --color D93F0B \
               --description "android 主构建失败的自动开工单标记（#270；红着期间去重只开一张）"
           fi

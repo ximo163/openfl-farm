@@ -82,9 +82,9 @@
     "mc.view.common.InfoWindow mc/view/common/InfoWindow.as:80",
     "mc.view.farm.Research.ResearchWin mc/view/farm/Research/ResearchWin.as:95"
    ],
-   "touch": "不映射，且触屏上游戏自绘光标整层隐藏（Consts.LAYER_CURSOR，农场与牧场两套 CursorLayer）：指尖不画工具图标；工具态由工具栏按钮选中态表达。悬停换光标的监听照译保留、不生效",
+   "touch": "不映射悬停跟随；触屏上游戏自绘光标常态隐藏（Consts.LAYER_CURSOR，农场与牧场两套 CursorLayer），指尖不常驻工具图标、不残留在最后触点。例外两条（所有者 2026-12-20 修订）：①动作瞬间显示——非箭头工具光标在点击（CLICK）时于触点显示，播放原版点击动作段（农场 CursorLayer.stageClick 的 gotoAndPlay(2) 那一段，帧序列逐字照原版），播完自动回到隐藏；箭头光标始终隐藏；②工具选中态由工具栏按钮高亮表达——原版工具栏无选中态（ToolBar.as 只调 setCursor），高亮为触屏新增视觉，样式属实现参数（agent 自决并登记）。悬停换光标的监听照译保留、不生效",
    "approved": true,
-   "source": "issue #16 未给光标类默认规则；条目＝interactions-legacy hover-cursor 类；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：工具光标整层隐藏"
+   "source": "issue #16 未给光标类默认规则；条目＝interactions-legacy hover-cursor 类；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：工具光标整层隐藏；所有者 2026-12-20 修订（真机反馈：选中铲子无反馈、铲地动画消失——#231 整层隐藏连带吞掉了原版只由光标承载的选中反馈与动作动画）：改为动作瞬间显示 + 工具栏按钮高亮"
   },
   {
    "semantics": "stage-leave",

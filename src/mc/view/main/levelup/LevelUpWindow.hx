@@ -43,9 +43,12 @@ import shim.SymbolClass;
  * 写走 cast 后 DisplayObject 真属性通道。
  * PORT-NOTE（素材消费 eval 降级闸，lessons #88 登记防法）：createPanel
  * 的 getMaterial("Update.*Panel") 在 eval 无库返 null——`if(this._panelUI)`
- * 原文判空照抄，但**判空之后的无守卫段**（`_panelUI.x = -width/2` 起
- * 四行）在原版是「四态素材名拼错时也会 NPE」的既有缺陷路径，照抄
- * 逐字。eval 真空壳测试只钉到 checkAllReady 的 shareType 写位为止
+ * 原文判空照抄，但**判空之后的无守卫段**在原版是「四态素材名拼错
+ * 时也会 NPE」的既有缺陷路径（原版崩点在 `_panelUI.x` 读；#274 review
+ * round 1 后负半宽高两行随接线进 afterAttach 重放、只在非空门内跑——
+ * eval 同路径的崩点退到尾部 addChild(null) 的 TypeError #2007，同为
+ * 构造期抛、被 checkAllReady 的 eval 闸同款吞掉，终态零差）。eval
+ * 真空壳测试只钉到 checkAllReady 的 shareType 写位为止
  * （createEmptyInstance 实例不触发 createPanel——_panelClass 注入
  *  `{}` 假类后 createPanel 的素材面 null 直出；write-tests 类头
  * 「eval 钉到 shareType 写位为止」即此分界）。
@@ -314,6 +317,9 @@ class LevelUpWindow extends BaseWindow {
 	// denShedHolder 判空后才进 createSeedsView/createDenShedView（壳态
 	// holder 恒缺，null.x 崩在 createSeedsView 内 :134——
 	// DenShedItemRender 的 Update.denShedRender 缺壳类属另案登记，不在此）。
+	// 原版 :295-296 的负半宽高居中两行同进重放——竞速壳 width/height=0
+	// 会把 x/y 钉死在 0,0 永久错位（review round 1 驳回点），重放内接线
+	// 之后宽高已真；就绪路径重放同步执行与原版逐字同位（详注重放末段）。
 	private function createPanel():Void {
 		if (this._shareType == DEN_SHED_AND_SEEDS) {
 			var _matBig:Dynamic = MaterialLib.getInstance().getMaterial("Update.bigPanel");
@@ -403,10 +409,17 @@ class LevelUpWindow extends BaseWindow {
 						cast(_loc1_, TextField).htmlText = onlyTextTip;
 					}
 				}
+				// PORT-NOTE(#274 review round 1)：负半宽高居中两行随接线进重放——
+				// 竞速路径上面板是空壳（width/height=0），同步求值把 x/y 钉死在
+				// 0,0 后无任何修正路径，面板永久错位（与原版就绪 swf 量得真宽高
+				// 的负半偏移不等价）。重放内接线之后（createDenShedView/
+				// createSeedsView 会扩面板包围盒，原版 :276-294 装配完毕才轮到
+				// :295-296 居中两行，同序）宽高已真。库已就绪路径本重放同步
+				// 执行——求值时机与原版逐字同位（仍在 addChild 之前），零差。
+				panel.x = -panel.width / 2;
+				panel.y = -panel.height / 2;
 			});
 		}
-		this._panelUI.x = -this._panelUI.width / 2;
-		this._panelUI.y = -this._panelUI.height / 2;
 		addChild(this._panelUI);
 		WControl.open(this);
 		ClickReportManager.reportClick("share.levelup.level_up_window_show_mc");
@@ -426,8 +439,9 @@ class LevelUpWindow extends BaseWindow {
 				this._shareType = ONLY_TEXT;
 			}
 			// PORT-NOTE(eval 退化闸，lessons #88 登记防法）：createPanel
-			// 的素材装配面在 eval 无库环境 _panelUI 恒 null、末段无守卫
-			// `_panelUI.x` NPE（write-tests 类头「eval 钉到 shareType 写位
+			// 的素材装配面在 eval 无库环境 _panelUI 恒 null、末段无守卫段
+			// 崩（#274 后是 addChild(null) TypeError #2007，负半宽高两行已
+			// 随接线进重放；write-tests 类头「eval 钉到 shareType 写位
 			// 为止」——shareType 写位先行落位，吞崩后读回面不变）；生产
 			// 素材恒在、panelClass 双就绪门内 createPanel 恒完整走毕，
 			// try/catch 零语义差。

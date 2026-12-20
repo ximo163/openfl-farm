@@ -381,7 +381,8 @@ class LevelUpWindow extends Sprite {
 	// 空壳（Update.landPanel/nextLandPanel 部署包缺符号、库加载失败丢弃
 	// 待绑条目）上子件永缺：逐件判空跳过 + 留痕不抛（SymbolClass「类不
 	// 存在」同款惯例；原版在这些处同样 null 后抛 #1009，见 levelup.md
-	// 面板素材节）。
+	// 面板素材节）。竞速路径的居中错位同修（重放内补 centerPopUp，详注
+	// 在重放末段）。
 	private function createPanel():Void {
 		var _loc1_:Dynamic = null;
 		var _loc2_:Dynamic = null;
@@ -502,6 +503,16 @@ class LevelUpWindow extends Sprite {
 						Reflect.setProperty(_loc1_, "htmlText", onlyTextTip);
 					}
 				}
+				// PORT-NOTE(#274 review round 1)：重放末段补一次居中——竞速路径
+				// 上尾部 PopUpManager.addPopUp(this, true) 的默认 centerPopUp 量的是
+				// 空壳窗（width/height=0 → 居中到 stageW/2 而非正中），attach 后
+				// 无任何重居中路径（PopUpLayer/PopupHost 均无 resize 重排），整窗
+				// 永久错位半面板。内容接线全部落位后（createLandView/createSeedsView
+				// 会扩面板包围盒，与原版 :413-434 装配完毕才轮到尾部三件套同序）
+				// 宽高已真，重居中把窗口放回正中。库已就绪路径本重放同步执行、
+				// 先于 addChild——量出的窗宽为 0、落位立被 addPopUp 的居中覆写（
+				// 面板入树后量得真宽高），与原行为零差。
+				PopUpManager.centerPopUp(this);
 			});
 		}
 		addChild(this._panelUI);

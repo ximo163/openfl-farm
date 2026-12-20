@@ -4056,3 +4056,15 @@
   在等待完成之前」的窗口级装配面。缺壳类（无任何 shim 注册的符号，
   如 Update.denShedRender）是缺壳另案、不是本族时序雷，别把两类混
   在一张工单里。
+- **接线进重放后，尺寸相关定位也是接线**：凡量面板/窗口宽高定位置
+  的代码留在重放外同步执行，竞速路径量到的是空壳 0 宽高——农场
+  LevelUpWindow 尾部 addPopUp 默认居中把空壳窗钉在 stageW/2（右偏
+  半面板，PopUpLayer 无 resize 重排、**永久**错位，真机首开必现）；
+  牧场窗 `_panelUI.x=-width/2` 钉死 0,0 同理。这不是「首开等一拍」
+  的登记 trade-off——内容晚到可接受，位置错了不会自己回来。修法：
+  定位随接线进重放（牧场窗负半宽高两行直进；农场窗在重放末段——
+  createLandView/createSeedsView 扩完包围盒后——补一次
+  `PopUpManager.centerPopUp(this)`）。就绪路径重放同步执行、求值点
+  与原版逐字同位或被后续居中覆写，零差；竞速路径 attach 时宽高已
+  真。判据一句话：**重放外只留不依赖素材尺寸的步骤**（addChild/
+  open/reportClick），依赖尺寸的（居中/偏移/锚定）一律进重放。

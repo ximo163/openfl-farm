@@ -123,6 +123,9 @@ activeHunter/hideHunter 真身）见 [pasture-commands.md](pasture-commands.md)�
   恒 null、链式 addEventListener 静态目标硬崩；接线重放到 attach
   完成即原版时序（逐件判空 + 留痕不抛、closeWin 摘听同判空、
   接线值登记时定型；详注见模块窗 architecture/levelup.md 约定）。
+  尾部 `_panelUI.x/y = -width/2,-height/2` 负半宽高居中两行同进
+  重放（竞速壳宽高=0 会把面板钉死 0,0 永久错位，#274 review
+  round 1 驳回点；就绪路径重放同步执行与原版逐字同位）。
   DenShedItemRender 的 `Update.denShedRender` 无壳类属缺壳另案
   （#274 后续登记），不是本族时序雷。
 - **DenShedItemRender/SeedItemRender**：窝棚/种子条目渲染件（素材

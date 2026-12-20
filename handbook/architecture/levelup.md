@@ -56,6 +56,15 @@ MovieClip shim（UpdateLandPanel.hx 头注）保 createPanel 占位可构造；
   MaterialLib→ApplicationDomain 解析到同一批 @:native 壳类）；
   LandRender/SeedItemRender 只在 afterAttach 重放内构造——库彼时
   已在 Assets，壳同步绑定，不是雷。
+- **尺寸相关定位也要在重放内重算（#274 review round 1 补）**：接线
+  进重放后，凡「量面板/窗口宽高定位置」的代码留在重放外同步执行
+  会在竞速路径上量到空壳的 0 宽高——农场窗尾部
+  `PopUpManager.addPopUp(this, true)` 的默认居中把空壳窗钉在
+  stageW/2（右偏半面板、无重居中路径、永久错位），修法是重放末段
+  内容装配完成后补一次 `PopUpManager.centerPopUp(this)`（就绪路径
+  同步重放的落位被 addPopUp 覆写，零差）；牧场窗 `_panelUI.x/y =
+  -width/2,-height/2` 两行直接进重放（就绪路径重放同步执行，与
+  原版逐字同位）。
 - 面板符号的具名子件（levelTxt/isYellowBtn/landHoldr…）经
   `As3.childOf` 取、按名写经 `Reflect.setProperty`（js 裸 Dynamic 写
   只落影子字段——uitools.md 约定同条）。

@@ -8,6 +8,10 @@ import shim.FrameRateGlue;
 import shim.PlayerBox;
 import shim.SwfUrlBase;
 
+// 探针分支专用（#270 红腿）：引用使 ProbeBreak270 进编译清单——探针跑完
+// 本行与该类一并随分支废弃，永不进 main。
+import ProbeBreak270;
+
 /**
  * 预加载器文档类宿主——原 Flash 播放器对 happyfarm3_v_149.swf 做的事。
  *
@@ -42,6 +46,9 @@ import shim.SwfUrlBase;
  */
 class Main extends FarmLite {
 	public function new() {
+		// 探针分支专用（#270 红腿）：引用使 ProbeBreak270 进编译清单，
+		// 静态初始化的类型错编译必红（探针跑完随分支废弃，永不进 main）
+		ProbeBreak270.TRIGGER;
 		// PORT-NOTE: 诊断打点，不改行为（// issue #184）——装在构造最前：
 		// FarmLite 构造链（setup/boot 的 CGI 与素材加载）的 trace 与网络行
 		// 都要进会话日志，晚了就漏启动现场

@@ -33,6 +33,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # android 红自动开工单步（#270）建 issue/评论要写权限
 
 concurrency:
   group: android-${{ github.ref }}
@@ -133,3 +134,53 @@ jobs:
           name: android-apk
           path: ${{ steps.apk.outputs.path }}
           retention-days: 14
+
+      # android 红自动开工单（issue #270）：android 只在 main 跑、不挡任何
+      # PR（required check 是 web-build），红徽章过去全靠合并后人工例行发现
+      # （#249 的红存在约一天才被下一批例行抓到）。本步把「盯 android.yml」
+      # 机器化：失败即开工单，红着期间多笔失败去重（只开一张、后续追加评论
+      # 附 run 链接）；绿跑本步静默跳过（step 级 if: failure()）。工单是消费
+      # 侧警报器：处置照 CLAUDE.md「合并后还要盯一眼 android.yml」节（本批
+      # 引入→当场修；main 既有→当场开工单归账），修复合并后由处置人关单。
+      - name: android 红自动开工单（#270）
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # 标记标签先确保存在（issue create 遇不存在标签会报错；标签预建
+          # 过，这里是防误删后的幂等兜底）
+          if ! gh label list -R "$GITHUB_REPOSITORY" --json name --jq '.[].name' | grep -qx 'ci:red-android'; then
+            gh label create ci:red-android -R "$GITHUB_REPOSITORY" --color D93F0B \
+              --description "android 主构建失败的自动开工单标记（#270；红着期间去重只开一张）"
+          fi
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body_file="$RUNNER_TEMP/android-red-body.md"
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --label ci:red-android --state open --json number --jq 'length')
+          if [ "$open" -gt 0 ]; then
+            num=$(gh issue list -R "$GITHUB_REPOSITORY" --label ci:red-android --state open --json number --jq '.[0].number')
+            cat > "$body_file" <<EOF
+          android 再次失败（去重追报）：run $run_url（head \`$GITHUB_SHA\`）。同签名即同账；新形态分开定位：
+
+          \`\`\`
+          gh run view $GITHUB_RUN_ID -R $GITHUB_REPOSITORY --log-failed | grep -iE 'error|signal|killed' | head -20
+          \`\`\`
+          EOF
+            gh issue comment "$num" -R "$GITHUB_REPOSITORY" --body-file "$body_file"
+          else
+            cat > "$body_file" <<EOF
+          android main 构建失败（自动开工单，issue #270 接线）。本次 run：$run_url（head \`$GITHUB_SHA\`）。
+
+          定位：
+
+          \`\`\`
+          gh run view $GITHUB_RUN_ID -R $GITHUB_REPOSITORY --log-failed | grep -iE 'error|signal|killed' | head -20
+          \`\`\`
+
+          处置照 CLAUDE.md「合并后还要盯一眼 android.yml」节：本批引入→当场修；main 既有→当场开工单归账。修复合并后关本单。红着期间每笔 main 推送的失败都会追报到本单（去重设计）。
+          EOF
+            gh issue create -R "$GITHUB_REPOSITORY" \
+              --title "[android 红] head ${GITHUB_SHA:0:8} 主构建失败" \
+              --label ci:red-android \
+              --body-file "$body_file"
+          fi

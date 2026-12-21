@@ -1106,6 +1106,17 @@ class TestMain {
 		// 对照修复前即绿）。运行时挂钩点选型/定量核验证据链/真机字形残差/
 		// T1 基线重录归 implement + 所有者验收
 		runner.addCase(new shim.DeviceFontLinkTest());
+		// issue #291（write-tests 阶段，对 throw stub 失败）：[触屏工具反馈]
+		// 触屏工具光标动作瞬显 + 工具栏按钮高亮的判定核——shim.
+		// TouchCursorFeedbackModel 显示状态机（工具光标 CLICK 显示、回第 1 帧
+		// 收层、箭头/空名/null 不显示且收层、长按被吞 CLICK 对光标层不存在、
+		// 动画中再点保持显示并重置 deadline、同名/异名 SET_CURSOR 一律取消
+		// 动作显示、超时安全网与 0 帧哨兵、隐藏中 tick 不复活）+ 光标名→
+		// 工具栏按钮下标映射表（含 HAND 双候选与无按钮光标全表）+ 高亮查询
+		// 拷贝语义 + 补位规则（CROPSEED 居中/其余原点落位，照译 setPosition）。
+		// stage 监听位置/光标层拨动/工具栏实例发现/高亮样式落地/android 目标
+		// 闸/牧场另单归 implement + CI 场景/真机验收
+		runner.addCase(new shim.TouchCursorFeedbackModelTest());
 		Report.create(runner);
 		runner.run();
 	}

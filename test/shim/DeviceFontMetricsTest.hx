@@ -67,7 +67,15 @@ import utest.Assert;
  * 12px 下折 0.005px，远小于症状量级 1.85px——量化属可接受残差。
  *
  * 判据（几何收敛，导出不发明）：修复后 qui 按钮首行基线 == 原版公式值
- * 14.0703125（GUTTER 2 + 12×1.005859375）。判据本体就是 floatEquals
+ * 14.0703125（GUTTER 2 + 12×1.005859375）。
+ * changed for #290：该判据只对拉丁文本成立——「接受」是纯中文，原版行
+ * 度量用宋体（0.859375em，redUpBanner_v_2/swf.xml:2113），#137 遗留的
+ * 「原版偏上 1.78px」矛盾正是这个模型差的证据（出处 issue #290 证据链，
+ * (1.005859375−0.859375)×12=1.7578125≈1.78）。中文文本的几何收敛判据
+ * 移到 test/shim/DeviceFontLinkTest.hx；本文件的按内容判据断言随之移除
+ * （见 test_button_label_geometry_converges 头注），度量表/别名通道换算/
+ * 格式通道写入面（range 覆盖、defaultTextFormat 真身、标脏、表外 no-op）
+ * 的断言在 #290 下不变、原样保留。原 #137 判据原文：判据本体就是 floatEquals
  * 对原版公式值的断言，容差 1e-4 沿用 #128 验收口径（eval 上算术精确
  * 到二进制，容差纯防御浮点路径差）。锚点断言（tf.x=4/tf.y=3/tf.width=
  * 56/tf.height=25）出处 Label.as:57-71 逐字公式（width 64−4×2=56、
@@ -253,6 +261,16 @@ class DeviceFontMetricsTest {
 	// height=25 → text="接受"），applyToTextField 后首行 layoutGroup 的
 	// ascent/descent/offsetY/基线须收敛到原版公式值。皮肤几何不在此重复
 	// 断言（#107 域）
+	// changed for #290: 「接受」是纯中文，原版行度量用宋体（0.859375em）而非
+	// Verdana——#137 遗留矛盾「原版偏上 1.78px」的模型化解（出处 issue #290
+	// 证据链：(1.005859375−0.859375)×12=1.7578125≈1.78）。原 ascent/descent/
+	// 基线 14.0703125/height 15 四条 Verdana 公式断言已被本单模型否证，
+	// 按 write-tests 规矩从本测试移除（不再断言旧行为）；新的按内容收敛
+	// 判据（含本按钮同形的 12px「接受」宋体几何）在
+	// test/shim/DeviceFontLinkTest.hx 的 test_geometry_converges_per_content。
+	// 本测试保留的面：翻译层锚点（tf.x/y/width/height——Label.as:57-71 防
+	// 回归）、单 range 结构前提、格式通道写入与 GUTTER offsetY（这些在
+	// #290 下不变）。
 	public function test_button_label_geometry_converges():Void {
 		// 测试卫生（夹具重置，非修复面、非翻译行为变更）：Style.getButtonFormat()
 		// 是懒建共享单例（Style.as:196-203 / src/com/qzone/qui/styles/Style.hx:135-141），
@@ -300,19 +318,12 @@ class DeviceFontMetricsTest {
 		Assert.isTrue(groups != null && groups.length > 0, "布局后须有 layoutGroup（首行断言前提）");
 		if (groups != null && groups.length > 0) {
 			var first = groups[0];
-			// 判据：修复后首行基线 == 原版公式 2+12×1.005859375 = 14.0703125
-			// （GUTTER 出处 openfl TextEngine.hx:41，结构同构为 issue 已证事实；
-			// em 比出处 farmui_full_v_40/swf.xml:33695）
+			// changed for #290: 纯中文「接受」的原版行度量是宋体（见本方法头注），
+			// 原「ascent 12×1.005859375/descent 12×0.2099609375/基线 14.0703125/
+			// height 15」四条 Verdana 公式断言已移除；按内容的收敛判据在
+			// DeviceFontLinkTest.test_geometry_converges_per_content。这里只留
+			// #290 下不变的 GUTTER 结构锚。
 			Assert.equals(2, first.offsetY, "首行 offsetY == GUTTER(2)（openfl TextEngine.hx:41，与 Flash 同构为 issue 已证事实）");
-			Assert.floatEquals(12 * VERDANA_ASCENT_EM, first.ascent, 1e-4,
-				"首行 ascent == 12×1.005859375=12.0703125（TextEngine.hx:1073 分支 a 消费 __ascent；判据出处见类头注）");
-			Assert.floatEquals(12 * VERDANA_DESCENT_EM, first.descent, 1e-4,
-				"首行 descent == 12×0.2099609375=2.51953125（同消费链同出处）");
-			Assert.floatEquals(14.0703125, first.offsetY + first.ascent, 1e-4,
-				"判据本体：首行基线 == 原版公式值 14.0703125（2+12×1.005859375；出处与推导见类头注）");
-			Assert.equals(15, first.height,
-				"锚点：首行 height == ceil(12.0703125+2.51953125+leading 0)=15（TextEngine setLineMetrics 公式；"
-				+ "leading=0 因 openfl 平台默认格式 leading=0 且 qui 按钮格式 leading=null 合并跳过——防回归面非判据）");
 		}
 	}
 }

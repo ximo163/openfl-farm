@@ -182,13 +182,69 @@ swf 库换算 (x/20)/1024，逐名出处与交叉验证见
    按请求名覆盖 ascender/descender = Math.round(em 比 × src upem)，
    sfnt 惯例 descender 取负。`#if android` 内不可单测（eval 编译期裁剪），
    换算纯逻辑（`aliasAscender/aliasDescender`）进 eval 测试。
-2. **格式通道**（`applyToTextField`，#128 writeFontMetrics 的按名泛化）：
-   写进每个 textFormatRange 的 format + defaultTextFormat 真身
-   （`__textFormat`——getter 只回克隆）后标 `__layoutDirty`；逐 range
-   按各自 font 名查表，表外不动、全表外返回 false 且不标脏。运行时
-   接线面目前只有测试级消费（翻译类不改，qui Label/Button 没有 shim
-   挂钩点）；#115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的
-   泛化参照、不替它接线（issue 边界）。
+2. **格式通道**（`applyToTextField`，#128 writeFontMetrics 的按名泛化，
+   #290 改为**按内容选行**）：写进每个 textFormatRange 的 format 后标
+   `__layoutDirty`；逐 range 按**该 range 覆盖的文本内容**经
+   `DeviceFontLink.lineMetricsForFace` 选行（规则见下「字体链接层」），
+   表外名/空 range 不动。裸文本字段 ranges[0].format 与 `__textFormat`
+   同引用（set_text/set_htmlText 直赋路径）——#137 版的「单独写
+   defaultTextFormat 真身」已随内容化撤掉（布局消费链只读 range format，
+   它从无独立消费方；按内容模型下「default 的内容」无定义）。幂等跳过：
+   目标值==现值不重写不标脏——帧扫描每帧重入的稳态零成本前提。
+   #115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的泛化参照、
+   不替它接线（issue 边界）。
+
+### 字体链接层：纯中文按宋体行度量（`src/shim/DeviceFontLink.hx`，issue #290）
+
+**模型**：中文 Windows 的 Flash Player 渲染设备字体 Verdana 的文本时，
+Verdana 未覆盖的字形（CJK 汉字/全角/CJK 标点）经 GDI 字体链接回退宋体
+（SimSun），**行度量也用回退字体自己的**（ascent 0.859375em）而非
+Verdana 的 1.005859375em。#137 把别名度量修到 Verdana 只修对了拉丁文本；
+纯中文文本移植版仍低 (1.005859375−0.859375)em=0.146484em——16px 窗口
+标题低 2.34375px（真机截图「靠下 2~3 逻辑像素」量级吻合），12px 按钮
+低 1.7578125px。后者**恰好消解 #137 遗留矛盾**「按 Verdana 度量算原版
+按钮文字偏上 1.78px」（差 0.02px）——原版的行盒中心算术从来就不该用
+Verdana 度量做，按钮文字「接受」是纯中文、原版用宋体行度量排版；#137
+留在下方证据链节的「CJK 回退字形视觉重心不在行盒中心」残差解释随本单
+作废（不是字形重心问题，是行度量用错了字体——#290 的定量核验结论）。
+
+**判定规则**（`DeviceFontLink` 判定核，表驱动测试在
+`test/shim/DeviceFontLinkTest.hx`，期望值出处与裁决登记见该类头）：
+- 回退字符集＝CJK 符号与标点 U+3000-303F、扩展 A U+3400-4DBF、统一表意
+  U+4E00-9FFF、兼容表意 U+F900-FAFF、全角/半角 U+FF00-FFEF。中文弯引号
+  “”/—/…/· **不回退**（Verdana WGL4 字符集自带，字体链接只对缺字形
+  发生）；假名/谚文/astral 不在模型内（2009 中文游戏文本不出现），保守
+  落主字体侧。
+- 除换行符外全是回退码位 → 宋体度量；无回退码位 → 主字体度量原样；
+  混排 → ascent/descent 按分量取大（与 Flash 行盒语义一致）。换行 \n/\r
+  中性不计入证据（多行纯中文不被拖进混排侧）；空格/制表符是 Verdana
+  真实字形计入拉丁侧。
+- 主字体自身覆盖 CJK 的族（SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei）
+  不适用回退：纯中文也按主字体自己的度量。
+
+**运行时接线（#290 的挂钩点选型裁决）**：qui Label/Button 无 shim 挂钩
+点（翻译类一行不改是硬约束，TextField 的构造与文本置位都在翻译类内部），
+openfl/hxcpp 层无换装口（haxelib 不可改、cpp 静态方法不可运行期换装），
+别名通道按字体名全局做不到按内容分派——选定**帧相位显示树扫描**
+（`DeviceFontLink.install()`，`#if android`）：openfl 帧序是
+broadcastEvent(ENTER_FRAME→FRAME_CONSTRUCTED→EXIT_FRAME) 后才 __render，
+挂 ENTER_FRAME 最高优先级（先于游戏帧处理器，帧外突变——网络/定时器
+回调——的文本此时已修正，帧内量测读数拿到修正后布局）+ EXIT_FRAME
+最低优先级（末扫，帧处理器突变的文本在渲染前补齐，**像素渲染永不出现
+未修正形态**）。稳态零重排靠 applyToTextField 幂等跳过。已知残差：
+突变与量测读同调用序列的边例（set_text 后同步 textChanged→setSize 读
+textHeight）读未修正布局——只影响多行 height=max(25,textHeight) 的钉高
+一个分支差，单行恒走 25px 钳位无影响（登记不修，修它要改 openfl 本体
+或翻译类）。html5/eval 不接线（#137 实测两目标走兜底 ascent=size 偏差
+肉眼不可辨，issue 明示只修 Android）——因此 **T1 场景基线不漂移**
+（场景跑 html5/node 链，wiring 不生效），CI 门禁无需重录。
+
+**影响面**：真机上所有走格式通道的文本——纯中文行基线上移 0.146484em
+（窗口标题族 BaseWindow→Panel Label Verdana 16 粗体、qui 按钮文字
+12px、Verdana 正文/提示）；拉丁行与混排不变（Verdana 双侧皆大，取大
+即 Verdana 自身）；雅黑/SimSun/SimHei 等 CJK 原生族不受影响（豁免）。
+真机验收归所有者（「完成任务」等窗口标题竖直居中、按钮文字不变差）；
+字形光栅化残差（NotoSansCJK 的 CJK 字形笔画重心≠宋体）容器内不可验证。
 
 **嵌入字体桩的第三路（#140，`src/module/Main_EMBED_FONT_A.hx`）**：
 设备字体走别名/格式通道，嵌入字体 embedFontA 不用本表——它是注册进
@@ -217,10 +273,30 @@ descender=-217，出处与消费链见该文件 PORT-NOTE；同族牧场
   （#107 已合修复后）ButtonOrange @ 64×25 实链渲染 extent 恰好铺满
   64×25（maxX=63/maxY=24，顶行满 alpha、无垂直偏置）——皮肤视觉中心
   即几何中心，残余文字偏移不归皮肤、归因坐实为字体度量。
-- qui 行盒垂直定位核对（纯算术，非实测）：Flash 行盒中心 y≈10.72 vs
-  按钮中心 12.5 ——原版本身偏上 1.78px，文字观感「居中」是因为 Flash
-  Verdana 的 CJK 回退字形视觉重心不在行盒中心；此算术只能做方向佐证，
-  真机观感对齐属容器不可验证残差（CI 画面比对门禁兜底）。
+- 标题栏几何实量（#290 implement，`tools/FontLinkTitleProbe.hx` node 跑
+  farmui_full_v_40 库 zip，单行 JSON 契约）：WindowBg @ 360×240（
+  TaskOverWindow 实写尺寸）与 @ 320×240 逐行**完全同数**（360/320 对照组
+  逐行逐值相等）——标题带在九宫格固定区（swf.xml DefineScalingGrid
+  char#552 顶 27px）垂直不缩的实锤。带本身：y=0 深蓝边 #28AEDD、y=1
+  白高光、y=2..25 蓝青渐变填充（#38C8F6→#3AC0FB，**是蓝青不是金**——
+  issue 措辞「金色渐变带」按实测更正）、y=26 白线，带+边恰占 0..26 行
+  与九宫格顶 27px 固定区逐行吻合，带填充中线 ≈13.5、含边中线 13。
+  标题几何（BaseWindow.hx:62 panelTitle.y=3 + Label tf.y=paddingV=0 +
+  GUTTER 2）：行盒顶 y=5、行盒中心 y=13——**行盒中心本就压在带中线**，
+  位移全部来自基线：Verdana 度量基线 3+2+16×1.005859375=21.09 vs 宋体
+  度量 3+2+16×0.859375=18.75，CJK 墨字随基线**低 2.34375px**（真机
+  截图「靠下 2~3 逻辑像素」量级吻合）；行盒高度恰同为 16px（宋体
+  ascent+descent=1em → size）→ 居中与否纯是基线位置问题，坐实行度量
+  模型。ButtonOrange @ 64×25 对照：边框 y=0/24 #D55F0D，金色填充
+  y=1..23、填充中线恰 12（=25/2 几何中线，皮肤不引入偏移的再证）。
+- qui 行盒垂直定位核对（#137 的纯算术残差，**#290 已闭环——作废重述**）：
+  #137 当时算「按 Verdana 度量，原版按钮行盒中心 y≈10.72 vs 按钮中心
+  12.5，原版偏上 1.78px」，解释成「CJK 回退字形视觉重心不在行盒中心」。
+  #290 证明真相是**行度量用错了字体**：按钮文字「接受」是纯中文，原版
+  经 GDI 字体链接用宋体行度量（0.859375em）而非 Verdana（1.005859375em），
+  基线差 (1.005859375−0.859375)×12=1.7578125px ≈ 1.78px（差 0.02px）
+  ——矛盾消解为模型证据。见上「字体链接层」节。真机字形光栅化残差
+  （NotoSansCJK 笔画重心≠宋体）仍属容器不可验证。
 
 **qui Style 单例毒化（测试与全量套件隔离的天坑，#137 implement 实证）**：
 `Style.getButtonFormat()` 返回**共享懒建单例**（原版 Style.as 同款），

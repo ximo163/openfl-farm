@@ -134,6 +134,15 @@
   `tools/Scale9RenderProbe.hx`（编译/运行命令见文件头，extent 填满
   目标 + 四角不缩放为正确重铺的判据；量拉伸态必须经恒等父级包裹
   再 draw，见 lessons #107 的 draw 变换中和条）。
+  **反射取用的符号必须有 shim + dceAnchor，由
+  `test/shim/SymbolShimCoverageTest.hx` 把关**（#289，2026-12-21）：
+  扫 src/（除 mc/wild）传给 getMaterial/getClass/getClassInstance/
+  setChildObjectByMaterialName/setMaterialByName/setChildObject 的
+  字符串字面量，每个名字要么有同名/@:native 同名类且在锚里，要么进
+  测试内白名单带理由（拼接前缀误报/库未入库/编译期直引可达/牧场注册
+  表路径出 scope）。领奖窗经验/金币图标空白（ExpIcon/GoldCardsGame
+  缺 shim）与公告窗无背景（PostWindowBG）是该门防的故障形态本体——
+  缺口不报错、静默空白，只有真机/画面比对看得见，机器门扫在编译前。
 - 当前已入库的库和每个库的来源依据，看 `libraries.xml` 和
   `assets/legacy-assets.txt` 里的分组注释（V1/V2/V3a/V3b/V3c 只是早期
   组名，此后每个 issue 自成一组、组注释里写来源依据，不在此枚举）。

@@ -1,6 +1,7 @@
 package;
 
 import openfl.Lib;
+import shim.DeviceFontLink;
 import shim.DeviceFonts;
 import shim.DiagLog;
 import shim.FlashVars;
@@ -48,6 +49,9 @@ class Main extends FarmLite {
 		DiagLog.install();
 		SwfUrlBase.install();
 		DeviceFonts.install();
+		// issue #290：纯中文 Verdana 文本按原版宋体行度量排版的帧扫描接线
+		//（#if android 内生效，html5/eval 无操作——挂钩点选型见该 shim 头注）
+		DeviceFontLink.install();
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();

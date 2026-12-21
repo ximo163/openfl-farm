@@ -49,8 +49,10 @@ package shim;
  * 「Verdana」别名既要给拉丁文本 1.005859375em 又要给中文文本 0.859375em，
  * 别名通道做不到；拉丁侧已由 #137 别名覆盖修对，本模型是格式通道
  * （DeviceFontMetrics.applyToTextField 按 range 内容选行）在其之上的按
- * 内容修正层。运行时接线（qui Label/Button 无 shim 挂钩点的约束、挂钩点
- * 选型）归 implement 自决并登记——本类只交付判定核。
+ * 内容修正层。运行时接线选了帧相位显示树扫描（install()，挂钩点选型
+ * 的完整取舍登记在该方法头注）：qui Label/Button 无 shim 挂钩点、
+ * openfl/hxcpp 层无换装口，帧广播段是「突变之后、渲染之前」唯一全口径
+ * 插入点。
  *
  * html5/eval 不介入：#137 实测两目标走兜底 ascent=size，偏差肉眼不可辨；
  * issue 明示本单只修 Android。真机字形光栅化残差（NotoSansCJK 的 CJK 字形
@@ -63,7 +65,7 @@ class DeviceFontLink {
 	 * 不在五个 BMP 区块内 → false（astral 不在模型内，见类头）。
 	 */
 	public static function needsCjkFallback(code:Int):Bool {
-		throw new openfl.errors.Error("not implemented");
+		return (code >= 0x3000 && code <= 0x303F) || (code >= 0x3400 && code <= 0x4DBF) || (code >= 0x4E00 && code <= 0x9FFF) || (code >= 0xF900 && code <= 0xFAFF) || (code >= 0xFF00 && code <= 0xFFEF);
 	}
 
 	/**
@@ -77,8 +79,144 @@ class DeviceFontLink {
 	 * 换行/回车中性（不计入任一侧证据），规则细节见类头。
 	 */
 	public static function lineMetrics(text:String, primary:{ascentEm:Float, descentEm:Float}):Null<{ascentEm:Float, descentEm:Float}> {
-		throw new openfl.errors.Error("not implemented");
+		if (text == null || text.length == 0 || primary == null) {
+			return null;
+		}
+		var hasFallback = false;
+		var hasPrimary = false;
+		for (i in 0...text.length) {
+			// cpp 上 Null<Int> 免 cast 入 Int 编译绿（typer 精确边界见 lessons
+			// #137 条），运行时危险在越界下标——循环界内 charCodeAt 恒非 null，
+			// 显式判 null 既防 cpp 裸 null 参与算术也满足 eval 精确语义
+			var c:Null<Int> = text.charCodeAt(i);
+			if (c == null) {
+				continue;
+			}
+			// 换行/回车是行分隔符不属于任何行的字形，分类中性（见类头）
+			if (c == 0x0A || c == 0x0D) {
+				continue;
+			}
+			if (needsCjkFallback(c)) {
+				hasFallback = true;
+			} else {
+				hasPrimary = true;
+			}
+		}
+		if (!hasFallback) {
+			// 无回退码位（含全中性：纯换行文本）→ 主字体度量原样
+			return {ascentEm: primary.ascentEm, descentEm: primary.descentEm};
+		}
+		var simsun = DeviceFontMetrics.flashMetrics("SimSun");
+		if (simsun == null) {
+			// 表纪律防线：宋体出处是 redUpBanner_v_2/swf.xml:2113 常驻条目，
+			// 正常永不可达；真被表改动冲掉时退守主字体度量（维持 #137 后现状，
+			// 不比修复前更差）
+			return {ascentEm: primary.ascentEm, descentEm: primary.descentEm};
+		}
+		if (!hasPrimary) {
+			// 除换行符外全是回退码位 → 宋体度量
+			return {ascentEm: simsun.ascentEm, descentEm: simsun.descentEm};
+		}
+		// 混排 → ascent/descent 按分量取大（行内各字体取大，与 Flash 行盒
+		// 语义一致，issue #290 原文）
+		return {
+			ascentEm: primary.ascentEm > simsun.ascentEm ? primary.ascentEm : simsun.ascentEm,
+			descentEm: primary.descentEm > simsun.descentEm ? primary.descentEm : simsun.descentEm
+		};
 	}
+
+	/**
+	 * 运行时接线（issue #290「挂钩点选型 agent 自决并登记」的裁决，同步进
+	 * handbook/architecture/uitools.md 与 PR 说明）：
+	 *
+	 * 约束盘点（为什么排除了其他挂钩点）：
+	 * - qui Label/Button 无 shim 挂钩点（uitools.md 旧记）——翻译类一行不改
+	 *   是硬约束，TextField 的构造/文本置位都在翻译类内部（Label.hx:40/105
+	 *   直 new、set_text 直写 htmlText），没有任何翻译层外的创建汇聚点。
+	 * - openfl 内部（TextEngine.setLineMetrics / TextField.__updateLayout）
+	 *   是 haxelib 代码不可改；hxcpp 的静态方法不可运行期换装（DiagLog 的
+	 *   guardNative 包的是回调闭包不是换装）。
+	 * - 别名通道（DeviceFonts.aliasOf）按字体名全局，内容分派物理不可能
+	 *   （见类头「通道约束」节）。
+	 *
+	 * 选定方案：**帧相位显示树扫描**。openfl 9.5.2 的帧序是
+	 * __onLimeRender 内 broadcastEvent(ENTER_FRAME → FRAME_CONSTRUCTED →
+	 * EXIT_FRAME) 后才 __render（Stage.hx:2398-2460——lime window.onRender
+	 * 的自有监听注册更晚、插不进渲染前）；文本布局是脏位门控的惰性计算
+	 * （__updateLayout 由 __layoutDirty 门控，量测读数与渲染共用同一惰性
+	 * 入口），所以「突变之后、布局消费之前」的唯一全口径插入点是帧广播
+	 * 段。挂两条（html5/eval 不挂，见类头）：
+	 * - ENTER_FRAME 最高优先级（int 最小值方向）：先于一切游戏侧帧处理器
+	 *   扫——网络/定时器回调（帧广播段之外）突变的文本此时已修正，帧
+	 *   处理器里的量测读数（Label.setSize 的 textWidth/textHeight 读链）
+	 *   拿到的是修正后布局；
+	 * - EXIT_FRAME 最低优先级：末扫——帧处理器与 FRAME_CONSTRUCTED 相位
+	 *   突变的文本在 __render 前补齐，**像素渲染永不出现未修正形态**
+	 *   （同帧无闪烁）。
+	 * 已知残差（登记不修）：突变与量测读同调用序列的边例（set_text 后同帧
+	 * 同步 textChanged→setSize 读 textHeight）读到的是未修正布局——只影响
+	 * 多行文本的 height=max(25,textHeight) 钉高一个分支差（0.146em≈1.76px
+	 * @12px 级），单行（窗口标题/按钮全族）恒走 25px 钳位无影响；修它需要
+	 * 改 openfl 本体或翻译类，两头都是禁区。
+	 *
+	 * 成本：两相位各一次全树遍历（数百节点级）+ 每文本字段一次 substring/
+	 * 分类微秒级；稳态零重排——applyToTextField 的幂等跳过（目标值==现值
+	 * 不重写不标脏）是扫描每帧重入的前提。扫描不缓存突变指纹：hxcpp 无弱
+	 * 引用 ObjectMap，按键缓存会把死 TextField 钉在表里（ClipProps 侧表
+	 * 同款强引用教训在案），全量扫的成本已低于缓存簿记的复杂度预算。
+	 */
+	public static function install():Void {
+		#if android
+		if (installed) {
+			return;
+		}
+		var stage = openfl.Lib.current != null ? openfl.Lib.current.stage : null;
+		if (stage == null) {
+			return;
+		}
+		installed = true;
+		// 优先级 ±512：openfl 事件派发按优先级降序，游戏侧监听全部默认 0——
+		// +512 保证 ENTER_FRAME 扫描先于一切帧处理器，-512 保证 EXIT_FRAME
+		// 扫描晚于一切帧处理器（同优先级按注册序，本 shim 安装最早也占先）
+		stage.addEventListener(openfl.events.Event.ENTER_FRAME, onFrameScanEnter, false, 512, false);
+		stage.addEventListener(openfl.events.Event.EXIT_FRAME, onFrameScanExit, false, -512, false);
+		#end
+	}
+
+	#if android
+	private static var installed:Bool = false;
+
+	private static function onFrameScanEnter(e:openfl.events.Event):Void {
+		scanTree(openfl.Lib.current.stage);
+	}
+
+	private static function onFrameScanExit(e:openfl.events.Event):Void {
+		scanTree(openfl.Lib.current.stage);
+	}
+
+	/** 显示树全遍历，对每个 TextField 跑一次格式通道（幂等——无变化零
+	 *  成本，见 applyToTextField 头注）。SimpleButton 的四态对象不是容器
+	 *  子件、递归穿不进——但核过原版用法：SimpleButton 系符号的状态里不放
+	 *  TextField，原版需要按钮旁文字的（UIController.as:93 tfSize）把
+	 *  TextField 作为**兄弟件**挂在同一容器里，兄弟件本就在递归覆盖内，
+	 *  覆盖无缺口。嵌套容器由递归自然覆盖。 */
+	private static function scanTree(obj:openfl.display.DisplayObject):Void {
+		if (obj == null) {
+			return;
+		}
+		if (Std.isOfType(obj, openfl.text.TextField)) {
+			DeviceFontMetrics.applyToTextField(cast obj);
+			return;
+		}
+		if (Std.isOfType(obj, openfl.display.DisplayObjectContainer)) {
+			var container:openfl.display.DisplayObjectContainer = cast obj;
+			var n = container.numChildren;
+			for (i in 0...n) {
+				scanTree(container.getChildAt(i));
+			}
+		}
+	}
+	#end
 
 	/**
 	 * lineMetrics 的按名集成版：faceName 经 DeviceFontMetrics.flashMetrics
@@ -87,6 +225,29 @@ class DeviceFontLink {
 	 * （不适用回退），其余按 lineMetrics 分类。text null/空 → null。
 	 */
 	public static function lineMetricsForFace(faceName:String, text:String):Null<{ascentEm:Float, descentEm:Float}> {
-		throw new openfl.errors.Error("not implemented");
+		if (faceName == null || text == null || text.length == 0) {
+			return null;
+		}
+		var primary = DeviceFontMetrics.flashMetrics(faceName);
+		if (primary == null) {
+			return null;
+		}
+		if (coversCjkNatively(faceName)) {
+			return {ascentEm: primary.ascentEm, descentEm: primary.descentEm};
+		}
+		return lineMetrics(text, primary);
+	}
+
+	/**
+	 * 主字体自身覆盖 CJK（仓内 DefineFont3 嵌了汉字的族）不适用回退的判定：
+	 * SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei（名单与度量表出处同族，
+	 * 见类头）。GDI 字体链接只对主字体缺字形发生——这些族不缺汉字，纯中文
+	 * 也按主字体自己的行度量排版。
+	 */
+	private static function coversCjkNatively(faceName:String):Bool {
+		return switch (faceName) {
+			case "SimSun" | "宋体" | "微软雅黑" | "Microsoft YaHei" | "SimHei": true;
+			default: false;
+		}
 	}
 }

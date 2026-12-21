@@ -84,53 +84,73 @@ class DeviceFontMetrics {
 	}
 
 	/**
-	 * 格式通道应用（#128 writeFontMetrics 的按名泛化）：对该字段每个
-	 * textFormatRange 的 format 与 defaultTextFormat 真身（__textFormat），
-	 * 按各自 font 名查 flashMetrics——查到写 __ascent/__descent，查不到
-	 * 不动；写过后标 __layoutDirty 保证重排（TextField.__updateLayout 由
-	 * 脏位门控，漏标则已量测布局组留着旧结果）。重复跑幂等（定值重写
-	 * 无叠加）。返回是否写入了任何度量（全字段无一名命中 → false，
-	 * 此时不标脏、无重排开销）。
+	 * 格式通道应用（#128 writeFontMetrics 的按名泛化，#290 改为按内容选行）：
+	 * 对该字段每个 textFormatRange，按 range **覆盖的文本内容**经
+	 * DeviceFontLink.lineMetricsForFace 选行度量（纯中文 → 宋体、拉丁 →
+	 * 主字体、混排按分量取大——why 见 DeviceFontLink 类头），写进该 range
+	 * format 的 __ascent/__descent；表外名/空 range 不动。写过后标
+	 * __layoutDirty 保证重排（TextField.__updateLayout 由脏位门控，漏标
+	 * 则已量测布局组留着旧结果）。
+	 *
+	 * changed for #290 的三个形态差异（对照 #137 版）：
+	 * - 选行键从「range 的 font 名」换成「range 文本内容 + font 名」——别名
+	 *   通道按字体名全局做不到按内容分派，格式通道是唯一的按内容通道（见
+	 *   DeviceFontLink 类头「通道约束」节）。
+	 * - 不再单独写 defaultTextFormat 真身（__textFormat）：裸文本字段
+	 *   ranges[0].format 与 __textFormat 同引用（set_text/set_htmlText
+	 *   直赋路径，TextField.hx:3159），range 写入已覆盖；带标签 HTML 的
+	 *   range 是 clone，布局消费链（TextEngine setLineMetrics）只读 range
+	 *   format 从不读 __textFormat——写它从无消费方，且按内容模型下
+	 *   「default 的内容」无定义（它不属于任何 range）。
+	 * - 幂等跳过：目标值与现值相同的不重写、无实际变化不标脏——格式通道
+	 *   的运行时接线（DeviceFontLink 的帧扫描，android）每帧重入，无跳过
+	 *   则每帧全量重排。首次写入（null → 表值）与内容翻转（拉丁 ↔ 纯中文
+	 *   互换度量）都算变化照常标脏。
+	 *
+	 * 返回是否有任一 range 得到度量决定（全表外/全空 → false）。重复跑
+	 * 幂等（定值重写无叠加）。
 	 */
 	public static function applyToTextField(tf:TextField):Bool {
-		var wrote = false;
+		var matched = false;
+		var changed = false;
 		var engine:TextEngine = tf.__textEngine;
 		var ranges = engine.textFormatRanges;
+		var text:String = engine.text;
 		if (ranges != null) {
 			// HTML 解析逐 range 各持一份 TextFormat（clone），必须全查全写——
-			// setLineMetrics 消费当行 formatRange.format；按 range 自身 font
-			// 名查表，异名异值各得各的
+			// setLineMetrics 消费当行 formatRange.format；按 range 自身覆盖的
+			// 文本内容选行，异文异值各得各的
 			for (i in 0...ranges.length) {
-				var fmt:TextFormat = ranges[i].format;
-				if (fmt != null) {
-					var m = flashMetrics(fmt.font);
-					if (m != null) {
+				var range = ranges[i];
+				var fmt:TextFormat = range.format;
+				if (fmt == null || text == null) {
+					continue;
+				}
+				var start = range.start < 0 ? 0 : range.start;
+				var end = range.end > text.length ? text.length : range.end;
+				if (end <= start) {
+					continue;
+				}
+				var m = DeviceFontLink.lineMetricsForFace(fmt.font, text.substring(start, end));
+				if (m != null) {
+					matched = true;
+					// 幂等跳过：同值不重写（帧扫描每帧重入的稳态零成本前提）。
+					// 常量表直写同值位级相等，精确比即可
+					if (fmt.__ascent == null || fmt.__descent == null || fmt.__ascent != m.ascentEm || fmt.__descent != m.descentEm) {
 						fmt.__ascent = m.ascentEm;
 						fmt.__descent = m.descentEm;
-						wrote = true;
+						changed = true;
 					}
 				}
 			}
 		}
-		// defaultTextFormat 真身（__textFormat——getter 只回克隆，写克隆进
-		// 不了布局消费链）。裸文本字段 ranges[0].format 与 __textFormat 同
-		// 引用（set_htmlText 直赋路径），重复写同值幂等无叠加
-		var dtf:TextFormat = tf.__textFormat;
-		if (dtf != null) {
-			var m = flashMetrics(dtf.font);
-			if (m != null) {
-				dtf.__ascent = m.ascentEm;
-				dtf.__descent = m.descentEm;
-				wrote = true;
-			}
-		}
-		if (wrote) {
+		if (changed) {
 			// 已量测清脏的字段必须重排（TextField.hx __updateLayout 由
 			// __layoutDirty 门控），否则布局组留着分支（b）/（c）的旧结果——
-			// #128 同款坑。无写入不标脏：全表外字段零开销
+			// #128 同款坑。无变化不标脏：稳态帧扫描零重排开销
 			tf.__layoutDirty = true;
 		}
-		return wrote;
+		return matched;
 	}
 
 	/**

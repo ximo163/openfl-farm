@@ -1094,6 +1094,18 @@ class TestMain {
 		// 七件 Lipi 皮肤、plane 库未入库三符号——dump_swf.php 与 nc_addon.php:289
 		// 已考证）各带理由
 		runner.addCase(new shim.SymbolShimCoverageTest());
+		// issue #290（write-tests 阶段，对 throw stub 与修复前实现失败）：
+		// [真机窗口标题靠下] 纯中文 Verdana 文本按原版宋体行度量排版——
+		// shim.DeviceFontLink 判定核（needsCjkFallback 区块边界表——回退集
+		// 五块与 Verdana 自带弯标点/模型外文字的边界钉；lineMetrics 分类与
+		// 混排按分量取大矩阵；lineMetricsForFace 按名集成与 CJK 原生族豁免/
+		// 表外 null）+ DeviceFontMetrics.applyToTextField 按内容写入面
+		// （纯中文 Verdana→宋体、拉丁/混排保持 Verdana 对照、htmlText 逐
+		// range 独立分类、雅黑不穿宋体、表外不动）+ 首行 layoutGroup 几何
+		// 收敛（16px 标题基线 2+16×0.859375=15.75 判据本体，拉丁/混排/雅黑
+		// 对照修复前即绿）。运行时挂钩点选型/定量核验证据链/真机字形残差/
+		// T1 基线重录归 implement + 所有者验收
+		runner.addCase(new shim.DeviceFontLinkTest());
 		Report.create(runner);
 		runner.run();
 	}

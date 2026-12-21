@@ -302,6 +302,54 @@ class DiagLog {
 	}
 
 	// ==================================================================
+	// 崩溃钩子覆盖面加固（// issue #275 write-tests 阶段立签名；行为契约
+	// 钉死在 test/shim/DiagLogCrashTest.hx，实现对 stub 抛 not implemented
+	// 失败）。背景：#274 真机闪退（2026-12-19）异常从 lime ThreadPool 回调
+	// → URLLoader → 事件派发链冒出，不经 LoaderInfo.uncaughtErrorEvents
+	// 挂点，会话日志零 CAT_CRASH 记录——#184 的崩溃落盘只覆盖了 openfl
+	// 事件通道。本节的挂点路径词表 + 汇聚漏斗是全挂点共享的 CAT_CRASH
+	// 记录通道；「从哪条链冒出」写进首行括号，读日志时一眼区分覆盖面。
+	// ==================================================================
+
+	// —— 挂点路径词表（与 LEVEL_/CAT_ 同位：防各挂点拼写漂移）——
+	/** openfl 事件通道：LoaderInfo.uncaughtErrorEvents（Stage.__handleError 派发链——ENTER_FRAME、openfl Timer、Lib.setTimeout 回调）。 */
+	public static final HOOK_LOADERINFO:String = "loaderinfo";
+	/** lime ThreadPool/native 回调链冒出的异常（不经 Stage.__handleError 的路径——#274 真机闪退链的形态；具体钩子机制 implement 自决+登记）。 */
+	public static final HOOK_NATIVE:String = "native";
+
+	/**
+	 * 崩溃行消息组装（纯逻辑）：首行 `Uncaught exception (<挂点>): <错误文本>`，
+	 * 随后每帧一行 `  at Called from …`（haxe.CallStack 标准渲染逐字——与
+	 * hxcpp logcat 的 Called-from 打印同构，两边可对读）。错误文本过
+	 * sanitizeUrl（防御纵深与 trace 行同款：异常文本里带凭据查询串的 URL
+	 * 形不落盘）；frames null/空表只出首行；本函数是全函数——错误对象的
+	 * toString 自爆也不许抛（崩溃处理器不能再崩），退化 `<unprintable error>`。
+	 */
+	public static function crashLines(hookPath:String, error:Dynamic, frames:Array<haxe.CallStack.StackItem> = null):Array<String> {
+		throw new haxe.Exception("not implemented");
+	}
+
+	/**
+	 * 全挂点共享的 CAT_CRASH 汇聚漏斗：crashLines 的每行经 log(LEVEL_ERROR,
+	 * CAT_CRASH, …) 落盘——sys 上 log 的每行 open-write-flush-close 即
+	 * 「异常处理器里必须同步 flush」的既有实现，进程死前这几行已在盘上。
+	 * 本函数自身绝不抛（崩溃处理器再崩会丢现场/翻倍 pageerror）。
+	 */
+	public static function reportCrash(hookPath:String, error:Dynamic, frames:Array<haxe.CallStack.StackItem> = null):Void {
+		throw new haxe.Exception("not implemented");
+	}
+
+	/** HOOK_LOADERINFO 挂点的入口（栈自采：钩子上下文即异常上下文）。 */
+	public static function crashFromLoaderInfo(error:Dynamic):Void {
+		throw new haxe.Exception("not implemented");
+	}
+
+	/** HOOK_NATIVE 挂点的入口（lime ThreadPool/native 回调链；栈自采，钩子拿不到栈时 frames 为空只落首行——有首行远胜零记录）。 */
+	public static function crashFromNative(error:Dynamic):Void {
+		throw new haxe.Exception("not implemented");
+	}
+
+	// ==================================================================
 	// I/O 面（implement 阶段补；issue #184 明确不进单测——单测只钉上面的
 	// 纯逻辑。设计/裁决见类头「implement 补录」）
 	// ==================================================================

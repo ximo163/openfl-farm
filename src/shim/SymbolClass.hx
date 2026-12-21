@@ -283,6 +283,12 @@ class SymbolClass {
 				// Crop_7_Seed 番茄苗图——MaterialProxy SEED 路由，宿主同名
 				// 作物分档库）——全反射构造，零外部引用，必须锚进来
 				Renewal, VipIcon, Fertilizer, Crop_7_Seed,
+				// #289 领奖窗/公告窗符号片：经验/金币奖励图标（MaterialProxy
+				// setExp/setGold 经 setChildObjectByMaterialName 反射构造，
+				// shim 缺席即领奖窗图标空白）与系统公告窗背景（PostWindow
+				// 构造器 getClass 反射取用）——宿主都是 farmui_full_v_40，
+				// 零外部引用，必须锚进来
+				ExpIcon, GoldCardsGame, PostWindowBG,
 				// #139 种子物料链全族：allcrops 目录 Crop_<id>_Seed.swf 762 个
 				// （repertory_getuserseed.php:11 背包种子 $key<2000 的完整域）。
 				// MaterialProxy ITEM_TYPE_SEED 经 requestClass(getSeedName(cId))

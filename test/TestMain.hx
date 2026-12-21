@@ -1083,6 +1083,17 @@ class TestMain {
 		// attach 仿真重放后接线生效（htmlText/y 三档漂移/双按钮显隐四件套/
 		// shut/share/notYellow 点击路由）、捕获为空即「去掉包裹」红
 		runner.addCase(new module.levelup.LevelUpWindowTest());
+		// issue #289（write-tests 阶段，对缺 shim 的现状失败）：反射符号覆盖
+		// 机器门——扫 src/（除 mc/wild）传给 getMaterial/getClass/getClassInstance/
+		// setChildObjectByMaterialName/setMaterialByName/setChildObject 的字符串
+		// 字面量，逐个断言「同名/@:native 类存在且在 dceAnchor」或「白名单带理由」；
+		// 修复对象三符号（ExpIcon/GoldCardsGame 领奖窗图标、PostWindowBG 公告窗
+		// 背景——ApplicationDomain→Type.resolveClass 只看编译期类表，shim 缺席
+		// 即恒 null）现状无 shim 必红，implement 补 shim+锚后转绿；白名单 14 条
+		//（拼接前缀 task/FDog/com.qzone.ui、编译期直引 module.Main、牧场注册表
+		// 七件 Lipi 皮肤、plane 库未入库三符号——dump_swf.php 与 nc_addon.php:289
+		// 已考证）各带理由
+		runner.addCase(new shim.SymbolShimCoverageTest());
 		Report.create(runner);
 		runner.run();
 	}

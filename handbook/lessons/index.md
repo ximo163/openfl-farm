@@ -4096,3 +4096,30 @@
   `adb shell run-as … ls -l files/diag/` 看档在不在、几个会话，再整目录
   cat（诊断手册「崩溃钩子覆盖面」节）；原生硬崩（SIGSEGV）Haxe 层无
   C++ signal handler 确实记不了，采集命令 `adb logcat -b crash -d`。
+
+## 2026-12-21 · #289（反射符号 shim 覆盖：缺口静默空白，机器门扫在编译前）
+
+- **反射取用（getMaterial/getClass 字符串）的符号缺 shim 时零报错、静默
+  空白**：Type.resolveClass null → getMaterial null → null 门早退——
+  MaterialProxy 宽 0，TaskOverWindow 的 `50/width` 缩放算得 Infinity，
+  领奖窗图标位置空白；PostWindowBG 同病（公告窗背景空白）。html5/node
+  冒烟全绿、单测全绿，只有真机画面才看得见——#289 即所有者截图才发现。
+  防：`test/shim/SymbolShimCoverageTest.hx` 文件扫描机器门（反射链六
+  入口名的字符串字面量 ⇒ shim+锚或白名单带理由）；新反射消费点/新符号
+  入库前先想「这名字有没有同名类 + dceAnchor」。
+- **「符号原版链接类 extends Sprite」不必纠结 shim 基类**：单帧
+  DefineSprite 符号 shim 一律 MovieClip（ExpBlue/GoldIcon 等 20+ 先例）
+  ——MovieClip 是 Sprite 子类、`as Sprite` 消费兼容，openfl 的
+  AnimateSpriteSymbol.__constructor 对 MovieClip 走 attachTimeline、对
+  纯 Sprite 走 initializeSprite 是两条都存在的路径，但 SymbolClass.bind
+  签名收 MovieClip，统一 MovieClip 形状最省分派。判符号定义类型别信
+  FFDec 的 extends：那是编译器壳的链接基类，真凭据是 swf 的 tag——
+  DefineSprite → MovieClip 形状、DefineButton2 → SimpleButton（bindButton）、
+  DefineBits* → BitmapData（bindBitmap）。
+- **「反射名在库里、库在部署包里」不等于「可用」**：plane_v_0.swf 实存
+  且导出 LandCropEffect/PlaneAnimation/PlaneWindow 三符号，但没进
+  libraries.xml/清单——第二个清单层级（入库对账）没过，符号照样取不到。
+  原版走 secondList 按需加载，部署包有文件、玩家网好就能用；本地化是
+  「只消费入库资产」，未入库 = 分流「库未入库」白名单登记、调用点
+  null 支照译（本就是原版「类取不到」等价路径），不在补缺 shim 的
+  批次里顺手入库——入库要带 T2 基线补采与加载链对账，是另一个规格的活。

@@ -94,7 +94,12 @@ class BootRetry {
 		// 进程寿命的周期对时器：模型未武装时 tick 是空操作，停/启管理反而
 		// 多一组跨代际的生命周期 bug 面
 		watchdogTimer = new haxe.Timer(500);
-		watchdogTimer.run = onWatchdogTick;
+		// PORT-NOTE: 诊断打点，不改行为（// issue #275）——haxe.Timer 派发链
+		// 无 catch、不经 LoaderInfo 钩子（As3.setTimeout 同款通道）：经
+		// guardNative 落 CAT_CRASH 后原样重抛，崩溃语义不变
+		watchdogTimer.run = function():Void {
+			DiagLog.guardNative(onWatchdogTick);
+		};
 	}
 
 	/** boot 链起跑钩子（boot() 两道早退闸之后）。 */

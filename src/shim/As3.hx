@@ -503,7 +503,10 @@ class As3 {
 		timer.run = function():Void {
 			timer.stop();
 			timeoutTimers.remove(id);
-			f();
+			// PORT-NOTE: 诊断打点，不改行为（// issue #275）——haxe.Timer 派发链
+			// 无 catch、不经 LoaderInfo 钩子（#184 起记录的遗留盲区）：经
+			// guardNative 落 CAT_CRASH 后原样重抛，崩溃语义不变
+			DiagLog.guardNative(f);
 		};
 		timeoutTimers.set(id, timer);
 		return id;

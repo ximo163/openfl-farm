@@ -4068,3 +4068,31 @@
   与原版逐字同位或被后续居中覆写，零差；竞速路径 attach 时宽高已
   真。判据一句话：**重放外只留不依赖素材尺寸的步骤**（addChild/
   open/reportClick），依赖尺寸的（居中/偏移/锚定）一律进重放。
+
+## 2026-12-21 · #275（诊断日志加固：crash 钩子覆盖面按派发链核实——lime 原语回调是无 catch 缝）
+
+- **「挂在 uncaughtErrorEvents 就能接到一切未捕获异常」的假设在 lime 原语
+  回调上失效**：#274 真机闪退零 CAT_CRASH，事后逐链对读源码才发现 openfl
+  派发器自带逐监听器 catch（EventDispatcher.hx:437/:449 → Stage.__handleError
+  → 派进 loaderInfo.uncaughtErrorEvents），覆盖**所有** openfl 事件监听回调；
+  而 lime 侧完全相反——Event.dispatch 是宏生成直调无 catch
+  （EventMacro.hx:91）、Future.onComplete 直调 listener（Future.hx:130），
+  hxcpp 也无从 Haxe 注册全局未捕获钩子。两条派发体系一墙之隔，覆盖面却
+  是全量与零。防：shim 里凡把回调注册到 lime 原语（Future/Event）或裸
+  haxe.Timer 上的，闭包体一律 `DiagLog.guardNative`（记录后原样重抛）；
+  openfl 事件通道别包（会双记）。覆盖面/接线规则在 diag-log.md
+  「崩溃钩子覆盖面」节，新接线点按节内表补录。
+- **崩溃处理器自身必须全函数不抛，且退化标记行好过零记录**：处理器里
+  `Std.string(error)` 会调错误对象 toString 并原样传播自爆（eval 实测），
+  不守护的实现在崩溃处理器里二次崩＝现场全丢；#274 的教训是零记录时
+  连「崩在哪条链」都要靠 logcat 猜。防：crash 汇聚漏斗（reportCrash）外层
+  try 全函数，crashLines 里 toString 自爆时落 `<unprintable error>` 退化行
+  ——带挂点词汇的退化行仍指得出崩在哪条链。帧渲染直接用 haxe std 的
+  `CallStack.itemToString`（@:privateAccess），与 hxcpp 顶层 logcat 的
+  Called-from 同构可对读；别手抄一份分支逻辑，抄会漂移。
+- **「档丢了还是钩子没记」要在采集 SOP 里先分诊**：零 CAT_CRASH 的第一
+  个疑点应是采集面——会话保留策略（N=5、闪退重启不丢旧档、512K 只丢最
+  老行保尾巴）核实没丢档之后，才轮到查钩子覆盖面。防：采集 SOP 先
+  `adb shell run-as … ls -l files/diag/` 看档在不在、几个会话，再整目录
+  cat（诊断手册「崩溃钩子覆盖面」节）；原生硬崩（SIGSEGV）Haxe 层无
+  C++ signal handler 确实记不了，采集命令 `adb logcat -b crash -d`。

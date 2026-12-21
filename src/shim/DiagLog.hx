@@ -97,13 +97,21 @@ package shim;
  *   harness/smoke.mjs）。**CAT_TRACE 行不镜像**（trace 钩子先调原
  *   haxe.Log.trace 保留原输出，再镜像就翻倍——nodeboot 数 [CmdLoadFile]
  *   的可见输出不能漂移）。
- * - **crash 钩子挂点**：openfl 9.5.2 的 LoaderInfo 有 uncaughtErrorEvents
- *   物理字段（openfl/display/LoaderInfo.hx:362/:408——FarmLite.hx:455 的
- *   「openfl 没有」注释已过时），Stage.__handleError 在其上派发
- *   UNCAUGHT_ERROR 后**照旧重抛**：监听只加记录、不 preventDefault，崩溃
- *   语义一字不变。覆盖面= openfl 事件通道（含 ENTER_FRAME、openfl Timer
- *   回调）；**As3.setTimeout 的 haxe.Timer 通道与原生 SIGSEGV 不在钩子内**
- *   （hxcpp 无从 Haxe 注册的全局异常钩子），这两类崩溃只能靠 adb logcat。
+ * - **crash 钩子挂点（#275 修订）**：openfl 9.5.2 的 LoaderInfo 有
+ *   uncaughtErrorEvents 物理字段（openfl/display/LoaderInfo.hx:362/:408
+ *   ——FarmLite.hx:455 的「openfl 没有」注释已过时），Stage.__handleError
+ *   在其上派发 UNCAUGHT_ERROR 后**照旧重抛**：监听只加记录、不
+ *   preventDefault，崩溃语义一字不变。覆盖面=openfl **事件监听器回调**
+ *   全部（不止舞台通道：EventDispatcher.dispatchEvent 对每个
+ *   listener.callback 都有 try-catch 门闩，openfl/events/
+ *   UncaughtErrorEvents.hx:42/66 的 __enabled 位由本类挂监听即点亮
+ *   ——ENTER_FRAME、openfl Timer、URLLoader COMPLETE、鼠标/触摸全在内；
+ *   异常仍照旧穿透重抛）。**#274 的缺口在此钩子外**：lime ThreadPool 回调
+ *   → URLLoader → 派发链里我们自己挂在 lime Future（Assets.loadLibrary）
+ *   / haxe.Timer 上的闭包不经 openfl dispatchEvent——#275 用 guardNative
+ *   在注册端包 try-catch 落 CAT_CRASH (native) 后原样重抛（守门点清单与
+ *   记不了的路径见 handbook/architecture/diag-log.md「崩溃钩子覆盖面」）。
+ *   原生硬崩（SIGSEGV 级）不在任何 Haxe 钩子内，只能 adb logcat。
  * - **网络计时**：netBegin/netStatus/netEnd 的键=发起请求的 loader 实例
  *   （Map<Dynamic,…>，翻译类不加字段）；耗时 As3.getTimer() 差值；首收口
  *   生效（httpStatus FAULT 后又来 ioError 的双收口只记一次）。**卡死看门
@@ -302,9 +310,9 @@ class DiagLog {
 	}
 
 	// ==================================================================
-	// 崩溃钩子覆盖面加固（// issue #275 write-tests 阶段立签名；行为契约
-	// 钉死在 test/shim/DiagLogCrashTest.hx，实现对 stub 抛 not implemented
-	// 失败）。背景：#274 真机闪退（2026-12-19）异常从 lime ThreadPool 回调
+	// 崩溃钩子覆盖面加固（// issue #275；行为契约钉死在
+	// test/shim/DiagLogCrashTest.hx——漏斗/词表/两挂点入口的纯逻辑面）。
+	// 背景：#274 真机闪退（2026-12-19）异常从 lime ThreadPool 回调
 	// → URLLoader → 事件派发链冒出，不经 LoaderInfo.uncaughtErrorEvents
 	// 挂点，会话日志零 CAT_CRASH 记录——#184 的崩溃落盘只覆盖了 openfl
 	// 事件通道。本节的挂点路径词表 + 汇聚漏斗是全挂点共享的 CAT_CRASH
@@ -326,7 +334,31 @@ class DiagLog {
 	 * toString 自爆也不许抛（崩溃处理器不能再崩），退化 `<unprintable error>`。
 	 */
 	public static function crashLines(hookPath:String, error:Dynamic, frames:Array<haxe.CallStack.StackItem> = null):Array<String> {
-		throw new haxe.Exception("not implemented");
+		// 全函数契约：Std.string 会调错误对象的 toString 并原样传播自爆
+		// （eval 实测），不守护的实现在崩溃处理器里二次崩=现场全丢；退化标记
+		// 行好过零记录（#274 的教训：零记录时连「崩在哪条链」都要靠 logcat）
+		var lines:Array<String> = [];
+		try {
+			lines.push("Uncaught exception (" + hookPath + "): " + sanitizeUrl(Std.string(error)));
+		} catch (e:Dynamic) {
+			lines.push("Uncaught exception (" + hookPath + "): <unprintable error>");
+		}
+		if (frames != null) {
+			for (frame in frames) {
+				if (frame == null) {
+					// null 帧元素跳过不产行（exceptionStack 各目标形状不一）
+					continue;
+				}
+				var b = new StringBuf();
+				b.add("  at Called from ");
+				// 帧行用 haxe std 标准渲染器本体（haxe/CallStack.hx itemToString
+				// 逐分支——与 hxcpp 顶层 Called-from 打印同构，可对读），不另抄
+				// 一份分支逻辑：抄会漂移（私有静态，@:privateAccess 取用）
+				@:privateAccess haxe.CallStack.itemToString(b, frame);
+				lines.push(b.toString());
+			}
+		}
+		return lines;
 	}
 
 	/**
@@ -336,17 +368,68 @@ class DiagLog {
 	 * 本函数自身绝不抛（崩溃处理器再崩会丢现场/翻倍 pageerror）。
 	 */
 	public static function reportCrash(hookPath:String, error:Dynamic, frames:Array<haxe.CallStack.StackItem> = null):Void {
-		throw new haxe.Exception("not implemented");
+		try {
+			for (line in crashLines(hookPath, error, frames)) {
+				// 必须走与平时日志同一条 log（sys 逐行 open-write-flush-close），
+				// 绕过它另起写法就没有同步 flush 保证——#184 的落盘契约只在这条
+				// 通道上成立
+				log(LEVEL_ERROR, CAT_CRASH, line);
+			}
+		} catch (e:Dynamic) {
+			// crashLines 是全函数、log 的实现（sys 落盘/html5 镜像/eval no-op）
+			// 也不抛——理论上不可达；守门是防未来有人在 crashLines 里引入新
+			// 抛点时，把挂点宿主（EventDispatcher/lime 派发链）当新的未捕获
+			// 异常：真到那步宁可吞也不丢现场
+		}
 	}
 
 	/** HOOK_LOADERINFO 挂点的入口（栈自采：钩子上下文即异常上下文）。 */
 	public static function crashFromLoaderInfo(error:Dynamic):Void {
-		throw new haxe.Exception("not implemented");
+		reportCrash(HOOK_LOADERINFO, error, currentExceptionStack());
 	}
 
 	/** HOOK_NATIVE 挂点的入口（lime ThreadPool/native 回调链；栈自采，钩子拿不到栈时 frames 为空只落首行——有首行远胜零记录）。 */
 	public static function crashFromNative(error:Dynamic):Void {
-		throw new haxe.Exception("not implemented");
+		reportCrash(HOOK_NATIVE, error, currentExceptionStack());
+	}
+
+	/**
+	 * native 链守门（// issue #275，native 钩子机制本体）：把「我们自己挂在
+	 * **无 catch 派发链**（lime Future、haxe.Timer）上的回调」包进 try-catch，
+	 * 异常先落 CAT_CRASH 再**原样重抛**——会话日志里有记录，进程死亡路径
+	 * 一字不变（#184「只加记录、不 preventDefault」的同款语义）。
+	 *
+	 * 为什么是这个形状：#274 真机闪退链（lime ThreadPool 回调 → URLLoader →
+	 * 事件派发链）全程不经 openfl 事件通道，LoaderInfo 钩子零感知；而 lime
+	 * 的 Event/Future 派发都是直调监听器无 catch（lime/_internal/macros/
+	 * EventMacro.hx 生成的 dispatch、lime/app/Future.hx onComplete），异常
+	 * 顺链冒进 native 主循环、hxcpp 顶层打印 Called-from 后进程死亡。lime/
+	 * hxcpp 上游只读（issue 边界），也无从 Haxe 注册 hxcpp 全局异常钩子
+	 * ——唯一可包的位置是我们自己注册回调的那一端。守门点清单与覆盖面
+	 * 边界写死在 handbook/architecture/diag-log.md「崩溃钩子覆盖面」。
+	 */
+	public static function guardNative(fn:Void->Void):Void {
+		try {
+			fn();
+		} catch (e:Dynamic) {
+			crashFromNative(e);
+			// 原样重抛：不吞（吞了游戏会带伤继续跑，行为就变了）；hxcpp 对
+			// Exception 对象的重抛保留原始栈，logcat 顶帧不漂
+			throw e;
+		}
+	}
+
+	/**
+	 * 现场栈自采（两挂点入口共用）：catch 动态域内 exceptionStack() 给当前
+	 * 异常的栈；采不到（平台不支持/钩子拿不到栈）退化 null——只落首行，
+	 * 有首行远胜零记录。自身不许抛（漏斗入口契约）。
+	 */
+	private static function currentExceptionStack():Array<haxe.CallStack.StackItem> {
+		try {
+			return haxe.CallStack.exceptionStack();
+		} catch (e:Dynamic) {
+			return null;
+		}
 	}
 
 	// ==================================================================
@@ -632,12 +715,12 @@ class DiagLog {
 
 	private static function onUncaughtError(e:openfl.events.UncaughtErrorEvent):Void {
 		try {
-			// 每行 open-write-flush-close（见 writeLine）：openfl 重抛导致进程死
-			// 之前，这几行已经同步落盘——issue「异常处理器里必须同步 flush」
-			log(LEVEL_ERROR, CAT_CRASH, "Uncaught exception: " + Std.string(e.error));
-			for (frame in haxe.CallStack.exceptionStack()) {
-				log(LEVEL_ERROR, CAT_CRASH, "  at " + frame);
-			}
+			// #275：改经 crashFromLoaderInfo 汇聚漏斗——首行带 (loaderinfo)
+			// 挂点路径（读日志一眼区分覆盖面）、帧行用 CallStack 标准渲染
+			// （与 hxcpp logcat 的 Called-from 同构可对读）。记录语义照旧
+			// #184：只加记录、不 preventDefault，openfl Stage.__handleError
+			// 照旧重抛、进程死亡路径一字不变
+			crashFromLoaderInfo(e.error);
 		} catch (e2:Dynamic) {
 			// 崩溃处理器自身绝不能再抛（EventDispatcher 会把它当新的未捕获
 			// 异常 → html5 pageerror 翻倍、web-smoke 误伤）

@@ -497,41 +497,50 @@ class SymbolClass {
 			}
 		}
 		loadingLibraries.push(libraryId);
+		// PORT-NOTE: 诊断打点，不改行为（// issue #275）——下面两个闭包挂在
+		// lime Future 上（Assets.loadLibrary → lime 派发链无 catch），异常不经
+		// LoaderInfo 钩子：经 guardNative 落 CAT_CRASH 后原样重抛。#274 真机
+		// 闪退链（库完成回调冲 pending 队列 → afterAttach 重放 → createPanel
+		// 裸取子件 null.addEventListener）正是这条缝，当时零记录。
 		Assets.loadLibrary(libraryId).onComplete(function(lib:AssetLibrary):Void {
-			DiagLog.assetLibraryLoaded(libraryId); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
-			loadingLibraries = [for (id in loadingLibraries) if (id != libraryId) id];
-			// 该库这一批等绑的目标全部挂上；再进来的 bind 走上面的同步路径
-			var stillQueued:Array<{libraryId:String, symbolName:String, target:DisplayObject, after:Array<MovieClip->Void>}> = [];
-			for (entry in pending) {
-				if (entry.libraryId == libraryId) {
-					attach(lib, entry.libraryId, entry.symbolName, entry.target);
-					// 待绑窗口里登记的写按登记序重放一次（见 afterAttach）；
-					// after 只会是 MovieClip 路径登记的（SimpleButton 目标恒空）
-					for (fn in entry.after) {
-						fn(cast entry.target);
+			DiagLog.guardNative(function():Void {
+				DiagLog.assetLibraryLoaded(libraryId); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
+				loadingLibraries = [for (id in loadingLibraries) if (id != libraryId) id];
+				// 该库这一批等绑的目标全部挂上；再进来的 bind 走上面的同步路径
+				var stillQueued:Array<{libraryId:String, symbolName:String, target:DisplayObject, after:Array<MovieClip->Void>}> = [];
+				for (entry in pending) {
+					if (entry.libraryId == libraryId) {
+						attach(lib, entry.libraryId, entry.symbolName, entry.target);
+						// 待绑窗口里登记的写按登记序重放一次（见 afterAttach）；
+						// after 只会是 MovieClip 路径登记的（SimpleButton 目标恒空）
+						for (fn in entry.after) {
+							fn(cast entry.target);
+						}
+					} else {
+						stillQueued.push(entry);
 					}
-				} else {
-					stillQueued.push(entry);
 				}
-			}
-			pending = stillQueued;
-			var stillBitmaps:Array<{libraryId:String, symbolName:String, target:BitmapData}> = [];
-			for (entry in pendingBitmaps) {
-				if (entry.libraryId == libraryId) {
-					copyBitmapSymbol(libraryId, entry.symbolName, entry.target);
-				} else {
-					stillBitmaps.push(entry);
+				pending = stillQueued;
+				var stillBitmaps:Array<{libraryId:String, symbolName:String, target:BitmapData}> = [];
+				for (entry in pendingBitmaps) {
+					if (entry.libraryId == libraryId) {
+						copyBitmapSymbol(libraryId, entry.symbolName, entry.target);
+					} else {
+						stillBitmaps.push(entry);
+					}
 				}
-			}
-			pendingBitmaps = stillBitmaps;
+				pendingBitmaps = stillBitmaps;
+			});
 		}).onError(function(err:Dynamic):Void {
-			// 库拉不起来（未声明/文件缺失）：按原版「类不存在」处理，留痕不抛；
-			// 空剪辑上登记的写无对象可作用，随条目一并丢弃
-			trace("SymbolClass: 库加载失败 " + libraryId + " (" + Std.string(err) + ")");
-			DiagLog.assetLibraryFailed(libraryId, err); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——原 trace 保留（trace 钩子会另记一行 CAT_TRACE）
-			loadingLibraries = [for (id in loadingLibraries) if (id != libraryId) id];
-			pending = [for (entry in pending) if (entry.libraryId != libraryId) entry];
-			pendingBitmaps = [for (entry in pendingBitmaps) if (entry.libraryId != libraryId) entry];
+			DiagLog.guardNative(function():Void {
+				// 库拉不起来（未声明/文件缺失）：按原版「类不存在」处理，留痕不抛；
+				// 空剪辑上登记的写无对象可作用，随条目一并丢弃
+				trace("SymbolClass: 库加载失败 " + libraryId + " (" + Std.string(err) + ")");
+				DiagLog.assetLibraryFailed(libraryId, err); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——原 trace 保留（trace 钩子会另记一行 CAT_TRACE）
+				loadingLibraries = [for (id in loadingLibraries) if (id != libraryId) id];
+				pending = [for (entry in pending) if (entry.libraryId != libraryId) entry];
+				pendingBitmaps = [for (entry in pendingBitmaps) if (entry.libraryId != libraryId) entry];
+			});
 		});
 	}
 

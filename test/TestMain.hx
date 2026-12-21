@@ -1117,6 +1117,18 @@ class TestMain {
 		// stage 监听位置/光标层拨动/工具栏实例发现/高亮样式落地/android 目标
 		// 闸/牧场另单归 implement + CI 场景/真机验收
 		runner.addCase(new shim.TouchCursorFeedbackModelTest());
+		// issue #292（write-tests 阶段，对 throw stub 失败）：[触屏工具反馈]
+		// 牧场半边补齐——shim.TouchPastureFeedbackModel 显示状态机（工具光标
+		// CLICK 显示、按帧迹分流终止：帧离开过 1 再回 1＝播完即收/帧从未离 1
+		// 的无动作段光标走固定窗口到期收/无剪辑哨兵即收/超时只兜离 1 不回的
+		// 病态；"CursorArrow"/"Cursor_Wild_Arrow"/空名/null 不显示且收层、
+		// 长按被吞 CLICK 对光标层不存在、动画中再点重置 deadline 与帧迹、
+		// 同名/异名 CURSOR 一律取消动作显示、固定窗不续命已播完的段、超时
+		// 不抢固定窗）+ 光标名→牧场工具栏 Tool_* 按钮类键映射表（六工具 +
+		// 无按钮光标全表）+ 高亮查询拷贝语义与显示/高亮互不拖累。stage 监听
+		// 位置/光标层拨动/帧号观察通道/工具栏实例发现/高亮样式落地/android
+		// 目标闸归 implement + CI 场景/真机验收
+		runner.addCase(new shim.TouchPastureFeedbackModelTest());
 		Report.create(runner);
 		runner.run();
 	}

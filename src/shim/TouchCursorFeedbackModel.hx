@@ -1,5 +1,7 @@
 package shim;
 
+import common.Consts;
+
 /**
  * shim.TouchCursorFeedbackModel —— 触屏工具反馈的判定核（// issue #291 的
  * 纯逻辑面；write-tests 阶段立契约，implement 原地填实）。
@@ -116,48 +118,121 @@ package shim;
  * CursorLayer.hx:66）。
  */
 class TouchCursorFeedbackModel {
+	// 超时上限（毫秒，构造注入；注册值推导归 TouchInput 头注）
+	private var m_flashTimeoutMs:Int;
+
+	// 动作瞬显窗口开着（显示状态机唯一被写状态位）
+	private var m_showing:Bool;
+
+	// 隐藏截止钟（锚在最后一发被接受的 CLICK，毫秒；BootRetryModel 看门狗
+	// 同款到点即收 >= 判定）
+	private var m_deadlineMs:Int;
+
+	// 高亮映射的当前光标名（onCursorChange 最近喂入；初始 null）
+	private var m_cursorName:String;
+
 	/** 触摸按下后动作瞬显的超时上限（毫秒，语义与推导见类头「显示状态机」节）。 */
 	public function new(flashTimeoutMs:Int) {
-		throw new openfl.errors.Error("not implemented");
+		this.m_flashTimeoutMs = flashTimeoutMs;
+		this.m_showing = false;
+		this.m_deadlineMs = 0;
+		this.m_cursorName = null;
 	}
 
 	/** CursorEvent.SET_CURSOR 到达：换光标剪辑＝终止进行中的动作显示 + 刷新
 	 * 高亮当前名（语义见类头「显示状态机」节；同名重发同样收层）。 */
 	public function onCursorChange(cursorName:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 换剪辑＝新剪辑停第 1 帧，保持显示＝残留在最后触点（违反 spec「播完
+		// 自动回到隐藏」）——一律终止，不看新旧名是否相同（裁决登记见类头）
+		this.m_cursorName = cursorName;
+		this.m_showing = false;
 	}
 
 	/** 到达 stage 的 CLICK：非箭头非空且未被吞 → 显示并重置计时；箭头/空名/
 	 * null → 收层；被吞 → 对光标层不存在（语义见类头）。 */
 	public function onClick(cursorName:String, suppressed:Bool, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (suppressed == true) {
+			// 长按吞灭的那发对光标层不存在：不触发显示，也不打断进行中的
+			// 动作段、连 deadline 都不碰（整发不存在，裁决登记见类头）
+			return;
+		}
+		if (cursorName == null || cursorName == "" || cursorName == Consts.CURSOR_STYLE_ARROW) {
+			// spec 例外①原文「箭头光标始终隐藏」；空名/null 时层上无剪辑
+			// 可显示（onSetCursor 回落系统光标并 remove()）——防御位收层
+			this.m_showing = false;
+			return;
+		}
+		// 非箭头工具光标的 stage CLICK：显示（已在显示中则保持）、deadline
+		// 锚到本发被接受的 CLICK（动画期间再点计时重置，issue 原文行）
+		this.m_showing = true;
+		this.m_deadlineMs = timerMs + this.m_flashTimeoutMs;
 	}
 
 	/** wiring 的 ENTER_FRAME 心跳：显示中帧回 1/无剪辑哨兵 0/超时 → 收层；
 	 * 隐藏中无动作（显示严格由 CLICK 触发）。 */
 	public function tick(cursorFrame:Int, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.m_showing == false) {
+			// 显示严格由 CLICK 触发——隐藏中杂散帧观察不复活（裁决登记见类头）
+			return;
+		}
+		// cursorFrame==1：动作段播完绕回第 1 帧被帧脚本 stop() 停住；==0：无
+		// 剪辑哨兵（层上无剪辑可显示）；timerMs >= deadline：超时安全网
+		//（第 1 帧信号因故永不出现的收口，BootRetryModel 到点即收同款）
+		if (cursorFrame <= 1 || timerMs >= this.m_deadlineMs) {
+			this.m_showing = false;
+		}
 	}
 
 	/** 农场光标层当前应否可见（动作瞬显窗口开着＝true；牧场半边不经本模型）。 */
 	public function shouldShowCursorLayer():Bool {
-		throw new openfl.errors.Error("not implemented");
+		return this.m_showing;
 	}
 
 	/** 当前光标名的高亮候选按钮下标（拷贝语义；无喂入/查无＝空表不回 null）。 */
 	public function highlightButtonIndices():Array<Int> {
-		throw new openfl.errors.Error("not implemented");
+		// buttonIndicesForCursor 每次新建字面量返回——拷贝语义直接满足
+		//（bootReport 同款纪律：调用方改动不得串进后续返回）
+		return buttonIndicesForCursor(this.m_cursorName);
 	}
 
 	/** 光标名 → ToolBar._tools 下标候选（静态映射表，逐项出处与裁决登记见类头
 	 * 「光标名→工具栏按钮下标」节）。 */
 	public static function buttonIndicesForCursor(cursorName:String):Array<Int> {
-		throw new openfl.errors.Error("not implemented");
+		if (cursorName == null) {
+			return [];
+		}
+		if (cursorName == Consts.CURSOR_STYLE_HOE) {
+			return [3]; // ToolBar.as:299 TOOL_HOE
+		}
+		if (cursorName == Consts.CURSOR_STYLE_HAND) {
+			return [1, 7]; // ToolBar.as:327 TOOL_HAND + :346 TOOL_THEFT（myHome 互斥）
+		}
+		if (cursorName == Consts.CURSOR_STYLE_ONEHAND) {
+			return [2]; // ToolBar.as:333 TOOL_ONECLICK
+		}
+		if (cursorName == Consts.CURSOR_STYLE_INSET) {
+			return [4]; // ToolBar.as:294 TOOL_INSECT
+		}
+		if (cursorName == Consts.CURSOR_STYLE_WEED) {
+			return [9]; // ToolBar.as:289 TOOL_WEED
+		}
+		if (cursorName == Consts.CURSOR_STYLE_FISHNET) {
+			return [11]; // ToolBar.as:365 TOOL_FISHNET
+		}
+		if (cursorName == Consts.CURSOR_STYLE_FISHNET_ALL) {
+			return [12]; // ToolBar.as:377 TOOL_FISHNET_ALL
+		}
+		// 箭头/水壶/杀虫剂/钩子/种子/道具/野场/空名/表外名 → 无候选（逐项
+		// 裁决登记见类头「光标名→工具栏按钮下标」节）
+		return [];
 	}
 
 	/** 补位规则：CROPSEED 按自身宽高居中，其余原点落位（照译
 	 * CursorLayer.setPosition，语义见类头「补位规则」节）。 */
 	public static function cursorPositionAt(cursorName:String, stageX:Int, stageY:Int, cursorWidth:Float, cursorHeight:Float):{x:Float, y:Float} {
-		throw new openfl.errors.Error("not implemented");
+		if (cursorName == Consts.CURSOR_STYLE_CROPSEED) {
+			return {x: stageX - cursorWidth * 0.5, y: stageY - cursorHeight * 0.5};
+		}
+		return {x: cast(stageX, Float), y: cast(stageY, Float)};
 	}
 }

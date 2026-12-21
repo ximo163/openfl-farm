@@ -1,14 +1,27 @@
 package shim;
 
+import OneClickHand;
+import ToolFishNet;
+import ToolFishNetAll;
+import ToolHand;
+import ToolHoe;
+import ToolInsect;
+import ToolTheft;
+import ToolWeed;
 import common.Consts;
+import events.CursorEvent;
 import mc.view.main.cursor.CursorLayer as PastureCursorLayer;
 import module.FarmApplication;
+import module.uitools.widgets.ToolBar as FarmToolBar;
 import openfl.display.DisplayObject;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.InteractiveObject;
+import openfl.display.MovieClip;
 import openfl.display.Stage;
 import openfl.events.Event;
 import openfl.events.MouseEvent;
+import openfl.filters.BitmapFilter;
+import openfl.filters.GlowFilter;
 import openfl.geom.Point;
 import shim.TouchGestureModel.TouchGestureAction;
 
@@ -25,13 +38,26 @@ import shim.TouchGestureModel.TouchGestureAction;
  *   悬停→长按 500ms 出 Tip、抬起/移出收 Tip、普通点击补发 out 不残留、
  *   长按吞灭配对点击。手势判定核在同包 TouchGestureModel（单测受测面），
  *   本类只做事件拦截/喂入/合成派发。
- * - hover-cursor（approved:true）：游戏自绘工具光标整层隐藏——农场与牧场
- *   两套 CursorLayer 只置层级 visible=false，层自身的工具态逻辑（换图标、
- *   跟随）照旧运行不进翻译类。
+ * - hover-cursor（approved:true；所有者 2026-12-20 修订，spec/
+ *   interaction-map.json PR #288）——issue #231 的「整层隐藏吞掉了原版只由
+ *   光标承载的选中反馈与动作动画」（#291 所有者 2026-12-19 真机反馈：点
+ *   铲子没反应、铲地没动画），修订为：游戏自绘光标**常态隐藏** + 例外
+ *   两条。①动作瞬间显示——农场侧非箭头工具光标在到达 stage 的 CLICK
+ *   时于触点显示，播放原版点击动作段（CursorLayer.stageClick 的
+ *   gotoAndPlay(2) 那一段，帧序列逐字照原版——时间轴驱动由 CursorLayer
+ *   自己的 stageClick 照常做，本层只拨层可见性、不重复驱动），播完
+ *   自动回隐藏不残留在最后触点；箭头光标始终隐藏。②工具选中态由工具栏
+ *   按钮高亮表达——原版工具栏无选中态（ToolBar.as onToolClick 只调
+ *   setCursor 换光标，不换帧不加滤镜），高亮为触屏新增视觉（取值与理由
+ *   登记在下「实现参数登记」节）。判定核在同包 TouchCursorFeedbackModel
+ *   （单测受测面），本类只做监听/接线/拨动。牧场 CursorLayer 的整层隐藏
+ *   保持 #231 原样（issue #291：牧场另有一单跟进，本单只做农场）。
  *
  * 偏差候选点名（spec/deviations.json 由所有者代登，agent 不写 spec/）：
  * - 「悬停→长按 500ms」（hover-tip/hover-detect 两条，原版无长按手势）；
- * - 「触屏隐藏工具光标层」（hover-cursor 条，原版始终自绘光标）。
+ * - 「触屏隐藏工具光标层」（hover-cursor 条，原版始终自绘光标）；
+ * - 「动作瞬间显示」与「工具栏按钮高亮」（hover-cursor 条 2026-12-20
+ *   修订的两条例外——原版光标常态可见、工具栏无选中态，issue #291）。
  *
  * 目标闸：install() 体整段 #if android——html5/桌面编译进本类但从不激活，
  * 行为逐字节不变（web-smoke 与 T1 场景不漂移是本单验收线）。处理函数本体
@@ -116,16 +142,77 @@ import shim.TouchGestureModel.TouchGestureAction;
  *    onNativeHover 拦截——派发期间置位放行（openfl 派发是同步单线程，
  *    原生事件不可能在派发中间插入，闸不会误放外来事件）。
  *
- * —— 光标层隐藏的取法（自决项）——
+ * —— 光标层拨动的取法（自决项）——
  * 农场：getLayerByName(Consts.LAYER_CURSOR)（issue 指定通道，RefreshButton
  * 取 LAYER_TOPMOST 同款写法，FarmStage 建层时 name 即 Consts.LAYER_CURSOR，
- * FarmStage.hx:229→:34）。牧场：Master2.addCursorLayer（Master2.hx:347-351）
- * 原样是局部变量 addChild、无名字登记，按类型扫显示树取
- * mc.view.main.cursor.CursorLayer 实例。两套光标层的翻译代码都只拨子剪辑
- * visible、从不写层自身 visible，层级隐藏后不会再被翻回来。复扫时机：
- * install 时一次 + ENTER_FRAME 每 10 帧一次——牧场层随 Master2 模块晚装载
- * 而来，农场/牧场层都可能在场景重建时换新实例，周期复扫对重建不敏感
- * （一次全树遍历 ~每 0.4s，与渲染一次的开销同量级，可忽略）。
+ * FarmStage.hx:229→:34）。#231 时农场层是「整层常隐」；#291 改为「常态隐 +
+ * 瞬显窗口开」——层 visible = TouchCursorFeedbackModel.shouldShowCursorLayer()，
+ * 显示开/收两路立即拨动（CLICK 监听与 ENTER_FRAME 心跳），不等复扫；
+ * 周期复扫只负责把场景重建换出的新实例拨回模型状态。层自身的工具态逻辑
+ * 不动（换图标/跟随/stageClick 播动作段照旧——剪辑在隐藏期间照播：
+ * openfl 的 __enterFrame 广播不判 visible，DisplayObjectContainer.hx:726
+ * 全子级无条件逐层下传，与原版 Flash「visible 不冻结时间轴」同形）。
+ * 牧场：Master2.addCursorLayer（Master2.hx:347-351）原样是局部变量
+ * addChild、无名字登记，按类型扫显示树取 mc.view.main.cursor.CursorLayer
+ * 实例，整层隐藏保持 #231 原样（#291 只做农场）。两套光标层的翻译代码
+ * 都只拨子剪辑 visible、从不写层自身 visible，层级拨动不会被翻回来。
+ * 复扫时机：install 时一次 + ENTER_FRAME 每 10 帧一次——牧场层随 Master2
+ * 模块晚装载而来，农场/牧场层都可能在场景重建时换新实例，周期复扫对
+ * 重建不敏感（一次全树遍历 ~每 0.4s，与渲染一次的开销同量级，可忽略）。
+ *
+ * —— 瞬显/高亮的接线选型（#291 自决项逐条登记）——
+ *
+ * 1. 触发监听挂 stage **非捕获**位（priority 0，CursorLayer.stageClick 同位
+ *    CursorLayer.hx:148）：到达这里的 CLICK 人群与 stageClick 严格同集——
+ *    点工具栏按钮的 CLICK 被 ToolBar.onToolClick 末尾的 stopPropagation
+ *   （ToolBar.hx:332）挡在 stage 之外，选工具那一下原版也不播动作段
+ *   （issue 已核实）；若挂捕获位会连按钮点击一起闪光（且捕获位被长按
+ *    吞灭的 CLICK 走不到非捕获位——被吞的那发对本层天然「不存在」，
+ *    onClick 的 suppressed 实参恒 false，模型仍按契约带该形参）。
+ * 2. 光标名取 CursorControl.name（issue 指定通道，CursorControl.hx:71-73）；
+ *    SET_CURSOR 在 msgCenter 上监听（CursorControl.getMsgCenter()，
+ *    CursorLayer 听同一事件 CursorLayer.hx:143），装载时补喂一次现值
+ *   （事件只对未来发生）。msgCenter 本体是 FarmApplication 单例（
+ *    createLayerControls cast this.owner，FarmApplication implements
+ *    IMsgCenter），farmView 换实例不影响已挂的监听。
+ * 3. 剪辑帧号观察通道：farm 光标层的第 0 个（唯一）子件就是
+ *    m_currentCursor——CursorLayer 只经 addChild(m_currentCursor)/
+ *    remove() 增删子件（CursorLayer.hx:54-58/:131-137），numChildren==0
+ *    即「无剪辑」哨兵。不依赖 m_currentCursor 私有字段，零翻译类改动。
+ * 4. 落点：光标剪辑未必已随 MOVE 停在触点（lime 合成链 CLICK 前的 MOVE
+ *    不保证）——CLICK 受理时按 cursorPositionAt 补一次定位（规则照译
+ *    setPosition：CROPSEED 按自身宽高居中、其余原点落位；clip.x/y 是
+ *    openfl 真属性，强类型写）。剪辑已在触点时赋值同值，幂等无害。
+ * 5. 工具栏实例发现：沿用光标层同款全树遍历，按类型
+ *    module.uitools.widgets.ToolBar 取（uitools 模块唯一实例，随模块
+ *    容器入树 UIController.hx:158-159）。「下标→按钮实例」用符号绑定
+ *    shim 类识别（ToolHand/ToolTheft/OneClickHand/ToolHoe/ToolInsect/
+ *    ToolWeed/ToolFishNet/ToolFishNetAll——TOOLS 表素材经 Utils.
+ *    getMaterial 反射构造就是这些类的实例，ToolBar.hx:99-111）——
+ *    ToolBar._tools 是私有字段、refresh() 会重建按钮实例（ToolBar.hx:155
+ *    -169），按类型即时解析对重建不敏感，且不往 ToolBar.hx 加一行代码
+ *   （issue 边界）。高亮/去高亮随复扫重施 + SET_CURSOR 即施。
+ *
+ * —— 实现参数登记（#291 自决项，取值与理由）——
+ *
+ * - FLASH_TIMEOUT_MS = 2000：瞬显窗口的超时安全网（帧回 1 信号因故永不
+ *   出现时的收口，如剪辑卡住）。推导：须盖过最长动作段——农场全部已注册
+ *   光标剪辑第 1 帧帧脚本都是 stop()（farmui_full_v_40/scripts/Cursor*.as
+ *   与 water_ui_v_0/scripts/CursorFishNet{,All}.as 逐个核过），最长动作段
+ *   是 CursorWater 24 帧@24fps≈1000ms（swf.xml:60226 frameCount=24；
+ *   其余 CursorHoe 10 帧、Hook/Pesticide 8 帧、Insect/Weed 6 帧、
+ *   FishNet/FishNetAll 4 帧），取 2 倍余量 2000ms——帧正常时帧回 1 即收，
+ *   超时只兜病态，正常路径下不参与判断。
+ * - 工具栏按钮高亮样式 = GlowFilter(0xFFFF00, 1, 6, 6, 3, 1) 单件滤镜：
+ *   黄色辉光描边。理由：(1) 选中态须在绿色草地 + 棕色土壤 + 艳色按钮的
+ *   拥挤画面上可读，黄辉光与底色系错开且不依赖形状；(2) 滤镜是叠加式
+ *   装饰——不排版、不动符号时间轴、不改布局尺寸，对比换帧/缩放/叠加
+ *   子件是零侵入实现（openfl 9 native 经 cacheBitmap 软件管线渲染
+ *   滤镜，cpp 目标可见）；(3) 写 filters 走 openfl 真属性 + BitmapFilter
+ *   元素 cast（UIController.hx:123 同款），setter 内 clone 数组与脏标记
+ *   自管；静按位只在状态变化时写（幂等短路，复扫不反复触发重光栅化）。
+ *   工具按钮无游戏侧滤镜写入方（src/ 全树 grep：filters 写入点都不落在
+ *   Tool* 按钮族上），「filters 非空 ⇔ 本层高亮」的判定无串扰。
  *
  * —— 实现参数登记（issue #231：移动容差是 agent 自决项）——
  * TOLERANCE_PX = 12 逻辑舞台单位。推导：android 上逻辑视口重映射为
@@ -140,8 +227,16 @@ class TouchInput {
 	/** 移动容差（逻辑舞台单位，取值推导见类头「实现参数登记」节）。 */
 	public static final TOLERANCE_PX:Float = 12;
 
-	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，见类头「光标层隐藏的取法」
+	/** 动作瞬显的超时上限（毫秒，取值推导见类头「实现参数登记」节——
+	 * 须盖过最长动作段 CursorWater 24 帧@24fps≈1000ms）。 */
+	public static final FLASH_TIMEOUT_MS:Int = 2000;
+
+	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，见类头「光标层拨动的取法」
 	private static inline var CURSOR_SWEEP_FRAMES:Int = 10;
+
+	// 工具栏按钮高亮滤镜（#291 实现参数登记见类头；setter 内 clone，复用
+	// 单件安全——openfl DisplayObject.set_filters 逐件 clone 后入 __filters）
+	private static final TOOL_GLOW:BitmapFilter = new GlowFilter(0xFFFF00, 1, 6, 6, 3, 1);
 
 	// install 幂等闸（RefreshButton.install 同款模式）
 	private static var m_installed:Bool = false;
@@ -151,6 +246,14 @@ class TouchInput {
 	private static var m_stage:Stage;
 
 	private static var m_model:TouchGestureModel;
+
+	// #291 动作瞬显 + 高亮的判定核（单测受测面，test/shim/
+	// TouchCursorFeedbackModelTest.hx 契约）
+	private static var m_cursorFeedback:TouchCursorFeedbackModel;
+
+	// SET_CURSOR 监听已挂标记（cursorCtrl 装载晚于 install 时由复扫补挂，
+	// 见类头接线选型第 2 条）
+	private static var m_cursorEventAttached:Bool = false;
 
 	// down→up 之间为 true：喂合成事件 buttonDown 位用（原生同形：按住期间
 	// 合成的 over/out 带 buttonDown=true，抬起后的为 false）
@@ -187,6 +290,8 @@ class TouchInput {
 		m_app = app;
 		m_stage = stage;
 		m_model = new TouchGestureModel(TouchGestureModel.LONG_PRESS_MS, TOLERANCE_PX);
+		m_cursorFeedback = new TouchCursorFeedbackModel(FLASH_TIMEOUT_MS);
+		m_cursorEventAttached = false;
 		m_gestureActive = false;
 		m_synthesizing = false;
 		m_sweepCountdown = CURSOR_SWEEP_FRAMES;
@@ -198,15 +303,20 @@ class TouchInput {
 		m_stage.addEventListener(MouseEvent.MOUSE_MOVE, onTouchMove, true, 1000);
 		m_stage.addEventListener(MouseEvent.MOUSE_UP, onTouchUp, true, 1000);
 		m_stage.addEventListener(MouseEvent.CLICK, onTouchClick, true, 1000);
+		// #291 动作瞬显触发器：stage **非捕获**位（priority 0，CursorLayer.
+		// stageClick 同位）——到达这里的 CLICK 人群与 stageClick 严格同集，
+		// 点工具栏按钮的 CLICK 被 stopPropagation 挡在 stage 之外（类头接线
+		// 选型第 1 条）
+		m_stage.addEventListener(MouseEvent.CLICK, onTouchClickFlash, false, 0);
 		// 原生 over/out 拦截注册（类头拦截设计第 1 条）：MOUSE 两型真吞，
 		// ROLL 两型对原生无拦截效果（native 无捕获阶段），保留仅作对称保险
 		m_stage.addEventListener(MouseEvent.MOUSE_OVER, onNativeHover, true, 1000);
 		m_stage.addEventListener(MouseEvent.ROLL_OVER, onNativeHover, true, 1000);
 		m_stage.addEventListener(MouseEvent.MOUSE_OUT, onNativeHover, true, 1000);
 		m_stage.addEventListener(MouseEvent.ROLL_OUT, onNativeHover, true, 1000);
-		// 心跳（长按到点判定）+ 光标层周期复扫
+		// 心跳（长按到点判定 + #291 瞬显帧观察）+ 光标层周期复扫
 		m_stage.addEventListener(Event.ENTER_FRAME, onEnterFrame);
-		hideCursorLayers();
+		applyCursorLayers();
 		#end
 	}
 
@@ -260,6 +370,36 @@ class TouchInput {
 		}
 	}
 
+	// #291 动作瞬显触发器（stage 非捕获位，类头接线选型第 1 条）：被长按
+	// 吞灭的 CLICK 在捕获位就被 stopImmediatePropagation 掐死、走不到这里
+	// ——suppressed 实参恒 false（模型仍按契约带该形参，自含「长按被吞的
+	// CLICK 不触发显示」规则防接线形态漂移）。箭头/空名/null 的 CLICK 经
+	// 模型收层是防御位（可达路径上 SET_CURSOR 已先收）。本层不驱动时间轴：
+	// 动作段由 CursorLayer 自己的 stageClick 照常 gotoAndPlay(2)——同位
+	// 监听同发 CLICK，谁前谁后都不影响（stageClick 判子剪辑自身 visible
+	// 不判层，剪辑照播）
+	private static function onTouchClickFlash(param1:MouseEvent):Void {
+		if (m_cursorFeedback == null) {
+			return;
+		}
+		if (m_app == null || m_app.farmView == null || m_app.farmView.cursorCtrl == null) {
+			return;
+		}
+		m_cursorFeedback.onClick(m_app.farmView.cursorCtrl.name, false, As3.getTimer());
+		if (m_cursorFeedback.shouldShowCursorLayer() == true) {
+			positionCursorAt(Std.int(param1.stageX), Std.int(param1.stageY));
+		}
+		applyFarmCursorVisible();
+	}
+
+	// #291 SET_CURSOR 接线（类头接线选型第 2 条）：换光标＝新剪辑停第 1
+	// 帧——保持显示＝残留在最后触点（违反 spec「播完自动回到隐藏」），
+	// 模型一律收层，随即拨可见性；高亮跟光标名走，换名即刷新
+	private static function onCursorSet(param1:CursorEvent):Void {
+		m_cursorFeedback.onCursorChange(param1.cursorName);
+		applyCursorLayers();
+	}
+
 	// 原生合成 over/out 拦截（类头拦截设计第 1 条：有效吞面只有 MOUSE 两
 	// 型，ROLL 两型原生不走捕获、此处对它们实际收不到）；m_synthesizing
 	// 闸放行自产事件
@@ -271,14 +411,21 @@ class TouchInput {
 	}
 
 	// 心跳：按住不动时到点判定全靠它（24fps 下最坏 ~42ms 迟到，spec「约
-	// 500ms」内；各事件入口的到点复检兜底帧饿），顺带光标层周期复扫
+	// 500ms」内；各事件入口的到点复检兜底帧饿），顺带 #291 瞬显帧观察 +
+	// 光标层周期复扫
 	private static function onEnterFrame(param1:Event):Void {
 		m_model.tick(As3.getTimer());
 		pump();
+		// #291：动作瞬显状态机心跳——帧回 1/无剪辑/超时 → 模型收层，随后
+		// 立即拨层可见性（不等复扫）。openfl Stage.__render 里 ENTER_FRAME
+		// 广播先于 __enterFrame 时间轴步进，tick 看到的是本帧步进前的帧号
+		//（落后一步，多保显一帧 ~42ms，收层语义不变）
+		m_cursorFeedback.tick(farmCursorFrame(), As3.getTimer());
+		applyFarmCursorVisible();
 		m_sweepCountdown--;
 		if (m_sweepCountdown <= 0) {
 			m_sweepCountdown = CURSOR_SWEEP_FRAMES;
-			hideCursorLayers();
+			applyCursorLayers();
 		}
 	}
 
@@ -374,33 +521,186 @@ class TouchInput {
 		}
 	}
 
-	// —— 光标层隐藏（hover-cursor 条）——
+	// —— 光标层拨动（hover-cursor 条：农场「常态隐 + 瞬显窗口开」、牧场
+	// 整层隐藏保持 #231 原样）——
 
-	// 农场经 getLayerByName（issue 指定通道）+ 牧场按类型扫显示树（类头
-	// 「光标层隐藏的取法」节）。层自身的工具态逻辑不动，只压层可见性
-	private static function hideCursorLayers():Void {
-		if (m_app != null && m_app.farmView != null) {
-			var farmCursorLayer = m_app.farmView.getLayerByName(Consts.LAYER_CURSOR);
-			if (farmCursorLayer != null) {
-				farmCursorLayer.visible = false;
-			}
+	// SET_CURSOR 监听挂载（类头接线选型第 2 条）：cursorCtrl 是 FarmStage.
+	// init 的 createLayerControls 才建的（install 时 farmView.stage 非空即
+	// init 已跑，正常路径直接挂上），晚装载路径由复扫补挂——幂等闸。装载
+	// 时补喂一次现值（事件只对未来发生，挂载前已切换过的名只能靠现值补）
+	private static function attachCursorFeedback():Void {
+		if (m_cursorEventAttached == true || m_cursorFeedback == null) {
+			return;
 		}
-		if (m_stage != null) {
-			sweepCursorLayer(m_stage);
+		if (m_app == null || m_app.farmView == null || m_app.farmView.cursorCtrl == null) {
+			return;
+		}
+		var center = m_app.farmView.cursorCtrl.getMsgCenter();
+		if (center == null) {
+			return;
+		}
+		center.addEventListener(CursorEvent.SET_CURSOR, onCursorSet, false, 0, true);
+		m_cursorEventAttached = true;
+		m_cursorFeedback.onCursorChange(m_app.farmView.cursorCtrl.name);
+	}
+
+	// 农场光标层当前剪辑帧号（ENTER_FRAME 心跳观察通道，类头接线选型第
+	// 3 条）：层的唯一子件就是 m_currentCursor；numChildren==0 回 0 哨兵
+	private static function farmCursorFrame():Int {
+		if (m_app == null || m_app.farmView == null) {
+			return 0;
+		}
+		var layer = m_app.farmView.getLayerByName(Consts.LAYER_CURSOR);
+		if (layer == null || layer.numChildren == 0) {
+			return 0;
+		}
+		var child:DisplayObject = layer.getChildAt(0);
+		// 防御：cast 是无查盲转，万一子件不是 MovieClip（静态目标上按
+		// MovieClip 形状读 currentFrame 会炸）——型不符也归 0 哨兵
+		if (Std.isOfType(child, MovieClip)) {
+			return cast(child, MovieClip).currentFrame;
+		}
+		return 0;
+	}
+
+	// 触点补位（类头接线选型第 4 条）：lime 合成链 CLICK 前未必有 MOVE
+	// 到触点，受理 CLICK 时按模型补位规则写剪辑 x/y（CROPSEED 居中、其余
+	// 原点落位；已在触点时同值赋值，幂等）。stageX/Y 取整对齐 cursorMove
+	// 的 Std.int(stageX) 先例（CursorLayer.hx:66）
+	private static function positionCursorAt(stageX:Int, stageY:Int):Void {
+		if (m_app == null || m_app.farmView == null) {
+			return;
+		}
+		var layer = m_app.farmView.getLayerByName(Consts.LAYER_CURSOR);
+		if (layer == null || layer.numChildren == 0) {
+			return;
+		}
+		var child:DisplayObject = layer.getChildAt(0);
+		if (Std.isOfType(child, MovieClip) == false) {
+			return;
+		}
+		var clip:MovieClip = cast(child, MovieClip);
+		var name:String = null;
+		if (m_app.farmView.cursorCtrl != null) {
+			name = m_app.farmView.cursorCtrl.name;
+		}
+		var pos = TouchCursorFeedbackModel.cursorPositionAt(name, stageX, stageY, clip.width, clip.height);
+		clip.x = pos.x;
+		clip.y = pos.y;
+	}
+
+	// 农场层 visible = 模型状态（开/收两路立即拨动不走复扫）；类头「光标
+	// 层拨动的取法」节——层自身工具态逻辑不动，只拨层可见性
+	private static function applyFarmCursorVisible():Void {
+		if (m_app == null || m_app.farmView == null || m_cursorFeedback == null) {
+			return;
+		}
+		var farmCursorLayer = m_app.farmView.getLayerByName(Consts.LAYER_CURSOR);
+		if (farmCursorLayer != null) {
+			farmCursorLayer.visible = m_cursorFeedback.shouldShowCursorLayer();
 		}
 	}
 
-	private static function sweepCursorLayer(container:DisplayObjectContainer):Void {
+	// 周期复扫全件：农场层拨回模型态（重建新实例兜底）+ 牧场整层隐藏
+	//（#231 原样）+ 工具栏高亮刷新（refresh() 重建按钮实例后重施）
+	private static function applyCursorLayers():Void {
+		applyFarmCursorVisible();
+		attachCursorFeedback();
+		var toolbar:FarmToolBar = null;
+		if (m_stage != null) {
+			toolbar = sweepCursorLayers(m_stage);
+		}
+		applyToolBarHighlight(toolbar);
+	}
+
+	// 全树遍历：牧场层按类型压 visible（#231 原样逐字）；顺路按类型寻
+	// 农场工具栏（类头接线选型第 5 条——uitools 唯一实例，先见先得）
+	private static function sweepCursorLayers(container:DisplayObjectContainer):FarmToolBar {
+		var found:FarmToolBar = null;
 		var i:Int = 0;
 		while (i < container.numChildren) {
 			var child:DisplayObject = container.getChildAt(i);
 			if (Std.isOfType(child, PastureCursorLayer)) {
 				cast(child, PastureCursorLayer).visible = false;
 			}
+			if (Std.isOfType(child, FarmToolBar) && found == null) {
+				found = cast(child, FarmToolBar);
+			}
 			if (Std.isOfType(child, DisplayObjectContainer)) {
-				sweepCursorLayer(cast(child, DisplayObjectContainer));
+				var nested:FarmToolBar = sweepCursorLayers(cast(child, DisplayObjectContainer));
+				if (found == null) {
+					found = nested;
+				}
 			}
 			i++;
 		}
+		return found;
+	}
+
+	// —— 工具栏按钮高亮（#291 spec 例外②：原版无此视觉，触屏新增）——
+
+	// 当前光标名的高亮候选槽（模型按 SET_CURSOR 名驱动）逐个加辉光、其余
+	// 去掉；不在场的候选（myHome 互斥：TOOL_HAND/TOOL_THEFT 二选一）因树
+	// 里无按钮自然落空
+	private static function applyToolBarHighlight(toolbar:FarmToolBar):Void {
+		if (toolbar == null || m_cursorFeedback == null) {
+			return;
+		}
+		var candidates:Array<Int> = m_cursorFeedback.highlightButtonIndices();
+		applyHighlightIn(toolbar, candidates);
+	}
+
+	private static function applyHighlightIn(container:DisplayObjectContainer, candidates:Array<Int>):Void {
+		var i:Int = 0;
+		while (i < container.numChildren) {
+			var child:DisplayObject = container.getChildAt(i);
+			var slot:Int = toolSlotOf(child);
+			if (slot >= 0) {
+				var want:Bool = candidates.indexOf(slot) >= 0;
+				var has:Bool = child.filters != null && child.filters.length > 0;
+				if (want != has) {
+					// 幂等短路（类头实现参数登记）：setter 内 clone + 标脏
+					// 会触发重光栅化，只在状态变化时写
+					child.filters = want ? [TOOL_GLOW] : [];
+				}
+			}
+			if (Std.isOfType(child, DisplayObjectContainer)) {
+				applyHighlightIn(cast(child, DisplayObjectContainer), candidates);
+			}
+			i++;
+		}
+	}
+
+	// 「下标→按钮实例」解析（类头接线选型第 5 条）：槽位对照 legacy
+	// ToolBar.as:30-56 的 TOOL_* 下标；素材类即 Tools 表 getMaterial 反射
+	// 构造的符号绑定 shim（ToolHand/ToolTheft/OneClickHand/ToolHoe/
+	// ToolInsect/ToolWeed/ToolFishNet/ToolFishNetAll 全为根包 SimpleButton
+	// 绑壳）；TOOL_ARROW/PACK/TOOLBOX/UPRED/WILD 不是光标工具不参与高亮
+	private static function toolSlotOf(child:DisplayObject):Int {
+		if (Std.isOfType(child, ToolHand)) {
+			return 1; // TOOL_HAND
+		}
+		if (Std.isOfType(child, ToolTheft)) {
+			return 7; // TOOL_THEFT
+		}
+		if (Std.isOfType(child, OneClickHand)) {
+			return 2; // TOOL_ONECLICK
+		}
+		if (Std.isOfType(child, ToolHoe)) {
+			return 3; // TOOL_HOE
+		}
+		if (Std.isOfType(child, ToolInsect)) {
+			return 4; // TOOL_INSECT
+		}
+		if (Std.isOfType(child, ToolWeed)) {
+			return 9; // TOOL_WEED
+		}
+		if (Std.isOfType(child, ToolFishNet)) {
+			return 11; // TOOL_FISHNET
+		}
+		if (Std.isOfType(child, ToolFishNetAll)) {
+			return 12; // TOOL_FISHNET_ALL
+		}
+		return -1;
 	}
 }

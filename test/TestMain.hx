@@ -18,6 +18,11 @@ class TestMain {
 		// 引用，换装必须先于一切 afterAttach 调用点的首次执行，机制与实证见
 		// test/support/AttachCapture.hx 类头）
 		runner.addCase(new support.AttachCaptureInstallTest());
+		// issue #275：DiagLogCapture 安装器同位最前——构造器在注册段求值时完成
+		// DiagLog.log 的持久换装（eval 类内静态调用点首次执行即固化，换装必须
+		// 先于一切 log 调用点的首次执行，机制与实证见 test/support/
+		// DiagLogCapture.hx 类头）
+		runner.addCase(new support.DiagLogCaptureInstallTest());
 		runner.addCase(new SanityTest()); // 保底用例：utest 把零用例运行当失败，main 必须绿
 		// issue #3：V2 预加载器（flashvar 解析、config URL、资源类型、
 		// useflag 开关/双条件门/加载队列状态机与进度公式）
@@ -956,6 +961,15 @@ class TestMain {
 		// （status/ms/error 语法 + 内部必经 sanitizeUrl 的组合面）。I/O 面
 		// （落盘/flush/trace 替换/异常钩子接线）归 implement
 		runner.addCase(new shim.DiagLogTest());
+		// issue #275（write-tests 阶段，对 stub 失败）：崩溃钩子覆盖面加固——
+		// #274 闪退时异常从 lime ThreadPool/native 回调链冒出、不经
+		// LoaderInfo.uncaughtErrorEvents 挂点，会话日志零 CAT_CRASH。钉：
+		// 挂点路径词表（loaderinfo/native）、crashLines 组装（首行带挂点
+		// 括号 + "  at Called from" 帧行 + 错误文本过 sanitizeUrl 防御纵深
+		// + 全函数不许抛）、reportCrash 漏斗逐行 log(ERROR, CAT_CRASH) 路由
+		//（捕获缝 support/DiagLogCapture）、两挂点入口逐路径注入、真实异常
+		// 与 toString 自爆敌意注入。挂点接线机制与真机验收归 implement+所有者
+		runner.addCase(new shim.DiagLogCrashTest());
 		// issue #185（write-tests 阶段，对 stub 失败）：启动失败/卡住不再黑屏
 		// ——shim 启动看门狗 + 「网络异常，请重试」层的纯逻辑面
 		// （shim.BootRetryModel：触发判定 + 看门狗状态机 + 重试闸）。钉：

@@ -1,4 +1,4 @@
-# 真机诊断会话日志（#184，shim 平台件，原版没有）
+# 真机诊断会话日志（#184/#275，shim 平台件，原版没有）
 
 所有者真机测试的定位通道：app 自己把「交给 Claude 定位所需的信息」持续写进
 自己的私有目录，崩溃/黑屏/卡死之后**一条免 root 命令导出**，替代旧链路
@@ -102,6 +102,12 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 - 每行立即 flush（open→write→flush→close，不持句柄）；崩溃处理器同步
   flush 后再让进程死（不 preventDefault，崩溃语义不变）。
 - 超限重写整文件（appendCapped 内存镜像 `sessionLines` 为准）。
+- crash 缝补法选「注册点包 guardNative」而非 issue 列的另两形（#275，
+  agent 自决 + 登记）：hxcpp 全局未捕获钩子**不存在**（无从注册，核实过）；
+  lime `System.onExit` 兜底不可靠——正常退出也走它、崩溃路径 std::terminate
+  不保证 exit handler 有机会执行，本就不该把「记崩溃」押在退出回调上。
+  guardNative 记录后**原样重抛**，崩溃语义零改变；挂点词汇与接线规则见
+  「崩溃钩子覆盖面」节。
 
 ## 捕获态关停 console 镜像（#213 场景态开关，裁决登记）
 
@@ -150,16 +156,95 @@ sys/android 的 `files/diag/session-*.log` 落盘通道**与此开关无关、�
 49 条，关停/保留宣告各按态打印，非 visual 裸 nodeboot 36 条镜像行
 照旧。负载判别实验的红分层与负载档结论见 lessons 2026-12-09 #213 条。
 
-## 覆盖缺口（这两类仍只能 adb logcat）
+## 崩溃钩子覆盖面（#275 按派发链核实修订）
 
-- **As3.setTimeout 的 haxe.Timer 通道**与**原生 SIGSEGV**不在异常钩子内
-  （hxcpp 无从 Haxe 注册的全局异常钩子）。
-- crash 钩子= `Lib.current.loaderInfo.uncaughtErrorEvents`
-  （UNCAUGHT_ERROR，openfl 9.5.2 LoaderInfo 有此物理字段，
-  openfl/display/LoaderInfo.hx:362/:408——**FarmLite.hx:455「openfl 没有
-  uncaughtErrorEvents」的注释已过时**，但 FarmLite 是翻译类没改它；钩子在
-  DiagLog.hookCrashes，处理器整体吞异常防 html5 双 pageerror）。覆盖面=
-  openfl 事件通道（ENTER_FRAME、openfl Timer 回调）。
+#274 真机闪退（2026-12-19，升级窗裸取具名子件 null.addEventListener）复盘：
+crash 钩子记了 **0 行** CAT_CRASH——事故链挂在 lime Future 回调上，不在
+钩子覆盖内，定位全程靠 logcat。#275 把「未捕获异常从哪些链冒出来」逐条
+核实（openfl 9.5.2 + lime 8.3.2 源码对读），钩子从 1 个扩成 2 个，挂点
+词汇 `loaderinfo`/`native` 写进 crash 行首括号，读日志一眼区分是哪条链。
+crash 行读法：首行 `Uncaught exception (<挂点>): <错误串>`（错误串也过
+sanitizeUrl，防御纵深），其后帧行 `  at Called from …`（haxe std
+CallStack.itemToString 渲染，与 hxcpp 顶层打到 logcat 的 Called-from
+同构，两边可对读）。
+
+### 会记·挂点一 loaderinfo：所有 openfl 事件监听回调（全量）
+
+钩子挂点 `Lib.current.loaderInfo.uncaughtErrorEvents`（DiagLog.hookCrashes，
+UNCAUGHT_ERROR）。openfl 9.5.2 的派发器**自带逐监听器 catch**：
+`EventDispatcher.__dispatchEventIterator` 把每个 `listener.callback(event)`
+包进 try-catch（EventDispatcher.hx:437/:449 一带，受
+`stage.__uncaughtErrorEvents.__enabled` 门控），接到 `Stage.__handleError`
+（Stage.hx:1684），后者把 UNCAUGHT_ERROR 派进
+`Lib.current.__loaderInfo.uncaughtErrorEvents`（Stage.hx:1688——与 Stage
+自身的 `__uncaughtErrorEvents` 是同一实例，Stage.hx:1152）。因此覆盖的是
+**所有 openfl 事件监听回调**——ENTER_FRAME、openfl Timer、URLLoader
+COMPLETE/IO_ERROR、鼠标/触摸、模块加载事件全在内，不止旧文本说的
+「ENTER_FRAME、openfl Timer 回调」；`openfl.Lib.setTimeout/setInterval`
+包装也接同一处理器（Lib.hx:607/:658）。openfl 的 LoaderInfo 有此物理字段
+（LoaderInfo.hx:362/:408）——**FarmLite.hx:499「openfl 没有
+uncaughtErrorEvents」的注释已过时**，但 FarmLite 是翻译类没改它（它自己的
+注册分支 :500-501 现在各目标都真注册，handler 只发 QzoneJSAPI 遥测，与
+本钩子各记各的、无冲突）。钩子只记不 preventDefault：`__handleError` 记完
+后照原样重抛（cpp 路径 `__cpp__("throw e")`），进程死亡路径一字不变
+（#184 契约）；onUncaughtError 处理器整体吞异常，防它自己成为新的未捕获
+异常（html5 pageerror 翻倍、web-smoke 误伤）。
+
+### 会记·挂点二 native：我们自注册在 lime 原语/裸 Timer 上的回调（#275 新增）
+
+**lime 派发链全程无 catch**：lime `Event.dispatch` 是 EventMacro 生成的
+直调 `listeners[i](...)`（EventMacro.hx:91；文件里的 catch 在宏编译期类型
+解析段，不在生成的 dispatch 体里）；`lime.app.Future.onComplete/onError`
+直调 `listener(value)`（Future.hx:130/:159）。`Assets.loadLibrary` 返回
+的就是 lime Future（Assets.hx:670-673）。异常从这些回调逃出后沿 lime 原生
+主循环（NativeApplication.hx:201 `parent.onUpdate.dispatch`）顶到 hxcpp
+顶层——hxcpp 没有能从 Haxe 注册的全局未捕获钩子；lime ThreadPool 的
+`onUncaughtError`（ThreadPool.hx:190/:510）只包 doWork 作业体、不包
+onComplete 监听器。lime/hxcpp 是只读上游（#275 issue 边界），唯一能拦的
+位置是**注册回调的那一行**：`DiagLog.guardNative(fn)`——先落 CAT_CRASH
+（`(native)` 挂点词汇）再**原样重抛**（不吞：吞了游戏会带伤继续跑，行为
+就变了；cpp 重抛保留原栈，logcat 顶帧不漂）。已接线四处（#274 闪退链
+同族缝）：
+
+| 接线点 | 回调挂在哪条无 catch 通道上 |
+|---|---|
+| `SymbolClass.ensureLibraryLoaded` 两闭包 | Assets.loadLibrary 的 lime Future——#274 闪退链本体：onComplete → 销 pending 队列 → attach → afterAttach 重放 → 开窗 |
+| `LocalSwfLoader.load` 两闭包 | 同上（模块 swf 加载完成/失败） |
+| `As3.setTimeout` | 裸 haxe.Timer.run——不经 openfl Lib.setTimeout 包装（那是被 catch 的通道），旧文本说的盲区即此 |
+| `BootRetry` 看门狗 | 裸 haxe.Timer.run 同款 |
+
+**新增回调接线规则（登记型约定）**：凡注册到 lime 原语（Future/Event）
+或裸 haxe.Timer 的回调，闭包体一律包 guardNative；新接线点按上表格式补进
+本节。openfl 事件通道上的监听**不需要**包（挂点一已全量覆盖，别双记）。
+
+### 记不了的（诚实声明）与 logcat 采集
+
+原生硬崩（SIGSEGV 级）：全链无 C++ signal handler、hxcpp 亦无 Haxe 侧
+钩子，Haxe 层无从记录（#275 issue 原话「必须诚实声明不可能」）。真机取
+这类现场用 logcat 的 crash buffer：
+
+```sh
+adb logcat -b crash -d > farm-crash-buffer.log   # crash buffer：信号栈/tombstone
+adb logcat -d > farm-logcat-main.log             # 主 buffer：时序 + hxcpp Called-from
+```
+
+### 采集 SOP（先看档、再带档；#275 issue 项三）
+
+会话文件命名 `session-<UTC id>.log`、保留最近 5 个（页首「导出命令」节）：
+闪退重启后闪掉的那个会话**不会丢档**——它是目录里的旧会话，崩溃现场在
+旧档、复现动作在新档，两个都要；单会话 512K 上限只丢最老行保尾巴（闪掉
+前最后几行恰是保住的那头）。采集时先列目录确认档在、看清会话数，再整
+目录带出：
+
+```sh
+adb shell run-as com.qfarm.openflfarm ls -l files/diag/
+adb exec-out run-as com.qfarm.openflfarm sh -c 'cat files/diag/session-*.log' > farm-diag.log
+```
+
+先 ls 是 #274→#275 的教训：2026-12-19 23:32 崩溃会话零 CAT_CRASH，先要
+分清「档丢了」还是「钩子没记」——本次核实结论是后者：保留策略没丢档，
+零记录的根因是事故链在 native 缝里（#275 起该缝已记；接线面由 eval 单测
+注入逐挂点验证，android 真机复测归所有者，#275 完成标准二）。
 
 ## DiagBuild（会话头里的 sha/build 从哪来）
 

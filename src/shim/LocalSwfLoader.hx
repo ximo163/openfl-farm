@@ -76,31 +76,39 @@ class LocalSwfLoader extends Loader {
 		if (LoadForensics.recordStart(libraryId, request.url)) {
 			return;
 		}
+		// PORT-NOTE: 诊断打点，不改行为（// issue #275）——下面两个闭包挂在
+		// lime Future 上（Assets.loadLibrary → lime 派发链无 catch），异常不经
+		// LoaderInfo 钩子：经 guardNative 落 CAT_CRASH 后原样重抛（#274 闪退链
+		// 同族缝，模块 swf 加载完成回调里的异常此前零记录）。
 		Assets.loadLibrary(libraryId).onComplete(function(lib) {
-			LoadForensics.recordEnd(libraryId);
-			var content = lib.getMovieClip("");
-			// contentLoaderInfo 上补齐 LoadManager.processFile 读取的字段
-			//（这些是 (default,null) 物理字段，各目标 Reflect 可写）
-			Reflect.setField(this.contentLoaderInfo, "url", request.url);
-			Reflect.setField(this.contentLoaderInfo, "applicationDomain", ApplicationDomain.currentDomain);
-			Reflect.setField(this.contentLoaderInfo, "bytesLoaded", 1);
-			Reflect.setField(this.contentLoaderInfo, "bytesTotal", 1);
-			// content 字段、显示树挂载、COMPLETE 派发全走 openfl 原生完成路径
-			//（Loader_onComplete：Loader.hx 的 content 装载段，内部 super.addChildAt
-			// (content, 0) 从 Loader 自己出发、上溯到 DisplayObjectContainer）。
-			// 不能在本子类里照抄 super.addChildAt：super 只上溯一层，这里命中的是
-			// Loader 自己的 #2069 覆写（Flash 同款禁令：Loader 不许 addChild），
-			// #21 attempt 2 的 CI web-smoke 就红在这（attachContent 抛
-			// openfl.errors.Error #2069 → __openflFarmReady 永不置位）。Haxe 没有
-			// super.super，经 @:access 调 openfl 的私有完成函数是唯一等价口。
-			// super 调用/私有访问不能落在闭包里（Haxe 限制），抽成员方法。
-			// openfl 版本耦合：Loader_onComplete 是 9.5.2 的私有函数名，升版若
-			// 改名会编译红在这里（shim 定位就是这类版本胶水）。
-			attachContent(content, libraryId);
+			DiagLog.guardNative(function() {
+				LoadForensics.recordEnd(libraryId);
+				var content = lib.getMovieClip("");
+				// contentLoaderInfo 上补齐 LoadManager.processFile 读取的字段
+				//（这些是 (default,null) 物理字段，各目标 Reflect 可写）
+				Reflect.setField(this.contentLoaderInfo, "url", request.url);
+				Reflect.setField(this.contentLoaderInfo, "applicationDomain", ApplicationDomain.currentDomain);
+				Reflect.setField(this.contentLoaderInfo, "bytesLoaded", 1);
+				Reflect.setField(this.contentLoaderInfo, "bytesTotal", 1);
+				// content 字段、显示树挂载、COMPLETE 派发全走 openfl 原生完成路径
+				//（Loader_onComplete：Loader.hx 的 content 装载段，内部 super.addChildAt
+				// (content, 0) 从 Loader 自己出发、上溯到 DisplayObjectContainer）。
+				// 不能在本子类里照抄 super.addChildAt：super 只上溯一层，这里命中的是
+				// Loader 自己的 #2069 覆写（Flash 同款禁令：Loader 不许 addChild），
+				// #21 attempt 2 的 CI web-smoke 就红在这（attachContent 抛
+				// openfl.errors.Error #2069 → __openflFarmReady 永不置位）。Haxe 没有
+				// super.super，经 @:access 调 openfl 的私有完成函数是唯一等价口。
+				// super 调用/私有访问不能落在闭包里（Haxe 限制），抽成员方法。
+				// openfl 版本耦合：Loader_onComplete 是 9.5.2 的私有函数名，升版若
+				// 改名会编译红在这里（shim 定位就是这类版本胶水）。
+				attachContent(content, libraryId);
+			});
 		}).onError(function(e) {
-			// #211：加载报错也是注册表终态（与完成区分，报告侧能看出 IOError 路径）
-			LoadForensics.recordError(libraryId, e);
-			this.contentLoaderInfo.dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, Std.string(e)));
+			DiagLog.guardNative(function() {
+				// #211：加载报错也是注册表终态（与完成区分，报告侧能看出 IOError 路径）
+				LoadForensics.recordError(libraryId, e);
+				this.contentLoaderInfo.dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, Std.string(e)));
+			});
 		});
 	}
 

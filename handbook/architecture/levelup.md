@@ -55,7 +55,11 @@ MovieClip shim（UpdateLandPanel.hx 头注）保 createPanel 占位可构造；
   牧场窗 `mc/view/main/levelup/LevelUpWindow` 同修同款（其素材经
   MaterialLib→ApplicationDomain 解析到同一批 @:native 壳类）；
   LandRender/SeedItemRender 只在 afterAttach 重放内构造——库彼时
-  已在 Assets，壳同步绑定，不是雷。
+  已在 Assets，壳同步绑定，不是雷。牧场 DenShedItemRender 同在
+  重放内构造，但其壳（Update.denShedRender）与 Update.denShedPanel
+  #300 才补齐——此前缺壳是 getMaterial 恒 null 的确定性闪退（与
+  #274 竞速族同根不同病），补壳与其 ctor 的 setData 接线守卫
+  （afterAttach 同款）同单落地，分类与防法见 lessons #300 条。
 - **尺寸相关定位也要在重放内重算（#274 review round 1 补）**：接线
   进重放后，凡「量面板/窗口宽高定位置」的代码留在重放外同步执行
   会在竞速路径上量到空壳的 0 宽高——农场窗尾部

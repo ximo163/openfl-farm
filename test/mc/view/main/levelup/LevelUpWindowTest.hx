@@ -1,11 +1,20 @@
 package mc.view.main.levelup;
 
 import common.INI;
+import common.MaterialLib;
 import mc.control.Command;
 import mc.model.MData;
+import mc.model.MainData;
+import mc.view.main.levelup.DenShedItemRender;
 import mc.view.main.levelup.LevelUpModel;
 import mc.view.main.levelup.LevelUpWindow;
+import openfl.display.DisplayObject;
+import openfl.display.MovieClip;
+import openfl.display.Sprite;
 import openfl.events.Event;
+import openfl.text.TextField;
+import support.AttachCapture;
+import support.MaterialFakes;
 import support.McCommandEnv;
 import utest.Assert;
 
@@ -42,21 +51,79 @@ import utest.Assert;
  * （QQOutlets.available=false 恒不可达——deviations no-qzone-jsapi），
  * 三段文案的正确性无可观测通道，本族不钉（实现-review 逐字比对兜底，
  * 画面/分享串属 CI 与人工 review 面）。
+ *
+ * ---- issue #300 追加面：ONLY_DEN_SHED 形面板缺位 + 窝棚升级链（真 ctor）----
+ *
+ * 被测是谁：createPanel 的 denShed 形（shareType 3/1——LevelUpWindow.as
+ * :233-297 四态分素材里取 Update.denShedPanel / Update.bigPanel 的两形）。
+ * 根因链（issue #300）：Update.denShedPanel 缺壳类 → getMaterial →
+ * Type.resolveClass 恒 null → _panelUI null → :251 非空门跳过 → ONLY_DEN_SHED
+ * 形面板整块缺位；DEN_SHED_AND_SEEDS 形 denShedHolder 接线构造
+ * DenShedItemRender 时其 Update.denShedRender 缺壳 → ctor null 链硬崩。
+ * 本窗本体无需改（_panelUI null 门已防崩、:344 起接线已走 afterAttach
+ * ——#274 同窗先例），补壳后面板自然出现——本面钉的即「自然出现」。
+ *
+ * 真 ctor 驱动链（生产时序原样）：ctor initData 挂 SEED_INFO 监听 +
+ * getSeedInfo 发帖（MainCommand）→ initUI getClass("Update.bigPanel")
+ * 非空即 checkAllReady（_newSeedsInfo 尚 null、门跳过）→ MainData.seedInfo
+ * setter 同步派发 SEED_INFO（MainData.as:673-676）→ __onSeedInfo 过滤 →
+ * checkAllReady 四态分派 → createPanel。**不直调 __onSeedInfo**：真 ctor
+ * 已挂监听，setter 派发 + 直调 = 双 createPanel（登记数恒 2，恰好一次的
+ * 面必红）——本类既有 makeWindow 用例无监听、直调是它们唯一通道，两族
+ * 驱动面不同、互不影响。
+ *
+ * eval 壳语义（support/AttachCapture.hx 类头，#274 同款）：假域 +
+ * 静态锚让壳类按 @:native 名解析（MaterialFakes 机制），bind 只留痕——
+ * 出的空壳就是生产 pending 壳；afterAttach 的 AttachCapture 换装逐字保持
+ * eval 立即执行并记录，mark/since 读登记、注入具名子件后重放捕获 fn 即
+ * attach 仿真。修复前红因逐测试注释（缺壳期 getMaterial 对 stub ctor 的
+ * not implemented 抛错或恒 null 均红；DEN_SHED_AND_SEEDS 形的 render
+ * ctor 缺壳硬崩红在重放步）。
  */
 @:access(mc.view.main.levelup.LevelUpWindow)
+@:access(mc.view.main.levelup.DenShedItemRender)
 class LevelUpWindowTest {
+	// 真 ctor 链要按名解析的壳类 eval 编译表锚（issue #300）：root 包符号类
+	// 零静态引用不进编译表，Type.resolveClass 恒 null（module.levelup.
+	// LevelUpWindowTest.updateSymbols 同款机制）。UpdateBigPanel 供 initUI
+	// getClass("Update.bigPanel")（LevelUpWindow.as:280——RSLLoader 等待闸被
+	// 壳短路的前提）；UpdateDenShedPanel 是本单补的缺壳；UpdateDenShedRender
+	// 供 denShedHolder 接线里构造的 DenShedItemRender（DenShedItemRenderTest
+	// 亦锚，双锚防拆类漏锚）。
+	static var denShedChainSymbols:Array<Class<Dynamic>> = [UpdateBigPanel, UpdateDenShedPanel, UpdateDenShedRender];
+
 	var env:McCommandEnv;
+
+	// 真 ctor 窗回收清单（issue #300）：mainData 单例跨用例共享、#88 惯例不
+	// 重置单例本体——initData 挂上的 SEED_INFO 监听不随测试实例走，teardown
+	// 不摘则泄漏窗随后续任何 seedInfo 写位重跑 checkAllReady→createPanel→
+	// WControl.open，幽灵 OPEN 派发污染 ViewControl 捕获面（eval 的
+	// EventDispatcher 不回收弱引用监听——McCommandEnv.releaseViewControl
+	// 同款 removeEventListener 手法）
+	var realWins:Array<LevelUpWindow> = [];
 
 	public function new() {}
 
 	function setup() {
+		if (denShedChainSymbols.length != 3) {
+			throw "anchor drift";
+		}
 		env = new McCommandEnv();
 		env.resetStatics();
 		env.swapInRecorder();
+		// MaterialLib 假域注入（#300 真 ctor 链的面板壳解析面；既有
+		// makeWindow 用例不经 getMaterial——四态用例 createPanel 的素材面
+		// null 直出改走壳解析，shareType 写位先行落位、断言面不变）
+		MaterialFakes.install();
 	}
 
 	function teardown() {
+		for (w in realWins) {
+			MData.getInstance().mainData.removeEventListener(MainData.SEED_INFO, w.__onSeedInfo);
+		}
+		realWins = [];
 		env.restoreRecorder();
+		MaterialFakes.reset();
 	}
 
 	function makeWindow(level:Int):LevelUpWindow {
@@ -245,5 +312,142 @@ class LevelUpWindowTest {
 		win._panelClass = {};
 		win.checkAllReady();
 		Assert.equals(4, win._shareType);
+	}
+
+	// ---- issue #300：ONLY_DEN_SHED 形面板缺位 + 窝棚升级链（真 ctor）----
+
+	// 真 ctor + seedInfo setter 驱动（生产链原样，见类头）。mark 由调用方
+	// 在构造前取——since(mark) 过滤 target 即本窗面板壳的全部 afterAttach 登记。
+	// 窗记入 realWins 供 teardown 摘 SEED_INFO 监听（见字段注）
+	function newRealWindow(level:Int, seeds:Array<Dynamic>):LevelUpWindow {
+		var win = new LevelUpWindow(level, cast Type.createEmptyInstance(LevelUpModel));
+		realWins.push(win);
+		// MainData.seedInfo setter 同步派发 SEED_INFO（MainData.as:673-676），
+		// ctor initData 已挂监听（LevelUpWindow.as:147）——不直调 __onSeedInfo
+		//（双驱动 = 双 createPanel）
+		MData.getInstance().mainData.seedInfo = seeds;
+		return win;
+	}
+
+	function panelEntries(win:LevelUpWindow, mark:Int):Array<{target:MovieClip, fn:MovieClip->Void}> {
+		var panel:MovieClip = cast win._panelUI;
+		return [for (e in AttachCapture.since(mark)) if (e.target == panel) e];
+	}
+
+	// Update.denShedPanel 符号壳解析（issue #300 根因面）：levelUpUI_v_1
+	// 导出表符号（legacy/decompiled/levelUpUI_v_1/symbolclass/symbols.csv:
+	// 64;"Update.denShedPanel"），缺壳类时 getMaterial → Type.resolveClass
+	// 恒 null → ONLY_DEN_SHED 形 _panelUI 整块缺位。
+	// // issue #300（@:native 壳是移植侧符号垫片，src/UpdateBigPanel.hx 同款）
+	public function test_den_shed_panel_symbol_resolves() {
+		var inst:Dynamic = null;
+		try {
+			inst = MaterialLib.getInstance().getMaterial("Update.denShedPanel");
+		} catch (e:Dynamic) {
+			inst = null;
+		}
+		Assert.notNull(inst, "Update.denShedPanel 壳类按名解析出实例（缺壳即 getMaterial 恒 null——ONLY_DEN_SHED 形面板整块缺位的根因）");
+		Assert.isTrue(Std.isOfType(inst, UpdateDenShedPanel), "注册键挂 Update.denShedPanel（@:native 壳——createPanel :258 反射串一字不动）");
+	}
+
+	// ONLY_DEN_SHED 形（牧场 1 级：DEN 表命中、种子空——:308-310 分派 3）
+	// 真 ctor 全链后面板出现 + 接线登记恰好一次（issue #300 完成标准 3）。
+	// 修复前红：缺壳 → getMaterial 恒 null → :251 非空门跳过 → _panelUI
+	// null、零登记（面板整块缺位即本单根因面）
+	public function test_only_den_shed_panel_appears_and_registers_once() {
+		var mark = AttachCapture.mark();
+		var win = newRealWindow(1, []);
+		Assert.equals(3, win._shareType, "分派 3 ONLY_DEN_SHED（:308-310——level 1 DEN 命中 + 种子空，既有面同款值）");
+		Assert.notNull(win._panelUI, "ONLY_DEN_SHED 形面板非空（缺壳即整块缺位——issue #300 根因）");
+		Assert.isTrue(Std.isOfType(win._panelUI, UpdateDenShedPanel), "面板是 Update.denShedPanel 壳（@:native 注册键）");
+		Assert.isTrue(win.contains(win._panelUI), "面板入窗树（createPanel 末段 addChild 跑完——缺位形走不到这）");
+		Assert.equals(1, panelEntries(win, mark).length,
+			"面板子件接线经 afterAttach 登记恰好一次（LevelUpWindow.hx:344 先例——零登记=壳态路径接线永不生效；双登记=生产 attach 后双重执行）");
+	}
+
+	// ONLY_DEN_SHED attach 重放：levelTxt 写位（:253-254 的接线值在登记时
+	// 定型）+ denShedHolder 接线构造 DenShedItemRender——窝棚升级链的硬崩点
+	//（缺壳期 render ctor _ui null 后 setData 裸取子件，issue #300）。期望值
+	// 出处：getLevelTxtSize :203-214（level 1 <10 → 73）、getLevelTxtY
+	// :111-122（<10 → -18）、createDenShedView :126-140（x/y += holder 偏移、
+	// addChildAt 压 holder 原层级）。修复前红：denShedPanel 壳缺位（前测）
+	// 或 render ctor 缺壳 null 链硬崩——红在面板缺位或重放步
+	public function test_only_den_shed_replay_wires_and_constructs_render() {
+		var mark = AttachCapture.mark();
+		var win = newRealWindow(1, []);
+		Assert.notNull(win._panelUI, "面板先行非空（前测同款红因）");
+		if (win._panelUI == null) {
+			return; // 缺壳红因已记即收口（DenShedItemRenderTest 同款）：续跑只剩 null 上 addChild 的噪声
+		}
+		var panel:Sprite = win._panelUI;
+		var levelTxt = new TextField();
+		levelTxt.name = "levelTxt";
+		levelTxt.y = 40; // 任意基线——漂移断言以它为参照（#274 农场窗同款）
+		panel.addChild(levelTxt);
+		var holder = new Sprite();
+		holder.name = "denShedHolder";
+		holder.x = 10;
+		holder.y = 20;
+		panel.addChild(holder);
+		var entries = panelEntries(win, mark);
+		Assert.equals(1, entries.length, "登记先行（前测同款）");
+		for (e in entries) {
+			e.fn(cast panel); // 生产 attach 冲刷序 fn(cast entry.target) 的 eval 仿真
+		}
+		Assert.equals("<font size='73'>1</font>", levelTxt.htmlText,
+			"attach 重放后 levelTxt htmlText（:253 模板 + getLevelTxtSize :203-214 第一档 73）");
+		Assert.equals(22, levelTxt.y,
+			"levelTxt.y = 基线 40 - 18（:254 += getLevelTxtY :111-122 第一档——非零漂移强档）");
+		var render:DisplayObject = null;
+		for (i in 0...panel.numChildren) {
+			var c = panel.getChildAt(i);
+			if (Std.isOfType(c, DenShedItemRender)) {
+				render = c;
+			}
+		}
+		Assert.notNull(render, "denShedHolder 接线构造 DenShedItemRender 入面板（:126-140——缺壳期此步 render ctor null 链硬崩，issue #300 硬崩形态）");
+		Assert.equals(10, render.x, "render.x += holder.x（createDenShedView :135——读经类型化通道）");
+		Assert.equals(20, render.y, "render.y += holder.y（:136）");
+		// 渲染自身接线也走 afterAttach 守卫（DenShedItemRender ctor——issue
+		// #300 完成标准 2，守卫不只在独立构造路径有效）
+		var renderShell:MovieClip = cast cast(render, DenShedItemRender)._ui;
+		Assert.notNull(renderShell, "render 的素材壳非空（Update.denShedRender 解析）");
+		Assert.equals(1, [for (e in AttachCapture.since(mark)) if (e.target == renderShell) e].length,
+			"render 接线经 afterAttach 登记恰好一次（嵌套构造路径守卫同在）");
+	}
+
+	// DEN_SHED_AND_SEEDS 形（牧场 4 级：DEN 命中 + 种子 cLevel 匹配——
+	// :302-304 分派 1 → bigPanel，窝棚列表同样触发的形）：bigPanel 壳
+	//（UpdateBigPanel 既有壳）+ 重放里 denShedHolder 构造 render、
+	// seedsHolder 缺席判空跳过（:344-348 同款留痕惯例——seedsHolder 不注入：
+	// SeedItemRender 接线非本单面）。修复前红：面板正常但重放步 render ctor
+	// 缺壳 null 链硬崩（Update.denShedRender 缺壳——真壳级联点）
+	public function test_den_shed_and_seeds_form_replay_constructs_render() {
+		var mark = AttachCapture.mark();
+		var win = newRealWindow(4, [{cId: "1001", cLevel: 4}]);
+		Assert.equals(1, win._shareType, "分派 1 DEN_SHED_AND_SEEDS（:302-304——level 4 DEN 命中 + 种子匹配，既有面同款值）");
+		Assert.notNull(win._panelUI, "bigPanel 壳非空（既有壳——本形红点不在面板）");
+		Assert.isTrue(Std.isOfType(win._panelUI, UpdateBigPanel), "面板是 Update.bigPanel（:255——四态分素材的 shareType 1 形）");
+		var panel:Sprite = win._panelUI;
+		var holder = new Sprite();
+		holder.name = "denShedHolder";
+		holder.x = 6;
+		holder.y = 8;
+		panel.addChild(holder);
+		var entries = panelEntries(win, mark);
+		Assert.equals(1, entries.length, "登记先行（前测同款）");
+		for (e in entries) {
+			e.fn(cast panel); // seedsHolder 未注入——判空跳过路径（守卫惯例）
+		}
+		var render:DisplayObject = null;
+		for (i in 0...panel.numChildren) {
+			var c = panel.getChildAt(i);
+			if (Std.isOfType(c, DenShedItemRender)) {
+				render = c;
+			}
+		}
+		Assert.notNull(render, "DEN_SHED_AND_SEEDS 形重放构造 DenShedItemRender（窝棚列表同样触发的硬崩点——issue #300）");
+		Assert.equals(6, render.x, "render.x += holder.x（createDenShedView :135）");
+		Assert.equals(8, render.y, "render.y += holder.y（:136）");
 	}
 }

@@ -315,8 +315,9 @@ class LevelUpWindow extends BaseWindow {
 	// 求值）。永久空壳（库加载失败丢弃待绑条目）上子件永缺：逐件判空
 	// 跳过 + 留痕不抛（SymbolClass「类不存在」同款惯例）；seedsHolder/
 	// denShedHolder 判空后才进 createSeedsView/createDenShedView（壳态
-	// holder 恒缺，null.x 崩在 createSeedsView 内 :134——
-	// DenShedItemRender 的 Update.denShedRender 缺壳类属另案登记，不在此）。
+	// holder 恒缺，null.x 崩在 createSeedsView 内 :134——DenShedItemRender
+	// 的 Update.denShedRender/denShedPanel 缺壳与 ctor 接线守卫已由 #300
+	// 补齐收口，本注释所述另案已结）。
 	// 原版 :295-296 的负半宽高居中两行同进重放——竞速壳 width/height=0
 	// 会把 x/y 钉死在 0,0 永久错位（review round 1 驳回点），重放内接线
 	// 之后宽高已真；就绪路径重放同步执行与原版逐字同位（详注重放末段）。

@@ -4054,8 +4054,10 @@
   SeedItemRender）不是雷——它们只在 afterAttach 重放内构造，库彼时
   已在 Assets 壳同步绑定。真雷是「用户首次触发即按需拉库、构造点
   在等待完成之前」的窗口级装配面。缺壳类（无任何 shim 注册的符号，
-  如 Update.denShedRender）是缺壳另案、不是本族时序雷，别把两类混
-  在一张工单里。
+  #300 前的 Update.denShedPanel/denShedRender 即此类，已补壳收口）
+  是缺壳另案、不是本族时序雷，别把两类混在一张工单里——但补壳
+  后消费点 ctor 的裸取子件立即变本族竞速雷，接线守卫须与壳同单
+  落地（#300 条）。
 - **接线进重放后，尺寸相关定位也是接线**：凡量面板/窗口宽高定位置
   的代码留在重放外同步执行，竞速路径量到的是空壳 0 宽高——农场
   LevelUpWindow 尾部 addPopUp 默认居中把空壳窗钉在 stageW/2（右偏
@@ -4212,3 +4214,35 @@
   路径只读缓存（null 即 no-op），扫树并进复扫周期的既有全树遍历
   （TouchInput sweepToolbars 三件同扫零增量），失效即时作废、重扫
   等周期。
+
+## 2026-12-22 · #300（牧场窝棚升级链确定性闪退：缺符号壳——补壳与消费点接线守卫必须同单落地）
+
+- **「壳缺位」与「壳 pending」是同根不同病：确定性 NPE vs #274 竞速
+  NPE，别拿时序思路修缺壳、也别只补壳不修时序**：#274（升级窗
+  createPanel）是壳**在**而时间轴未挂的竞速崩——首开按需拉库的在途
+  窗口里偶发；#300（牧场树同名窗）是壳类**根本没编译进产物**——
+  `MaterialLib.getMaterial` → `Type.resolveClass` 恒 null，
+  `_panelUI`/`_ui` 恒缺位，开窗即崩、100% 复现。症状同族（升级链
+  闪退）、修法同根（afterAttach 重放），但只补壳会把「每开必崩」
+  变成「首开竞速崩」——从可稳定复现的缺陷变成偶发缺陷，比不修更
+  难查。防：补符号壳时必须同单审查该壳**每个消费点的 ctor 装配面**
+  ——凡「getMaterial 后立即裸取具名子件/直调 setData」的构造器照
+  #274 课判据过一遍（构造点是否可能发生在库加载完成之前），守卫
+  随壳同 commit。DenShedItemRender 即例：ctor 直调 setData（原版
+  语义=素材就绪后同步执行，DenShedItemRender.as:18-24）在壳落地后
+  立即变 #274 族 NPE，接线进 afterAttach 后还要管「恰好一次」——
+  重放体内不得再登记（Loader 远程图副作用与 addChild 双跑是
+  #300 的显式约束）。
+- **「符号在 swf 导出表里」≠「壳在 src 里」：resolveClass 查的是编译
+  期类表，不是 swf**：levelUpUI_v_1 早已入库（#274 修复实证在用），
+  symbols.csv 45/56/59/64 四行同表——59/64（Update.denShedRender/
+  denShedPanel）无 shim 类即整条窝棚升级链闪退，且 @:keep 救不了
+  零编译期引用的类（dceAnchor 头注已证）、dceAnchor 也不自动覆盖
+  新类——三件套（导出表符号 ↔ src 壳类 ↔ dceAnchor 锚）缺一环就是
+  resolveClass null。防：模块接入「按名取材」消费链时先做三件套
+  对账（本仓验法：`grep 导出名 legacy/decompiled/<库>/symbolclass/
+  symbols.csv` ↔ `src/` 同名 @:native 壳 ↔ SymbolClass.hx dceAnchor
+  行），零引用符号走 `tools/swf_code_audit.py` 先分流素材/代码
+  （CLAUDE.md 资产节）；测试侧 eval 编译表锚（MaterialFakes 类头
+  机制）是同一坑的 eval 面——root 包符号类零静态引用不进 eval 编译
+  表，假域 resolveClass 同样恒 null。

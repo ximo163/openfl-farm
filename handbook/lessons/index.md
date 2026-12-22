@@ -4278,3 +4278,30 @@
   #139「半族=没修」判据的双族版：族的定义域不是「号」而是「号 × 档」。
   防：反射族的逐号覆盖门先枚举**档面**再逐档对账（FDogMaterialLibrariesTest
   的 pairs 摊平法）；生成器输出按档排，单档失败不许半绿收官。
+
+## 2026-12-22 · #301 attempt-2（exporter 惰性可达性 vs T3 全枚举：死多帧 sprite 的 clipMissing 红形与分流）
+
+- **T3 clipMissing 红的第一反应不是「剪辑真丢了」，先判「期望侧在要求一个
+  运行时本就不存在的字符」**：swf 库 exporter（haxelib 3.4.0，只读）的
+  `processTag` 是惰性导出——字符只在**被某条已放置时间轴引用**或**带
+  SymbolClass 绑定**时进 zip；零 PlaceObject 引用、零绑定的多帧
+  DefineSprite（FLA 库删改残留）在**原版 Flash 运行时同样无任何实例化
+  路径**（AS3 只能按导出名取类）——zip 合法缺件不是缺素材。但期望侧
+  结构提取按「多帧 DefineSprite」全枚举，clipMissing 照红不误（#301
+  FDog96_v_1 实证：#26/35 帧、#29/12 帧，全片 75 条 PlaceObject 无一指向，
+  58 件狗 swf 仅此一件）。**核查配方**：走查 tag 流扫 PlaceObject 族
+  （4/26/70，flags1&2→depth 后 UI16；P3 记得先跳 hasClassName 的串）+
+  根级 SymbolClass(76)/ExportAssets(56) 绑定表 + 递归进 DefineSprite
+  （cid:fcount 各 UI16）——三件套都空就是死字符（本教训落地时一次性
+  扫描器在 /tmp 未入库；ship 侧资料足以手拼）。**分流**：死字符 → 按
+  render-gate.md 裁决流登记 GateExemptions（期望侧盲区候选待人裁，非
+  deviations——原版与移植同不显示，无行为偏差）；有引用却丢 → 真回归
+  或转换器缺陷，不许豁免。防：新素材入库后 T3 全量撞 clipMissing，别在
+  翻译侧找根因（探针编译线无 -cp src，src 侧一律进不去），先扫可达性。
+- **手拼字节级扫描器先读 header 位图——RECT 是变长位域不是固定偏移**：
+  CWS 解压后第 8 字节起不是第一个标签，是 RECT（5+4*nbits 位，nbits 在
+  首字节高 5 位）+ frameRate/fcount 各 UI16——直走 tag 流 100% 脱同步
+  （#301 一次性扫描器第一版即踩，喂出全 0 假阴性）。另 DefineSprite 的
+  frameCount 是 UI16 不是 UI32，读 4 字节会错 2 字节进子标签流、子树
+  全崩。**对照系**：format 3.7.0 Reader.hx 的 TClip/readPlaceObject/
+  readSymbols 与 dump_swf.php 输出双对照，字段序存疑先查 Reader.hx 再写。

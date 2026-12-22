@@ -1137,6 +1137,15 @@ class TestMain {
 		// 无注册域的假面驱动，对逐字照译的现状实现即绿，钉面防回归）
 		runner.addCase(new FDogMaterialLibrariesTest());
 		runner.addCase(new module.mainScene.npc.widgets.DogRenderTest());
+		// issue #302（write-tests 阶段，对缺入库/缺 shim 的现状失败）：
+		// [飞机功能未入库] plane_v_0.swf 整链接入门——PlaneMaterialLibrariesTest
+		//（secondList "plane" 配置链对账 + libraryIdForUrl 库名映射两笔现状即绿
+		// 钉权威链；LandCropEffect/PlaneAnimation/PlaneWindow 三符号 shim+bind、
+		// libraries.xml 声明不带 preload、legacy-assets.txt 行、dceAnchor 合并
+		// 扫描、LandCropEffect frame75 自摘帧脚本登记——现状全缺必红，
+		// implement 整链接入后转绿）。T2 渲染基线补采归 implement + CI（本单
+		// grep 零 plane 拍点）；三笔白名单随本单摘除（SymbolShimCoverageTest）
+		runner.addCase(new PlaneMaterialLibrariesTest());
 		Report.create(runner);
 		runner.run();
 	}

@@ -4759,3 +4759,68 @@ source/core/module/mc/farm/wild/wildanimal_19.swf
 source/core/module/mc/farm/wild/wildanimal_2.swf
 source/core/module/mc/farm/wild/wildanimal_3.swf
 source/core/module/mc/farm/wild/wildanimal_4.swf
+
+# 看门狗矢量符号双族（issue #301）：nc_data.php:7525-7559 dog_info 29 条
+# 的 asset_id.b（场景矢量档，反射键 FDog<num>）/asset_id.s（小店立绘档，
+# 反射键 Dog<num>）经 asset 表解出的 58 件 swf——DogRender.hx:62 与
+# MaterialProxy.hx:156-159 两条运行时拼名反射链缺 shim 即狗静默消失。
+# 同名 shim src/FDog<num>.hx 与 src/Dog<num>.hx + src/shim/DceAnchorDogs.hx
+# 族锚分块 + libraries.xml 声明四件套由 tools/gen_dog_shims.py 机械生成
+#（FDog100_v_1.swf 的 V1 探路存量行在上文，不重复）：
+source/core/module/ui/dogs/FDog1_v_1.swf
+source/core/module/ui/dogs/FDog1b.swf
+source/core/module/ui/dogs/FDog2_v_1.swf
+source/core/module/ui/dogs/FDog2b.swf
+source/core/module/ui/dogs/FDog3_v_1.swf
+source/core/module/ui/dogs/FDog3b.swf
+source/core/module/ui/dogs/FDog4_v_2.swf
+source/core/module/ui/dogs/FDog4b.swf
+source/core/module/ui/dogs/FDog5_v_1.swf
+source/core/module/ui/dogs/FDog5b.swf
+source/core/module/ui/dogs/FDog6_v_1.swf
+source/core/module/ui/dogs/FDog6b.swf
+source/core/module/ui/dogs/FDog7_v_1.swf
+source/core/module/ui/dogs/FDog7b.swf
+source/core/module/ui/dogs/FDog10_v_1_v_1.swf
+source/core/module/ui/dogs/FDog10b_v_1_v_1.swf
+source/core/module/ui/dogs/FDog12_v_1_v_2.swf
+source/core/module/ui/dogs/FDog12b_v_1_v_2.swf
+source/core/module/ui/dogs/FDog13_v_2.swf
+source/core/module/ui/dogs/FDog13b_v_1.swf
+source/core/module/ui/dogs/FDog14_v_2_v_1.swf
+source/core/module/ui/dogs/FDog14b_v_1_v_1.swf
+source/core/module/ui/dogs/FDog15_v_1.swf
+source/core/module/ui/dogs/FDog15b_v_1.swf
+source/core/module/ui/dogs/FDog16_v_1_v_1.swf
+source/core/module/ui/dogs/FDog16b_v_1.swf
+source/core/module/ui/dogs/FDog17_v_1_v_2.swf
+source/core/module/ui/dogs/FDog17b_v_1_v_2.swf
+source/core/module/ui/dogs/FDog18_v_1.swf
+source/core/module/ui/dogs/Dog18b_v_1.swf
+source/core/module/ui/dogs/Dog20_v_1.swf
+source/core/module/ui/dogs/Dog20b_v_1.swf
+source/core/module/ui/dogs/FDog22_v_1.swf
+source/core/module/ui/dogs/FDog22b_v_1.swf
+source/core/module/ui/dogs/FDog23_v_1.swf
+source/core/module/ui/dogs/FDog23b_v_1.swf
+source/core/module/ui/dogs/FDog90_v_1.swf
+source/core/module/ui/dogs/FDog90b.swf
+source/core/module/ui/dogs/FDog91_v_1.swf
+source/core/module/ui/dogs/FDog91b.swf
+source/core/module/ui/dogs/FDog92_v_1.swf
+source/core/module/ui/dogs/FDog92b.swf
+source/core/module/ui/dogs/FDog93_v_1.swf
+source/core/module/ui/dogs/FDog93b.swf
+source/core/module/ui/dogs/FDog94_v_1.swf
+source/core/module/ui/dogs/FDog94b.swf
+source/core/module/ui/dogs/FDog95_v_1.swf
+source/core/module/ui/dogs/FDog95b.swf
+source/core/module/ui/dogs/FDog96_v_1.swf
+source/core/module/ui/dogs/FDog96b.swf
+source/core/module/ui/dogs/FDog97_v_1.swf
+source/core/module/ui/dogs/FDog97b.swf
+source/core/module/ui/dogs/FDog98_v_1.swf
+source/core/module/ui/dogs/FDog98b.swf
+source/core/module/ui/dogs/FDog99_v_1.swf
+source/core/module/ui/dogs/FDog99b.swf
+source/core/module/ui/dogs/FDog100b.swf

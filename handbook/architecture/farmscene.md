@@ -124,7 +124,10 @@ BackgroundModel 的五槽里（与 background 节的「DECOR_DOG 不是槽」互
   `CommonData.rslManager.requestClass("FDog<id>")` 拉素材、到位换
   `RSLManager.getMaterial` 构造的 MovieClip（x=251、y=200）；300ms 未到位
   先摆 FarmLoading（x=260、y=240）。dogID > `DECOR_DOG_BASE_ID` 先减基址；
-  换狗 = 移除旧件整件重 new（view 按 `id` 字符串不等判）。
+  换狗 = 移除旧件整件重 new（view 按 `id` 字符串不等判）。素材实体
+  （`FDog<num>` shim + 逐号库 + 族锚分块）#301 已齐——#301 之前 shim 全族
+  缺席，resolveClass 恒 null 狗静默消失（不崩不留痕）；族机制与店铺预览
+  的 `Dog<num>` 立绘档见 [assets.md](assets.md) 看门狗双族节。
 - `DogBowl`（← DogBowl.as 108 行，#29 整类翻译替换 stub）：狗粮盆。
   `set food` 满盆 DogFood/空盆 DogFoodNull（farmui_full_v_40 符号，
   shim 在 `src/DogFood*.hx`）——**参数 true 摆空盆 DogFoodNull**（饿狗

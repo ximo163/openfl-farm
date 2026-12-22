@@ -461,7 +461,10 @@ class SymbolClass {
 				DceAnchorCardsGame.entries(),
 				// #246 快速拍照/健康模式族（手写 5 条：两控制器休眠交付
 				// 零引用 + 入口壳 + 2 个素材符号 shim，见该块头注）
-				DceAnchorQuickShoot.entries()
+				DceAnchorQuickShoot.entries(),
+				// #301 看门狗矢量符号双族（机械生成 58 条：FDog<num> 场景矢量
+				// 档 + Dog<num> 小店立绘档——狗静默消失的反射名实体，见该块头注）
+				DceAnchorDogs.entries()
 			]) {
 				dceAnchor = dceAnchor.concat(chunkEntries);
 			}

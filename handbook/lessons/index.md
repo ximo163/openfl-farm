@@ -4305,3 +4305,29 @@
   frameCount 是 UI16 不是 UI32，读 4 字节会错 2 字节进子标签流、子树
   全崩。**对照系**：format 3.7.0 Reader.hx 的 TClip/readPlaceObject/
   readSymbols 与 dump_swf.php 输出双对照，字段序存疑先查 Reader.hx 再写。
+
+## 2026-12-22 · #302（时间轴实例名→成员字段：PlaneWindow 形符号 shim 的 FVar 镜像义务）
+
+- **原版导出类「时间轴实例名接进成员变量」的接线，openfl 侧藏在
+  `AnimateTimeline.__updateInstanceFields`——shim 不镜像 FVar 成员，
+  消费点直查字段就恒 null**：Flash SymbolClass 把导出符号的时间轴
+  具名子件直接接进 AS3 类里声明的 FVar（PlaneWindow.as:8-13 六个：
+  tfQD/btnOK/tfHrs/tfSum/btnClose/tf1）；openfl swf 3.4.0 的等价物是
+  `AnimateTimeline.__updateInstanceFields`——时间轴挂上后按
+  `Type.getInstanceFields` × 同名子件回挂实例字段（js 目标实例 var
+  同样出现在 getInstanceFields，容器 haxe 实测过）。所以 shim 里
+  **照原类声明这些字段**即恢复接线；不声明则 `Reflect.field(_loc1_,
+  "tfHrs")` 这类直查（FarmLandController.hx:307 onPlaneLoaded，无
+  getChildByName 回退）恒 null——撒肥窗文本/按钮全空白但不炸，
+  和 #301 半族同形的静默缺件。防：给反编译出**带成员字段**的原版
+  符号写 shim，字段清单照 ABC FVar 逐个镜像，别只 bind 时间轴。
+- **镜像与否由消费方取件通道裁决，不看符号本身；`dynamic` 类消费方
+  自造的字段不在此列**：MaoPaoFlag 的 infoTxt「不落字段」先例成立，
+  正因其消费方走 `As3.childOf`（字段后回退 getChildByName）；PlaneWindow
+  消费点全部 Reflect.field 直查零回退，就得镜像——判据是消费点怎么取件
+  （已落 assets.md 符号 shim 义务 ⑦）。原类 `dynamic`、消费方临时造的
+  动态字段（PlaneWindow 的 `__mask__`，FarmLandController.hx:355
+  setField/:758 读）**不要**镜像：js/html5 落实例影子字段读写成立
+  （CI 门所在目标），cpp 侧 `Reflect.setField` 对无声明字段抛 Invalid
+  field 是消费点翻译形态的既有缺口（另行立项），shim 侧补字段救不了
+  cpp 也歪曲 js 语义。

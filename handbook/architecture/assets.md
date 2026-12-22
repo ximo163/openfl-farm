@@ -135,6 +135,21 @@
   `tools/Scale9RenderProbe.hx`（编译/运行命令见文件头，extent 填满
   目标 + 四角不缩放为正确重铺的判据；量拉伸态必须经恒等父级包裹
   再 draw，见 lessons #107 的 draw 变换中和条）。
+  ⑦ **原类声明 FVar 成员、消费方经实例字段取件的符号（PlaneWindow 形，
+  #302）必须把成员照原类镜像进 shim**：swf 3.4.0
+  `AnimateTimeline.__updateInstanceFields` 在时间轴挂上后按
+  `Type.getInstanceFields` × 同名子件回挂实例字段——Flash SymbolClass
+  「时间轴实例名→成员变量」语义的 openfl 等价物（js 目标实例 var 同样
+  出现在 getInstanceFields 里，容器 haxe 实测）。消费方
+  `Reflect.field(_loc1_, "tfHrs")` 直查字段、无 getChildByName 回退
+  （ValidateCodeWindow 的 `getChildByName` 消费形不受此约束），字段
+  缺席即恒 null、窗体文本/按钮全空白。镜像与否由**消费方取件通道**
+  决定，不是符号本身的属性——MaoPaoFlag 的 infoTxt「不落字段」先例
+  成立正因为消费方走 `As3.childOf`（字段后回退 getChildByName）。
+  原类 `dynamic`、消费方自造的动态字段（PlaneWindow 的 `__mask__`）
+  **不要**镜像：js/html5 落实例影子字段读写成立（CI 门所在目标），
+  cpp 侧 `Reflect.setField` 对无声明字段抛 Invalid field 是消费点
+  翻译形态的既有缺口，另行立项不走 shim。
   **反射取用的符号必须有 shim + dceAnchor，由
   `test/shim/SymbolShimCoverageTest.hx` 把关**（#289，2026-12-21）：
   扫 src/（除 mc/wild）传给 getMaterial/getClass/getClassInstance/

@@ -4824,3 +4824,13 @@ source/core/module/ui/dogs/FDog98b.swf
 source/core/module/ui/dogs/FDog99_v_1.swf
 source/core/module/ui/dogs/FDog99b.swf
 source/core/module/ui/dogs/FDog100b.swf
+# 飞机撒肥素材库（issue #302）：nc_addon.php:289 secondList 的
+# {"id":"plane","src":"module/ui/plane_v_0.swf"}，FarmLandController.hx:410
+# onPlaneClicked 经 requestClass("PlaneWindow",…,getSecondUrl("plane")) 按需拉起；
+# SymbolClass 导出 LandCropEffect（char#6，75 帧全熟特效，末帧自摘帧脚本已进
+# FrameScriptCompensation）/PlaneWindow（char#228，撒肥确认窗）/
+# PlaneAnimation（char#308，飞过动画）三符号 + PlaneConfirmIcon（char#229，
+# 经 ConfirmWindow customIcon 动态取用，不进本单三符号范围，另行跟进）。
+# swf 已在 scripts/decompile-legacy.sh 的 main_swfs（ABC 见
+# legacy/decompiled/plane_v_0/），swf_code_audit 对账干净：
+source/core/module/ui/plane_v_0.swf

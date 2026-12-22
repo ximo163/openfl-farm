@@ -442,6 +442,15 @@ class SymbolClass {
 				// 表；撞名裁决（issue #247）由农场壳持原始反射名。eval 无锚
 				// （本表 #if !eval）：单测以 getClass 恒 null 为前提。
 				wild.com.shell.WildShell,
+				// #302 飞机撒肥链（plane_v_0.swf，secondList 键 "plane"，
+				// nc_addon.php:289）：PlaneWindow 撒肥确认窗
+				//（FarmLandController.hx:410 requestClass/:307 getMaterial）、
+				// PlaneAnimation 飞过动画（FarmLandsView.hx:211）、
+				// LandCropEffect 地块全熟特效（:697）——全反射构造，零外部
+				// 引用，必须锚进来；三符号的机器门
+				// test/PlaneMaterialLibrariesTest.hx（#289 曾按「库未入库」
+				// 白名单登记，随本入库摘除）
+				PlaneWindow, PlaneAnimation, LandCropEffect
 			];
 			// #215 生长档族锚分块（原单数组并进全族后达 3918 条类引用，本文件
 			// 的 cpp 成为巨型 TU，NDK clang-17 编 ~60s 后确定性段错误、android

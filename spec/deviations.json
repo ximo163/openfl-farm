@@ -129,6 +129,14 @@
       "ported": "触屏输入适配层（spec/interaction-map.json 三条 approved:true 映射的唯一实现体，所有者 2026-12-08 裁决，PR #227）：①悬停→长按 500ms（hover-tip/hover-detect）——按住不动满 500ms 在按下目标合成 ROLL_OVER/MOUSE_OVER 调出 Tip，抬起/移出合成 ROLL_OUT/MOUSE_OUT 收起；普通点击不出 Tip、抬起补发 out 不残留；长按出过 Tip 后吞灭配对 CLICK（长按看地块详情不顺带收获/播种）；移动容差 12 逻辑单位（agent 自决，推导见 TouchInput.hx 头注「实现参数登记」）。②hover-cursor——触屏上农场/牧场两套光标层整层 visible=false（层内工具态逻辑照译保留）。stage 捕获优先位拦截原生合成 over/out；ROLL 两型对原生无捕获阶段可拦（openfl __dispatchTarget 直发 at-target），直挂 ROLL_OVER 的 showTip 系按下即出、双兜底收起（结构限制，TouchInput.hx 头注「拦截设计」登记）。表驱动单测 test/shim/TouchGestureModelTest.hx，手册 handbook/architecture/touch-input.md",
       "why": "触屏上 lime/openfl 把触摸合成成鼠标事件后无悬停语义：工具光标精灵停在最后触点、tooltip 点后残留（#231 所有者真机截图现象，交互方式需按移动端改）。#231 issue 正文点名的两个偏差候选（「悬停→长按 500ms」「触屏隐藏工具光标层」）落地登记（Claude 代登）",
       "date": "2026-12-14"
+    },
+    {
+      "id": "symbolclass-pending-shell",
+      "module": "shim 层（src/shim/SymbolClass.hx 的 getClass/hasDefinition 编译期符号壳语义；修复面为 #274 的 SymbolClass.afterAttach 接线重放）",
+      "original": "原版 getClass/hasDefinition 对未加载库的符号返回 null/false，调用方据此外显等待素材（如 legacy/decompiled/levelUpUI_v_1/scripts/Update/LevelUpWindow.as 的 RSLLoader 等待闸：getClass 非空即内容就绪）——素材就绪与代码装配天然同拍",
+      "ported": "编译期符号壳使 getClass/hasDefinition 对已注册符号恒命中（壳类先在，内容后挂）；时序差由 SymbolClass.afterAttach 重放接线兜住（#274 修法，module/levelup 与 mc/view/main/levelup 两颗 LevelUpWindow 均已用）。残余暴露：壳 attach 前的一拍窗口里面板无子件——首开「面板空一拍」的 UX 差（原版无此帧）",
+      "why": "issue #274 边界裁决：不动 SymbolClass 本体（改 getClass/hasDefinition 不把待绑壳当 definition 会影响全部 getMaterial 消费者）；afterAttach 把崩溃族收口后，残余从「硬崩」降级为「首开空一拍」体验差。若后续要还原原版 RSLLoad 等待分支语义，需单独立项（follow-up #287 登记句，Claude 代登本条目）",
+      "date": "2026-12-22"
     }
   ]
 }

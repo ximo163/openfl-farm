@@ -141,47 +141,157 @@ package shim;
  * 取消高亮）。
  */
 class TouchPastureFeedbackModel {
+	// 超时上限与无动作段光标的固定显示窗口（毫秒，构造注入；注册值推导归
+	// TouchInput 头注）
+	private var m_flashTimeoutMs:Int;
+
+	private var m_noSegmentWindowMs:Int;
+
+	// 动作瞬显窗口开着（显示状态机唯一被写状态位）
+	private var m_showing:Bool;
+
+	// 隐藏截止钟（锚在最后一发被接受的 CLICK，毫秒；BootRetryModel 看门狗
+	// 同款到点即收 >= 判定）——只兜「帧离开过 1 却回不来」的病态
+	private var m_deadlineMs:Int;
+
+	// 无动作段光标的固定窗口终点（同锚最后一发被接受的 CLICK）——帧从未
+	// 离开过第 1 帧时的终止线
+	private var m_noSegmentEndMs:Int;
+
+	// 帧迹：本段显示期内播放头离开过第 1 帧（随每发被接受的 CLICK 归零——
+	// 重播从 gotoAndPlay(2) 重新起播，旧帧迹属于上一段）
+	private var m_leftFrame1:Bool;
+
+	// 高亮映射的当前光标名（onCursorChange 最近喂入；初始 null）
+	private var m_cursorName:String;
+
 	/** 动作瞬显的超时上限与无动作段光标的固定显示窗口（毫秒，语义见类头
 	 * 「显示状态机」节；注册值推导归 implement 在 TouchInput 头注登记，
 	 * 测试只注入合成值驱边界）。 */
 	public function new(flashTimeoutMs:Int, noSegmentWindowMs:Int) {
-		throw new openfl.errors.Error("not implemented");
+		this.m_flashTimeoutMs = flashTimeoutMs;
+		this.m_noSegmentWindowMs = noSegmentWindowMs;
+		this.m_showing = false;
+		this.m_deadlineMs = 0;
+		this.m_noSegmentEndMs = 0;
+		this.m_leftFrame1 = false;
+		this.m_cursorName = null;
 	}
 
 	/** CursorEvent.CURSOR/API 到达：换光标实例＝终止进行中的动作显示 + 刷新
 	 * 高亮当前名（语义见类头「显示状态机」节；同名重发同样收层——牧场
 	 * setCursorHandler 同名也无条件新建实例）。 */
 	public function onCursorChange(cursorName:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 换实例＝新实例停首帧，保持显示＝残留在最后触点（违反 spec「播完
+		// 自动回到隐藏」）——一律终止，不看新旧名是否相同（裁决登记见类头）；
+		// 高亮跟光标名走、显示跟 CLICK 走——只收显示，不抹高亮名
+		this.m_cursorName = cursorName;
+		this.m_showing = false;
 	}
 
 	/** 到达 stage 的 CLICK：非箭头非空且未被吞 → 显示并重置计时（帧迹归零）；
 	 * 箭头名（"CursorArrow"/"Cursor_Wild_Arrow"）/空名/null → 收层；被吞 →
 	 * 对光标层不存在（语义见类头）。 */
 	public function onClick(cursorName:String, suppressed:Bool, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (suppressed == true) {
+			// 长按吞灭的那发对光标层不存在：不触发显示，也不打断进行中的
+			// 动作段、连 deadline 都不碰（整发不存在，裁决登记见类头）
+			return;
+		}
+		if (cursorName == null || cursorName == "" || cursorName == "CursorArrow" || cursorName == "Cursor_Wild_Arrow") {
+			// spec 例外①原文「箭头光标始终隐藏」（"Cursor_Wild_Arrow" 并入
+			// 箭头集的裁决登记见类头）；空名/null 时层上无光标实例可显示
+			//（setCursorHandler 回 Mouse.show 并 removeChild）——防御位收层
+			this.m_showing = false;
+			return;
+		}
+		// 非箭头光标的 stage CLICK：显示（已在显示中则保持）、计时锚到本发
+		// 被接受的 CLICK（动画期间再点计时重置，issue 原文行）；帧迹归零——
+		// 重播从 gotoAndPlay(2) 重新起播，旧帧迹属于上一段
+		this.m_showing = true;
+		this.m_deadlineMs = timerMs + this.m_flashTimeoutMs;
+		this.m_noSegmentEndMs = timerMs + this.m_noSegmentWindowMs;
+		this.m_leftFrame1 = false;
 	}
 
 	/** wiring 的 ENTER_FRAME 心跳：帧迹分流终止（帧离开过 1 再回 1/无剪辑
 	 * 哨兵 0 → 收层；帧从未离 1 → 固定窗口到期收层；超时上限只在固定窗口
 	 * 外生效）；隐藏中无动作（显示严格由 CLICK 触发）。 */
 	public function tick(cursorFrame:Int, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this.m_showing == false) {
+			// 显示严格由 CLICK 触发——隐藏中杂散帧观察不复活（裁决登记见类头；
+			// 牧场多帧素材常态循环，杂散帧观察比农场更密，这道防线更不能松）
+			return;
+		}
+		if (cursorFrame == 0) {
+			// 无剪辑哨兵：层上没有可显示的东西——无条件优先，固定窗口内也收
+			this.m_showing = false;
+			return;
+		}
+		if (cursorFrame != 1) {
+			this.m_leftFrame1 = true;
+		}
+		if (cursorFrame == 1 && this.m_leftFrame1 == true) {
+			// 播完：gotoAndPlay(2) 之后第一次绕回第 1 帧＝动作段播完一整圈
+			//（loop 素材的段界本来就在第 1 帧）——播完优先于固定窗（窗口只
+			// 兜底「没有段可播」的光标）
+			this.m_showing = false;
+			return;
+		}
+		if (this.m_leftFrame1 == false && timerMs >= this.m_noSegmentEndMs) {
+			// 帧从未离开过第 1 帧（click 空钩子/单帧素材/gotoAndStop 姿态
+			// 光标——没有动作段可播）：固定窗口到点即收（>= 判定，
+			// BootRetryModel 看门狗同款先例）
+			this.m_showing = false;
+			return;
+		}
+		if (this.m_leftFrame1 == true && timerMs >= this.m_deadlineMs) {
+			// 超时上限只在固定窗口外生效——安全网只兜「帧离开过 1 却再回
+			// 不来」（剪辑卡死）的病态；无段光标的闪显由固定窗独立终止，
+			// 不被更短的超时倒挂截断
+			this.m_showing = false;
+		}
 	}
 
 	/** 牧场光标层当前应否可见（动作瞬显窗口开着＝true）。 */
 	public function shouldShowCursorLayer():Bool {
-		throw new openfl.errors.Error("not implemented");
+		return this.m_showing;
 	}
 
 	/** 当前光标名的高亮候选按钮类键（拷贝语义；无喂入/查无＝空表不回 null）。 */
 	public function highlightButtonKeys():Array<String> {
-		throw new openfl.errors.Error("not implemented");
+		// buttonKeysForCursor 每次新建字面量返回——拷贝语义直接满足
+		//（bootReport/#291 同款纪律：调用方改动不得串进后续返回）
+		return buttonKeysForCursor(this.m_cursorName);
 	}
 
 	/** 光标名 → Tool_* 按钮类键候选（静态映射表，逐项出处与裁决登记见类头
 	 * 「光标名→工具栏按钮类键」节）。 */
 	public static function buttonKeysForCursor(cursorName:String):Array<String> {
-		throw new openfl.errors.Error("not implemented");
+		if (cursorName == null) {
+			return [];
+		}
+		if (cursorName == "Cursor_ShengChan") {
+			return ["Tool_ShengChan"]; // ToolBar.as:93
+		}
+		if (cursorName == "Cursor_Theft") {
+			return ["Tool_Theft"]; // ToolBar.as:104
+		}
+		if (cursorName == "Cursor_Fly") {
+			return ["Tool_Fly"]; // ToolBar.as:120
+		}
+		if (cursorName == "Cursor_Flapper") {
+			return ["Tool_Flapper"]; // ToolBar.as:131
+		}
+		if (cursorName == "Cursor_ClearBB") {
+			return ["Tool_ClearBB"]; // ToolBar.as:140
+		}
+		if (cursorName == "Cursor_ShouHuoAll") {
+			return ["Tool_ShouHuoAll"]; // ToolBar.as:148
+		}
+		// 箭头（中性态）/Cursor_ShouHuo（业务无一处 setCursor）/捐赠（道具包
+		// 拖出）/CursorTool（参数光标）/七夕/野外两 API 光标/null/空名/表外名
+		// → 无候选（逐项裁决登记见类头「光标名→工具栏按钮类键」节）
+		return [];
 	}
 }

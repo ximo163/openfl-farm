@@ -10,7 +10,18 @@ import ToolTheft;
 import ToolWeed;
 import common.Consts;
 import events.CursorEvent;
+import mc.control.ViewControl;
+import mc.events.CursorEvent as PastureCursorEvent;
+import mc.view.farm.ToolBar as PastureToolBar;
+import mc.view.main.cursor.BaseCursor as PastureBaseCursor;
+import mc.view.main.cursor.Cursor as PastureCursor;
 import mc.view.main.cursor.CursorLayer as PastureCursorLayer;
+import mc.view.farm.toolBar.Tool_ClearBB;
+import mc.view.farm.toolBar.Tool_Flapper;
+import mc.view.farm.toolBar.Tool_Fly;
+import mc.view.farm.toolBar.Tool_ShengChan;
+import mc.view.farm.toolBar.Tool_ShouHuoAll;
+import mc.view.farm.toolBar.Tool_Theft;
 import module.FarmApplication;
 import module.uitools.widgets.ToolBar as FarmToolBar;
 import openfl.display.DisplayObject;
@@ -50,14 +61,27 @@ import shim.TouchGestureModel.TouchGestureAction;
  *   按钮高亮表达——原版工具栏无选中态（ToolBar.as onToolClick 只调
  *   setCursor 换光标，不换帧不加滤镜），高亮为触屏新增视觉（取值与理由
  *   登记在下「实现参数登记」节）。判定核在同包 TouchCursorFeedbackModel
- *   （单测受测面），本类只做监听/接线/拨动。牧场 CursorLayer 的整层隐藏
- *   保持 #231 原样（issue #291：牧场另有一单跟进，本单只做农场）。
+ *   （单测受测面），本类只做监听/接线/拨动。
+ * - 牧场半边（issue #292）：同一套规则接上牧场 CursorLayer（mc.view.main.
+ *   cursor，Master2_v_142 那套——与农场 framework 侧撞名不同族），#231
+ *   的整层隐藏改为「常态隐 + 瞬显窗口开」。牧场与农场两个结构性差异决定
+ *   判定核不能复用 TouchCursorFeedbackModel：动作由各光标类自己的 click
+ *   覆写承载（不统一 gotoAndPlay(2)——姿态光标 Cursor_ShouHuoAll 只有
+ *   down/up 换帧、click 是空钩子），且牧场光标素材第 1 帧没有 stop() 帧
+ *   脚本（多帧素材常态循环、单帧素材 gotoAndPlay(2) 落不进任何帧）——
+ *   「帧回 1＝播完」在牧场失真，终止改为按帧迹分流：帧离开过 1 再回 1
+ *   ＝播完即收；帧从未离 1（无动作段光标）走固定窗口到期收；超时只兜
+ *   离 1 不回的病态。判定核在同包 TouchPastureFeedbackModel（单测受测面，
+ *   分流裁决逐条登记在其类头）。牧场工具栏按光标名高亮对应 Tool_* 按钮
+ *   （mc/view/farm/toolBar/ 符号绑定类，类键映射是模型的纯函数），样式
+ *   复用农场同款 GlowFilter 黄辉光。
  *
  * 偏差候选点名（spec/deviations.json 由所有者代登，agent 不写 spec/）：
  * - 「悬停→长按 500ms」（hover-tip/hover-detect 两条，原版无长按手势）；
  * - 「触屏隐藏工具光标层」（hover-cursor 条，原版始终自绘光标）；
  * - 「动作瞬间显示」与「工具栏按钮高亮」（hover-cursor 条 2026-12-20
- *   修订的两条例外——原版光标常态可见、工具栏无选中态，issue #291）。
+ *   修订的两条例外——原版光标常态可见、工具栏无选中态，issue #291
+ *   农场、#292 牧场含按帧迹分流的终止裁决）。
  *
  * 目标闸：install() 体整段 #if android——html5/桌面编译进本类但从不激活，
  * 行为逐字节不变（web-smoke 与 T1 场景不漂移是本单验收线）。处理函数本体
@@ -154,8 +178,13 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 全子级无条件逐层下传，与原版 Flash「visible 不冻结时间轴」同形）。
  * 牧场：Master2.addCursorLayer（Master2.hx:347-351）原样是局部变量
  * addChild、无名字登记，按类型扫显示树取 mc.view.main.cursor.CursorLayer
- * 实例，整层隐藏保持 #231 原样（#291 只做农场）。两套光标层的翻译代码
- * 都只拨子剪辑 visible、从不写层自身 visible，层级拨动不会被翻回来。
+ * 实例。#231 时是「整层常隐」；#292 改为与农场同款「常态隐 + 瞬显窗口开」
+ * ——层 visible = TouchPastureFeedbackModel.shouldShowCursorLayer()，
+ * 显示开/收两路立即拨动（CLICK 监听与 ENTER_FRAME 心跳）。层实例走缓存
+ * 通道（findPastureLayer）：帧迹观察每帧要读，复扫周期太粗；stage==null
+ * 即离队作废重扫（Master2 重建换新实例时旧引用不能继续拨）。两套光标层
+ * 的翻译代码都只拨子剪辑 visible、从不写层自身 visible，层级拨动不会被
+ * 翻回来。
  * 复扫时机：install 时一次 + ENTER_FRAME 每 10 帧一次——牧场层随 Master2
  * 模块晚装载而来，农场/牧场层都可能在场景重建时换新实例，周期复扫对
  * 重建不敏感（一次全树遍历 ~每 0.4s，与渲染一次的开销同量级，可忽略）。
@@ -193,6 +222,42 @@ import shim.TouchGestureModel.TouchGestureAction;
  *    -169），按类型即时解析对重建不敏感，且不往 ToolBar.hx 加一行代码
  *   （issue 边界）。高亮/去高亮随复扫重施 + SET_CURSOR 即施。
  *
+ * —— #292 牧场半边的接线选型（自决项逐条登记）——
+ *
+ * 1. 触发监听与农场同一位（stage 非捕获位同一监听器内两路分喂）：牧场
+ *    toolClick 末尾同样 stopPropagation（mc/view/farm/ToolBar.hx:140，
+ *    原文 ToolBar.as:160），选工具那一下到不了 stage，非捕获位所见
+ *    CLICK 与牧场 CursorLayer.stageClick 严格同集（CursorLayer.as:83
+ *    同位监听）。监听注册先于牧场模块装载——同型同优先级按注册序派发，
+ *    本触发器先于 stageClick 执行，补位/拨层在 stageClick 的 click()
+ *    转发之前完成（谁前谁后都不影响动作段播放本身——stageClick 判的
+ *    是子剪辑 visible 不是层）。
+ * 2. 光标名读 mc.view.main.cursor.Cursor.name 静态位（Cursor.as:47-60/
+ *    :67-80——setCursor 与 setCursorForAPI 两路都先写 name 再派事件，
+ *    CURSOR/API 两通道全覆盖）；牧场无农场式 cursorCtrl 通道。
+ * 3. 换光标信号挂 ViewControl.getInstance() 的 mc.events.CursorEvent
+ *    CURSOR/API 两路（CursorLayer 听同两路，CursorLayer.as:80-81）——
+ *    ViewControl 是全局单例事件总线、早于牧场模块装载存在，install 即挂
+ *    （与农场「cursorCtrl 晚装载补挂」不同形的原因）；装载时补喂一次
+ *    Cursor.name 现值（事件只对未来发生，农场同款纪律）。本监听注册
+ *    早于 CursorLayer 自己的 onAddedToStage 注册——setCursorHandler 换
+ *    实例前模型先收层。
+ * 4. 帧迹观察通道：读 Cursor.currentCursor 静态公共位（setCurrentCursor
+ *    同步点，CursorLayer.as:196-199）的第 0 子件——各光标类 ctor 都把
+ *    素材剪辑作首件 addChild（CursorTool 由 cursorArgument setter 补挂，
+ *    空参时无子件归 0 哨兵）。不扫层子件、不依赖私有字段，零翻译类改动。
+ *    实例离队（stage==null）归 0：Master2 重建后 Cursor.currentCursor
+ *    可能仍指死树实例，帧冻结在死帧会造成「离 1 不回」假病态。
+ * 5. 落点：牧场 cursorMove 只在 currentCursor.visible 时挪位且 lime 合成
+ *    链 CLICK 前未必有 MOVE——CLICK 受理时原点直写实例 x/y（牧场无农场
+ *    CROPSEED 式居中特例，不需要补位规则函数）；已在触点时同值赋值，幂等。
+ * 6. 牧场工具栏实例发现：沿用同款全树遍历按类型 mc.view.farm.ToolBar 取
+ *   （场景唯一实例）。「类键→按钮实例」按符号绑定类类型即时解析
+ *   （Tool_ShengChan/Tool_Theft/Tool_Fly/Tool_Flapper/Tool_ClearBB/
+ *    Tool_ShouHuoAll——ToolBar.as:335-411 addTool 逐件 new 装配，showMe
+ *    setter 只拨 visible 不增删子件），不往 ToolBar.hx 加一行代码（issue
+ *    边界）。高亮/去高亮随复扫重施 + CURSOR/API 即施。
+ *
  * —— 实现参数登记（#291 自决项，取值与理由）——
  *
  * - FLASH_TIMEOUT_MS = 2000：瞬显窗口的超时安全网（帧回 1 信号因故永不
@@ -222,6 +287,30 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 小于地块宽（FarmLandsView ITEM_WIDTH = 204×0.75 = 153 单位），钉死的
  * 按下目标与视觉上「按的那块」不会错位。阈值 500ms 的出处是 spec
  * interaction-map.json hover-tip 条原文，登记在 TouchGestureModel。
+ *
+ * —— 实现参数登记（issue #292 牧场半边自决项，取值与理由）——
+ *
+ * - PASTURE_FLASH_TIMEOUT_MS = 2000：超时安全网，只兜「帧离开过 1 却再
+ *   回不来」（剪辑卡死）的病态。推导：须盖过最长动作段——牧场多帧素材
+ *   无 stop() 帧脚本、常态循环，最长动作段是 CursorClearBB 15 帧@24fps
+ *   ≈625ms（commonui_v_12/swf.xml:6462 frameCount=15；其余 CursorFly 7
+ *   帧 :10571、CursorFlapper 4 帧 :12184；CursorPesticide/CursorHoe/
+ *   CursorShouHuoAll 单帧无动作段），取 3 倍余量与农场同值 2000ms——
+ *   帧正常时绕回第 1 帧即收，超时只兜病态，正常路径不参与判断。
+ * - PASTURE_NO_SEGMENT_WINDOW_MS = 600：无动作段光标（click 空钩子的
+ *   姿态光标/单帧素材/gotoAndStop 系——帧从未离开过第 1 帧）的固定显示
+ *   窗口。推导：须长到用户能感知「点中了」（与人类可辨闪光下限 ~100ms
+ *   拉开量级），又须短到不像「光标卡住」；对齐牧场最长真实动作段
+ *   CursorClearBB ≈625ms 取 600ms——无段光标的闪显时长与有段光标的
+ *   动作时长同量级，触屏观感统一；且远小于超时上限，两窗口不倒挂
+ *  （模型契约「超时不抢固定窗」只在 fixed<=timeout 下有行为意义，
+ *   注册值保证之）。
+ * - 牧场高亮判定与写动（与农场的差异登记）：牧场 ToolBase.enabled 置灰
+ *   走 ColorMatrixFilter 写 filters（ToolBase.as:21-29），农场「filters
+ *   非空 ⇔ 本层高亮」在牧场会误伤——改为参数级识别本层辉光（openfl
+ *   set_filters 逐件 clone，身份比对恒假；GlowFilter(0xFFFF00,1,6,6,3)
+ *   参数同形即视为本层所施，游戏侧无此参数写入方，src/ 全树 grep 核实），
+ *   写动只增删本层那一件、游戏自身滤镜原位保留。
  */
 class TouchInput {
 	/** 移动容差（逻辑舞台单位，取值推导见类头「实现参数登记」节）。 */
@@ -230,6 +319,14 @@ class TouchInput {
 	/** 动作瞬显的超时上限（毫秒，取值推导见类头「实现参数登记」节——
 	 * 须盖过最长动作段 CursorWater 24 帧@24fps≈1000ms）。 */
 	public static final FLASH_TIMEOUT_MS:Int = 2000;
+
+	/** 牧场动作瞬显的超时上限（毫秒，取值推导见类头「#292 实现参数登记」
+	 * 节——须盖过最长动作段 CursorClearBB 15 帧@24fps≈625ms）。 */
+	public static final PASTURE_FLASH_TIMEOUT_MS:Int = 2000;
+
+	/** 牧场无动作段光标的固定显示窗口（毫秒，取值推导见类头「#292 实现
+	 * 参数登记」节）。 */
+	public static final PASTURE_NO_SEGMENT_WINDOW_MS:Int = 600;
 
 	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，见类头「光标层拨动的取法」
 	private static inline var CURSOR_SWEEP_FRAMES:Int = 10;
@@ -251,9 +348,23 @@ class TouchInput {
 	// TouchCursorFeedbackModelTest.hx 契约）
 	private static var m_cursorFeedback:TouchCursorFeedbackModel;
 
+	// #292 牧场动作瞬显 + 高亮的判定核（单测受测面，test/shim/
+	// TouchPastureFeedbackModelTest.hx 契约）
+	private static var m_pastureFeedback:TouchPastureFeedbackModel;
+
 	// SET_CURSOR 监听已挂标记（cursorCtrl 装载晚于 install 时由复扫补挂，
 	// 见类头接线选型第 2 条）
 	private static var m_cursorEventAttached:Bool = false;
+
+	// 牧场 CURSOR/API 监听已挂标记（install 即挂——ViewControl 是全局单例
+	// 事件总线、早于牧场模块装载存在，挂早只是多收些空名事件，模型按名
+	// 防御位收层无危害；与农场「晚装载补挂」不同形是因为牧场无 cursorCtrl
+	// 通道，事件源本体就是单例）
+	private static var m_pastureEventAttached:Bool = false;
+
+	// 牧场光标层缓存实例（扫树发现；stage==null 或离队即作废重扫——Master2
+	// 重建换新实例时旧引用不能继续拨）
+	private static var m_pastureLayer:PastureCursorLayer;
 
 	// down→up 之间为 true：喂合成事件 buttonDown 位用（原生同形：按住期间
 	// 合成的 over/out 带 buttonDown=true，抬起后的为 false）
@@ -291,7 +402,10 @@ class TouchInput {
 		m_stage = stage;
 		m_model = new TouchGestureModel(TouchGestureModel.LONG_PRESS_MS, TOLERANCE_PX);
 		m_cursorFeedback = new TouchCursorFeedbackModel(FLASH_TIMEOUT_MS);
+		m_pastureFeedback = new TouchPastureFeedbackModel(PASTURE_FLASH_TIMEOUT_MS, PASTURE_NO_SEGMENT_WINDOW_MS);
 		m_cursorEventAttached = false;
+		m_pastureEventAttached = false;
+		m_pastureLayer = null;
 		m_gestureActive = false;
 		m_synthesizing = false;
 		m_sweepCountdown = CURSOR_SWEEP_FRAMES;
@@ -379,17 +493,39 @@ class TouchInput {
 	// 监听同发 CLICK，谁前谁后都不影响（stageClick 判子剪辑自身 visible
 	// 不判层，剪辑照播）
 	private static function onTouchClickFlash(param1:MouseEvent):Void {
-		if (m_cursorFeedback == null) {
-			return;
+		// 农场半边（#291）
+		if (m_cursorFeedback != null
+			&& m_app != null && m_app.farmView != null && m_app.farmView.cursorCtrl != null) {
+			m_cursorFeedback.onClick(m_app.farmView.cursorCtrl.name, false, As3.getTimer());
+			if (m_cursorFeedback.shouldShowCursorLayer() == true) {
+				positionCursorAt(Std.int(param1.stageX), Std.int(param1.stageY));
+			}
+			applyFarmCursorVisible();
 		}
-		if (m_app == null || m_app.farmView == null || m_app.farmView.cursorCtrl == null) {
-			return;
+		// 牧场半边（#292）：光标名读 Cursor.name 静态位（Cursor.as:47-60/
+		// :67-80——CURSOR 与 API 两路 setCursor/setCursorForAPI 都先写 name
+		// 再派事件，覆盖两路；牧场无农场式 cursorCtrl 通道）。补位：牧场
+		// cursorMove 逐帧把 currentCursor 挪到 stageX/Y（CursorLayer.as:
+		// 111-124）但 lime 合成链 CLICK 前未必有 MOVE 到触点，受理 CLICK 时
+		// 原点补一次定位（牧场无农场 CROPSEED 式居中特例，不需要补位规则
+		// 函数——write-tests 头注同判）；已在触点时同值赋值，幂等无害
+		if (m_pastureFeedback != null) {
+			m_pastureFeedback.onClick(PastureCursor.name, false, As3.getTimer());
+			if (m_pastureFeedback.shouldShowCursorLayer() == true) {
+				positionPastureCursorAt(Std.int(param1.stageX), Std.int(param1.stageY));
+			}
+			applyPastureCursorVisible();
 		}
-		m_cursorFeedback.onClick(m_app.farmView.cursorCtrl.name, false, As3.getTimer());
-		if (m_cursorFeedback.shouldShowCursorLayer() == true) {
-			positionCursorAt(Std.int(param1.stageX), Std.int(param1.stageY));
-		}
-		applyFarmCursorVisible();
+	}
+
+	// 牧场 CURSOR/API 事件接线：换光标＝新实例停首帧——保持显示＝残留在最后
+	// 触点（违反 spec「播完自动回到隐藏」），模型一律收层（同名重发同收，
+	// setCursorHandler 同名也重建实例），随即拨可见性；高亮跟光标名走，
+	// 换名即刷新（CURSOR 事件的 cursorName 与 Cursor.name 同步，读载荷
+	// 即可——API 事件同带 cursorName 字段，Cursor.setCursorForAPI 逐行核实）
+	private static function onPastureCursorSet(param1:PastureCursorEvent):Void {
+		m_pastureFeedback.onCursorChange(param1.cursorName);
+		applyCursorLayers();
 	}
 
 	// #291 SET_CURSOR 接线（类头接线选型第 2 条）：换光标＝新剪辑停第 1
@@ -422,6 +558,13 @@ class TouchInput {
 		//（落后一步，多保显一帧 ~42ms，收层语义不变）
 		m_cursorFeedback.tick(farmCursorFrame(), As3.getTimer());
 		applyFarmCursorVisible();
+		// #292：牧场同款心跳——帧迹观察走当前光标实例的第 0 子件（内层素材
+		// 剪辑，选型见 pastureCursorFrame 头注）；帧离开过 1 再回 1/无剪辑/
+		// 固定窗到期/超时 → 模型收层，随后立即拨层可见性（不等复扫）
+		if (m_pastureFeedback != null) {
+			m_pastureFeedback.tick(pastureCursorFrame(), As3.getTimer());
+			applyPastureCursorVisible();
+		}
 		m_sweepCountdown--;
 		if (m_sweepCountdown <= 0) {
 			m_sweepCountdown = CURSOR_SWEEP_FRAMES;
@@ -521,8 +664,8 @@ class TouchInput {
 		}
 	}
 
-	// —— 光标层拨动（hover-cursor 条：农场「常态隐 + 瞬显窗口开」、牧场
-	// 整层隐藏保持 #231 原样）——
+	// —— 光标层拨动（hover-cursor 条：农场/牧场同款「常态隐 + 瞬显窗口开」，
+	// 牧场半边 #292 落地）——
 
 	// SET_CURSOR 监听挂载（类头接线选型第 2 条）：cursorCtrl 是 FarmStage.
 	// init 的 createLayerControls 才建的（install 时 farmView.stage 非空即
@@ -601,40 +744,155 @@ class TouchInput {
 		}
 	}
 
-	// 周期复扫全件：农场层拨回模型态（重建新实例兜底）+ 牧场整层隐藏
-	//（#231 原样）+ 工具栏高亮刷新（refresh() 重建按钮实例后重施）
-	private static function applyCursorLayers():Void {
-		applyFarmCursorVisible();
-		attachCursorFeedback();
-		var toolbar:FarmToolBar = null;
-		if (m_stage != null) {
-			toolbar = sweepCursorLayers(m_stage);
+	// —— #292 牧场半边：层发现/可见性拨动/帧观察/触点补位 ——
+
+	// 牧场层发现（缓存 + 失效重扫）：Master2.addCursorLayer 原样是局部变量
+	// addChild、无名字登记（Master2.hx:347-351），按类型扫显示树取
+	// mc.view.main.cursor.CursorLayer 实例（#231 同款通道）。缓存失效判
+	// stage==null——Master2 重建/卸载时旧层离队，继续拨旧引用无意义且帧
+	// 观察会拿到死树。每帧走本函数：命中缓存零成本（一次 null + stage 判
+	// 读），失效才全树遍历（低频：装载/重建才发生）
+	private static function findPastureLayer():PastureCursorLayer {
+		if (m_pastureLayer != null && m_pastureLayer.stage != null) {
+			return m_pastureLayer;
 		}
-		applyToolBarHighlight(toolbar);
+		m_pastureLayer = null;
+		if (m_stage != null) {
+			m_pastureLayer = scanPastureLayer(m_stage);
+		}
+		return m_pastureLayer;
 	}
 
-	// 全树遍历：牧场层按类型压 visible（#231 原样逐字）；顺路按类型寻
-	// 农场工具栏（类头接线选型第 5 条——uitools 唯一实例，先见先得）
-	private static function sweepCursorLayers(container:DisplayObjectContainer):FarmToolBar {
-		var found:FarmToolBar = null;
+	private static function scanPastureLayer(container:DisplayObjectContainer):PastureCursorLayer {
 		var i:Int = 0;
 		while (i < container.numChildren) {
 			var child:DisplayObject = container.getChildAt(i);
 			if (Std.isOfType(child, PastureCursorLayer)) {
-				cast(child, PastureCursorLayer).visible = false;
-			}
-			if (Std.isOfType(child, FarmToolBar) && found == null) {
-				found = cast(child, FarmToolBar);
+				return cast(child, PastureCursorLayer);
 			}
 			if (Std.isOfType(child, DisplayObjectContainer)) {
-				var nested:FarmToolBar = sweepCursorLayers(cast(child, DisplayObjectContainer));
-				if (found == null) {
-					found = nested;
+				var nested:PastureCursorLayer = scanPastureLayer(cast(child, DisplayObjectContainer));
+				if (nested != null) {
+					return nested;
 				}
 			}
 			i++;
 		}
-		return found;
+		return null;
+	}
+
+	// 牧场层 visible = 模型状态（开/收两路立即拨动不走复扫，农场同款）——
+	// 替换 #231 的整层常隐。翻译的 CursorLayer 只拨子剪辑 visible、从不写
+	// 层自身 visible，层级拨动不会被翻回来；剪辑在层隐藏期间照播（openfl
+	// __enterFrame 广播不判 visible——多帧素材常态循环的帧迹观察正靠这个）
+	private static function applyPastureCursorVisible():Void {
+		if (m_pastureFeedback == null) {
+			return;
+		}
+		var layer:PastureCursorLayer = findPastureLayer();
+		if (layer != null) {
+			layer.visible = m_pastureFeedback.shouldShowCursorLayer();
+		}
+	}
+
+	// 牧场当前光标内层素材剪辑的帧号（ENTER_FRAME 帧迹观察通道，选型登记
+	// #292）：读 mc.view.main.cursor.Cursor.currentCursor 静态公共位
+	//（setCurrentCursor 同步点，CursorLayer.as:196-199）的第 0 子件——
+	// 各光标类 ctor 都把素材剪辑作为唯一/首件 addChild（Cursor_Fly.as:11-18
+	// 等九光标同文、CursorAPI.as:11-17；CursorTool 的 _cursor 由
+	// cursorArgument setter 补挂、CursorTool.as:22-49——cursorArgument=="" 时
+	// 无子件，归 0 哨兵）。不扫层的子件、不依赖私有字段，零翻译类改动。
+	// 哨兵规则：无实例/实例离队（Master2 重建后的死引用——stage==null）/
+	// 无子件/子件非 MovieClip → 0
+	private static function pastureCursorFrame():Int {
+		var inst:PastureBaseCursor = PastureCursor.currentCursor;
+		if (inst == null || inst.stage == null) {
+			return 0;
+		}
+		if (inst.numChildren == 0) {
+			return 0;
+		}
+		var child:DisplayObject = inst.getChildAt(0);
+		// 防御：cast 是无查盲转（farmCursorFrame 同款先例）——型不符也归 0
+		if (Std.isOfType(child, MovieClip)) {
+			return cast(child, MovieClip).currentFrame;
+		}
+		return 0;
+	}
+
+	// 牧场触点补位：cursorMove 只在 currentCursor.visible 时挪位且 lime
+	// 合成链 CLICK 前未必有 MOVE，受理 CLICK 时原点写一次实例 x/y（牧场
+	// 无居中特例——write-tests 头注「不需要补位规则函数」；层原点在舞台
+	// 原点，stageX/Y 直写即触点；已在触点时同值赋值幂等）。x/y 是 openfl
+	// 真属性，强类型写
+	private static function positionPastureCursorAt(stageX:Int, stageY:Int):Void {
+		var inst:PastureBaseCursor = PastureCursor.currentCursor;
+		if (inst == null) {
+			return;
+		}
+		inst.x = stageX;
+		inst.y = stageY;
+	}
+
+	// 牧场 CURSOR/API 监听挂载：install 后即挂（ViewControl 全局单例早于
+	// 牧场模块存在，无农场 cursorCtrl 式晚装载通道问题）；装载时补喂一次
+	// Cursor.name 现值——install 之前已切换过的名只能靠现值补（事件只对
+	// 未来发生，农场 attachCursorFeedback 同款纪律）
+	private static function attachPastureFeedback():Void {
+		if (m_pastureEventAttached == true || m_pastureFeedback == null) {
+			return;
+		}
+		ViewControl.getInstance().addEventListener(PastureCursorEvent.CURSOR, onPastureCursorSet, false, 0, true);
+		ViewControl.getInstance().addEventListener(PastureCursorEvent.API, onPastureCursorSet, false, 0, true);
+		m_pastureEventAttached = true;
+		m_pastureFeedback.onCursorChange(PastureCursor.name);
+	}
+
+	// 周期复扫全件：农场层拨回模型态（重建新实例兜底）+ 牧场层拨回模型态
+	//（#292——#231 整层常隐废除）+ 两工具栏高亮刷新（按钮实例重建后重施）
+	private static function applyCursorLayers():Void {
+		applyFarmCursorVisible();
+		attachCursorFeedback();
+		attachPastureFeedback();
+		applyPastureCursorVisible();
+		var toolbar:FarmToolBar = null;
+		var pastureToolBar:PastureToolBar = null;
+		if (m_stage != null) {
+			var sweep = sweepToolbars(m_stage);
+			toolbar = sweep.farm;
+			pastureToolBar = sweep.pasture;
+		}
+		applyToolBarHighlight(toolbar);
+		applyPastureToolBarHighlight(pastureToolBar);
+	}
+
+	// 全树遍历寻两工具栏实例（类头接线选型第 5 条——农场 uitools 唯一实例、
+	// 牧场 mc.view.farm.ToolBar 唯一实例，各先见先得）。牧场光标层的发现
+	// 已迁 findPastureLayer 缓存通道（每帧帧观察需要，复扫周期太粗）
+	private static function sweepToolbars(container:DisplayObjectContainer):{farm:FarmToolBar, pasture:PastureToolBar} {
+		var foundFarm:FarmToolBar = null;
+		var foundPasture:PastureToolBar = null;
+		var i:Int = 0;
+		while (i < container.numChildren) {
+			var child:DisplayObject = container.getChildAt(i);
+			if (Std.isOfType(child, FarmToolBar) && foundFarm == null) {
+				foundFarm = cast(child, FarmToolBar);
+			}
+			if (Std.isOfType(child, PastureToolBar) && foundPasture == null) {
+				foundPasture = cast(child, PastureToolBar);
+			}
+			if (Std.isOfType(child, DisplayObjectContainer)) {
+				var nested = sweepToolbars(cast(child, DisplayObjectContainer));
+				if (foundFarm == null) {
+					foundFarm = nested.farm;
+				}
+				if (foundPasture == null) {
+					foundPasture = nested.pasture;
+				}
+			}
+			i++;
+		}
+		return {farm: foundFarm, pasture: foundPasture};
 	}
 
 	// —— 工具栏按钮高亮（#291 spec 例外②：原版无此视觉，触屏新增）——
@@ -702,5 +960,101 @@ class TouchInput {
 			return 12; // TOOL_FISHNET_ALL
 		}
 		return -1;
+	}
+
+	// —— 牧场工具栏按钮高亮（#292 spec 例外②的牧场半边；样式复用 #291
+	// 农场同款 TOOL_GLOW 黄辉光，issue 原文「样式与农场保持一致」）——
+
+	// 与农场「filters 非空 ⇔ 本层高亮」不同：牧场 ToolBase.enabled 置灰
+	// 走 ColorMatrixFilter 写 filters（ToolBase.as:21-29），高亮判定必须
+	// 区分本层辉光与游戏自身滤镜——识别按「参数级同形 GlowFilter」（openfl
+	// set_filters 逐件 clone，身份比对恒假；颜色/alpha/blur/strength 全同
+	// 即视为本层所施）。写动只增删本层那一件：游戏自身滤镜（置灰/禁用）
+	// 原位保留，被置灰覆盖的高亮由复扫自然重施
+	private static function applyPastureToolBarHighlight(toolbar:PastureToolBar):Void {
+		if (toolbar == null || m_pastureFeedback == null) {
+			return;
+		}
+		var candidates:Array<String> = m_pastureFeedback.highlightButtonKeys();
+		applyPastureHighlightIn(toolbar, candidates);
+	}
+
+	private static function applyPastureHighlightIn(container:DisplayObjectContainer, candidates:Array<String>):Void {
+		var i:Int = 0;
+		while (i < container.numChildren) {
+			var child:DisplayObject = container.getChildAt(i);
+			var key:String = pastureToolKeyOf(child);
+			if (key != null) {
+				var want:Bool = candidates.indexOf(key) >= 0;
+				var filters:Array<BitmapFilter> = child.filters;
+				var glowIndex:Int = indexOfGlow(filters);
+				var has:Bool = glowIndex >= 0;
+				if (want != has) {
+					// 幂等短路（农场同款纪律）：setter 内 clone + 标脏会触发
+					// 重光栅化，只在状态变化时写
+					if (want) {
+						var next:Array<BitmapFilter> = filters == null ? [] : filters.copy();
+						next.push(TOOL_GLOW);
+						child.filters = next;
+					} else {
+						var next2:Array<BitmapFilter> = filters.copy();
+						next2.splice(glowIndex, 1);
+						child.filters = next2;
+					}
+				}
+			}
+			if (Std.isOfType(child, DisplayObjectContainer)) {
+				applyPastureHighlightIn(cast(child, DisplayObjectContainer), candidates);
+			}
+			i++;
+		}
+	}
+
+	// 参数级识别本层辉光（openfl set_filters clone 后身份比对恒假——判定
+	// 只认参数同形；游戏侧无任何 GlowFilter(0xFFFF00,…) 写入方，src/ 全树
+	// grep 核实，无串扰）
+	private static function indexOfGlow(filters:Array<BitmapFilter>):Int {
+		if (filters == null) {
+			return -1;
+		}
+		var i:Int = 0;
+		while (i < filters.length) {
+			var filter:BitmapFilter = filters[i];
+			if (Std.isOfType(filter, GlowFilter)) {
+				var glow:GlowFilter = cast(filter, GlowFilter);
+				if (glow.color == 0xFFFF00 && glow.alpha == 1 && glow.blurX == 6 && glow.blurY == 6 && glow.strength == 3) {
+					return i;
+				}
+			}
+			i++;
+		}
+		return -1;
+	}
+
+	// 「光标名→按钮类键」的类型解析（write-tests 契约的类键对照）：按钮
+	// 是 mc/view/farm/toolBar/Tool_* 符号绑定类的实例（ToolBar.as:335-411
+	// addTool 逐件装配；showMe setter 只拨 visible 不增删子件，按类型即时
+	// 解析对显隐不敏感，且不往 ToolBar.hx 加一行代码——issue 边界）；
+	// Tool_Arrow/Pack/Tools/Wild 不是光标工具不参与高亮
+	private static function pastureToolKeyOf(child:DisplayObject):String {
+		if (Std.isOfType(child, Tool_ShengChan)) {
+			return "Tool_ShengChan";
+		}
+		if (Std.isOfType(child, Tool_Theft)) {
+			return "Tool_Theft";
+		}
+		if (Std.isOfType(child, Tool_Fly)) {
+			return "Tool_Fly";
+		}
+		if (Std.isOfType(child, Tool_Flapper)) {
+			return "Tool_Flapper";
+		}
+		if (Std.isOfType(child, Tool_ClearBB)) {
+			return "Tool_ClearBB";
+		}
+		if (Std.isOfType(child, Tool_ShouHuoAll)) {
+			return "Tool_ShouHuoAll";
+		}
+		return null;
 	}
 }

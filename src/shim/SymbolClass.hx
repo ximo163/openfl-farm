@@ -149,6 +149,12 @@ class SymbolClass {
 				// Type.resolveClass 可得）
 				UpdateBigPanel, UpdateSeedsPanel, UpdateEmptyPanel, UpdateSeedsRender,
 				UpdateLandPanel, UpdateNextLandPanel, UpdateLandRender,
+				// #300 牧场窝棚升级链：Update.denShedPanel/denShedRender 导出表
+				// 实测在（symbols.csv:64/:59）但此前无壳——mc 树 LevelUpWindow/
+				// DenShedItemRender 经 MaterialLib.getMaterial 反射构造，缺壳即
+				// resolveClass 恒 null 的确定性闪退。同库同组（UpdateBigPanel
+				// 组）锚进
+				UpdateDenShedPanel, UpdateDenShedRender,
 				// #20 friends 片：好友列表面板/行、状态角标、微博开合皮肤、
 				// 等级底图与黄钻徽标（getMaterial/getClass/getCachedBitmapData
 				// 全反射构造，编译期零引用；Status_7 由精灵插件运行期供类，

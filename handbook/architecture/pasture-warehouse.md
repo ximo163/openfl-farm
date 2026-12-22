@@ -126,11 +126,20 @@ activeHunter/hideHunter 真身）见 [pasture-commands.md](pasture-commands.md)�
   尾部 `_panelUI.x/y = -width/2,-height/2` 负半宽高居中两行同进
   重放（竞速壳宽高=0 会把面板钉死 0,0 永久错位，#274 review
   round 1 驳回点；就绪路径重放同步执行与原版逐字同位）。
-  DenShedItemRender 的 `Update.denShedRender` 无壳类属缺壳另案
-  （#274 后续登记），不是本族时序雷。
+  `Update.denShedPanel`/`Update.denShedRender` 两壳类 #300 已补
+  （root 包 UpdateDenShedPanel/UpdateDenShedRender，dceAnchor 同组
+  锚入）——此前缺壳是 getMaterial 恒 null 的**确定性**闪退
+  （#274 族是竞速、可走可不走）：ONLY_DEN_SHED 形 `_panelUI`
+  整块缺位、DEN_SHED_AND_SEEDS 形 render ctor null 链崩。补壳后
+  DenShedItemRender ctor 的直调 setData 立即变成 #274 族竞速雷
+  （壳态期子件未挂），接线守卫与壳同单落地（见下条）。
 - **DenShedItemRender/SeedItemRender**：窝棚/种子条目渲染件（素材
   装配面）；DenShedItemRender 的 num 变化公式按 level<=8 查 NUM 表、
-  否则科研线。
+  否则科研线；其 ctor 的 setData 接线经 `SymbolClass.afterAttach`
+  重放（#300——Update.denShedRender 壳落地后 getMaterial 出的是
+  待绑壳，壳态期裸取 denShedTxt/numChangeTxt 即 #274 族 NPE；
+  留痕门 + setData 具名子件逐件判空跳过，Loader 远程图与
+  addChild 随重放恰好一次）。
 - **AlignUtils**（静态工具族）：align_BOTTOM/TOP/CENTER 三态居中
   （x/y int 截断——`As3.intOf` 向零截断）；scale_TO_Height_D/
   scale_TO_WIDTH_D **只在超限时**按比例缩到目标高/宽，不超限不动。

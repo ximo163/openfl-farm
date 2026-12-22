@@ -14,7 +14,7 @@
          nc_data crops 表、零消费点，preload 白拉 zip——四样本只剩三个） -->
     <library path="assets/legacy/source/core/module/mc/farm/aswf/a6291_1.swf" id="a6291_1" preload="true" />
     <library path="assets/legacy/source/core/module/ui/shop_v_7.swf" id="shop_v_7" preload="true" />
-    <library path="assets/legacy/source/core/module/ui/dogs/FDog100_v_1.swf" id="FDog100_v_1" preload="true" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog100_v_1.swf" id="FDog100_v_1" />
 
     <!-- V2 加载链路（issue #3）：预加载器 FarmLite.boot/startLiteUI 按相对
          module/… URL 拉的库（LocalSwfLoader 按 URL 尾段映射库名）。不 preload：
@@ -4831,5 +4831,71 @@
     <library path="assets/legacy/source/core/module/mc/farm/wild/wildanimal_2.swf" id="wildanimal_2" />
     <library path="assets/legacy/source/core/module/mc/farm/wild/wildanimal_3.swf" id="wildanimal_3" />
     <library path="assets/legacy/source/core/module/mc/farm/wild/wildanimal_4.swf" id="wildanimal_4" />
+
+    <!-- 看门狗矢量符号双族（issue #301）：dog_info 29 条的 b/s 双档 58 件 swf
+         （nc_data.php:7525-7559 × asset 表；FDog100_v_1 上行已在，去 preload
+         归一——原版按需网络加载）。库 id 是 swf 文件名去 .swf 逐字（含误拼尾巴
+         与 18/20 号文件名错位：导出名 FDog<num>/Dog<num> 才是反射键）。
+         DogRender.hx:62/MaterialProxy.hx:157 反射构造（Type.resolveClass 只看
+         编译期类表），shim src/FDog<num>.hx 与 src/Dog<num>.hx 在
+         src/shim/DceAnchorDogs.hx 族锚分块锚住；缺哪个即狗静默消失（issue #301）。
+         素材库由 SymbolClass.bind 按需拉起。与 assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog1_v_1.swf" id="FDog1_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog1b.swf" id="FDog1b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog2_v_1.swf" id="FDog2_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog2b.swf" id="FDog2b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog3_v_1.swf" id="FDog3_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog3b.swf" id="FDog3b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog4_v_2.swf" id="FDog4_v_2" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog4b.swf" id="FDog4b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog5_v_1.swf" id="FDog5_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog5b.swf" id="FDog5b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog6_v_1.swf" id="FDog6_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog6b.swf" id="FDog6b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog7_v_1.swf" id="FDog7_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog7b.swf" id="FDog7b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog10_v_1_v_1.swf" id="FDog10_v_1_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog10b_v_1_v_1.swf" id="FDog10b_v_1_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog12_v_1_v_2.swf" id="FDog12_v_1_v_2" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog12b_v_1_v_2.swf" id="FDog12b_v_1_v_2" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog13_v_2.swf" id="FDog13_v_2" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog13b_v_1.swf" id="FDog13b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog14_v_2_v_1.swf" id="FDog14_v_2_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog14b_v_1_v_1.swf" id="FDog14b_v_1_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog15_v_1.swf" id="FDog15_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog15b_v_1.swf" id="FDog15b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog16_v_1_v_1.swf" id="FDog16_v_1_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog16b_v_1.swf" id="FDog16b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog17_v_1_v_2.swf" id="FDog17_v_1_v_2" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog17b_v_1_v_2.swf" id="FDog17b_v_1_v_2" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog18_v_1.swf" id="FDog18_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/Dog18b_v_1.swf" id="Dog18b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/Dog20_v_1.swf" id="Dog20_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/Dog20b_v_1.swf" id="Dog20b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog22_v_1.swf" id="FDog22_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog22b_v_1.swf" id="FDog22b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog23_v_1.swf" id="FDog23_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog23b_v_1.swf" id="FDog23b_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog90_v_1.swf" id="FDog90_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog90b.swf" id="FDog90b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog91_v_1.swf" id="FDog91_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog91b.swf" id="FDog91b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog92_v_1.swf" id="FDog92_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog92b.swf" id="FDog92b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog93_v_1.swf" id="FDog93_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog93b.swf" id="FDog93b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog94_v_1.swf" id="FDog94_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog94b.swf" id="FDog94b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog95_v_1.swf" id="FDog95_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog95b.swf" id="FDog95b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog96_v_1.swf" id="FDog96_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog96b.swf" id="FDog96b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog97_v_1.swf" id="FDog97_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog97b.swf" id="FDog97b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog98_v_1.swf" id="FDog98_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog98b.swf" id="FDog98b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog99_v_1.swf" id="FDog99_v_1" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog99b.swf" id="FDog99b" />
+    <library path="assets/legacy/source/core/module/ui/dogs/FDog100b.swf" id="FDog100b" />
 
 </project>

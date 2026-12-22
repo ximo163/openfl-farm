@@ -143,5 +143,11 @@ class GateExemptions {
 		asset: "source/core/module/mc/farm/intel/intel_134.swf", // assets/legacy-assets.txt:4735
 		reason: "intel_134 的 Timeline_3 第 82 帧脚本是 gotoAndPlay(2)（字节码实证：OThis OScope OFindPropStrict(gotoAndPlay) OSmallInt(2) OCallPropVoid(gotoAndPlay,1)）——末帧回放循环，脚本驱动播放头、期望侧 swf 结构静态提取推不出，非移植跑偏的诚实红，已裁决为偏差候选待人裁（deviations 候选；#249 牧场素材入库全量首跑发现、同片登记，真回归不适用本条）",
 	},
+
+	{
+		gate: Timeline,
+		asset: "source/core/module/ui/dogs/FDog96_v_1.swf", // assets/legacy-assets.txt:4818
+		reason: "FDog96_v_1 的 DefineSprite #26（35 帧）/#29（12 帧）是原版运行时的死字符（字节级扫描：全 75 条 PlaceObject 族引用无一指向 26/29，无 SymbolClass/ExportAssets 绑定——原版 Flash 无任何实例化路径，从不实例化不显示，疑似 FLA 库删改残留）；haxelib swf 3.4.0 exporter（只读）只导出已放置/SymbolClass 绑定字符（processTag 惰性规则），转换 zip 合法缺件、探针无从记录，期望侧结构全枚举仍按多帧剪辑计 → clipMissing。期望侧盲区（全枚举推不出运行时可达性）的诚实红，非移植跑偏、非行为偏差（原版与移植同不显示），登记为期望侧盲区候选待人裁（#301 狗素材入库 T3 全量首跑发现、同片登记；58 件狗 swf 全扫仅此一件——真回归不适用本条：若真回归（被引用剪辑消失/播放头跑偏）该类红会带 Placement 面差异，届时按修复流程处理）",
+	},
 	];
 }

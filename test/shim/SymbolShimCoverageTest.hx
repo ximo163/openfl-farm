@@ -95,12 +95,22 @@ class SymbolShimCoverageTest {
 				+ "@:native 小写名 shim（src/Task1.hx…Task11.hx）且全部在 dceAnchor（SymbolClass.hx "
 				+ "#21 tasks 片分组），反射名实体有覆盖"
 		},
+		// changed for #301: 理由从「拼接前缀误报」升级为逐号核实结论——issue 完成
+		// 标准 3 要求理由与核实结果一致：29 号 58 件 swf 全部在部署包（走逐号入库
+		// +shim+dceAnchor 支不登记 deviations），并修正原理由的失实引述
+		//（MaterialProxy.hx:156 是赋值不产生扫描命中，该支反射名是 :157 的 "Dog"+id）
 		{
 			name: "FDog",
-			reason: "拼接前缀误报（// issue #289 点名）：DogRender.hx:62 的 "
-				+ "RSLManager.getMaterial(\"FDog\" + this._id) 与 MaterialProxy.hx:156 的 "
-				+ "\"FDog\" + Std.string(this.currentId) 是运行时拼名，按狗 id 逐号解析，"
-				+ "不是类名前缀本身"
+			reason: "拼接前缀误报 + 逐号核实结论（// issue #289 点名，#301 write-tests "
+				+ "核实）：扫描唯一命中是 DogRender.hx:62 的 RSLManager.getMaterial(\"FDog\" + "
+				+ "this._id) 运行时拼名——前缀本身不是类名、永不进编译表，规则 (a) 对该前缀永不"
+				+ "转绿，条目永不陈旧（MaterialProxy.hx:156 的 \"FDog\"+currentId 是赋值不是"
+				+ "扫描方法直调，不产生命中；该支真正的反射名是 :157 的 \"Dog\"+id）。"
+				+ "逐号核实（nc_data.php:7525-7559 dog_info 29 条，asset 表解出的 58 件 "
+				+ "b/s 档 swf 全部在部署包 module/ui/dogs/，dump_swf.php 实测 b 档导出 "
+				+ "FDog<num>、s 档导出 Dog<num>——swf 在，走「逐号入库+shim+dceAnchor」支"
+				+ "不登记 deviations）：反射名实体 FDog<num>/Dog<num> 的覆盖经 "
+				+ "FDogMaterialLibrariesTest 逐号钉死"
 		},
 		{
 			name: "com.qzone.ui",

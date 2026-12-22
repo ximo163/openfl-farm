@@ -36,8 +36,9 @@
   从 farmlandstatus 字母协议起读（a=作物号，b=cropStatus——见 lessons 的
   字母协议条目），别按字母猜。
 - **加载**：原版运行期网络加载的库**不** `preload`（只有 V1 探路样本
-  preload="true"——其中 Crop_1056_3 是零消费点孤儿，#212 已移除，preload
-  样本剩 a6291_1/shop_v_7/FDog100_v_1 三个）；代码里的 `Loader.load(远端URL)` 只在加载器类里换成
+  preload="true"——其中 Crop_1056_3 是零消费点孤儿，#212 已移除；
+  FDog100_v_1 于 #301 去 preload 归一入狗族（原版按需网络加载），preload
+  样本剩 a6291_1/shop_v_7 两个）；代码里的 `Loader.load(远端URL)` 只在加载器类里换成
   `src/shim/LocalSwfLoader.hx`（`libraryIdForUrl` 按 URL 尾段映射库名），
   其余代码保持原调用形态。文件名做库名的约定遇**同名文件撞库**时（已发生：
   `diy/board/1.swf` vs `diy/1.swf`，nc_data.php:2260/:51）以目录前缀消歧
@@ -203,6 +204,42 @@
   块类.entries() → 族内 shim（各自 @:keep）——锚数组字面量放在被调用
   的静态方法体内才保证不进 dce full 产物。种子族与其余 1133 条锚留
   SymbolClass 原位（gen_seed_shims.py 的单数组机制不变）。
+
+### 看门狗矢量符号双族（#301：`FDog<num>`/`Dog<num>` 双档按配置链推导）
+
+狗素材族是**双符号族**：同一狗号两件 swf——场景矢量档（反射键
+`FDog<num>`，DogRender.hx:62 `RSLManager.getMaterial("FDog" + this._id)`，
+NPC 位看门狗）与小店立绘档（反射键 `Dog<num>`，MaterialProxy.hx:157
+ITEM_TYPE_DOG 支 `requestClass` 的类名；该支的 URL 键仍是 `"FDog"+id`、
+`GetCropID.idToDogUrl` 按 asset_id.s 取）。两条链都经 ApplicationDomain→
+Type.resolveClass 反射：shim 缺席即狗静默消失，不崩不留痕（issue #301
+故障形态本体）。**缺一个档 = 该号该面静默空白**，双档全族一次建齐。
+
+- **家族域 = 配置文件推导，不是目录枚举**（生长档族同款约束）：
+  `nc_data.php:7525-7559` dog_info 29 条（FDog1-7/10/12-18〔缺 8/9/11/19/21〕
+  /20/22/23/90-100）× asset_id.b/s 经同文件 asset 表解出 58 件 swf，
+  全部署包 module/ui/dogs/ 内。装饰狗 id 跨位（DogRender.hx:34-36
+  `>Consts.DECOR_DOG_BASE_ID` 80000 减基值）落回同一序号域，无额外 id。
+  推导逻辑与对账门 `test/FDogMaterialLibrariesTest.hx` 逐字同构——改
+  推导必须两边同步。
+- **库 id ≠ 反射键的错位形态全族最甚**：文件名逐字（含误拼尾巴
+  `FDog10_v_1_v_1` 等）做库 id；FDog20 的 b 档文件名是 `Dog20_v_1.swf`、
+  FDog18 的 s 档是 `Dog18b_v_1.swf`——文件名不且不必等于反射键，绑定
+  的符号名只按 dump_swf.php 实测导出表（58 件零例外：b 档导出
+  `FDog<num>`、s 档导出 `Dog<num>`；b 档另导出 `Dog => char#0` 文档类，
+  无人消费不处理）。
+- **帧脚本零登记义务**：DogFrameAudit（FrameScriptAudit 克隆改文件清单
+  入参）58 件全量清查 addFrameScript 登记 0 条（2026-12-22，报告贴 PR，
+  不入库）；swf_code_audit 同批零命中（IDE 自动 stub 级 ABC）。dog_info
+  变更（增号/换档）即家族定义变更——重跑生成器 + 对账门先红提示对账。
+- 生成器 `tools/gen_dog_shims.py`（幂等、只补差集）：shim + 清单行 +
+  libraries.xml 声明（不 preload；FDog100_v_1 的 V1 探路存量行由生成器
+  同轮去 preload 归一）+ `src/shim/DceAnchorDogs.hx` 族锚分块（58 条不
+  并进 SymbolClass.dceAnchor 单数组——#215 巨型 TU 先例的防洪；
+  SymbolClass.bindAny 合并循环的 `DceAnchorDogs.entries()` 引用行由
+  生成器同步维护）。eval 无锚（块体 `#if !eval`）：狗族行为测试走编译
+  期假面 FDog9999（`test/module/mainScene/npc/widgets/DogRenderTest.hx`
+  头注的机制说明）。
 
 ### 牧场素材五族（#249：对账入库 + 帧脚本登记先行）
 

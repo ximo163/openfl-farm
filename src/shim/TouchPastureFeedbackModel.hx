@@ -15,7 +15,7 @@ package shim;
  * 1. 动作由各光标类自己的 click 覆写承载，不是统一 gotoAndPlay(2)：
  *    - Cursor_ClearBB/Cursor_Flapper/Cursor_Fly/Cursor_ShengChan/Cursor_Theft
  *      的 click() 是 `_cursor.gotoAndPlay(2)`（Master2_v_142/scripts/
- *      mc/view/main/cursor/Cursor_Fly.as:19-23 等，五者同文）；
+ *      mc/view/main/cursor/Cursor_Fly.as:20-23 等，五者同文）；
  *    - CursorAPI/CursorTool 的 click() 同为 gotoAndPlay(2)
  *      （CursorAPI.as:19-22、CursorTool.as:17-20）；
  *    - Cursor_ShouHuo/Cursor_ShouHuoAll 只有 down()/up() 的
@@ -50,13 +50,13 @@ package shim;
  * - 牧场光标层 visible 的实际拨动（从 #231 整层常隐改为「常态隐 + 显示窗口
  *   开」）、Cursor.name 静态位读取（Cursor.as:20-21，牧场无 CursorControl）、
  *   ViewControl 上 CursorEvent.CURSOR/API 两路的接线（CursorLayer 同两路，
- *   CursorLayer.as:80-81，装载时补喂一次现值——事件只对未来发生）、光标
+ *   CursorLayer.as:77-78，装载时补喂一次现值——事件只对未来发生）、光标
  *   实例内层素材剪辑帧号的观察通道（牧场 BaseCursor 是 Sprite 无时间轴，
  *   帧号要读光标实例的子剪辑——与农场「层的唯一子件即光标剪辑」不同形，
  *   选型归 implement 登记）。
  * - 牧场工具栏实例发现与「类键→按钮实例」解析（mc.view.farm.ToolBar 唯一
  *   实例，按钮是 mc/view/farm/toolBar/Tool_* 符号绑定类的实例，
- *   ToolBar.as:335-411 addTool 逐件装配——showMe setter 只拨 visible 不
+ *   ToolBar.as:331-411 addTool 逐件装配——showMe setter 只拨 visible 不
  *   增删子件，按类型即时解析对显隐不敏感）、高亮视觉样式落地（#291 农场
  *   同款 GlowFilter 黄辉光，取值已登记在 TouchInput.hx 类头，牧场复用）。
  * - 触点定位补位（牧场 cursorMove 一律 stageX/stageY 原点落位，
@@ -75,7 +75,7 @@ package shim;
  *   的那发对光标层不存在——不触发显示、不打断进行中的动作段、连 deadline
  *   都不碰（裁决登记同 #291）。未被吞时：箭头名/空名/null → 收层（spec
  *   「箭头光标始终隐藏」——牧场箭头名是字符串字面量 "CursorArrow"，牧场
- *   无 Consts 常量族；通频道 API 光标 "Cursor_Wild_Arrow"（Pasture.as:309
+ *   无 Consts 常量族；通频道 API 光标 "Cursor_Wild_Arrow"（Pasture.as:303
  *   changeCursor 设，materialName "CursorWildArrow" 字面带 Arrow）按裁决
  *   登记并入箭头集——野外场景的导航中性光标，spec 例外只给非箭头工具）；
  *   其余非空名 → 显示并重置计时（deadline 锚本发 CLICK，动画中再点计时
@@ -126,7 +126,7 @@ package shim;
  * - "CursorArrow"（裁决登记同 #291：箭头＝中性态——Tool_Pack/Tool_Tools/
  *   Tool_Wild/Tool_Arrow 点完都回箭头（ToolBar.as:87/:113/:156），高亮箭头
  *   会把「刚点了背包」表达成「选中移动工具」）；
- * - "Cursor_ShouHuo"：CursorClassLib 注册（CursorClassLib.as:11）但牧场业务
+ * - "Cursor_ShouHuo"：CursorClassLib 注册（CursorClassLib.as:9）但牧场业务
  *   代码无一处 setCursor("Cursor_ShouHuo")（src/mc 全树 grep 核实），工具栏
  *   无对应按钮（裁决登记）；
  * - "Cursor_Donate"（道具包拖出捐赠，ToolsPack.as:108——不在工具栏）/

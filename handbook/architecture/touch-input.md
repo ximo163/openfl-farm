@@ -88,12 +88,18 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
   ENTER_FRAME 心跳），10 帧周期复扫只兜场景重建的新实例。牧场层是
   `Master2.addCursorLayer` 的局部变量、无名字，按类型
   `mc.view.main.cursor.CursorLayer` 扫显示树取实例：#292 起同样
-  visible = TouchPastureFeedbackModel 状态、开/收两路立即拨动——但
-  帧迹观察**每帧**要读帧号，复扫周期太粗，层实例走缓存通道
-  （findPastureLayer：命中缓存零成本，`stage==null` 离队即作废重扫，
-  Master2 重建换新实例时旧引用不能继续拨）。光标层的翻译代码头注已
-  预留本适配层（「shim 适配层按 spec/interaction-map.json 决定，不进
-  翻译类」）。
+  visible = TouchPastureFeedbackModel 状态、开/收两路立即拨动——层实例走
+  缓存通道（findPastureLayer **只读缓存＋`stage==null` 离队即时作废，不扫
+  树**：帧迹观察读 `Cursor.currentCursor` 静态位、不消费层缓存，每帧走
+  缓存的只有可见性拨动，未命中必须零成本 no-op——牧场层在当前构建里
+  不存在（mcloader 未翻译、进牧场走 `QzoneJSAPI.toApp` 外跳），未命中若
+  带扫树就是每帧全树遍历，10 倍超出 #231/#291 登记的复扫扫描频次上限
+  （~每 0.4s 一次）；扫树唯一时机＝`applyCursorLayers` 复扫周期，并进
+  `sweepToolbars` 同一次全树遍历、每周期先见先得——#231 `sweepCursorLayers`
+  同款发现语义，Master2 重建后新实例先见即接上，旧引用随容器离队即时
+  作废、重扫等下一复扫周期，新层装载后最多 ~0.4s 保持建层默认可见，与
+  #231 复扫置隐同款窗口）。光标层的翻译代码头注已预留本适配层（「shim
+  适配层按 spec/interaction-map.json 决定，不进翻译类」）。
 - **#291 瞬显触发监听必须挂 stage 非捕获位**（priority 0，CursorLayer.
   stageClick 同位）：点工具栏按钮的 CLICK 被 ToolBar.onToolClick 末尾的
   stopPropagation 挡在 stage 之外（原版「选工具那一下不播动作段」正由此

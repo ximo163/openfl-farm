@@ -1129,6 +1129,14 @@ class TestMain {
 		// 位置/光标层拨动/帧号观察通道/工具栏实例发现/高亮样式落地/android
 		// 目标闸归 implement + CI 场景/真机验收
 		runner.addCase(new shim.TouchPastureFeedbackModelTest());
+		// issue #301（write-tests 阶段，对缺 shim/缺入库的现状失败）：看门狗
+		// 矢量符号族零 shim——FDogMaterialLibrariesTest 逐号覆盖门（dog_info
+		// 29 号从 nc_data.php 解析，FDog<num>/Dog<num> 双档 shim+bind+
+		// libraries.xml+legacy-assets.txt+dceAnchor 四件套，现状全缺必红）；
+		// DogRenderTest 行为钉（素材在时 vectorCartoon 装配路径正确——eval
+		// 无注册域的假面驱动，对逐字照译的现状实现即绿，钉面防回归）
+		runner.addCase(new FDogMaterialLibrariesTest());
+		runner.addCase(new module.mainScene.npc.widgets.DogRenderTest());
 		Report.create(runner);
 		runner.run();
 	}

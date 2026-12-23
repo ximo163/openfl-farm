@@ -970,6 +970,16 @@ class TestMain {
 		//（捕获缝 support/DiagLogCapture）、两挂点入口逐路径注入、真实异常
 		// 与 toString 自爆敌意注入。挂点接线机制与真机验收归 implement+所有者
 		runner.addCase(new shim.DiagLogCrashTest());
+		// issue #303（write-tests 阶段，对未修复实现失败）：trace 钩子自写面
+		// 加固——hookTrace 里我们自写的 Std.string 转录裸调（DiagLog.hx:696），
+		// 被 trace 对象 toString 自爆时异常从钩子逃出 + 该行日志丢失。钉：
+		// 敌意 toString 夹具下自写面不逃异常（inert-orig 隔离面）、占位行
+		// `<unstringable>` + pos 落盘（即使 orig 通道抛出也不许丢行）、
+		// orig 原通道 throw 行为不变逐字穿透（不吞不包）、正常对象 trace
+		// 逐字节不变零回归（表驱动九形态 + pos 透传 + sanitizeUrl 防御纵深
+		// 不回归）。真钩子本体经 @:privateAccess hookTrace + haxe.Log.trace
+		// 换装驱动（eval 实证 Probe2.hx），捕获缝 support/DiagLogCapture
+		runner.addCase(new shim.DiagLogTraceTest());
 		// issue #185（write-tests 阶段，对 stub 失败）：启动失败/卡住不再黑屏
 		// ——shim 启动看门狗 + 「网络异常，请重试」层的纯逻辑面
 		// （shim.BootRetryModel：触发判定 + 看门狗状态机 + 重试闸）。钉：

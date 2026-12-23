@@ -50,6 +50,17 @@
   （缺 output 回查配置行）。`leftTime` 返回 `[剩余, 段长]` 双元素数组
   （首段段长取段原值、其余取相邻差）。测试
   `test/entities/PoolFishTest.hx`（FakeConfigModel 注入 fish_info 行）。
+- `Item`（`src/entities/Item.hx` ← `entities/Item.as`，#322 补全——#7
+  曾只留空壳构造器，商店道具数据被整体丢弃）：商店道具实体（化肥/有机
+  肥/狗粮/翻倍卡/武器）。`ItemsDataParser`（`framework/net/parsers/`）
+  反射构造 gettools 回包条目。importObject 逐键映射 toolstype.php 下发
+  行（tId/tName/type/FBPrice/YFBPrice/price/depict/effect/timeLimit/
+  is_vip 十键 + buy_*/Ybuy_* 六键与 isQd 带 `!= undefined` 门）；
+  **`_shortage` 读 `saleOut` 不读 `shortage`**（Item.as:78，`== 1` 是
+  对 Boolean 的 AS3 松等 → `As3.floatOf == 1`）；importFromCache 是
+  下划线键裸拷贝缓存通道（AdItem 同款双通道）。AS3 int/Boolean 类型
+  默认值全部显式初始化（`new Item(null)` 的两处手工构造依赖它）。
+  测试 `test/entities/ItemTest.hx`。
 - 数据来源：启动时 PHP 下发（user_run / nc_main 等）。真后端载荷样例在
   `legacy/snapshot/`；`test/fixtures/uid1_user_run.json` 是抽出来的真实
   样例。

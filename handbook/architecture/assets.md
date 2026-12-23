@@ -52,6 +52,17 @@
   见 lessons #21 的 super 条目）。help.swf 引导是首个把 **loader 本身**
   addChild 的调用方，不挂内容就整屏空白（#21）；只读字段的调用方
   （RSLManager 等）不受挂载影响。
+- **全量 html5 资产构建走微批工具**（#304，`python3 tools/microbuild.py`）：
+  `haxelib run openfl build` 的冷资产转换在单 neko 进程里按资产累积内存
+  （全量实测 8.7GB+swap 颠簸，8GB 容器顶死；generateClasses 每库滞留
+  ~4-5MB 是主凶，lessons 2026-12-19/#302 rerun 条）且被杀即全重来。
+  工具把转换拆出构建：每 swf 一个独立短命 neko 进程、产物原子落位 +
+  三关校验 + swf sha1 登记，重跑只补差集（kill/中断后零坏件），mtime
+  失效但字节未变的 zip touch 复温（秒级）替代重转。全量转换完成后构建
+  按 mtime 缓存命中、内嵌转换零工作量（swf/3,4,0 Tools.hx:1023-1041
+  判据：zip.mtime 同时晚于源 swf 与 run.n）。**动了 legacy-assets.txt
+  的任务本地验证构建前先跑它**，别裸 `openfl build` 撞冷磨。用法细节
+  在工具文件头注释；后台长跑姿势见 lessons 2026-12-19 微批条。
 - **SymbolClass 符号 shim**（`src/shim/SymbolClass.hx` + 各同名类）：原版
   swf 的 SymbolClass 把导出符号绑到同名 AS3 类，视图 `new Farmland_Lite()`
   直构带时间轴；openfl 只有 `Assets.getMovieClip` 实例化才挂时间轴。同

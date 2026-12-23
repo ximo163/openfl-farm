@@ -289,6 +289,25 @@ class SymbolClass {
 				// Crop_7_Seed 番茄苗图——MaterialProxy SEED 路由，宿主同名
 				// 作物分档库）——全反射构造，零外部引用，必须锚进来
 				Renewal, VipIcon, Fertilizer, Crop_7_Seed,
+				// #322 道具/武器符号片：GetCropID._toolList 素材名族（各档
+				// 化肥/有机肥/翻倍卡/狗粮——MaterialProxy.setTool 经
+				// requestClass(变量名,…) 取用，SymbolShimCoverageTest 的字面量
+				// 扫描扫不到的覆盖门盲区；缺 shim 即背包/商店图标静默空白）与
+				// _toolList 外两个 Tin 符号（issue 点名名单），宿主都是
+				// Fertilizer_v_7；武器小图标族 Weapon_Icon_Small_1-7（
+				// MaterialProxy.setWeapon 的 setMaterialByName 反射取图，无
+				// Sprite 回落），宿主 weapon1-7 各库——全反射构造，零外部
+				// 引用，必须锚进来。对账门 test/ToolMaterialLibrariesTest.hx；
+				// _toolList 另四名（FriendManure/HitDogStick/BetterSpraying/
+				// FertilizerMagic）部署包无宿主 swf，豁免登记在该测试内
+				FertilizerFast, FertilizerVeryFast, FertilizerVeryVeryFast,
+				FertilizerFastP, FertilizerVeryFastP, FertilizerVeryVeryFastP,
+				OrganicFertilizer1, OrganicFertilizer2, OrganicFertilizer3, OrganicFertilizer4,
+				OrganicFertilizer2Ex, OrganicFertilizer3Ex, OrganicFertilizer4Ex,
+				DoubleCardItem, ShopDogFood, ShopDogFood7Days,
+				FertilizerFastTin, FertilizerVeryFastTin,
+				Weapon_Icon_Small_1, Weapon_Icon_Small_2, Weapon_Icon_Small_3, Weapon_Icon_Small_4,
+				Weapon_Icon_Small_5, Weapon_Icon_Small_6, Weapon_Icon_Small_7,
 				// #289 领奖窗/公告窗符号片：经验/金币奖励图标（MaterialProxy
 				// setExp/setGold 经 setChildObjectByMaterialName 反射构造，
 				// shim 缺席即领奖窗图标空白）与系统公告窗背景（PostWindow

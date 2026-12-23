@@ -35,6 +35,15 @@ getClass 恒 null 为前提，别把锚弄进 eval。`MSG_SHOW_SHOP`（可带
 - 六买入窗：`BuySeedWindow/BuyAdSeedWindow/BuyFishWindow/BuyItemWindow/
   BuyDiyWindow/UnlockFishWindow`——共享超类 BaseWindow（ADDED_TO_STAGE →
   `init → createView → addedToLayer` 序）。
+- **道具页数据链**（#322 补全）：`gettools` 回包经 `ItemsDataParser`（
+  main3 侧，`framework/net/parsers/`）反射构造 `entities.Item`——
+  构造器调 `importObject` 逐键解析（`_shortage` 读 `saleOut` 不读
+  `shortage`），另有 `importFromCache` 下划线键缓存通道（AdItem 同款
+  双通道）。`new Item(null)` 的两处手工构造（DogFoodWindow/
+  UIController.onGetDogValidTime）依赖 AS3 类型默认值——int 0/Boolean
+  false 全部显式初始化（eval 上 Haxe 未初始化是 null）。道具图标素材
+  是 GetCropID._toolList 反射查名族（Fertilizer_v_7 + weapon1-7 宿主），
+  shim/锚/覆盖门见 [assets.md](assets.md) 道具/武器符号族节。
 - `common/view/MaterialProxyBig`：买入窗左侧大图代理
   （MaterialProxy BIG 形态，issue #35 补）。
 

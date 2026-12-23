@@ -4484,3 +4484,35 @@
   （set_filters 逐件 clone，身份比对恒假）。同类教训推广：**openfl 渲染
   器对特殊显示类（SimpleButton/Video 等）有旁路渲染路径，先查渲染器
   源码再选写入面**，别按「filters 是通用属性」想当然。
+
+## 2026-12-23 · #322 implement（requestClass 变量名是覆盖门盲区：25 符号静默缺 shim）
+
+- **反射覆盖门只扫字面量，变量中转的反射取用整族漏网**：`SymbolShimCoverageTest`
+  扫 `getMaterial("字面量")` 形，而 MaterialProxy 道具/武器链是
+  `requestClass(变量,…)`——`GetCropID.idToToolName(id)` 查 `_toolList` 表、
+  `getWeaponName("Small", id)` 拼字符串——编译期类表缺哪个 shim 门都看不见，
+  25 个缺口带着「补一个 Fertilizer 先例 shim 就以为收工」的假象躺了两个月，
+  直到所有者真机看见「商店道具全是加载中/免费」。防：凡枚举域在配置/表里的
+  反射家族（_toolList 21 名、weapon1-7 目录枚举），门照
+  `ToolMaterialLibrariesTest` 模式从权威源**解析**枚举（不抄死表），每个名字
+  要么有 shim + 锚、要么进带普查证据的豁免表（dump_swf.php 全量导出表扫描
+  零命中才算「部署包无此素材」）。「补一例先例 shim」不等于家族收工——
+  #139/#181/#249/#301 的「全族一次建齐」纪律在变量中转形态同样成立。
+- **AS3 松等 `x == 1` 对 Boolean 数值化**：`param1["saleOut"] == 1`（Item.as:78）
+  在 AS3 里 `true == 1` 为真（Boolean→Number 强转后比）；Haxe `Dynamic(true)
+  == 1` 是假（严格类型比较，eval 实测），直译会把「售罄」永远译成 false。
+  防：Dynamic 对数值字面量的比较统一 `As3.floatOf(x) == n`（DecorateController
+  先例），Boolean 一侧真值化是 toNumber 的本职，别自己发明 `x == true || x == 1`。
+- **microbuild 转换批在跑时别并行启动任何会自拉 openfl build 的门**
+  （scan_dyn_access.sh/scan_cpp_typer.sh 在 debug.hxml 缺席时自动先跑全量
+  构建）：两个进程的 lime 内嵌转换器对同一批 `obj/libraries/*.zip` **非原子**
+  覆写（microbuild 自己的 convert_one 是 临时件+校验+rename 原子链，lime
+  内嵌的不是），赢家的整 zip 被输家的半 zip 盖掉——133 件 4K 整数边界截断
+  zip（2026-12-23 实证：microbuild 状态簿记 size 63015/有效，6 秒后 mtime
+  被覆成 61440/无中央目录），microbuild 收尾校验「bin/lib 未收敛 133 件」
+  响亮红。与 #108 条（kill 后重启竞争）同族不同形：那条是死进程遗留写，
+  这条是两个**活**进程的正常写交叉。防：debug.hxml 生成前扫描门一律串行
+  等 microbuild 收工（hxml 在则扫描门不再拉构建，可并行——它们只写各自
+  tmp 目录）；撞上了不用全量重建：microbuild 校验报告即损坏清单，逐件
+  `neko run.n process` 重转 + obj→bin 原子拷贝即收敛（本单实证 133/133 修复，
+  4656/4656 全量校验通过）。

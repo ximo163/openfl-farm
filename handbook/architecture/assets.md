@@ -274,6 +274,40 @@ Type.resolveClass 反射：shim 缺席即狗静默消失，不崩不留痕（iss
   期假面 FDog9999（`test/module/mainScene/npc/widgets/DogRenderTest.hx`
   头注的机制说明）。
 
+### 道具/武器符号族（#322：GetCropID._toolList + Weapon_Icon_Small）
+
+农场道具图标的反射链**不是** `getMaterial("字面量")`——`MaterialProxy.
+setContent` 按 `GetCropID.idToToolName(id)`（`_toolList` 表）查出素材名
+**变量**喂给 `requestClass`/`getMaterial`（MaterialProxy.hx:141-148），
+武器页同链（`getWeaponName("Small", id)` 拼 `Weapon_Icon_Small_<id>`，
+MaterialProxy.hx:133/:264-268，**该路无 Sprite 空回落**）。
+`test/shim/SymbolShimCoverageTest.hx` 的字面量扫描扫不到变量中转的反射
+取用——这是覆盖门的盲区形态，#322 的 25 个缺口（17 个 _toolList 名 +
+2 个 Tin + 7 个武器图标）全在这条盲区里静默存在（所有者真机反馈
+「商店道具全是加载中/免费」才发现）。对账门
+`test/ToolMaterialLibrariesTest.hx` 的模式：**枚举权威从配置/表本身
+解析不抄死**（`_toolList` 从 legacy/src 两侧正则解、武器域从部署目录
+`mc/farm/wild/weapon<num>.swf` 枚举），豁免表逐条带普查证据
+（FriendManure/HitDogStick/BetterSpraying/FertilizerMagic 四名是下架旧
+道具，dump_swf.php 全量扫部署包 6309 件 swf 导出表零命中——「部署包
+无此素材」登记，找到宿主即摘豁免补 shim）。25 件锚进
+`SymbolClass.dceAnchor` 单数组（#322 段），不进分块。宿主库
+Fertilizer_v_7/weapon1-7 早已入库（V3c/牧场批）；帧脚本清查：18 个
+Fertilizer 符号反编译类体全空 Embed stub，武器 swf 的帧脚本只在
+Action_Gun 族（#249 已登记），Weapon_Icon 系零登记义务。日后新反射家族
+先想「消费方是字面量还是变量」——变量中转的族一律照本模式建枚举门，
+别指望字面量扫描。
+
+**node 探针注意**：FertilizerFastTin/FertilizerVeryFastTin 是全族**唯二**
+带 scale9Grid 的符号（原 swf 数据 [250,260,500,520]，twips——图标素材上
+的网格是原版既成事实，不改）。node 探针（run-openfl-node.js）里 new 这两
+个 shim 会撞 `ReferenceError: HTMLCanvasElement is not defined`——attach
+路径的 `Scale9Skin.compensate`（#107）切片要走 openfl 软件画布管线，
+node 垫片无真 DOM canvas。**浏览器（html5 正式目标）不受影响**，其余
+17 件无 grid 不触发、绑定干净；探针里见到这报错是环境伪影不是 shim 缺陷
+（2026-12-23 实证：库直 new 同符号、读 frames/children/width/height 全
+正常）。
+
 ### 牧场素材五族（#249：对账入库 + 帧脚本登记先行）
 
 上面「反射查名家族」预测的牧场批就是这一单：**入库按消费对账，登记

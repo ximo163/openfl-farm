@@ -147,6 +147,38 @@ import utest.Assert;
  * mc/wild 无 shim 无白名单的独立符号全量报红（约 95 笔含 LipiUI 七件，
  * 白名单只吸收前缀族/裁决缺口/wild 留白），implement 逐个分流到转绿。
  * 失败报告全量枚举（不截断）——这张表即 issue 要的普查产物。
+ *
+ * 【间接形态普查（#305 review-tests round 2 驳回点，2026-12-23 全量实
+ * 测枚举）】直调扫描器只认 getMaterial("字面量")——issue 点名的
+ * WarehouseForm2（SellCubWindow.hx:132 var _loc1_ 赋值 → :133 间接传入）
+ * 与 SellCrystalForm（SellCrystalWindow.hx:96→:97）用「字面量赋变量再
+ * 间接传入」形态，不产生任何命中穿透门。扫描器扩 scanIndirectLiterals
+ *（机制与近似边界见该函数节注）后全量浮出 20 个间接命中（空串哨兵
+ * 已滤除）——6 个与既有直调命中同字面量、14 个纯间接新增：
+ * - 真实符号缺口（write-tests 必红新增，implement 补 shim+锚）：
+ *   WarehouseForm2（commonui_v_12 导出实测 char 级唯一宿主，已入库）、
+ *   SellCrystalForm（wild_ui_v_10 导出实测，已入库——注意宿主不在
+ *   commonui_v_12，与 WarehouseForm 族不同库）。
+ * - 已有 shim+锚自动过门（间接命中浮出即转绿，验证扫描机制本身）：
+ *   GoldIcon/QB/RPIcon（farm MoneyIcon.hx:51-53 赋值——farmui1_v_42 与
+ *   farmui_full_v_40 双库同导）、HarvestPlusB（HarvestAnimationPlus.hx:63）、
+ *   WarehouseForm（SellCropWindow.hx:138——commonui_v_12 与 farmui_full_v_40
+ *   双库同导）、RPIcon 在 mc MoneyIcon.hx:63 本就有行内直调命中，间接命中补的是 farm MoneyIcon.hx:53 的 var _loc4_ 赋值链。
+ * - 前缀拼名族白名单登记（拼名实证 + 全域导出考证逐条在 WHITELIST 条目）：
+ *   Dog/FishFood_/Cursor_FishFood_（逐号 shim 已有覆盖）；CursorTool2/
+ *   CursorTool3（farm 侧，实体 CursorTool21-23/27/30-33 在 Fertilizer_v_7，
+ *   逐号 shim 归 implement）；CursorTool_/Food（mc 侧，实体 CursorTool_7_*
+ *   八件在 farmui2_v_44、Food1/Food1Big 两件同库，逐号 shim 归 implement）；
+ *   Seed（实体 Seed<num> 全 6290 件 module swf 导出零命中——部署包不存在，
+ *   原版同缺，cusor_tanabata 同款登记）。Animal_/Sound_1_/Sound_2_/
+ *   DogFood/DogFoodNull 等 6 个间接命中与既有直调命中同字面量，条目不变
+ *   （Sound_1_ 条理由修正：:759 实为 getClass——round 2 次要驳回点）。
+ * - 反例确认不误报：MaterialProxy.hx:214 setCard 的 `var _loc1_:String =
+ *   ""` 空串哨兵（Settings.getCardName 运行时值随后覆写）被空串滤除，
+ *   不产生命中。
+ * 扩后实测规模：直调 276 + 纯间接新增 14 = 合并去重后总量 290（另 6 个
+ * 间接命中与直调重名不计增量），哨兵补 WarehouseForm2/SellCrystalForm
+ * 两笔钉间接通道。
  */
 class SymbolShimCoverageTest {
 	// 农场侧 ApplicationDomain 反射链的入口方法名（// issue #289【要做什么】4
@@ -293,8 +325,11 @@ class SymbolShimCoverageTest {
 		},
 		{
 			name: "Sound_1_",
-			reason: "裁决管线缺口（非 shim 缺口，// issue #305 分流 3 同类登记）："
-				+ "ShopSeedWindow.hx:759 getMaterial(\"Sound_1_\"+cId) 探测叫声素材——"
+			reason: "裁决管线缺口（非 shim 缺口，// issue #305 分流 3 同类登记；"
+				+ "changed for #305 round 2：修正引述——:759 实为 getClass 不是 getMaterial，"
+				+ "该行探测存在性；getMaterial 取用是 :529 经 _loc2_ 间接传入，扫描器扩间接"
+				+ "形态后同字面量一并吸收在本条）："
+				+ "ShopSeedWindow.hx:759 getClass(\"Sound_1_\"+cId) 探测叫声素材——"
 				+ "sound/animal/{1,2}/s*.swf 虽 #249 入库 59 件（legacy-assets.txt "
 				+ "2026-12-23 计数），但 #86 R12 裁决：openfl "
 				+ "本地化管线（haxelib swf 3.4.0 AnimateLibraryExporter）不导出 DefineSound "
@@ -317,6 +352,42 @@ class SymbolShimCoverageTest {
 				+ "getClass 同样 null（随后 new null TypeError 是原版等价崩溃语义，"
 				+ "调用点逐字）；CursorClassLib 注册表内无任何选择方（全反编译树零引用），"
 				+ "活动资产死件，shim 无源可绑"
+		},
+		// —— 间接形态命中新增条目（// issue #305 review-tests round 2：
+		// 扫描器扩间接形态后浮出的 farm/mc 双侧命中；拼名实证与全域导出
+		// 考证逐条内嵌，导出表全部 php tools/dump_swf.php 2026-12-23 实测）——
+		{
+			name: "Dog",
+			reason: "运行时拼名 + 逐号覆盖已有（间接命中——扫描器扩面新增，// issue #305 round 2）："
+				+ "MaterialProxy.hx:69 `var _loc2_:String = \"Dog\" + Std.string(_loc1_)` 经 :75 Utils.getMaterial(_loc2_) 与 :157 `_loc10_ = \"Dog\" + Std.string(param2)` 经 requestClass(_loc10_,…) 按需加载——反射名实体 Dog<num> 与 FDog 同族同库（dogs b 档 swf 导出 FDog<num>、s 档导出 Dog<num>，FDog 条逐号核实），逐号 shim src/Dog1.hx…Dog99.hx 与 FDog 族同批在 dceAnchor（#29 dog 片），FDogMaterialLibrariesTest 逐号钉死"
+		},
+		{
+			name: "FishFood_",
+			reason: "运行时拼名 + 逐号覆盖已有（间接命中）：MaterialProxy.hx:278 `var _loc2_:String = \"FishFood_\" + _loc1_` 经 :279 Utils.getMaterial(_loc2_)——反射名实体 FishFood_1-4 四件（Fertilizer_v_7.swf 导出表实测全域），逐号 shim src/FishFood_1.hx…FishFood_4.hx 全部在 dceAnchor（SymbolClass.hx Fertilizer 片，与 Cursor_FishFood_1-4 同组）"
+		},
+		{
+			name: "CursorTool2",
+			reason: "运行时拼名 + 逐号 shim 覆盖（间接命中，// issue #305 分流 2 同款支）：CursorTool.hx:52 `var _loc3_:String = \"CursorTool2\" + Std.string(_loc2_[1])` 经 :59 Utils.getMaterial(_loc3_)——反射名实体 CursorTool2<fid> 部署包全域 CursorTool21/22/23/27 四件（Fertilizer_v_7 导出实测，已入库）；implement 建四件逐号 shim + dceAnchor，前缀本体无类永不转绿、条目不陈旧"
+		},
+		{
+			name: "CursorTool3",
+			reason: "运行时拼名 + 逐号 shim 覆盖（间接命中，同 CursorTool2 条族）：CursorTool.hx:54 `_loc3_ = \"CursorTool3\" + Std.string(… - Consts.ORGANIC_FERTILIZER_ID)`（有机肥减基）经 :59 getMaterial(_loc3_)——反射名实体 CursorTool3<n> 部署包全域 CursorTool30/31/32/33 四件（Fertilizer_v_7 同库导出实测）；implement 与 CursorTool2 族同批建 shim + dceAnchor"
+		},
+		{
+			name: "Cursor_FishFood_",
+			reason: "运行时拼名 + 逐号覆盖已有（间接命中）：CursorTool.hx:57 `_loc3_ = \"Cursor_FishFood_\" + Std.string(_loc2_[1])`（ITEM_TYPE_FISHFEED 分支）经 :59 getMaterial(_loc3_)——反射名实体 Cursor_FishFood_1-4 四件（Fertilizer_v_7 导出实测），逐号 shim 全部在 dceAnchor（SymbolClass.hx Fertilizer 片）"
+		},
+		{
+			name: "CursorTool_",
+			reason: "运行时拼名 + 逐号 shim 覆盖（间接命中，// issue #305 分流 2）：src/mc/view/main/cursor/CursorTool.hx:42 `_loc2_ = \"CursorTool_\" + type + \"_\" + tId` 经 :43 MaterialLib.getMaterial(_loc2_)——反射名实体 CursorTool_<t>_<tId> 部署包全域 CursorTool_7_1/2/3/4/30/31/32/33 八件（farmui2_v_44 导出实测，已入库）；implement 建八件逐号 shim + dceAnchor（test/CursorTool_1_101.hx 是 CursorToolTest 素材假面不进 src/，root 包撞名规避同 Tool_5_101 条——非 root 包路径 + @:native 改键）"
+		},
+		{
+			name: "Seed",
+			reason: "符号实体部署包不存在（原版同缺，cusor_tanabata 同款登记，间接命中）：src/mc/view/common/MaterialProxy.hx:59 `var _loc2_:String = \"Seed\" + Std.string(param1)` 经 :65 getMaterial(_loc2_)、:176 `\"Seed\" + Std.string(param1) + \"Big\"` 经 :182——反射名实体 Seed<num>/Seed<num>Big 在部署包全部 6290 件 module swf 导出表零命中（dump_swf.php 2026-12-23 全量；幼仔图标实体是 mc/farm/animal/a<id>b.jpg 位图链不是 swf 符号）——原版跑这份部署包 getMaterial 同样 null（childObjcet null 即早退，调用点逐字），shim 无源可绑"
+		},
+		{
+			name: "Food",
+			reason: "运行时拼名 + 逐号 shim 覆盖（间接命中，// issue #305 分流 2）：src/mc/view/common/MaterialProxy.hx:83 `\"Food\" + param1`（setTool2）与 :161 `\"Food\" + param1 + \"Big\"`（setTool2x）——反射名实体 Food<num>/Food<num>Big 部署包全域 Food1/Food1Big 两件（farmui2_v_44 导出实测，已入库；param1>1 的号原版同样无符号）；implement 建两件 shim + dceAnchor"
 		},
 		// —— wild 树留白登记（// issue #305 调查项 A 结论：宿主桥未接入的
 		// 固有留白，非符号 shim 缺口——证据见类头「调查项」节）——
@@ -456,6 +527,264 @@ class SymbolShimCoverageTest {
 		return line;
 	}
 
+	// ---- 间接形态扫描器（changed for #305 review-tests round 2 驳回点）----
+	// issue 点名的 WarehouseForm2（SellCubWindow.hx:132）/SellCrystalForm
+	//（SellCrystalWindow.hx:96）调用形态是 `var _loc1_:String = "字面量"`
+	// 后 `getMaterial(_loc1_)`——直调扫描器只认首参字面量，这两个字面量不
+	// 产生任何命中：shim 做不做门都一样绿，正是本单立项要消灭的「门不会拦」
+	// 形态。同一形态在 farm 侧同样存在（MoneyIcon.hx:51-58 的 GoldIcon/QB/
+	// RPIcon、MaterialProxy.hx 的 Dog/FishFood_ 前缀拼名等），扩面证据枚举
+	// 见类头「间接形态普查」节。
+	//
+	// 设计：手写词法器（word/str/num/sym 四类 token）+ 线性作用域栈。
+	// - 作用域：遇 function 关键字置 pending，其后首个 `{`（仓内零 object/
+	//   array 字面量默认参——grep `function[^(]*\([^)]*=\s*[\{\[]` 2026-12-23
+	//   零命中，该 `{` 即函数体）开新作用域，配对 `}` 收回；查表沿作用域栈
+	//   自内向外合并（闭包读外层局部变量的形态由此覆盖——aswf 帧脚本注册
+	//   器里 closure 是常态，不设外层查找会漏真命中）。
+	// - 赋值归集：`(var )?ident (: Type)? = "字面量"` 记入当前作用域
+	//   ident→字面量集（累积制：同 ident 多次赋不同字面量全部保留——分支
+	//   条件赋值 `if(c) x="A" else x="B"` 的两个候选都可能流入反射调用，
+	//   门宁可多报不可漏报；非字面量赋值不冲刷既有记录，同理）。拼接形态
+	//   `= "前缀" + expr` 只取等号后紧邻的首字面量——与直调扫描对
+	//   getMaterial("task"+id) 只记前缀的语义一致。
+	// - 调用解析：SCAN_METHODS 之一 + ( + 裸标识符（排除 this/cast/null 等
+	//   关键字与 ident.foo/ident( 成员链形态）→ 查表命中即产出字面量。
+	//   点接收者（MaterialLib.getInstance().getMaterial）是调用常态，不按
+	//   接收者过滤（与直调扫描同原则）。
+	// - 空串字面量不产出（`var x = ""` 是初始化哨兵不是符号名——
+	//   MaterialProxy.hx:214 setCard 的 `var _loc1_:String = ""` 实测）。
+	// 近似与边界（写明即约定）：成员变量/参数间接（this._form、param1 传入）
+	// 不解析——扫描面无编译期证据，原样的盲区；同函数内 ident 重用（先符号
+	// 名后 UI 文案）理论上会误报文案，仓内 2026-12-23 全量实测零实例，真
+	// 出现按白名单逐笔登记吸收。
+
+	// 词法单元：word（标识符/关键字）、str（字符串字面量内容）、num、sym
+	// （单字符标点；==/=>/!=/>=/<=/+=/-=/*=/&= 等 X= 复合符合并为一个 sym，
+	// 防把 `x == "a"` 的尾 `=` 误当赋值）。
+	static function tokenize(code:String):Array<{kind:String, val:String, line:Int}> {
+		var toks:Array<{kind:String, val:String, line:Int}> = [];
+		var i = 0;
+		var n = code.length;
+		var line = 1;
+		while (i < n) {
+			var c = code.charAt(i);
+			if (c == "\n") {
+				line++;
+				i++;
+				continue;
+			}
+			if (c == " " || c == "\t" || c == "\r") {
+				i++;
+				continue;
+			}
+			if (c == "\"" || c == "'") {
+				var q = c;
+				var j = i + 1;
+				var buf = new StringBuf();
+				while (j < n) {
+					var cc = code.charAt(j);
+					if (cc == "\\" && j + 1 < n) {
+						buf.add(cc);
+						buf.add(code.charAt(j + 1));
+						j += 2;
+						continue;
+					}
+					if (cc == q) {
+						break;
+					}
+					if (cc == "\n") {
+						line++;
+					}
+					buf.add(cc);
+					j++;
+				}
+				toks.push({kind: "str", val: buf.toString(), line: line});
+				i = j + 1;
+				continue;
+			}
+			var code0 = c.charCodeAt(0);
+			var isAlpha = (code0 >= 65 && code0 <= 90) || (code0 >= 97 && code0 <= 122) || c == "_" || c == "$";
+			var isDigit = code0 >= 48 && code0 <= 57;
+			if (isAlpha) {
+				var j = i;
+				while (j < n) {
+					var d = code.charAt(j);
+					var dc = d.charCodeAt(0);
+					if (!((dc >= 65 && dc <= 90) || (dc >= 97 && dc <= 122) || (dc >= 48 && dc <= 57) || d == "_" || d == "$")) {
+						break;
+					}
+					j++;
+				}
+				toks.push({kind: "word", val: code.substring(i, j), line: line});
+				i = j;
+				continue;
+			}
+			if (isDigit) {
+				var j = i;
+				while (j < n) {
+					var d = code.charAt(j);
+					var dc = d.charCodeAt(0);
+					if (!((dc >= 48 && dc <= 57) || (dc >= 97 && dc <= 122) || d == "." || d == "_")) {
+						break;
+					}
+					j++;
+				}
+				toks.push({kind: "num", val: code.substring(i, j), line: line});
+				i = j;
+				continue;
+			}
+			// X= 复合符整并（==/=>/!=/>=/<=/+=/-=/*=/%=/&=/|= 等），
+			// 单 `=` 保持独立——赋值检测靠它
+			if ((c == "=" || c == "!" || c == "<" || c == ">" || c == "+" || c == "-" || c == "*" || c == "/" || c == "%" || c == "&" || c == "|" || c == "^")
+				&& i + 1 < n && code.charAt(i + 1) == "=") {
+				toks.push({kind: "sym", val: c + "=", line: line});
+				i += 2;
+				continue;
+			}
+			if (c == "=" && i + 1 < n && code.charAt(i + 1) == ">") {
+				toks.push({kind: "sym", val: "=>", line: line});
+				i += 2;
+				continue;
+			}
+			toks.push({kind: "sym", val: c, line: line});
+			i++;
+		}
+		return toks;
+	}
+
+	static function isSym(tok:{kind:String, val:String, line:Int}, v:String):Bool {
+		return tok != null && tok.kind == "sym" && tok.val == v;
+	}
+
+	// 间接调用解析（注释/词法/作用域语义见上方节注）。返回字面量与赋值行
+	// （赋值行是分流考证的证据锚点；调用点行由 scanAllLiterals 合并时取
+	// 首命中定）。
+	static function scanIndirectLiterals(code:String):Array<{lit:String, line:Int}> {
+		var toks = tokenize(code);
+		var hits:Array<{lit:String, line:Int}> = [];
+		var scopes:Array<Map<String, Array<{lit:String, line:Int}>>> = [new Map()];
+		var depthStack:Array<Int> = [0];
+		var depth = 0;
+		var pendingFn = false;
+		var EXCLUDE = ["this", "cast", "null", "true", "false", "super", "new"];
+		function record(ident:String, lit:String, line:Int):Void {
+			var cur = scopes[scopes.length - 1].get(ident);
+			if (cur == null) {
+				cur = [];
+				scopes[scopes.length - 1].set(ident, cur);
+			}
+			cur.push({lit: lit, line: line});
+		}
+		function lookup(ident:String):Array<{lit:String, line:Int}> {
+			var merged:Array<{lit:String, line:Int}> = [];
+			var idx = scopes.length - 1;
+			while (idx >= 0) {
+				var cur = scopes[idx].get(ident);
+				if (cur != null) {
+					for (e in cur) {
+						var dup = false;
+						for (m in merged) {
+							if (m.lit == e.lit) {
+								dup = true;
+								break;
+							}
+						}
+						if (!dup) {
+							merged.push(e);
+						}
+					}
+				}
+				idx--;
+			}
+			return merged;
+		}
+		var i = 0;
+		var n = toks.length;
+		while (i < n) {
+			var tok = toks[i];
+			if (tok.kind == "word" && tok.val == "function") {
+				pendingFn = true;
+				i++;
+				continue;
+			}
+			if (isSym(tok, "{")) {
+				depth++;
+				if (pendingFn) {
+					scopes.push(new Map());
+					depthStack.push(depth);
+					pendingFn = false;
+				}
+				i++;
+				continue;
+			}
+			if (isSym(tok, "}")) {
+				if (scopes.length > 1 && depth == depthStack[depthStack.length - 1]) {
+					scopes.pop();
+					depthStack.pop();
+				}
+				depth--;
+				i++;
+				continue;
+			}
+			// var ident (: Type)? = "字面量"
+			if (tok.kind == "word" && tok.val == "var") {
+				var j = i + 1;
+				if (j < n && toks[j].kind == "word") {
+					var ident = toks[j].val;
+					j++;
+					if (j < n && isSym(toks[j], ":")) {
+						while (j < n && !(toks[j].kind == "sym" && (toks[j].val == "=" || toks[j].val == ";" || toks[j].val == ","))) {
+							j++;
+						}
+					}
+					if (j < n && isSym(toks[j], "=") && j + 1 < n && toks[j + 1].kind == "str") {
+						record(ident, toks[j + 1].val, toks[j + 1].line);
+					}
+				}
+				i++;
+				continue;
+			}
+			if (tok.kind == "word" && EXCLUDE.indexOf(tok.val) == -1) {
+				// ident = "字面量"（成员左值 this.x/obj.x 不收——prev 是 `.`；
+				// X= 复合符已被词法器整并，`x == "a"` 不会进这里）
+				if (i + 2 < n && isSym(toks[i + 1], "=") && toks[i + 2].kind == "str") {
+					var prev = i > 0 ? toks[i - 1] : null;
+					if (!(prev != null && isSym(prev, "."))) {
+						record(tok.val, toks[i + 2].val, toks[i + 2].line);
+						i++;
+						continue;
+					}
+				}
+				// SCAN_METHOD(裸标识符 …) ——ident.foo/ident( 成员链不收
+				if (SCAN_METHODS.indexOf(tok.val) != -1 && i + 1 < n && isSym(toks[i + 1], "(")) {
+					var j = i + 2;
+					if (j < n && toks[j].kind == "word" && EXCLUDE.indexOf(toks[j].val) == -1) {
+						var after = j + 1 < n ? toks[j + 1] : null;
+						if (!(after != null && (isSym(after, ".") || isSym(after, "(")))) {
+							for (e in lookup(toks[j].val)) {
+								hits.push({lit: e.lit, line: e.line});
+							}
+						}
+					}
+				}
+			}
+			i++;
+		}
+		// 空串哨兵滤除（`var x = ""` 初始化不是符号名——
+		// MaterialProxy.hx:214 setCard 实测）；同字面量去重保首个赋值行
+		var out:Array<{lit:String, line:Int}> = [];
+		var seen = new Map<String, Bool>();
+		for (h in hits) {
+			if (h.lit == "" || seen.exists(h.lit)) {
+				continue;
+			}
+			seen.set(h.lit, true);
+			out.push(h);
+		}
+		return out;
+	}
+
 	// 从剥过注释的源码里抽「SCAN_METHODS 之一 + ( + 可选空白 + 字符串字面量」
 	// 的首参字面量。词法边界天然安全：[A-Za-z_$][A-Za-z0-9_$]* 整词匹配，
 	// xgetMaterial( 之类不会误中（group(1) 捕获的是整个标识符）；函数定义
@@ -522,12 +851,21 @@ class SymbolShimCoverageTest {
 	// 扫描产物：字面量 → 首处 (path, line)（报告定位用；同名字面量多处调用
 	// 只需判一次覆盖）。changed for #305：扫 src/ 全树含 mc/wild（//
 	// issue #305【要做什么】——#289 范围只扫 farm 侧，follow-up #287/#296
-	// 普查出的缺口全长在被门圈外的树上）。
+	// 普查出的缺口全长在被门圈外的树上）。changed for #305 review round 2：
+	// 并入间接形态命中（scanIndirectLiterals——同函数内赋给变量再间接传入
+	// 的字面量，机制与枚举证据见该函数节注与类头「间接形态普查」节；间接
+	// 命中记的是赋值行——行本身就是「字面量 → 调用点」枚举的考证锚点，
+	// 同字面量直调命中在前时以直调行为准）。
 	static function scanAllLiterals():Map<String, {path:String, line:Int}> {
 		var result = new Map<String, {path:String, line:Int}>();
 		for (path in srcFiles()) {
 			var code = stripComments(File.getContent(path));
 			for (hit in scanLiterals(code)) {
+				if (!result.exists(hit.lit)) {
+					result.set(hit.lit, {path: path, line: hit.line});
+				}
+			}
+			for (hit in scanIndirectLiterals(code)) {
 				if (!result.exists(hit.lit)) {
 					result.set(hit.lit, {path: path, line: hit.line});
 				}
@@ -646,7 +984,11 @@ class SymbolShimCoverageTest {
 	// Animal_ 成为正当命中，「注释引述不混入扫描」的验证改由
 	// test_scanLiterals_ignores_comment_quotations 直接钉扫描器单元行为；
 	// ③规模下限按扩后实测调整（2026-12-23 全量实测 276 个不重复字面量，
-	// 下限 200 仍只防空转）。
+	// 下限 200 仍只防空转）。changed for #305 round 2：④补间接形态正哨兵
+	//（WarehouseForm2/SellCrystalForm——review 驳回点指认的穿透符号，
+	// 扫描器间接解析失效即这两笔消失、主门重新假绿），下限按并入间接命中
+	// 后的实测复审（2026-12-23 全量实测 290 个不重复字面量，下限仍 200
+	// 只防空转）。
 	public function test_scan_extracts_literals_from_code_not_comments() {
 		var lits:Map<String, {path:String, line:Int}> = null;
 		try {
@@ -670,7 +1012,13 @@ class SymbolShimCoverageTest {
 			"WhistleList" => "src/mc/view/main/window/tool/WhistleToolWindow.hx:203 getMaterial（// issue #305 牧场物料族）",
 			"CandoMC" => "src/mc/view/farm/animals/AnimalManager.hx:85 getMaterial（// issue #305 牧场物料族）",
 			"researchItem" => "src/mc/view/farm/research/ResearchWin.hx:429 getMaterial（// issue #305 研究窗族）",
-			"FightFlag" => "src/wild/com/shell/stage/WildAnimal.hx:393 getMaterial（// issue #305 wild 树哨兵）"
+			"FightFlag" => "src/wild/com/shell/stage/WildAnimal.hx:393 getMaterial（// issue #305 wild 树哨兵）",
+			// changed for #305 round 2: 间接形态正哨兵（// issue #305 review
+			// round 2 驳回点——「var x = \"字面量\" 再 getMaterial(x)」的间接
+			// 形态此前不产生任何命中，issue 点名符号穿透门；这两笔消失即
+			// scanIndirectLiterals 失效）
+			"WarehouseForm2" => "src/mc/view/main/window/warehouse/SellCubWindow.hx:132 var _loc1_ 赋值 → :133 getMaterial(_loc1_) 间接（// issue #305 点名符号）",
+			"SellCrystalForm" => "src/mc/view/main/window/warehouse/SellCrystalWindow.hx:96 var _loc1_ 赋值 → :97 getMaterial(_loc1_) 间接（// issue #305 点名符号）"
 		];
 		for (name in sentinels.keys()) {
 			Assert.isTrue(lits.exists(name),
@@ -681,7 +1029,8 @@ class SymbolShimCoverageTest {
 			count++;
 		}
 		Assert.isTrue(count >= 200,
-			'扫描应产出 >=200 个不重复字面量（changed for #305：扩面后 2026-12-23 实测 276；下限只防扫描器空转假绿），实际 ${count}');
+			'扫描应产出 >=200 个不重复字面量（changed for #305：扩面后 2026-12-23 实测 276；'
+			+ 'round 2 并入间接命中后实测 290；下限只防扫描器空转假绿），实际 ${count}');
 	}
 
 	// 「注释/字符串语境不产生扫描命中」的单元钉（// issue #305 哨兵面同步
@@ -719,6 +1068,87 @@ class SymbolShimCoverageTest {
 		var hits2 = scanLiterals(stripComments(src2));
 		Assert.equals(0, hits2.length,
 			"xgetMaterial 整词边界与 getMaterial(someVar) 非字面量首参都不得命中");
+	}
+
+	// 间接形态扫描器的单元钉（// issue #305 review-tests round 2 驳回点的
+	// 配套——主门间接命中由哨兵 WarehouseForm2/SellCrystalForm 钉「真实代码
+	// 被扫到」，本用例钉扫描器机制本身，机制退化（作用域/赋值形态漏识别）
+	// 而真实代码恰无间接命中时主门假绿）。逐形态钉：var 带类型注解赋值
+	//（SellCubWindow 形态）、var 无类型赋值、裸赋值、跨函数隔离、闭包读
+	// 外层、成员左值/成员链实参/空串哨兵/X= 复合符的反例。
+	public function test_scanIndirectLiterals_resolves_same_function_assignments() {
+		var src = "class Foo {\n"
+			+ "	public function typed():Void {\n"
+			+ "		var _loc1_:String = \"TypedHit\";\n"
+			+ "		this._form = MaterialLib.getInstance().getMaterial(_loc1_);\n"
+			+ "	}\n"
+			+ "	public function plain():Void {\n"
+			+ "		var x = \"PlainHit\";\n"
+			+ "		var y = \"\";\n"
+			+ "		x = \"ReassignHit\";\n"
+			+ "		getMaterial(x);\n"
+			+ "		getMaterial(y);\n"
+			+ "	}\n"
+			+ "	public function other():Void {\n"
+			+ "		getMaterial(_loc1_);\n"
+			+ "	}\n"
+			+ "	public function compareTest():Void {\n"
+			+ "		var z = \"\";\n"
+			+ "		if (z == \"NotAssign\") {\n"
+			+ "			getMaterial(z);\n"
+			+ "		}\n"
+			+ "	}\n"
+			+ "}\n"
+			+ "class ClosureHost {\n"
+			+ "	public function outer():Void {\n"
+			+ "		var name = \"ClosureHit\";\n"
+			+ "		As3.setTimeout(function():Void {\n"
+			+ "			getMaterial(name);\n"
+			+ "		}, 50);\n"
+			+ "	}\n"
+			+ "}\n"
+			+ "class MemberHost {\n"
+			+ "	public function m():Void {\n"
+			+ "		this._name = \"MemberAssign\";\n"
+			+ "		getMaterial(this._name);\n"
+			+ "		getMaterial(obj.field);\n"
+			+ "	}\n"
+			+ "}\n";
+		var hits = scanIndirectLiterals(stripComments(src));
+		var names = new Map<String, Bool>();
+		for (h in hits) {
+			names.set(h.lit, true);
+		}
+		for (expect in ["TypedHit", "PlainHit", "ReassignHit", "ClosureHit"]) {
+			Assert.isTrue(names.exists(expect),
+				'间接扫描应命中 ' + expect + '——未命中即赋值形态/作用域机制退化，'
+				+ 'WarehouseForm2 型间接字面量重新穿透门');
+		}
+		for (absent in ["NotAssign", "MemberAssign"]) {
+			Assert.isFalse(names.exists(absent),
+				absent + " 不应命中（== 比较不是赋值 / 成员左值与成员链实参不解析）");
+		}
+		Assert.isFalse(names.exists(""), "空串初始化哨兵不应入产物（MaterialProxy.hx:214 setCard 形态）");
+		// 跨函数隔离：typed() 的 _loc1_ 记录不得漏进 other() 的调用点——
+		// 漏了说明作用域收回失效，跨函数 ident 重用会全量误报
+		var src3 = "class Bar {\n"
+			+ "	public function a():Void {\n"
+			+ "		var v = \"ScopedToA\";\n"
+			+ "		getMaterial(v);\n"
+			+ "	}\n"
+			+ "	public function b():Void {\n"
+			+ "		var w = \"NeverUsedInReflect\";\n"
+			+ "		trace(w);\n"
+			+ "	}\n"
+			+ "}\n";
+		var hits3 = scanIndirectLiterals(stripComments(src3));
+		var names3 = new Map<String, Bool>();
+		for (h in hits3) {
+			names3.set(h.lit, true);
+		}
+		Assert.isTrue(names3.exists("ScopedToA"), "同函数赋值+调用应命中");
+		Assert.isFalse(names3.exists("NeverUsedInReflect"),
+			"只赋值未传入反射调用的字面量不得入产物——入了说明扫描在乱收");
 	}
 
 	// 主门（// issue #289【要做什么】4）：每个反射字面量要么 (a) 有同名/

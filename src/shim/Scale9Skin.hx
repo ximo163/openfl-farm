@@ -304,6 +304,49 @@ class Scale9Skin {
 	}
 
 	/**
+	 * 被 AnimateTimeline 吸收的 shape 子件的**摆放后** bounds（issue #323
+	 * write-tests 阶段 stub，契约全文在本头注；原版无此补偿，需求出处
+	 * issue #323）。
+	 *
+	 * 为什么需要（issue #323 根因链）：scale9 皮肤符号的 shape 子件在
+	 * 符号里是**带摆放矩阵**摆进来的——VScrollBarThumb（farmui_full_v_40
+	 * char#629）把 65×14 的横条子件 char#628 用 rotateSkew0=1.0/
+	 * rotateSkew1=-1.0/scale=0/translateX=280 twips 摆成 14×65 竖条，它的
+	 * DefineScalingGrid [4,4,6,57]（px）也按摆放后形态定义（14×65 内）。
+	 * swf 3.4.0 的 AnimateTimeline 对带 scale9Grid 的符号把 shape 子件
+	 * graphics copyFrom 进剪辑本体后 removeChild（AnimateTimeline.hx
+	 * :269-287），**摆放矩阵随子件一起丢**——本体 graphics 里只剩未变换
+	 * 的横条内容，compensateSelf 量到的 getBounds(mc) 于是是 65×14 而非
+	 * 14×65：宽 65 使滑块横向超窗（用户可见的「歪」），grid 底缘 61 超出
+	 * 内容高 14 使下边条负跨度按 0 退化、滑块渲染上永远缺下端（「到不了
+	 * 底」）。
+	 *
+	 * 语义：rawBounds＝吸收后残留在剪辑本体 graphics 里的 shape 内容
+	 * bounds（＝子件自身 bounds，摆放前坐标系）；matrix＝AnimateLibrary
+	 * 符号数据里该子件的摆放矩阵（AnimateFrameObject.matrix；
+	 * AnimateLibraryExporter.hx:1430 serializeMatrix 把 tx/ty 存 twips、
+	 * 装库时 __parseMatrix ÷20 还原 px——629 即 Matrix(0,1,-1,0,14,0)）。
+	 * 返回＝同一内容经矩阵摆放后的轴对齐 bounds——矩阵没丢时 getBounds
+	 * (mc) 本该量到的值（629 → (0,0,14,65)）。44 枚 farmui scale9 符号
+	 * census（issue #323 要求的全库清点）：仅 char#625/629/632 三枚非恒等
+	 * 摆放，其余 41 枚恒等——含 HScrollBarThumb char#634（与 629 同一
+	 * 子件 char#628、恒等矩阵，今天渲染正常的天然对照）。
+	 *
+	 * matrix 为 null 或恒等时返回与 rawBounds 同值的 bounds——恒等符号
+	 * 的测量与栅格化都必须走 #107/#229 的原路径，逐字节不变（issue #323
+	 * 硬约束：#107/#229 不得回归）。
+	 *
+	 * 实现注意：issue #323 要求摆放矩阵**既进测量也进栅格化**——本函数
+	 * 只钉测量半边；栅格化半边由 compensateSelf/rasterizeSlices 的调用
+	 * 链把同一矩阵合进 draw（BitmapData.draw 的合成矩阵，或等价地把内容
+	 * 预变换进摆放后形态再走现有 draw），使位图像素与本函数量到的 bounds
+	 * 同一坐标系。坐标全部是 px（装库已 ÷20，见类头坐标系说明）。
+	 */
+	public static function placedChildBounds(rawBounds:Rectangle, matrix:Null<Matrix>):Rectangle {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/**
 	 * SymbolClass 绑定漏斗（bindAny/attach 各路径）对每只绑定实例调用：
 	 * 实例或其后代带 scale9Grid 时做九宫格补偿。幂等——同实例重复调用
 	 * 直接返回；无 scale9Grid 的符号（PanelCloseButton 对照组）只付一次

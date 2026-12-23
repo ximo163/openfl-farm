@@ -688,12 +688,38 @@ class DiagLog {
 	private static function hookTrace():Void {
 		var orig:Dynamic = haxe.Log.trace;
 		haxe.Log.trace = function(v:Dynamic, ?pos:haxe.PosInfos):Void {
+			var where:String = pos == null ? "" : " @" + pos.fileName + ":" + pos.lineNumber;
+			// #303：转录落行先于 orig 且守护只罩自写面——Std.string 会调实例
+			// toString 且异常传播（eval 实证，与 crashLines 同族）。不守护时
+			// 敌意对象 trace 会从我们的钩子里逃出（调用者本来只想打个日志，
+			// 却收到诊断层制造的异常），且该行日志丢失——诊断工具自己在故障
+			// 对象上丢日志 = 诊断失明。守护两条规则：
+			// 1. 落行必须先于穿透：orig 的原版通道对敌意 toString 本来就会抛
+			//    （它也走 Std.string 形 stringify），真机上这类对象的 trace
+			//    在原通道必炸——若落行排在 orig 之后，占位行就是永远到不了的
+			//    死代码；
+			// 2. orig(v, pos) 本体不吞不包（原输出原样保留，原样穿透）——吞掉
+			//    原通道的异常反而改行为。异常是否来自敌意 toString 不影响穿透
+			//    语义：钩子的守护只许罩自写面，不许波及原通道。
+			var text:String = null;
+			try {
+				text = sanitizeUrl(Std.string(v));
+			} catch (e:Dynamic) {
+				// 占位（issue #303 示例文案，PR 说明登记）：toString 自爆的
+				// 对象也要落行——有占位行远胜零记录（#274 同族教训）
+				text = "<unstringable>";
+			}
+			try {
+				// 防御纵深（类头补录）：trace 文本与网络行同一脱敏通道——带凭据
+				// 查询串的 URL 形文本不会漏进日志；无 `?` 的句子零影响
+				log(LEVEL_INFO, CAT_TRACE, text + where, false);
+			} catch (e2:Dynamic) {
+				// 诊断层的落行自身绝不能让异常逃出钩子（log 的实现不抛是
+				// 设计前提，此catch防未来回归）；丢了占位行也不再补——重试
+				// 一个刚抛过的通道没有胜算，orig 必须无条件到达
+			}
 			// 原输出原样保留（html5 console / cpp stdout→logcat 都还是原通道）
 			orig(v, pos);
-			var where:String = pos == null ? "" : " @" + pos.fileName + ":" + pos.lineNumber;
-			// 防御纵深（类头补录）：trace 文本与网络行同一脱敏通道——带凭据
-			// 查询串的 URL 形文本不会漏进日志；无 `?` 的句子零影响
-			log(LEVEL_INFO, CAT_TRACE, sanitizeUrl(Std.string(v)) + where, false);
 		};
 	}
 

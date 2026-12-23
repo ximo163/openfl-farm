@@ -156,6 +156,28 @@ sys/android 的 `files/diag/session-*.log` 落盘通道**与此开关无关、�
 49 条，关停/保留宣告各按态打印，非 visual 裸 nodeboot 36 条镜像行
 照旧。负载判别实验的红分层与负载档结论见 lessons 2026-12-09 #213 条。
 
+## trace 钩子的自写面守护（#303，与 crashLines 同族）
+
+钩子里我们自写的转录行 `Std.string(v)` 会调实例 toString 且异常传播
+（eval 实证）——被 trace 的对象 toString 自爆时，无守护的实现会从钩子
+逃出异常（trace 调用者收到一个诊断层制造的异常）且该行日志丢失。**守护
+只罩自写面，绝不波及原通道**（#303 修法边界，动它即偏离「原输出原样
+保留」）：
+
+- 转录落行排在 `orig(v, pos)` **之前**且整体 try-catch：敌意对象在原版
+  通道必抛（原通道同样走 Std.string 形 stringify），落行若排在 orig 之后
+  就是永远到不了的死代码；
+- `Std.string(v)` 失败记占位 `<unstringable>`（issue #303 示例文案，
+  裁决登记）+ pos 照常落行——**日志行不许丢**（诊断工具自己在故障对象
+  上丢日志 = 诊断失明）；落行的 log 调用另有一层 catch，自写面任何异常
+  都不许逃出钩子；
+- `orig(v, pos)` 本体不吞不包、原样穿透——不管异常是否来自敌意
+  toString。被 trace 值的 toString 会被调两次（转录一次、原通道一次），
+  这是双通道固有成本，别为省一次 stringify 去缓存/改写原通道输入。
+
+行为契约钉在 `test/shim/DiagLogTraceTest.hx`（fake-orig 三形态驱动真钩子
++ DiagLogCapture 捕获缝观测落行）。
+
 ## 崩溃钩子覆盖面（#275 按派发链核实修订）
 
 #274 真机闪退（2026-12-19，升级窗裸取具名子件 null.addEventListener）复盘：

@@ -294,6 +294,57 @@ T2 基线**（上文 #89/#124 教训）：五族 `--only` 子串九个跑
 `mc/farm/wild`、`mc/main/upgrade_v_1`、`mc/main/task_v_1`、`mc/main/title_v_7`、
 `mc/main/updateDen`——子串即清单路径段，无大小写坑）。
 
+### mc/wild 反射符号普查收口（#305：176 件符号 shim + mcSym 撞名包 + DceAnchorPasture 分块锚）
+
+门 `test/shim/SymbolShimCoverageTest.hx` 扩面到 src/mc + src/wild 树后全量
+枚举反射字面量（直查 + 变量中转双形态，门即规格）：115 个独立符号无 shim
+（noClass）、MaoPaoFlag/Navigate 有类无锚（noAnchor）。本族一次收口，
+生成器 `tools/gen_pasture_symbol_shims.py`（幂等，#139/#301 生成器先例）
+出 **176 件符号 shim**（161 MovieClip + 14 SimpleButton + 1 BitmapData）+
+`src/shim/DceAnchorPasture.hx` 分块锚（178 条 = 176 + 两个补锚既有类，
+不并单数组——#215 巨型 TU 防洪，DceAnchorDogs 先例）+ SymbolClass.bindAny
+合并循环的 `DceAnchorPasture.entries()` 接线行。分布：farmui1_v_42×54 /
+farmui2_v_44×62 / commonui_v_12×11 / title_v_7×18 / Fertilizer_v_7×8 /
+updataDen_v_7×4 / wild_ui_v_10×2 / upgrade_v_1×2 / h_1-h_18×13（hunter）/
+task_v_1×1 / intel_134×1。
+
+- **绑定库裁决 = moduleList 先到先得**（原版行为就是需求）：mc 侧
+  MaterialLib.searchClass 按 materialArray 顺序解析，即 mc_main.php
+  moduleList 序 farmui1_v_42 → farmui2_v_44 → commonui_v_12 →
+  wild_ui_v_10 → title_v_7（moduleList2 的 task/upgrade/intel/hunter
+  更后）。多库同导符号绑先者，别按「哪个库顺眼」挑：GoldBigIcon（farmui1
+  而非 task_v_1）、ITips1/ErrorTips（farmui1 而非 commonui/wild_ui）、
+  CursorShouHuoAll（commonui 而非 wild_ui——wild 副本在
+  PastureFrameScriptRegistry 的帧脚本行随之**休眠**，原版同样解析不到它，
+  不是漏登记）。另注意**同名符号跨链双库**：农场 nc_main.php 链的
+  farmui2_v_58（module/ui/main/）与牧场链的 farmui2_v_44
+  （module/mc/main/）都导 Arrow/NewIconTip 等同名符号——src/ 既有农场侧
+  类绑 v_58，mc 树字面量按 mc_main.php 序绑 v_44，互不覆盖（@:native
+  注册键全局唯一，一类不可两库）。
+- **命名/包规则三形态**：符号名小写开头（cbSkin/pengPaiZi/monthBeginArrow/
+  researchItem/researching/up_jiantou 等 10 件）→ 类名大写 +
+  `@:native("原名")` 回键（canPickIcon 先例；仅限 getMaterial/getClass
+  直查形态，cites 逐件核实过）；test/ 树已有同名假面类（跨树模块路径门
+  scan_module_paths 拦重复）→ 落 **`src/mcSym/` 包** + @:native 改键
+  （11 件：Animalnfo/DataLoading/ErrorTips/Grass/GrassPointNew/HelpAdd/
+  HouseIcon1/HouseIcon2/LExpTitle/ProductInfo/Tool_2_34；对照
+  wild.com.shell 大写包段钉名先例；eval 每引用点独立收集模块路径，
+  假面与生产类不同模块互不干扰）；其余 root 包、类名 = 符号名。
+- **白名单 hygiene 是硬约束**：白名单条目必须保持「全树无同名类」才有效
+  （门的 hygiene 断言），生成器自断言 176 个类名无一与白名单撞名——
+  日后给白名单条目（Animal_/Product 逐号族等）建 shim 摘行时，先核这份
+  非撞名约束再动。
+- **帧脚本登记零新增**：本族符号里带 DoABC 帧脚本的
+  （researchItem/researching/Grass_134/Upgrade1/Upgrade2/SellCrystalForm）
+  #249 已全部在 PastureFrameScriptRegistry 登记，绑定漏斗自动挂；
+  farmui1/farmui2/commonui/title/task/Fertilizer/h_* 清查零帧脚本行。
+- **留白名单的（本单不建 shim）**：Animal_/Product 逐号族（规模护栏，
+  白名单条目理由写明 follow-up 立项）；wild 树字面量——原版
+  BeastAPI.as:405-408 的 getMaterial 是一行 `Utils.getMaterial(param1)`
+  宿主桥，现状 BeastAPI.hx:358-361 是返回 null 的编译契约 stub（#247
+  落地），**宿主桥接线是 followup，不属符号门缺口**；Sound_1_/2_（#86
+  R12 裁决的管线能力缺口）；module.Main/com.qzone.ui（编译期直引可达）。
+
 ## 音效（#86 R12 探针结论：时间轴 StartSound 全链缺位，但牧场音频不依赖它）
 
 **openfl 侧时间轴音效三链全缺**（haxelib swf 3.4.0 + openfl 9.5.2 源码核实）：

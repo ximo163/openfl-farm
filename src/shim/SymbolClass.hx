@@ -473,7 +473,9 @@ class SymbolClass {
 				DceAnchorQuickShoot.entries(),
 				// #301 看门狗矢量符号双族（机械生成 58 条：FDog<num> 场景矢量
 				// 档 + Dog<num> 小店立绘档——狗静默消失的反射名实体，见该块头注）
-				DceAnchorDogs.entries()
+				DceAnchorDogs.entries(),
+				// #305 牧场符号 shim 族（机械生成 178 条：mc/wild 反射字面量普查全量——独立符号 115 + 白名单逐号族 61 + MaoPaoFlag/Navigate 补锚，见该块头注）
+				DceAnchorPasture.entries()
 			]) {
 				dceAnchor = dceAnchor.concat(chunkEntries);
 			}

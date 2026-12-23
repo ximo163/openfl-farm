@@ -48,8 +48,9 @@ import utest.Assert;
  * PastureFrameScriptRegistry.hx 行注里的 getMaterial("Animal_"+…) 出处说明，
  * 不剥注释会把它们误当调用点。
  *
- * 【白名单三笔飞机符号的考证】（write-tests 阶段已做，结论即 whitelist 条目，
- * // issue #289【要做什么】3 的「库未入库」分支）：plane_v_0.swf 的
+ * 【飞机符号的考证（#289 曾白名单三笔，changed for #302 随入库摘除）】
+ *（write-tests 阶段已做，// issue #289【要做什么】3 的「库未入库」分支）：
+ * plane_v_0.swf 的
  * SymbolClass 导出表同时含 PlaneAnimation=char#308、PlaneWindow=char#228、
  * LandCropEffect=char#6（php tools/dump_swf.php
  * legacy/deploy/QFarmFlash/source/core/module/ui/plane_v_0.swf 实测）；
@@ -57,9 +58,11 @@ import utest.Assert;
  * requestClass("PlaneWindow",…,getSecondUrl("plane"))，配置出处
  * legacy/deploy/QFarmFlash/source/core/source/xml/mod/nc_addon.php:289
  * {"id":"plane","src":"module/ui/plane_v_0.swf"}），但 libraries.xml 与
- * assets/legacy-assets.txt 均无 plane 行（grep 零命中，2026-12-21）——按
- * issue 分流「库未入库」：本单不入库、不补 shim，白名单登记。三符号在库
- * 未入库时的 null 分支行为（onPlaneLoaded reloadAllLands 早退 /
+ * assets/legacy-assets.txt 均无 plane 行（grep 零命中，2026-12-21）——#289 按
+ * issue 分流「库未入库」暂白名单登记；changed for #302：库经 #302 整链接入
+ *（清单行 + libraries.xml + 三符号 shim + dceAnchor + 帧脚本登记，机器门
+ * PlaneMaterialLibrariesTest），三笔白名单随之摘除（见下方 WHITELIST 注）。
+ * 三符号在库未入库时的 null 分支行为（onPlaneLoaded reloadAllLands 早退 /
  * playLandEffect 静默 return / onPlaneLoaded 整体 return）本就是原版
  * 「类取不到」的等价路径，调用点逐字照译不改。
  *
@@ -161,31 +164,13 @@ class SymbolShimCoverageTest {
 			name: "LeftButton",
 			reason: "牧场注册表路径出 scope（同 ScrollBarIcon 条）：Master2.hx:203 "
 				+ "MaterialLib 注册的 LipiUI 步进器皮肤"
-		},
-		{
-			name: "LandCropEffect",
-			reason: "库未入库（// issue #289【要做什么】3 分流，本单不入库）：符号在 "
-				+ "plane_v_0.swf 导出表（char#6，php tools/dump_swf.php "
-				+ "legacy/deploy/QFarmFlash/source/core/module/ui/plane_v_0.swf 实测），"
-				+ "该库经 secondList 键 \"plane\" 按需加载（nc_addon.php:289 "
-				+ "{\"id\":\"plane\",\"src\":\"module/ui/plane_v_0.swf\"}），libraries.xml/"
-				+ "assets/legacy-assets.txt 均无 plane 行（2026-12-21 grep 零命中）；"
-				+ "库未入库时 FarmLandsView.hx:697 的 null 早退支（playLandEffect 静默 "
-				+ "return）即原版「类取不到」等价路径，调用点照译不改"
-		},
-		{
-			name: "PlaneAnimation",
-			reason: "库未入库（同 LandCropEffect 条）：符号在 plane_v_0.swf 导出表 "
-				+ "（char#308，dump_swf.php 实测），plane 库未进 libraries.xml；"
-				+ "FarmLandsView.hx:211 的 null 支（reloadAllLands 早退）即原版等价路径"
-		},
-		{
-			name: "PlaneWindow",
-			reason: "库未入库（同 LandCropEffect 条）：符号在 plane_v_0.swf 导出表 "
-				+ "（char#228，dump_swf.php 实测），plane 库未进 libraries.xml；"
-				+ "FarmLandController.hx:307 的 null 支（onPlaneLoaded 整体 return）即原版 "
-				+ "「类取不到」等价路径"
 		}
+		// changed for #302: 摘除 LandCropEffect/PlaneAnimation/PlaneWindow 三笔——
+		// issue #302 把 plane_v_0.swf 整链接入（legacy-assets.txt 行 + libraries.xml
+		// 声明 + 三符号 shim + dceAnchor + 帧脚本登记，机器门
+		// PlaneMaterialLibrariesTest 钉死），「库未入库」理由随之失效；write-tests
+		// 阶段先摘，主门当下恰红在这三笔（shim 尚未建——issue 设计的预期红），
+		// implement 落地后同笔转绿
 	];
 
 	public function new() {}

@@ -514,6 +514,22 @@ class FrameScriptCompensation {
 			symbolKey: "CardsGameWindowActivity_fla.Timeline_22",
 			frame: 1,
 			actions: [Stop]
+		},
+		// ==== plane_v_0 的 in-use 符号（issue #302；出处
+		// legacy/decompiled/plane_v_0/scripts/<类>.as；库内其余三符号
+		// PlaneWindow/PlaneAnimation/PlaneConfirmIcon 构造器零 addFrameScript，
+		// 无登记——空体无行为可补）====
+		{
+			// LandCropEffect.as:12 addFrameScript(74,frame75)；frame75 =
+			// if (parent != null) parent.removeChild(this)（:15-21）——75 帧
+			// 特效的末帧自摘。消费点 module/mainScene/farmLand/
+			// FarmLandsView.hx:697（playLandEffect 地块全熟特效：addChild +
+			// play()，缺登记即特效播完不自摘、地块上永久叠残影，
+			// FishWave frame15 同族）
+			libraryId: "plane_v_0",
+			symbolKey: "LandCropEffect",
+			frame: 75,
+			actions: [RemoveSelf]
 		}
 	];
 

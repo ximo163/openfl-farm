@@ -4898,4 +4898,22 @@
     <library path="assets/legacy/source/core/module/ui/dogs/FDog99b.swf" id="FDog99b" />
     <library path="assets/legacy/source/core/module/ui/dogs/FDog100b.swf" id="FDog100b" />
 
+    <!-- 飞机撒肥素材库（issue #302）：secondList 键 "plane"
+         （nc_addon.php:289 {"id":"plane","src":"module/ui/plane_v_0.swf"}），
+         FarmLandController.hx:410 requestClass("PlaneWindow",…,getSecondUrl
+         ("plane")) 按需拉起。SymbolClass 导出 LandCropEffect/PlaneWindow/
+         PlaneAnimation 三符号（shim src/<符号名>.hx + dceAnchor，机器门
+         test/PlaneMaterialLibrariesTest.hx）；PlaneConfirmIcon（char#229）经
+         ConfirmWindow 的 customIcon 动态取用，不在本单三符号范围（另行跟进）。
+         已知遗留（review-impl round 1 驳回补登记，详注 src/PlaneWindow.hx
+         头注 + lessons #302 末条，follow-up 随本单收口立项）：壳类编译期
+         注册短路 requestClass 的网络等待闸，冷启动首点飞机时 onPlaneLoaded
+         在库装载完成前同步跑、tfHrs 空取直写 .text 即 TypeError、模态
+         遮罩吞点击锁死全 UI（#274 时序族）；消费点 #295 判语冻结照译
+         不动，本单登记不修。
+         不 preload：原版按需网络加载（secondList requestClass 链拉起），
+         SymbolClass.bind 首见时 Assets.loadLibrary。与
+         assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/ui/plane_v_0.swf" id="plane_v_0" />
+
 </project>

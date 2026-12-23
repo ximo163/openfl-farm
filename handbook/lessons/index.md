@@ -4305,3 +4305,97 @@
   frameCount 是 UI16 不是 UI32，读 4 字节会错 2 字节进子标签流、子树
   全崩。**对照系**：format 3.7.0 Reader.hx 的 TClip/readPlaceObject/
   readSymbols 与 dump_swf.php 输出双对照，字段序存疑先查 Reader.hx 再写。
+
+## 2026-12-22 · #302（时间轴实例名→成员字段：PlaneWindow 形符号 shim 的 FVar 镜像义务——镜像只救稳态，首用 pending 崩溃链是已知遗留）
+
+- **原版导出类「时间轴实例名接进成员变量」的接线，openfl 侧藏在
+  `AnimateTimeline.__updateInstanceFields`——shim 不镜像 FVar 成员，
+  消费点直查字段就恒 null**：Flash SymbolClass 把导出符号的时间轴
+  具名子件直接接进 AS3 类里声明的 FVar（PlaneWindow.as:11-21 六个：
+  tfQD/btnOK/tfHrs/tfSum/btnClose/tf1）；openfl swf 3.4.0 的等价物是
+  `AnimateTimeline.__updateInstanceFields`——时间轴挂上后按
+  `Type.getInstanceFields` × 同名子件回挂实例字段（js 目标实例 var
+  同样出现在 getInstanceFields，容器 haxe 实测过）。shim 里**照原类
+  声明这些字段**即恢复**稳态**接线（attach 后的构造全靠它）。防：给
+  反编译出**带成员字段**的原版符号写 shim，字段清单照 ABC FVar 逐个
+  镜像，别只 bind 时间轴。
+- **镜像与否由消费方取件通道裁决，不看符号本身；`dynamic` 类消费方
+  自造的字段不在此列**：MaoPaoFlag 的 infoTxt「不落字段」先例成立，
+  正因其消费方走 `As3.childOf`（字段后回退 getChildByName）；PlaneWindow
+  消费点全部 Reflect.field 直查零回退，就得镜像——判据是消费点怎么取件
+  （已落 assets.md 符号 shim 义务 ⑦）。原类 `dynamic`、消费方临时造的
+  动态字段（PlaneWindow 的 `__mask__`，FarmLandController.hx:321
+  setField、:776 读/:780 摘）**不要**镜像：js/html5 落实例影子字段
+  读写成立（CI 门所在目标），cpp 侧 `Reflect.setField` 对无声明字段
+  抛 Invalid field 是消费点翻译形态的既有缺口（另行立项），shim 侧补
+  字段救不了 cpp 也歪曲 js 语义。
+- **【已知遗留（review-impl round 1 驳回补登记，2026-12-23）】镜像只
+  保证稳态，救不了首用——attach 前镜像字段一样是 null，「未镜像＝窗体
+  全空白但不炸」的闭环写法是错的**：attempt 1 本条曾写「不声明则……
+  撒肥窗文本/按钮全空白但不炸、#301 半族同形的静默缺件」，驳回纠正：
+  (a) PlaneWindow 的消费点 onPlaneLoaded（FarmLandController.hx:304-359，
+  逐字照译、#295 判语冻结）拿到实例后**无判空**直写
+  `cast(Reflect.field(_loc1_, "tfHrs"), TextField).text`（:332-333）——
+  字段为 null 即 TypeError（html5/js 的 undefined.text），镜像与否两态
+  都不存在「空白窗」中间态；「不炸」只属于库未入库的 null 支（:307
+  getMaterial 返 null → :309 早退、无窗静默——#295 认可的原版「类取
+  不到」等价路径），壳一旦落地、这个消费面就只剩「炸」。(b) 首用崩溃
+  链（确定性、每次冷启动首点飞机必中）：壳类编译期注册 → onPlaneClicked
+  （:404，:410 requestClass）的 getClass 命中、短路**同步**直回调
+  （RSLManager.hx:127-137）→ 此刻 plane_v_0 必未装载（非 preload；库内
+  另两个符号的消费全在飞机流程内部、晚于开窗——PlaneAnimation 的
+  EVENT_PLAY_PLANE 由撒肥 CGI 应答派发（FarmLandModel.hx:353），
+  LandCropEffect 的 animation:true EVENT_LAND_CHANGED 只在
+  onReloadLandsSuccess 的 _refreshLands 支（:965）派发，该数组唯一
+  填充点 countNoneMatureLands（:591-609）仅两处调用、全在飞机流程内
+  （onPlaneLoaded :326 开窗装配、callPlane FarmLandModel.hx:1266 确认
+  下单）——开窗之前零暖库路径）→ getMaterial 构造 shim 时
+  SymbolClass.bind 入 pending、异步拉库（SymbolClass.hx:507-509），
+  构造器返回空剪辑、六字段全 null → :333 TypeError，先于 :359 的
+  addEventListener(CLICK) 崩，而 :317-319 的模态遮罩已铺满 stage——
+  窗口永不可关、全 UI 锁死。(c) 原版无此形态：AS3 里 PlaneWindow 类只在
+  swf 网络加载完成后才注册进 ApplicationDomain，onPlaneLoaded 运行时
+  时间轴必然已挂——编译期类注册 vs 按需网络加载的时序冲突族（#274
+  CardsGameWindow 同族；#300 条「补壳必须同单审查消费点 ctor 装配面」
+  防的正是本形态）。修法方向＝消费点接线进 `SymbolClass.afterAttach`
+  待绑窗口重放（Crop.hx:213-226 先例）——消费点被冻结，本单登记不修
+  （shim 头注点名 + follow-up 随本单收口立项，deviations 落账归人）；
+  库装载完成后的后续构造走同步 attach（SymbolClass.hx:504）即恢复，
+  「首用一拍之差」。防：给「消费点无判空直取子件」的符号落壳时，先照
+  #274 课判据过一遍构造点时序（构造是否可能发生在库加载完成之前）——
+  消费点在冻结名单上（调用点照译不动）就先登记已知遗留再开工，别让
+  补壳把静默 null 支推进成用户可达的确定性崩溃。
+
+## 2026-12-23 · #302 implement rerun（html5 构建冷缓存记忆死亡：swf zip 缓存的 mtime 失效链与 touch 复温法）
+
+- **构建产物 zip 缓存靠 mtime 判新，资产同步每次全库失效**：swf 3.4.0
+  processLibraries 的缓存判据是 `export/html5/obj/libraries/<库>.zip` 的
+  mtime 同时晚于源 swf 与 run.n（swf/3,4,0/scripts/Tools.hx:~1045 的
+  sourceDate<cacheDate && toolDate<cacheDate）——但
+  `scripts/sync-legacy-assets.sh` 每次跑都 re-cp 全部资产副本（源 swf
+  mtime 全量刷新），于是**每次同步后首次构建是纯冷磨**。冷磨时
+  generateClasses 只往 `output.assets` 内存数组推、不落盘（zip 之外的
+  产物要到最后资产拷贝阶段才写），每库滞留 ~4-5MB、4658 库累计 20GB
+  量级——8GB 盒 + 满 swap 上 RSS 到 5-6GB 后吞吐从 ~70 库/分崩到
+  3 库/分、活进程卡死态 D（disk sleep），实测 30 分钟只磨掉 1182 库、
+  一生一死跑不完。反直觉处：CI ubuntu-latest 的构建步只要 ~11 分钟
+  （web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、缓存目录是
+  GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到 zip 缓存命中，
+  但 CI 的盒子也一样大……真正的差别待考（容器内核 I/O 与 swap 形态）。
+- **修法（复温，成本秒级，语义严格正确）**：`export/html5/obj/libraries/`
+  里已有 zip 的内容由源 swf 字节决定、与 mtime 无关——源 swf 是 legacy
+  原件拷贝（bytes 不会变），所以对**所有已存在且非空的 zip `touch`**
+  一次（mtime 刷新到当下）就全部恢复缓存命中；**0 字节的 zip 是被杀的
+  构建在 File.write(cacheFile, true) 打开后（Tools.hx 的
+  AnimateLibraryExporter ctor :177）没落盘就被杀的残骸**——这批必须
+  `find -size 0 -delete` 强制重走（实测残骸 1658 个）。命中时单库成本
+  ~零：跳过解析与导出、只推一条 BUNDLE Asset 引用；冷处理才进 SWF
+  解析 + AnimateLibraryExporter。复温后实测：2870 个命中库 ~2 分钟过
+  （峰值 1383 库/分），剩下 1788 个真冷库磨完即绿，BUILD-EXIT=0，
+  全程 worker RSS ≤2.2GB。
+- **教训防法**：动过 `assets/legacy-assets.txt` 的任务在跑 html5 构建门
+  之前，先 `find export/html5/obj/libraries -name '*.zip' -size 0 -delete`
+  再 `touch` 存量 zip；后台跑门用 ≥1h 的 timeout（默认 600s 必砍死，
+  本单两轮 10 分钟墙各牺牲一次全量冷磨）。同一经验同时适用于
+  `scan_dyn_access.sh`（其内部自跑一遍 html5 构建）与一切依赖
+  export/html5/haxe/debug.hxml 的后续门（scan_cpp_typer.sh）。

@@ -4419,3 +4419,37 @@
   本单两轮 10 分钟墙各牺牲一次全量冷磨）。同一经验同时适用于
   `scan_dyn_access.sh`（其内部自跑一遍 html5 构建）与一切依赖
   export/html5/haxe/debug.hxml 的后续门（scan_cpp_typer.sh）。
+
+## 2026-12-23 · #305 implement（mc/wild 反射符号普查收口：撞名包 mcSym、导出表对叙述、SWF 手解析起点、moduleList 绑定序）
+
+- **test 树同名假面类会拦住 root 包 shim——落 mcSym 包 + @:native 换键**：
+  新符号 shim 要在 root 包建 `<符号名>.hx` 时，先核 `test/` 是否已有同名
+  假面类（scan_module_paths 跨树重复模块路径门拦重复，eval 每引用点独立
+  收集模块路径所以测试本身不炸——**门不炸不等于可以建重名类**，编进同一
+  html5 产物时 $hxClasses 键互踩）。撞了就落 `src/mcSym/` 包 + 类上
+  `@:native("符号名")` 回键（wild.com.shell 大写包段钉名先例），门按
+  @:native 通道解析类。本单实测撞名 11 件（Animalnfo/DataLoading/
+  ErrorTips/Grass/GrassPointNew/HelpAdd/HouseIcon1/HouseIcon2/LExpTitle/
+  ProductInfo/Tool_2_34）。**叙述注释 ≠ 实测**：write-tests 阶段头注把
+  Tool_5_101 列进撞名集（实测 test/ 并无该假面）、漏了真撞名的
+  Tool_2_34——照叙述建表会漏键撞名会错包，逐件用 scan_module_paths
+  /ls 实测为准。
+- **前缀族的「N 件」计数不可信，逐号枚举认导出表**：白名单 CursorTool_
+  条目理由写「八件」，dump 出的导出表实为 11 件（CursorTool_4_3/4_18/
+  4_72 三件被叙述漏数）——按计数建族会漏三个符号（运行期静默 null、
+  不崩不留痕，CI 全绿也查不出）。防：凡是「前缀族」清单，以 probe/
+  dump_swf.php 的逐符号导出表为准生成，条目理由里的计数只当线索。
+- **SWF 手解析：tag 流起点 = 文件头 8 字节 + 变长 RECT + 4**（u16 帧率 +
+  u16 帧数—— RECT 后面还有 4 字节才到第一个 tag）：RECT 是 5bit nbits +
+  4×nbits 的位域、长度随内容变，先 skip_rect 再 +4 才是 tag 流。漏掉 +4
+  会把帧率帧数当 tag 头解析，walk 直接走偏、全部 tag 读成乱码。tools/
+  probe_symbol_types.py:37 固化此判；结构速查优先复用 dump_swf.php。
+- **多库同导符号的绑定库按 moduleList 先到先得**：mc 侧
+  MaterialLib.searchClass 按 materialArray 顺序解析，即 mc_main.php
+  moduleList 序（farmui1_v_42 → farmui2_v_44 → commonui_v_12 →
+  wild_ui_v_10 → title_v_7，moduleList2 更后）。shim 建给哪个库不是
+  自由裁量：绑后库 = 原版解析拿不到该库符号（bind 键对不上）。次生
+  判定——**前库绑走后，后库同符号的帧脚本登记行是「休眠」不是「漏」**
+  （CursorShouHuoAll 的 wild_ui 副本：原版同样解析不到它，别补挂）；
+  同名符号跨链双库（nc_main.php 的 farmui2_v_58 vs mc_main.php 的
+  farmui2_v_44 都导 Arrow 等）同理各链各绑，@:native 键全局唯一。

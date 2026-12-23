@@ -1,7 +1,6 @@
 package shim;
 
 import common.Consts;
-import openfl.errors.Error;
 
 /**
  * shim.TouchCursorFeedbackModel —— 触屏工具反馈的判定核（// issue #291 的
@@ -85,6 +84,43 @@ import openfl.errors.Error;
  *   测试只注入合成值驱边界，契约不钉注册值（TouchGestureModel 容差同款纪律）。
  *   deadline 锚在最后一发被接受的 CLICK 上（重播即重置）。
  *
+ * —— 固定窗族（#321：CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL 两名）——
+ * 种子/道具光标的外层是纯代码 MovieClip 无资产时间轴（openfl currentFrame
+ * 恒读 1，// legacy/decompiled/main3_v_221/scripts/common/view/cursor/
+ * CursorCropSeed.as:21-55 内层是 Utils.getMaterial 的静态 Sprite、同目录
+ * CursorTool.as:34-61 的动作段在内层素材 m_cursor），#291 的「帧回 1 即
+ * 收层」对这两名失真——CLICK 后首个心跳就收层，闪显不可见（issue #321
+ * 根因 2，所有者 2026-12-23 真机反馈「点地直接落下通用的种子堆，不知道
+ * 种的是什么」）。窗口注册时（构造二参非空）这两名改走牧场
+ * TouchPastureFeedbackModel 同文分流：帧离开过 1 再回 1＝动作段播完即收
+ * （播完优先于固定窗）；帧从未离 1＝无动作段，固定窗 noSegmentWindowMs
+ * 到期收（注册值 600＝牧场同值，issue 原文「时长沿用牧场的 600ms」）；
+ * 超时只兜「离 1 不回」的病态；重 CLICK 两钟与帧迹一并归零（新动作从
+ * gotoAndPlay(2) 重新起播，旧帧迹属于上一段）。与牧场两处登记差异：
+ * (1)族内 frame==0 是**中性读数不收层**——种子内层是静态 Sprite 本无
+ * 「动作段帧号」可读，wiring 读不到内层剪辑时喂 0（若 0 即收则种子闪显
+ * 被哨兵吞掉，正是根因 2 的另一形态）；牧场 0 是「无剪辑」哨兵才收层，
+ * 农场家族读 0 的成因是「无段可读」不是「无剪辑」，同名不同源。(2)族
+ * 规则按 CLICK 时光标名钉进当前显示回合（m_fixedWindowActive，换光标
+ * 必经 SET_CURSOR 先收回合，名与规则不会中途漂移）；一参构造（窗口未
+ * 注册）时族不激活，#291 行为逐字节不变——TouchCursorFeedbackModelTest
+ * 的一参构造钉的就是这条，族行为另由 test/shim/
+ * TouchCursorFixedWindowTest.hx 钉死。
+ *
+ * —— 背包格子选中判据（#321 静态 bagCellMatches）——
+ * 触屏上背包无悬停反馈，选中了哪粒种子看不出（issue 所有者 2026-12-23
+ * 真机反馈）；选中格＝格子数据的 Std.string(_type) + "," + Std.string(_cId)
+ * 与 CursorControl.cursorArgument 严格相等——两侧是写入处 MyBagView.
+ * onChildClick setCursor 第二参的同一公式（// src/module/warehouse/bag/
+ * MyBagView.hx:163-168 种子/鱼苗 CROPSEED 支与道具/鱼食 TOOL 支同式），
+ * 现实数据本就同形。严格相等不模糊（不等子串/前后空白/前导零不归一，
+ * 裁决登记：宁可严不可宽——模糊只会把「12,3」式多格串扰引进来）；未选
+ * （cursorArgument ""/null——CursorControl 初值或点工具栏回箭头的回落
+ * 值）无格命中。换光标即灭高亮的机理在判据层面零逻辑：setCursor 每次
+ * 重写 cursorArgument，参数串不再等于任何格子 → 相等判据自然假。type/cId
+ * 形参取 Dynamic 对齐扫描侧 data 载荷的读取形态（wiring 按 Std.isOfType
+ * (data, BagItem) 强转后喂入，字段本体是 Int，entities/BagItem.hx:15/:17）。
+ *
  * —— 光标名→工具栏按钮下标（静态映射 buttonIndicesForCursor）——
  * 高亮候选＝ToolBar._tools 槽位下标（legacy ToolBar.as:30-56：TOOL_HAND=1/
  * TOOL_ONECLICK=2/TOOL_HOE=3/TOOL_INSECT=4/TOOL_THEFT=7/TOOL_WEED=9/
@@ -122,6 +158,10 @@ class TouchCursorFeedbackModel {
 	// 超时上限（毫秒，构造注入；注册值推导归 TouchInput 头注）
 	private var m_flashTimeoutMs:Int;
 
+	// 固定显示窗口（毫秒，构造注入；null＝未注册——固定窗族整族不激活，
+	// #291 行为不变。注册值 600 与推导见类头「固定窗族」节）
+	private var m_noSegmentWindowMs:Null<Int>;
+
 	// 动作瞬显窗口开着（显示状态机唯一被写状态位）
 	private var m_showing:Bool;
 
@@ -129,18 +169,33 @@ class TouchCursorFeedbackModel {
 	// 同款到点即收 >= 判定）
 	private var m_deadlineMs:Int;
 
+	// 固定窗终点钟（#321，锚在最后一发被接受的 CLICK；固定窗族回合内有效）
+	private var m_noSegmentEndMs:Int;
+
+	// 帧离开过 1（动作段起播）——固定窗族内「播完」与「无段」的分流位
+	//（#321，牧场 TouchPastureFeedbackModel.m_leftFrame1 同文）
+	private var m_leftFrame1:Bool;
+
+	// 当前显示回合走固定窗族规则（#321：CLICK 时光标名是 CROPSEED/TOOL
+	// 且窗口已注册——回合内钉死，换光标必经 onCursorChange 先收回合）
+	private var m_fixedWindowActive:Bool;
+
 	// 高亮映射的当前光标名（onCursorChange 最近喂入；初始 null）
 	private var m_cursorName:String;
 
 	/** 触摸按下后动作瞬显的超时上限（毫秒，语义与推导见类头「显示状态机」节）。
 	 * // changed for #321: 追加可选形参 noSegmentWindowMs——无动作段光标
-	 *（CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL）的固定显示窗口（毫秒）。write-tests
-	 * 阶段暂收不用（编译 stub，契约由 test/shim/TouchCursorFixedWindowTest.hx
-	 * 钉死），implement 原地填实。 */
+	 *（CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL）的固定显示窗口（毫秒），
+	 * 规则与裁决见类头「固定窗族」节（窗口未注册即 null 时族不激活，
+	 * TouchCursorFeedbackModelTest 的一参构造行为不变）。 */
 	public function new(flashTimeoutMs:Int, ?noSegmentWindowMs:Int) {
 		this.m_flashTimeoutMs = flashTimeoutMs;
+		this.m_noSegmentWindowMs = noSegmentWindowMs;
 		this.m_showing = false;
 		this.m_deadlineMs = 0;
+		this.m_noSegmentEndMs = 0;
+		this.m_leftFrame1 = false;
+		this.m_fixedWindowActive = false;
 		this.m_cursorName = null;
 	}
 
@@ -168,16 +223,44 @@ class TouchCursorFeedbackModel {
 			return;
 		}
 		// 非箭头工具光标的 stage CLICK：显示（已在显示中则保持）、deadline
-		// 锚到本发被接受的 CLICK（动画期间再点计时重置，issue 原文行）
+		// 锚到本发被接受的 CLICK（动画期间再点计时重置，issue 原文行）；
+		// 固定窗族名（#321）另把窗口终点重锚、帧迹归零（新动作从
+		// gotoAndPlay(2) 重新起播，旧帧迹属于上一段——牧场同文规则）
 		this.m_showing = true;
 		this.m_deadlineMs = timerMs + this.m_flashTimeoutMs;
+		this.m_fixedWindowActive = this.isFixedWindowCursor(cursorName);
+		if (this.m_fixedWindowActive == true) {
+			this.m_noSegmentEndMs = timerMs + this.m_noSegmentWindowMs;
+			this.m_leftFrame1 = false;
+		}
 	}
 
-	/** wiring 的 ENTER_FRAME 心跳：显示中帧回 1/无剪辑哨兵 0/超时 → 收层；
-	 * 隐藏中无动作（显示严格由 CLICK 触发）。 */
+	/** wiring 的 ENTER_FRAME 心跳：显示中按当前回合的规则收层；隐藏中无动作
+	 *（显示严格由 CLICK 触发）。#291 原规则（有动作段光标）：帧回 1/无剪辑
+	 * 哨兵 0/超时 → 收层；#321 固定窗族：见类头「固定窗族」节。 */
 	public function tick(cursorFrame:Int, timerMs:Int):Void {
 		if (this.m_showing == false) {
 			// 显示严格由 CLICK 触发——隐藏中杂散帧观察不复活（裁决登记见类头）
+			return;
+		}
+		if (this.m_fixedWindowActive == true) {
+			// #321 固定窗族（CROPSEED/TOOL）：牧场 TouchPastureFeedbackModel 同文
+			// 分流。frame==0 中性不收层（与牧场的差异，裁决登记见类头）；帧离开
+			// 过 1 再回 1＝播完即收（优先于固定窗与超时）；从未离 1＝无动作段，
+			// 固定窗到期收；离 1 不回由超时兜底
+			if (cursorFrame > 1) {
+				this.m_leftFrame1 = true;
+			} else if (cursorFrame == 1 && this.m_leftFrame1 == true) {
+				this.m_showing = false;
+				return;
+			}
+			if (this.m_leftFrame1 == false) {
+				if (timerMs >= this.m_noSegmentEndMs) {
+					this.m_showing = false;
+				}
+			} else if (timerMs >= this.m_deadlineMs) {
+				this.m_showing = false;
+			}
 			return;
 		}
 		// cursorFrame==1：动作段播完绕回第 1 帧被帧脚本 stop() 停住；==0：无
@@ -186,6 +269,16 @@ class TouchCursorFeedbackModel {
 		if (cursorFrame <= 1 || timerMs >= this.m_deadlineMs) {
 			this.m_showing = false;
 		}
+	}
+
+	// 固定窗族适用名单（#321）：CROPSEED 与 TOOL——外层纯代码 MovieClip 恒 1
+	// 帧（类头「固定窗族」节）；窗口未注册（一参构造＝旧接线形态）时族整族
+	// 不激活，#291 行为逐字节不变
+	private function isFixedWindowCursor(cursorName:String):Bool {
+		if (this.m_noSegmentWindowMs == null) {
+			return false;
+		}
+		return cursorName == Consts.CURSOR_STYLE_CROPSEED || cursorName == Consts.CURSOR_STYLE_TOOL;
 	}
 
 	/** 农场光标层当前应否可见（动作瞬显窗口开着＝true；牧场半边不经本模型）。 */
@@ -241,13 +334,19 @@ class TouchCursorFeedbackModel {
 		return {x: cast(stageX, Float), y: cast(stageY, Float)};
 	}
 
-	/** 背包格子高亮判据（// issue #321，write-tests 阶段的编译 stub——契约由
-	 * test/shim/TouchBagHighlightTest.hx 钉死，implement 原地填实）：格子数据的
-	 * Std.string(type) + "," + Std.string(cId) 与 CursorControl.cursorArgument
-	 *（写入处 MyBagView.hx:163-167 同一公式）相等即选中格。type/cId 取 Dynamic
-	 * 是为对齐 PackItem 的 data 载荷形态（BagItem._type/_cId 是 Int，但显示树
-	 * 扫描侧拿到的 data 按 Dynamic 读）。 */
+	/** 背包格子高亮判据（// issue #321）：格子数据的 Std.string(type) + "," +
+	 * Std.string(cId) 与 CursorControl.cursorArgument（写入处 MyBagView.hx:
+	 * 163-168 同一公式）相等即选中格；严格相等不模糊，未选（""/null）无格
+	 * 命中——语义与裁决见类头「背包格子选中判据」节。type/cId 取 Dynamic 是
+	 * 为对齐 PackItem 的 data 载荷形态（wiring 侧 Std.isOfType(data, BagItem)
+	 * 强转后喂入，BagItem._type/_cId 是 Int）。 */
 	public static function bagCellMatches(type:Dynamic, cId:Dynamic, cursorArgument:String):Bool {
-		throw new Error("not implemented");
+		// 未选（CursorControl 初值 null / 点工具栏回箭头的回落 ""）无格命中
+		if (cursorArgument == null || cursorArgument == "") {
+			return false;
+		}
+		// 两侧同一 Std.string 化路径的逐字对齐（写入处公式），子串/空白/
+		// 前导零一律失配（裁决登记：宁可严不可宽）
+		return Std.string(type) + "," + Std.string(cId) == cursorArgument;
 	}
 }

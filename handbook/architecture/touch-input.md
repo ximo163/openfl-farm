@@ -1,4 +1,4 @@
-# 触屏输入适配层（#231 / #9，port 层有意偏差）
+# 触屏输入适配层（#231 / #9 / #291 / #292 / #321，port 层有意偏差）
 
 android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out 与 click 天然
 成对；android 上 lime 把触摸合成鼠标事件（`SDL_TOUCH_MOUSE_EVENTS`）后**按下
@@ -21,7 +21,14 @@ android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out
   于触点显示、播原版动作段、播完自动回隐藏不残留；箭头光标始终隐藏。
   ②**工具选中态由工具栏按钮高亮表达**——触屏新增视觉，样式是实现
   参数（TouchInput.hx 头注登记 GlowFilter 取值与理由）。#291 落地农场、
-  **#292 落地牧场**（见下「牧场半边」节）。
+  **#292 落地牧场**（见下「牧场半边」节）。**#321（2026-12-23 真机反馈）
+  修两处接线缺陷 + 补两个反馈面**：合成 ROLL_OUT 不再派给场景层
+  （FarmLayer/RollCollection——见下「#321 接线缺陷」节）；种子/道具光标
+  （CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL，外层纯代码 MovieClip 恒 1 帧）
+  补固定显示窗口 FARM_NO_SEGMENT_WINDOW_MS=600ms（按牧场同款帧迹分流）；
+  工具栏按钮高亮改写按钮**显示态**（SimpleButton 本体 filters 永不上屏，
+  openfl 渲染器证据见 TouchInputRuntime 类头）；背包选中种子加格子高亮
+  （判据＝`_type + "," + _cId` 与 `CursorControl.cursorArgument` 相等）。
 
 全部新代码在 `src/shim/`，翻译类一行不动（照译的 ROLL_OVER/MOUSE_OVER/
 ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选「悬停→长按
@@ -33,9 +40,10 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 | 件 | 职责 |
 |---|---|
 | `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut）+ 点击吞灭闸。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对） |
-| `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx` 钉死（裁决登记逐条在类头/测试注释） |
+| `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+600ms 固定窗，族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
-| `src/shim/TouchInput.hx` | 接线面：stage 捕获优先位拦截原生合成链、喂模型、把指令合成成显示树事件、光标层可见性拨动（农场按 TouchCursorFeedbackModel、牧场按 TouchPastureFeedbackModel）、SET_CURSOR（农场）与 ViewControl CURSOR/API（牧场）监听与两工具栏按钮高亮、`install` 幂等挂载。拦截设计/接线选型/实现参数的裁决逐条登记在类头（改本类先读类头） |
+| `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
+| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链 |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
 
 **目标闸**：`install()` 体整段 `#if android`——html5/桌面编译进类但永不激活，
@@ -95,7 +103,7 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
   不存在（mcloader 未翻译、进牧场走 `QzoneJSAPI.toApp` 外跳），未命中若
   带扫树就是每帧全树遍历，10 倍超出 #231/#291 登记的复扫扫描频次上限
   （~每 0.4s 一次）；扫树唯一时机＝`applyCursorLayers` 复扫周期，并进
-  `sweepToolbars` 同一次全树遍历、每周期先见先得——#231 `sweepCursorLayers`
+  `sweepScene` 同一次全树遍历、每周期先见先得——#231 `sweepCursorLayers`
   同款发现语义，Master2 重建后新实例先见即接上，旧引用随容器离队即时
   作废、重扫等下一复扫周期，新层装载后最多 ~0.4s 保持建层默认可见，与
   #231 复扫置隐同款窗口）。光标层的翻译代码头注已预留本适配层（「shim
@@ -105,12 +113,47 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
   stopPropagation 挡在 stage 之外（原版「选工具那一下不播动作段」正由此
   来），挂捕获位会连按钮点击一起闪光；被长按吞灭的 CLICK 在捕获位就被
   掐死、天然到不了非捕获触发器。
+- **合成 ROLL_OUT 不派给场景滚动层**（#321 根因 1）：synthRoll 逐层派发
+  时跳过 `framework.layers.FarmLayer` 与 `mc.view.farm.RollCollection`——
+  抬指≠指针离开场景层；不跳的话 FarmLayer.onRollOut → useSystemCursor(true)
+  → SWITCH_CURSOR "system" 把光标剪辑 visible 藏掉，紧跟的 CLICK 里
+  stageClick 早退、动作段永不播（RollCollection.onRollOut →
+  Cursor.useSystem(true) 同形）。**只排除 ROLL_OUT**：长按期的合成
+  ROLL_OVER 派到 FarmLayer 走 useSystemCursor(false)，与原生按下过渡的
+  状态幂等，桌面悬停语义保留面不动。链上其余各层照发——#231 的 Tip
+  收尾靠的就是叶子/中层容器照收（接线级测试第二个用例钉死不回退）。
+  更小的修法不可得：排除位只能在 wiring 侧（改翻译类监听/改 openfl 引擎
+  都越权，吞整发会回退 #231）。
+- **CursorTool 的动作段读内层帧号**（#321 根因 2 接线）：外层是纯代码
+  MovieClip 无资产时间轴（openfl currentFrame 恒读 1），farmCursorFrame
+  对 `common.view.cursor.CursorTool` 读 `getChildAt(0)`（内层素材剪辑）
+  的 currentFrame；CursorCropSeed 不走内层读（内层是静态 Sprite），外层
+  恒 1 正落固定窗族的「帧从未离 1」分支。固定窗族（CROPSEED/TOOL）的
+  终止规则在 TouchCursorFeedbackModel 类头「固定窗族」节——族内
+  frame==0 中性不收层（与牧场 0 哨兵收层同名不同源，测试裁决登记）。
 - **高亮不往 ToolBar.hx 加一行**：ToolBar._tools 私有 + refresh() 重建
   按钮实例，高亮接线以类型扫描拿 ToolBar 实例、用符号绑定 shim 类
   （ToolHand/ToolTheft/OneClickHand/ToolHoe/ToolInsect/ToolWeed/
   ToolFishNet/ToolFishNetAll）解析「下标→按钮实例」，写 openfl 真属性
   `filters`（幂等短路：只在状态变化时写，setter 会 clone 标脏触发重
   光栅化）；高亮跟 SET_CURSOR 名走、显示跟 CLICK 走，两路互不拖累。
+  **#321 修正写动目标：农场按钮辉光写按钮的三个显示态
+  （upState/overState/downState），不写 SimpleButton 本体**——openfl
+  9.5.2 全渲染器直接渲染 `__currentState`、不经 `__updateCacheBitmap`，
+  按钮本体的 filters **永不上屏**（#291 真机上铲子钮高亮不可见的根因，
+  issue #321 验收第 4 条核实；态是 AnimateButtonSymbol 每实例新建的
+  普通显示对象，走常规 cacheBitmap 滤镜路径）。判定按参数级 indexOfGlow
+  （牧场/背包同形），hitTestState 无渲染面不写。
+- **背包格子高亮走全树复扫对账**（#321 第 3 项）：复扫的唯一全树遍历
+  （TouchInputRuntime.sweepScene）路过每个在场 PackItem 即对账——
+  `Std.isOfType(data, BagItem)` 强转读 `_type/_cId`（ListItemRenderer.
+  data 是 Dynamic，强转后是实体 Int 字段，不走 Dynamic 裸读），判据＝
+  `TouchCursorFeedbackModel.bagCellMatches`（写入处 MyBagView.onChildClick
+  setCursor 第二参的同一公式）。辉光增删参数级 indexOfGlow 只动本层那
+  一件——宿主 ListItemRenderer 的悬停滤镜是游戏侧写入方
+  （onRollOver/onRollOut 写 Style 滤镜），身份式判定会误伤（牧场 ToolBase
+  置灰的同款处理）。换选即换格、换光标即全灭（参数串失配的机器面）；
+  列表重建格子由复扫重施兜底。
 
 ## 合成事件的派发形态（为什么这么发）
 
@@ -164,8 +207,15 @@ openfl 原生 over/out 的派发通道是**不对称的**（`Stage.__onMouse`）
 - `TouchInput.FLASH_TIMEOUT_MS = 2000`（#291）：瞬显窗口超时安全网——农场
   已注册光标剪辑第 1 帧帧脚本全是 `stop()`（最长动作段 CursorWater 24 帧
   @24fps≈1000ms，swf.xml:60226），帧正常时帧回 1 即收，2 倍余量只兜病态。
+- `TouchInput.FARM_NO_SEGMENT_WINDOW_MS = 600`（#321）：农场无动作段光标
+  （固定窗族 CROPSEED/TOOL）的固定显示窗口——issue 原文「时长沿用牧场的
+  600ms」，与 PASTURE_NO_SEGMENT_WINDOW_MS 同值同推导；倒挂检查
+  600 < FLASH_TIMEOUT_MS 2000（模型契约「超时不抢固定窗」的注册值保证）。
+  全段推导在 `TouchInput.hx` 类头「#321 实现参数登记」节。
 - 工具栏按钮高亮 = `GlowFilter(0xFFFF00, 1, 6, 6, 3, 1)` 单件黄辉光滤镜：
-  取值与理由全段登记在 `TouchInput.hx` 类头「实现参数登记」节。
+  取值与理由登记在 `TouchInput.hx` 类头「实现参数登记」节；#321 起农场
+  写按钮**显示态**不写按钮本体（openfl SimpleButton 渲染器绕过本体
+  filters，证据链在 TouchInputRuntime 类头）。
 
 ## 牧场半边（#292）：与农场的结构性差异和接线通道
 
@@ -215,11 +265,49 @@ openfl 原生 over/out 的派发通道是**不对称的**（`Stage.__onMouse`）
   `stopPropagation`（mc/view/farm/ToolBar.hx:140），触发监听挂 stage
   非捕获位即可与 CursorLayer.stageClick 严格同集。
 
+## #321 接线缺陷与接线级测试（为什么接线被提取成实例类）
+
+#291/#292 合入后真机仍「点地时铲子/收获手/种子光标看不见、动作段不播」
+（所有者 2026-12-23 反馈）。两个缺陷都不是判定核的错，是**接线**的错——
+而接线整段包在 `#if android` 里，任何测试都走不到，缺陷因此漏网：
+
+- **根因 1（合成 ROLL_OUT 派给 FarmLayer）**：触屏抬起 → 模型 PENDING 支
+  产 SynthOut → 合成 ROLL_OUT 逐层派到命中链上的 FarmLayer →
+  FarmLayer.onRollOut → `useSystemCursor(true)` → SWITCH_CURSOR
+  "system" → CursorLayer.onSwitchCursor 把剪辑 visible 藏掉 → 合成
+  ROLL_OUT 在 MOUSE_UP 的 pump 里同步派发、先于 lime 紧跟的 CLICK →
+  CLICK 到达时 stageClick 在 visible==false 上早退，gotoAndPlay(2) 永不
+  触发。牧场同形：RollCollection.onRollOut → Cursor.useSystem(true)。
+  修复＝synthRoll 跳过场景层（见「不能破坏的约定」）。**教训**：合成的
+  over/out 会触发**容器级监听器的业务副作用**（useSystemCursor）——
+  合成事件逐层派发的设计为 Tip/hover-detail 存，但「每个祖先都收」同时
+  意味着「每个祖先的 roll 副作用都会跑」；接线必须有测试（见下条）。
+- **根因 2（固定窗缺失）**：CROPSEED/TOOL 外层纯代码 MovieClip 恒 1 帧，
+  #291 的「帧回 1 即收」在 CLICK 后首个心跳就收层、闪显不可见。修复＝
+  固定窗族（见 TouchCursorFeedbackModel 类头「固定窗族」节）+ wiring 读
+  CursorTool 内层帧号。
+- **接线提取**：事件处理提成 `TouchInputRuntime`（`new(stage, app)` 构造
+  即接线，无静态状态——多实例各自接线，生产由 install 幂等闸保证单实例）。
+  `test/shim/TouchInputWiringTest.hx` 用**真实 FarmLayer + CursorLayer**
+  走「按下 → 抬起 → CLICK」全链断言「CLICK 后剪辑 visible==true 且
+  gotoAndPlay(2) 已触发、全程无 SWITCH_CURSOR "system"、叶子/中层照收
+  ROLL_OUT、牧场无 USE_TYPE "system"」——修复前红、修复后绿。eval 无真
+  Stage（lime window 建不出），rig 用 `Type.createEmptyInstance(Stage)` +
+  按 openfl 9.5.2 构造链逐层 Reflect.setField 补字段（取舍逐条登记在测试
+  类头——渲染专有字段不补，事件/布局路径不读）；MovieClip 无资产时间轴，
+  「已进入动作段」以覆写 gotoAndPlay 的 RecordingCursor 记录调用为观察
+  通道。
+
 ## 单测口径
 
 `test/shim/TouchGestureModelTest.hx`、`test/shim/TouchCursorFeedbackModelTest.hx`
 与 `test/shim/TouchPastureFeedbackModelTest.hx` 只测判定核（时钟/帧号喂
-合成值，target 用匿名对象令牌）；拦截/命中/派发/光标层拨动/事件接线/
-工具栏实例发现/高亮样式落地/触点补位安装归 CI 场景与真机验收，不进单测。
+合成值，target 用匿名对象令牌）；`test/shim/TouchCursorFixedWindowTest.hx`
+钉 #321 固定窗族行为、`test/shim/TouchBagHighlightTest.hx` 钉背包选中判据
+（同为纯逻辑面）。拦截/命中/派发/光标层拨动/事件接线/工具栏实例发现/
+高亮样式落地/触点补位安装归 CI 场景与真机验收，不进单测——**接线面自
+#321 起有例外**：`test/shim/TouchInputWiringTest.hx` 以 eval 替身 Stage +
+真实 FarmLayer/CursorLayer 走事件全链（见上「#321 接线缺陷」节），新接
+线改动须先过它再谈真机。
 给模型加行为先看测试文件头注的「归 implement 不进单测的面」清单——扩
 契约走新 issue 的 write-tests，不在本单测试里追加（test/** 只增不改）。

@@ -4831,6 +4831,11 @@ source/core/module/ui/dogs/FDog100b.swf
 # FrameScriptCompensation）/PlaneWindow（char#228，撒肥确认窗）/
 # PlaneAnimation（char#308，飞过动画）三符号 + PlaneConfirmIcon（char#229，
 # 经 ConfirmWindow customIcon 动态取用，不进本单三符号范围，另行跟进）。
+# 已知遗留（review-impl round 1 驳回补登记，详注 src/PlaneWindow.hx 头注 +
+# lessons #302 末条，follow-up 随本单收口立项）：壳类编译期注册短路
+# requestClass 网络等待闸，冷启动首点飞机 onPlaneLoaded 在库装载完成前
+# 同步跑、tfHrs 空取直写 .text 即 TypeError + 模态遮罩锁屏（#274 时序族）；
+# 消费点 #295 判语冻结照译不动，本单登记不修。
 # swf 已在 scripts/decompile-legacy.sh 的 main_swfs（ABC 见
 # legacy/decompiled/plane_v_0/），swf_code_audit 对账干净：
 source/core/module/ui/plane_v_0.swf

@@ -143,7 +143,14 @@
   出现在 getInstanceFields 里，容器 haxe 实测）。消费方
   `Reflect.field(_loc1_, "tfHrs")` 直查字段、无 getChildByName 回退
   （ValidateCodeWindow 的 `getChildByName` 消费形不受此约束），字段
-  缺席即恒 null、窗体文本/按钮全空白。镜像与否由**消费方取件通道**
+  缺席即恒 null——消费点无判空直写（onPlaneLoaded :332-333
+  tfHrs.text）当场 TypeError，**不存在「窗体全空白」的静默中间态**；
+  「不炸」只属于库未入库的 null 支（#295 判语的原版「类取不到」等价
+  路径）。镜像恢复的只是**稳态**：attach 前（首用按需拉库的 pending
+  窗口）字段一样是 null，PlaneWindow 首用崩溃链（requestClass 短路
+  同步回调 + 空剪辑直写 + 模态遮罩锁屏）是本单登记的已知遗留——
+  lessons #302 末条 + src/PlaneWindow.hx 头注，follow-up 立项裁决。
+  镜像与否由**消费方取件通道**
   决定，不是符号本身的属性——MaoPaoFlag 的 infoTxt「不落字段」先例
   成立正因为消费方走 `As3.childOf`（字段后回退 getChildByName）。
   原类 `dynamic`、消费方自造的动态字段（PlaneWindow 的 `__mask__`）

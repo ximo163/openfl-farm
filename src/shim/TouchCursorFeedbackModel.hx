@@ -1,6 +1,7 @@
 package shim;
 
 import common.Consts;
+import openfl.errors.Error;
 
 /**
  * shim.TouchCursorFeedbackModel —— 触屏工具反馈的判定核（// issue #291 的
@@ -131,8 +132,12 @@ class TouchCursorFeedbackModel {
 	// 高亮映射的当前光标名（onCursorChange 最近喂入；初始 null）
 	private var m_cursorName:String;
 
-	/** 触摸按下后动作瞬显的超时上限（毫秒，语义与推导见类头「显示状态机」节）。 */
-	public function new(flashTimeoutMs:Int) {
+	/** 触摸按下后动作瞬显的超时上限（毫秒，语义与推导见类头「显示状态机」节）。
+	 * // changed for #321: 追加可选形参 noSegmentWindowMs——无动作段光标
+	 *（CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL）的固定显示窗口（毫秒）。write-tests
+	 * 阶段暂收不用（编译 stub，契约由 test/shim/TouchCursorFixedWindowTest.hx
+	 * 钉死），implement 原地填实。 */
+	public function new(flashTimeoutMs:Int, ?noSegmentWindowMs:Int) {
 		this.m_flashTimeoutMs = flashTimeoutMs;
 		this.m_showing = false;
 		this.m_deadlineMs = 0;
@@ -234,5 +239,15 @@ class TouchCursorFeedbackModel {
 			return {x: stageX - cursorWidth * 0.5, y: stageY - cursorHeight * 0.5};
 		}
 		return {x: cast(stageX, Float), y: cast(stageY, Float)};
+	}
+
+	/** 背包格子高亮判据（// issue #321，write-tests 阶段的编译 stub——契约由
+	 * test/shim/TouchBagHighlightTest.hx 钉死，implement 原地填实）：格子数据的
+	 * Std.string(type) + "," + Std.string(cId) 与 CursorControl.cursorArgument
+	 *（写入处 MyBagView.hx:163-167 同一公式）相等即选中格。type/cId 取 Dynamic
+	 * 是为对齐 PackItem 的 data 载荷形态（BagItem._type/_cId 是 Int，但显示树
+	 * 扫描侧拿到的 data 按 Dynamic 读）。 */
+	public static function bagCellMatches(type:Dynamic, cId:Dynamic, cursorArgument:String):Bool {
+		throw new Error("not implemented");
 	}
 }

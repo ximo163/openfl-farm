@@ -2,9 +2,22 @@ package entities;
 
 // Item.as —— V3b/V3c 模块翻译（issue #7 闭包类：ItemsDataParser 只把它设为
 // _class 反射构造，商店/道具数据本片不加载），stub 同 entities/Dog 先例。
+// issue #322 write-tests 补的方法签名 stub：importObject/importFromCache
+// 是原版公开 API（Item.as:58/:109），write-tests 阶段只立签名，
+// implement 按 Item.as:58-127 逐句补全（构造器同步改调 importObject）。
 @:keep
 class Item {
 	public function new(param1:Dynamic = null) {}
+
+	// Item.as:58-107（签名 stub——write-tests 阶段，行为未实现）
+	public function importObject(param1:Dynamic):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	// Item.as:109-127（签名 stub——write-tests 阶段，行为未实现）
+	public function importFromCache(param1:Dynamic):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
 
 	// ---- issue #9 补的闭包成员（UIController.onGetDogValidTime 构造藏獒
 	// Item 派发 MSG_SHOW_BUY_DOG_FOOD，字段声明照抄 Item.as，构造器默认值

@@ -1170,6 +1170,19 @@ class TestMain {
 		// implement 整链接入后转绿）。T2 渲染基线补采归 implement + CI（本单
 		// grep 零 plane 拍点）；三笔白名单随本单摘除（SymbolShimCoverageTest）
 		runner.addCase(new PlaneMaterialLibrariesTest());
+		// issue #322（write-tests 阶段，对空壳/缺 shim 的现状失败）：[商店道具
+		// 全是加载中/免费] 两块——entities.ItemTest 实体映射钉（构造器经
+		// importObject 逐字段解析 toolstype.php 真实行：普通化肥 price=400/
+		// 高速化肥 FBPrice=10、_shortage 读 saleOut 不读 shortage 键、藏獒行
+		// buy 六键+isQd、武器行缺键 Utils 缺省、new Item(null) 的 AS3 类型
+		// 默认值、importFromCache 下划线键裸拷贝 12 键——对 #7 空壳构造器与
+		// throw stub 必红）；ToolMaterialLibrariesTest 反射覆盖盲区门（
+		// GetCropID._toolList 21 名枚举自 legacy 原文：17 名 shim 三件套 +
+		// id 4/5/6/8 四名「部署包无此素材」豁免（6309 件 swf 导出表全扫零命中）
+		// + Tin 两名 + 武器 Weapon_Icon_Small_1-7 shim/bind/dceAnchor——
+		// write-tests 阶段 18+7 个 shim 全缺必红，implement 补后转绿）
+		runner.addCase(new entities.ItemTest());
+		runner.addCase(new ToolMaterialLibrariesTest());
 		Report.create(runner);
 		runner.run();
 	}

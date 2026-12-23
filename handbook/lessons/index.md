@@ -4453,3 +4453,34 @@
   （CursorShouHuoAll 的 wild_ui 副本：原版同样解析不到它，别补挂）；
   同名符号跨链双库（nc_main.php 的 farmui2_v_58 vs mc_main.php 的
   farmui2_v_44 都导 Arrow 等）同理各链各绑，@:native 键全局唯一。
+
+## 2026-12-23 · #321 implement（合成 over/out 的容器级副作用 + #if android 接线盲区：触屏工具反馈两缺陷漏网）
+
+- **合成的 over/out 会触发容器级监听器的业务副作用——「每个祖先都收」
+  不只是 Tip 收尾通道**：#231 的合成 roll 逐层无条件派发为「父级捕获监听
+  自然收到」与叶子/中层 Tip 收尾而设计，但逐层＝命中链上**每个**祖先的
+  roll 监听都会跑——FarmLayer.onRollOut 这种容器级监听里藏着
+  useSystemCursor(true) 的业务副作用，抬指那发合成 ROLL_OUT 把光标剪辑
+  visible 藏掉，紧跟的 CLICK 里 CursorLayer.stageClick 早退，铲子动作段
+  从此不播（#291 合入即带着这个缺陷上真机，两周才由所有者反馈发现）。
+  防两条：(1) 给合成事件加新收件方时，先 grep 命中链上层级的 roll/out
+  监听器看有没有业务副作用，Tip 系之外的有副作用的容器进排除名单
+  （#321：FarmLayer/RollCollection，只排 ROLL_OUT 不排 ROLL_OVER——
+  over 路径与原生按下过渡状态幂等）；(2) **接线必须有测试**：判定核
+  再怎么钉契约，接线错一样全灭——「合成 ROLL_OUT 派给 FarmLayer」这种
+  缺陷单测走不到，因为接线整段包在 `#if android` 里。#321 的解法是把
+  接线提取成可构造的实例类（TouchInputRuntime.new(stage, app)），eval
+  替身 Stage + 真实 FarmLayer/CursorLayer 就能在单测里走「按下→抬起→
+  CLICK」全链（test/shim/TouchInputWiringTest.hx，修复前红）。凡是
+  `#if <目标>` 包住的整段接线，提取入口比事后真机反馈便宜一个数量级。
+- **SimpleButton 本体的 filters 永不上屏（openfl 9.5.2 全渲染器同病）**：
+  Context3DSimpleButton/CanvasSimpleButton/CairoSimpleButton 的
+  renderDrawable 直接渲染 `__currentState`、**不经 `__updateCacheBitmap`**
+  ——按钮本体 filters 完全不参与渲染，写了也是白写（#291 工具栏高亮
+  真机上「铲子钮没亮」的根因，html5/web-smoke 一样测不出——冒烟不验
+  视觉）。防：给 SimpleButton 加视觉反馈，写它的**显示态**
+  （upState/overState/downState——AnimateButtonSymbol 每实例新建的普通
+  显示对象，走常规 cacheBitmap 滤镜路径）；判定用参数级 indexOfGlow
+  （set_filters 逐件 clone，身份比对恒假）。同类教训推广：**openfl 渲染
+  器对特殊显示类（SimpleButton/Video 等）有旁路渲染路径，先查渲染器
+  源码再选写入面**，别按「filters 是通用属性」想当然。

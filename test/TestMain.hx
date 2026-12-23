@@ -1139,6 +1139,20 @@ class TestMain {
 		// 位置/光标层拨动/帧号观察通道/工具栏实例发现/高亮样式落地/android
 		// 目标闸归 implement + CI 场景/真机验收
 		runner.addCase(new shim.TouchPastureFeedbackModelTest());
+		// issue #321（write-tests 阶段，对 throw stub 失败）：[触屏工具反馈
+		// 失效] 三块——TouchInputWiringTest 接线级契约（真 Stage 替身 + 真实
+		// FarmLayer/CursorLayer/RollCollection 走「按下→抬起→CLICK」：农场
+		// tap 后光标剪辑 visible 且已进入动作段、合成 ROLL_OUT 照达叶子/中层
+		// 容器（#231 不回退）、牧场 tap 不派 USE_TYPE "system"）+
+		// TouchCursorFixedWindowTest 固定显示窗口契约（CROPSEED/TOOL 两族帧迹
+		// 分流：帧从未离 1 走 600ms 固定窗、动作段播完即收、超时不抢窗、
+		// frame==0 中性、重 CLICK 帧迹归零）+ TouchBagHighlightTest 背包
+		// 选中格判据（bagCellMatches 严格相等、type 参与键、Int/字符串双形态
+		// 命中）。FarmLayer 排除实现选型/html5 不变/工具栏高亮落地/真机
+		// SimpleButton 滤镜渲染核实归 implement + 真机验收
+		runner.addCase(new shim.TouchInputWiringTest());
+		runner.addCase(new shim.TouchCursorFixedWindowTest());
+		runner.addCase(new shim.TouchBagHighlightTest());
 		// issue #301（write-tests 阶段，对缺 shim/缺入库的现状失败）：看门狗
 		// 矢量符号族零 shim——FDogMaterialLibrariesTest 逐号覆盖门（dog_info
 		// 29 号从 nc_data.php 解析，FDog<num>/Dog<num> 双档 shim+bind+

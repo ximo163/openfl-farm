@@ -4517,6 +4517,39 @@
   `neko run.n process` 重转 + obj→bin 原子拷贝即收敛（本单实证 133/133 修复，
   4656/4656 全量校验通过）。
 
+## 2026-12-24 · #323 implement（swf 吸收丢摆放矩阵：scale9 皮肤滚动条歪/到不了底）
+
+- **swf 3.4.0 的 scale9 吸收分支 copyFrom 只搬 graphics，子件的摆放矩阵随
+  removeChild 一起丢**——损失是**静默**的：VScrollBarThumb 把 65×14 横条
+  char#628 旋转 90° 摆成 14×65 竖条、grid 也按摆放后形态定义，吸收后补偿
+  量到的是未变换的 65×14——宽越窗（「歪」）+ grid 底缘越界负跨度钳 0
+  （「到不了底」）双双跑偏，而恒等摆放的 HScrollBarThumb（同一子件！）
+  渲染正常，排查时极易误以为是滚动逻辑错。实查全库 94 枚 scale9 符号
+  census：非恒等摆放仅 6 枚（farmui 滚动条族 3、Fertilizer 化肥罐族 2、
+  arborDayLv2 1；逐枚清单与例外形态见
+  test/shim/Scale9SkinPlacedBoundsTest.hx 类头）——**此类「子件摆放矩阵
+  非恒等」的符号极少但全坏**，census 必须全库扫（#323 的「其他库须补扫」
+  抓到了 Fertilizer/arborDay 两族，farmui-only 视角会漏）。
+- **恢复结构比变换测量便宜且更忠**：吸收是无条件 graphics.clear() 后
+  copyFrom 的形状搬运——本体 graphics 里剩的**恰好**是被吸收子件未变换
+  的原始内容。修法不是「测量时乘矩阵、栅格化时合矩阵」两头改（draw 矩阵
+  合成、切片坐标系、origin 对齐全要跟着调），而是把内容原样搬回一个带
+  摆放矩阵的临时 Shape 挂回 mc——恢复后与吸收前结构逐值等价，下游
+  getBounds/draw/layout/relayout **零改动**，矩阵既进测量也进栅格化是
+  结构恢复的自然推论。多子件符号（Fertilizer：被吸收首件 + 未吸收次件）
+  的并集测量由 getBounds 语义自动正确。
+- **复刻 haxelib 私有时间轴逻辑时按「数据形态的保守边界」分流，不做全语义
+  复刻**：AnimateTimeline.init/enterFrame 的实例集合构造（CREATE 去重 →
+  帧一 CREATE 矩阵重应用 → 深度排序取首）在 census 实查形态下是纯 CREATE
+  单帧列表；UPDATE/DESTROY/多帧符号的有效矩阵复刻成本不值——**命中即放弃
+  恢复、走修复前原路径**（行为逐值不变的兜底）。同理 clipDepth>0（遮罩）
+  与 visible=false 的摆放也放弃恢复——census 零命中的形态不值得验证成本。
+  放弃恢复 ≠ 缺陷：这些形态修复前后的行为一致，只是没变好。
+- **BitmapData.draw 的子件变换照常合成，只丢对象自身变换**——恢复挂回的
+  Shape 的摆放矩阵在 draw 时生效，不需要把矩阵合进 draw 的 matrix 参数
+  （#107 探针「draw 不带矩阵不应用对象自身变换」的另一半：子件链的相对
+  变换是显示的本来语义）。draw(mc, m) 的 m 只管栅格化的像素原点/倍率。
+
 ## 2026-12-24 · #324 implement（qui 纵向滚动条同一 API 表面下有两套单位：按像素接入前必须查 scrollMode）
 
 - **`vScrollBar.scrollPosition` 的单位随 scrollMode 分裂（行/像素），「纵向

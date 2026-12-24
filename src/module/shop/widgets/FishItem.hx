@@ -2,6 +2,7 @@ package module.shop.widgets;
 
 import com.qzone.qui.styles.Style;
 import com.qzone.qui.utils.FrameTimer;
+import com.qzone.utils.DisplayUtil;
 import common.Consts;
 import common.misc.Utils;
 import entities.ShopFish;
@@ -15,6 +16,14 @@ import shim.As3;
  * swf 翻译：商店）。鱼苗页瓦片子项：_lock 三档（0 锁定置灰 + FishLocked /
  * 1 可买 / 2 可解锁置灰 + FishUnlock），素材经 FrameTimer.setTimeout 延迟
  * 1 秒挂（原版防瓦片滚动时的连发加载，照抄）。setNameTimeout 原版即如此。
+ *
+ * PORT-NOTE（issue #325 同单修，所有者点名批准的偏离）：原版 set_data
+ * 重入时锁角标只加不删——TileList 滚出（写 null 清掉 1000ms 定时器）1 秒
+ * 内滚回同 data 重写，早退门要 _loaded==true 不满足，switch(_lock) 重跑，
+ * case 0/2 每次 getMaterial 取新实例再 addChild，旧角标不摘——原位叠加
+ * （与 CropItem 有机标重影同根因，真机同序列触发）。偏离点：进 switch 前
+ * 先摘上一轮 _lockIcon。锁图标坐标原版即不设（恒 0,0），首次显示路径
+ * _lockIcon 为 null、空摘不动作，画面不变。
  */
 class FishItem extends BaseTileItem {
 	// FishItem.as:9
@@ -67,6 +76,10 @@ class FishItem extends BaseTileItem {
 		}
 		this.clearTimer();
 		this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		// issue #325 偏离：重入装配前先摘上一轮锁角标（首轮 _lockIcon 为
+		// null，DisplayUtil.removeChild 空摘不动作，首显画面不变）
+		DisplayUtil.removeChild(this, this._lockIcon);
+		this._lockIcon = null;
 		switch (_loc2_._lock) {
 			case 0:
 				this._material.filters = cast Style.getDisableFilter();

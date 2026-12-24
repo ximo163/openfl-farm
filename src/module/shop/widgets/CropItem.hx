@@ -98,7 +98,11 @@ class CropItem extends BaseTileItem {
 		// issue #325 偏离：重入装配前先摘上一轮标记/绿标并复位 _noIcon
 		// （首次写入两引用皆 null，DisplayUtil.removeChild 空摘不动作，
 		// 首显画面不变）。绿标摘掉后 this.width 回到未撑宽的值，
-		// addGreenIcon 的 x=this.width-36 落回首写位。
+		// addGreenIcon 的 x=this.width-36 落回首写位。_noIcon 的复位
+		// 不是卫生动作：原版标记分支不写它（CropItem.as:73-95，仅
+		// else 支置 true、isGreen 支置 false），上一轮无标种子滚出滚回
+		// 后残留的 true 会让下方 if(this._noIcon) 当场摘掉本轮新加的
+		// 标记——同一缺陷的镜像面（重入后标记凭空消失），复位后关死。
 		DisplayUtil.removeChild(this, this._markIcon);
 		this._markIcon = null;
 		DisplayUtil.removeChild(this, this._icon);

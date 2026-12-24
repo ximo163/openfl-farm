@@ -1,5 +1,6 @@
 package shim;
 
+import com.qzone.qui.controls.scrollClasses.ScrollBase;
 import openfl.display.DisplayObject;
 
 /**
@@ -121,55 +122,213 @@ import openfl.display.DisplayObject;
  *   TouchGestureModel 既有链，本模型不重复。
  *
  * 惯性滚动与回弹本期不做（issue 原文末节）。
+ *
+ * —— implement 增补（2026-12-24，原地填实时登记）——
+ *
+ * - 宿主解析双通道（类头「实现自决面」的落地）：真 qui 宿主走
+ *   `Std.isOfType(node, ScrollBase)` 的公共字段 vScrollBar 双读
+ *   （openfl visible + qui enabled，enabled 由 ScrollBar.contentChange 按
+ *   maxScrollPosition<=pageSize 反写）；替身树走 ClipProps 令牌通道
+ *   （vScrollBar/vScrollBarVisible/vScrollBarEnabled 三令牌——测试与生产
+ *   同一 shim 侧动态属性通道）。先类型后令牌择一：生产树上无人写令牌
+ *   （grep 实证），替身树无类型身份，两通道不交叠。
+ * - 类头 onUp 节登记的 wiring 手部（「DRAGGING 期间不向 TouchGestureModel
+ *   喂 move/up」）在 implement 期核实为**机械上不可用**，落地改为喂养照常
+ *   （裁决更正，推导全文在 TouchInputRuntime 头注「#324 长按链喂养裁决」
+ *   节）：onset 判据 |v| 严格 > tolerancePx 与 TouchGestureModel 的移出容差
+ *   同源同值（wiring 两核都注 TouchInput.TOLERANCE_PX），其欧氏度量 ≥ |v|
+ *   ——onset 那一 move 必然同时把长按链 PENDING→CANCELLED（无输出；tick 的
+ *   到点判定只看 PENDING），「拖动期间不触发长按 Tip」由判据同源于容差
+ *   自洽达成。字面冻结反而两条路都坏：PENDING 冻结下 ENTER_FRAME tick 照
+ *   跑，500ms 到点在拖动中途补发 SynthOver＝拖动中出 Tip（正是 issue 第 4
+ *   条禁止的）；长按已出 Tip 再转拖动的交叠面（类头 onUp 节自己点名的
+ *   「该收」面）拿不到移出容差支的 SynthOut＝Tip 卡死不收。
+ *   inContentDrag 观察面保留（单测生命周期契约与本节喂养照常下的观察位）。
  */
 class TouchListScrollModel {
+	// 状态机三态（语义见类头「状态机语义」节）：IDLE 无手势或本手势不可介入；
+	// PENDING 按下在可介入宿主内、未超容差；DRAGGING 内容拖动中（粘性直到抬起）
+	private static inline var IDLE:Int = 0;
+	private static inline var PENDING:Int = 1;
+	private static inline var DRAGGING:Int = 2;
+
+	private var tolerancePx:Float;
+
+	private var state:Int;
+
+	// 按下锚（位移全量自这对锚起算，移动不更新——类头「位移从按下点全量
+	// 起算」节）
+	private var downX:Float;
+	private var downY:Float;
+
+	// 点击吞灭武装：仅 DRAGGING 抬起置位，consumeClickSuppression 首查消费
+	// 即清；下一次 onDown 清残留（TouchGestureModel 同款「武装不泄漏」纪律）
+	private var armed:Bool;
+
+	private var deltas:Array<Float>;
+
 	public function new(tolerancePx:Float) {
-		throw new haxe.Exception("not implemented");
+		this.tolerancePx = tolerancePx;
+		this.state = IDLE;
+		this.downX = 0;
+		this.downY = 0;
+		this.armed = false;
+		this.deltas = [];
 	}
 
 	/** 命中目标解析：父链上最近的纵向可滚动宿主（null＝不介入）。 */
 	public static function findScrollBase(target:DisplayObject):DisplayObject {
-		throw new haxe.Exception("not implemented");
+		var node:DisplayObject = target;
+		while (node != null) {
+			if (usableVBar(node) != null) {
+				return node;
+			}
+			node = node.parent;
+		}
+		return null;
 	}
 
 	/** 起点落在滚动条自身上（vScrollBar 子树）→ true＝不介入。 */
 	public static function isScrollbarHit(target:DisplayObject, scrollBase:DisplayObject):Bool {
-		throw new haxe.Exception("not implemented");
+		if (target == null || scrollBase == null) {
+			return false;
+		}
+		var bar:DisplayObject = vBar(scrollBase);
+		if (bar == null) {
+			return false;
+		}
+		// 子树判定走祖先链回溯：滚动条自身与其子件（滑块/轨道/箭头）的祖先
+		// 链必经 bar，内容区叶子的祖先链不经（bar 与内容是宿主下的兄弟分支）
+		var node:DisplayObject = target;
+		while (node != null) {
+			if (node == bar) {
+				return true;
+			}
+			node = node.parent;
+		}
+		return false;
 	}
 
 	/** 内容滚动位置钳制纯公式（出处与坍缩裁决见类头）。 */
 	public static function clampContentPosition(pos:Float, delta:Float, maxScrollPosition:Float, pageSize:Float):Float {
-		throw new haxe.Exception("not implemented");
+		var target:Float = pos + delta;
+		// 上界为负（内容不足一屏）时坍缩到 0：无可滚动区间，双向都钳在原点
+		var upper:Float = maxScrollPosition - pageSize;
+		if (upper < 0) {
+			upper = 0;
+		}
+		if (target < 0) {
+			target = 0;
+		}
+		if (target > upper) {
+			target = upper;
+		}
+		return target;
+	}
+
+	// —— 宿主解析双通道（类头 implement 增补节的落地）——
+
+	// 宿主的纵向滚动条本体（不判可用）：真 ScrollBase 走公共字段 vScrollBar；
+	// 替身宿主走 ClipProps 令牌。先类型后令牌，两通道不交叠。
+	private static function vBar(node:DisplayObject):DisplayObject {
+		if (Std.isOfType(node, ScrollBase)) {
+			return cast(node, ScrollBase).vScrollBar;
+		}
+		if (ClipProps.has(node, "vScrollBar")) {
+			return cast ClipProps.get(node, "vScrollBar");
+		}
+		return null;
+	}
+
+	// 宿主的纵向滚动条**可用**才非 null（issue 第 1 条「可见且可用」双读）：
+	// 真滚动条读 openfl visible + qui enabled；替身读可见/可用两令牌
+	private static function usableVBar(node:DisplayObject):DisplayObject {
+		if (Std.isOfType(node, ScrollBase)) {
+			var bar = cast(node, ScrollBase).vScrollBar;
+			if (bar != null && bar.visible && bar.enabled) {
+				return bar;
+			}
+			return null;
+		}
+		if (ClipProps.has(node, "vScrollBar")) {
+			if (As3.truthy(ClipProps.get(node, "vScrollBarVisible")) && As3.truthy(ClipProps.get(node, "vScrollBarEnabled"))) {
+				return cast ClipProps.get(node, "vScrollBar");
+			}
+		}
+		return null;
 	}
 
 	/** 触摸按下（target＝命中链上实际子目标，模型自解析宿主）。 */
 	public function onDown(x:Float, y:Float, target:Dynamic):Void {
-		throw new haxe.Exception("not implemented");
+		// 残留武装先清（严格绑定「本次抬起配对的下一次点击」，类头契约——
+		// 与宿主可否介入无关，无条件先清）
+		this.armed = false;
+		// 非显示目标（wiring 拦截链上的非常规 target）视同无宿主，防御位
+		var node:DisplayObject = Std.isOfType(target, DisplayObject) ? (cast target : DisplayObject) : null;
+		var host:DisplayObject = findScrollBase(node);
+		if (host == null || isScrollbarHit(node, host)) {
+			// 本手势全程不介入：IDLE 下后续输入静默、不吞点击（类头契约）
+			this.state = IDLE;
+			return;
+		}
+		this.downX = x;
+		this.downY = y;
+		this.state = PENDING;
 	}
 
 	/** 触点移动。 */
 	public function onMove(x:Float, y:Float):Void {
-		throw new haxe.Exception("not implemented");
+		if (this.state == IDLE) {
+			return;
+		}
+		var dx:Float = x - this.downX;
+		var dy:Float = y - this.downY;
+		if (this.state == PENDING) {
+			// onset 判据：纵向位移严格超容差且纵向主导（|v| >= |h|，45° 对角
+			// 算纵向主导——类头裁决）。不满足即返回：横向主导不取消手势（斜向
+			// 拖动起手随后转纵向要无缝接上）、容差内不动作
+			var av:Float = Math.abs(dy);
+			var ah:Float = Math.abs(dx);
+			if (!(av > this.tolerancePx && av >= ah)) {
+				return;
+			}
+			this.state = DRAGGING;
+		}
+		// DRAGGING 粘性：移回容差内不脱手，每个 move 一条增量＝距按下点纵向
+		// 位移全量取负（容差不抵扣、位移 0 也产条目——类头「位移从按下点全量
+		// 起算」节，wiring 逐条折叠进按下起始位置，同值写自幂等）
+		this.deltas.push(-dy);
 	}
 
 	/** 抬起。 */
 	public function onUp():Void {
-		throw new haxe.Exception("not implemented");
+		if (this.state == DRAGGING) {
+			// 进入过内容拖动的手势：武装吞灭配对 CLICK 一次（issue 第 3 条）
+			this.armed = true;
+		}
+		// PENDING 抬起无输出、点击照常（类头契约）；IDLE 抬起静默
+		this.state = IDLE;
 	}
 
 	/** CLICK 到达时 wiring 调用：true＝吞掉这次点击（一次性，消费后解除）。 */
 	public function consumeClickSuppression():Bool {
-		throw new haxe.Exception("not implemented");
+		if (this.armed != true) {
+			return false;
+		}
+		this.armed = false;
+		return true;
 	}
 
 	/** 拖动中观察面（wiring 的手部判定：true 期间不向 TouchGestureModel
 	 * 喂 move/up——模型长按链冻结即「拖动期间不触发长按 Tip」的机器面）。 */
 	public function inContentDrag():Bool {
-		throw new haxe.Exception("not implemented");
+		return this.state == DRAGGING;
 	}
 
 	/** 取走自上次调用以来累积的滚动增量序列（拷贝语义）。 */
 	public function drainDeltas():Array<Float> {
-		throw new haxe.Exception("not implemented");
+		var delivered:Array<Float> = this.deltas;
+		this.deltas = [];
+		return delivered;
 	}
 }

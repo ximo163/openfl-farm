@@ -8,6 +8,8 @@ import ToolHoe;
 import ToolInsect;
 import ToolTheft;
 import ToolWeed;
+import com.qzone.qui.controls.VScrollBar;
+import com.qzone.qui.controls.scrollClasses.ScrollBase;
 import common.Consts;
 import common.view.cursor.CursorControl;
 import common.view.cursor.CursorTool;
@@ -113,6 +115,43 @@ import shim.TouchGestureModel.TouchGestureAction;
  * ListItemRenderer 有游戏侧滤镜写入方（onRollOver/onRollOut 写 Style 的
  * 悬停滤镜，ListItemRenderer.hx:150-151/:167-168），「filters 非空 ⇔ 本层
  * 高亮」会误伤——牧场 ToolBase 置灰滤镜的同款处理。
+ *
+ * —— #324 列表内容拖动接线（TouchListScrollModel 的派发面）——
+ * 原版 qui 列表滚动只响应滚动条拖拽与滚轮，触屏按住内容区拖动没有反应
+ *（TouchListScrollModel 类头）；本节把该判定核接进既有捕获优先位链路：
+ * 按下经 findScrollBase 解析宿主并读「按下起始位 × 1 次」（fold 形态——
+ * 起始位在按下时读、此后本手势不再读，对 scrollChange 的窄化回读天然免疫，
+ * 见模型类头「为什么折叠是 wiring 的手」节）；每个 move 喂判定核后取走增量
+ * 流，逐条按 clampContentPosition(起始位, 全量位移, max, pageSize) 钳写
+ * vScrollBar.scrollPosition（不写 thumbPosition——issue 第 2 条第 2 款；
+ * 上界钳制是 shim 的责任面，模型测试的 clamp 表）。写入通道即滚动条自身的
+ * 写通道：scrollPosition setter 同步跑 contentChange→scrollChange 派 SCROLL
+ *（ScrollBar.hx:297-303）→ 宿主 _scroll 移 scrollRect（ScrollBase.hx:288
+ * ——滑块拖动同路，拇指同步不需要额外接线天然成立）。max/pageSize 随起始
+ * 位同刻快照（手势内内容重建属下一次按下的事，mid-gesture 不重读）。
+ * CLICK 吞灭闸两核并联（onTouchClick）：#231 长按与 #324 拖动各武装各的
+ * 一次性吞灭，同一次 CLICK 双武装时一次消费两清（武装严格绑定本发，两核
+ * 的 onDown 清残留纪律不受影响）。
+ *
+ * —— #324 长按链喂养裁决（对 write-tests 登记手部的 implement 更正）——
+ * 模型类头 onUp 节登记的机器面是「DRAGGING 期间不向 TouchGestureModel 喂
+ * move/up」＝字面冻结长按链。implement 期核实该手部机械上不可用，落地为
+ * **喂养照常**（onDown/onMove/onUp/tick 全不受 inContentDrag 门控），三条：
+ * (1) 字面冻结只断 move/up 不断 tick——onEnterFrame 的 m_model.tick 照跑，
+ * PENDING 状态在拖动中途满 500ms 时 checkDeadline 照发 SynthOver＝拖动中
+ * 出 Tip，正是 issue 第 4 条禁止的事；要真冻结得连 tick 一起门控，接线面
+ * 更大且与既有「到点判定在每个输入事件入口」的裁决相抵。
+ * (2) 长按已出 Tip 再转拖动（模型类头自己点名的唯一时序交叠面）：onset
+ * 那 move 必须到达 TouchGestureModel 才能触发其移出容差支的 SynthOut 收
+ * Tip——字面冻结恰恰把这步饿死，Tip 卡死不收。
+ * (3) 喂养照常在 PENDING 交叠面是自洽的：onset 判据 |v| 严格 > 12 与
+ * TouchGestureModel 的移出容差同源同值（两核构造都注 TouchInput.
+ * TOLERANCE_PX），其度量是欧氏（>= |v|）——onset move 必然同时把长按链
+ * PENDING→CANCELLED（无输出），CANCELLED 后续 move/tick 全静默
+ *（TouchGestureModel.hx:154-178），500ms 到点判定只看 PENDING——「拖动
+ * 期间不触发长按 Tip」不靠冻结、由判据同源于容差自然成立。模型侧
+ * inContentDrag 观察面保留为单测契约与未来观察位（本节喂养照常下生产
+ * 无消费者）。
  */
 class TouchInputRuntime {
 	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，推导见 TouchInput.hx
@@ -137,6 +176,18 @@ class TouchInputRuntime {
 	// #292 牧场动作瞬显 + 高亮的判定核（单测受测面，test/shim/
 	// TouchPastureFeedbackModelTest.hx 契约）
 	private var m_pastureFeedback:TouchPastureFeedbackModel;
+
+	// #324 列表内容拖动的判定核（单测受测面，test/shim/
+	// TouchListScrollModelTest.hx 契约；接线级 test/shim/
+	// TouchListScrollWiringTest.hx——头注「#324 列表内容拖动接线」节）
+	private var m_listScroll:TouchListScrollModel;
+
+	// #324 本次手势的滚动写入面（onDown 经 findScrollBase 解析宿主后读一次；
+	// 起始位/上界/页尺寸的快照取法见头注「#324 列表内容拖动接线」节）
+	private var m_scrollBar:VScrollBar;
+	private var m_scrollStartPos:Float;
+	private var m_scrollMaxPos:Float;
+	private var m_scrollPageSize:Float;
 
 	// SET_CURSOR 监听已挂标记（cursorCtrl 装载晚于构造时由复扫补挂，见
 	// TouchInput.hx 类头接线选型第 2 条）
@@ -179,6 +230,14 @@ class TouchInputRuntime {
 		m_model = new TouchGestureModel(TouchGestureModel.LONG_PRESS_MS, TouchInput.TOLERANCE_PX);
 		m_cursorFeedback = new TouchCursorFeedbackModel(TouchInput.FLASH_TIMEOUT_MS, TouchInput.FARM_NO_SEGMENT_WINDOW_MS);
 		m_pastureFeedback = new TouchPastureFeedbackModel(TouchInput.PASTURE_FLASH_TIMEOUT_MS, TouchInput.PASTURE_NO_SEGMENT_WINDOW_MS);
+		// #324：容差沿用 TOLERANCE_PX（issue 原文「沿用 TOLERANCE_PX = 12」，
+		// 注册值见 TouchInput.hx 头注）——与长按链移出容差同源，喂养照常下的
+		// 自洽性推导见头注「#324 长按链喂养裁决」节
+		m_listScroll = new TouchListScrollModel(TouchInput.TOLERANCE_PX);
+		m_scrollBar = null;
+		m_scrollStartPos = 0;
+		m_scrollMaxPos = 0;
+		m_scrollPageSize = 0;
 		m_cursorEventAttached = false;
 		m_pastureEventAttached = false;
 		m_pastureLayer = null;
@@ -221,6 +280,10 @@ class TouchInputRuntime {
 		m_lastX = param1.stageX;
 		m_lastY = param1.stageY;
 		m_model.onDown(param1.stageX, param1.stageY, param1.target, As3.getTimer());
+		// #324：列表拖动核喂 target（模型自解析宿主，onMove 才产增量）；
+		// 写入面同刻读起始位快照（宿主不可解析即空面，全程零写零吞）
+		m_listScroll.onDown(param1.stageX, param1.stageY, param1.target);
+		beginListScrollWrite(param1.target);
 		m_gestureActive = true;
 		pump();
 	}
@@ -233,6 +296,10 @@ class TouchInputRuntime {
 		m_lastX = param1.stageX;
 		m_lastY = param1.stageY;
 		m_model.onMove(param1.stageX, param1.stageY, As3.getTimer());
+		// #324：长按链喂养照常（头注「#324 长按链喂养裁决」节——onset move
+		// 恰把长按链 PENDING→CANCELLED，无需冻结），随后取走增量流逐条钳写
+		m_listScroll.onMove(param1.stageX, param1.stageY);
+		applyListScrollWrite();
 		pump();
 	}
 
@@ -245,6 +312,8 @@ class TouchInputRuntime {
 		m_lastX = param1.stageX;
 		m_lastY = param1.stageY;
 		m_model.onUp(As3.getTimer());
+		// #324：拖动核在此武装吞灭配对 CLICK（onUp 无增量产出，无需取走）
+		m_listScroll.onUp();
 		m_gestureActive = false;
 		pump();
 	}
@@ -255,8 +324,57 @@ class TouchInputRuntime {
 		if (m_synthesizing) {
 			return;
 		}
-		if (m_model.consumeClickSuppression()) {
+		// #324：两判定核的吞灭闸并联——各武装各的一次性吞灭，同一次 CLICK 双
+		// 武装时一次消费两清（武装严格绑定本发，两核 onDown 清残留不受影响）
+		var swallow:Bool = m_model.consumeClickSuppression();
+		swallow = m_listScroll.consumeClickSuppression() || swallow;
+		if (swallow) {
 			param1.stopImmediatePropagation();
+		}
+	}
+
+	// —— #324 列表内容拖动写入面（头注「#324 列表内容拖动接线」节）——
+
+	// 按下时经模型静态解析宿主并读「起始位 × 1 次」快照。宿主解析与判定核内部
+	// 同走 findScrollBase（同输入同结论，wiring 不另立判据）；bar 只走真
+	// ScrollBase 的公共字段通道（宿主可用即真滚动条在场——替身令牌宿主只在
+	// 模型层单测出现，经本类永远空写入面）。起始位快照含窄化回读后的当前值，
+	// 手势内不再读（对 scrollChange 窄化免疫，模型类头「为什么折叠是 wiring
+	// 的手」节）
+	private function beginListScrollWrite(target:Dynamic):Void {
+		m_scrollBar = null;
+		m_scrollStartPos = 0;
+		m_scrollMaxPos = 0;
+		m_scrollPageSize = 0;
+		var node:DisplayObject = Std.isOfType(target, DisplayObject) ? (cast target : DisplayObject) : null;
+		var host:DisplayObject = TouchListScrollModel.findScrollBase(node);
+		if (host == null || !Std.isOfType(host, ScrollBase)) {
+			return;
+		}
+		m_scrollBar = cast(host, ScrollBase).vScrollBar;
+		if (m_scrollBar == null) {
+			return;
+		}
+		m_scrollStartPos = m_scrollBar.scrollPosition;
+		m_scrollMaxPos = m_scrollBar.maxScrollPosition;
+		m_scrollPageSize = m_scrollBar.pageSize;
+	}
+
+	// 每个 move 后取走增量流逐条钳写 scrollPosition（fold 形态：每条增量都折
+	// 进按下起始位而非上一读回值——读回值带窄化误差，逐条读会把它滚进手势）。
+	// 增量流无条件先取走再判写入面：判定核已解析出宿主而写入面缺席（令牌替身
+	// 宿主）时丢弃，不留积压
+	private function applyListScrollWrite():Void {
+		var deltas:Array<Float> = m_listScroll.drainDeltas();
+		if (deltas.length == 0) {
+			return;
+		}
+		if (m_scrollBar == null) {
+			return;
+		}
+		for (delta in deltas) {
+			var pos:Float = TouchListScrollModel.clampContentPosition(m_scrollStartPos, delta, m_scrollMaxPos, m_scrollPageSize);
+			m_scrollBar.scrollPosition = As3.intOf(pos);
 		}
 	}
 

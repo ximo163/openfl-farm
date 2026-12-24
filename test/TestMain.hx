@@ -1191,6 +1191,39 @@ class TestMain {
 		// write-tests 阶段 18+7 个 shim 全缺必红，implement 补后转绿）
 		runner.addCase(new entities.ItemTest());
 		runner.addCase(new ToolMaterialLibrariesTest());
+		// issue #324（write-tests 阶段，对 throw stub 失败）：[商店/仓库列表
+		// 触屏按住内容区直接拖动滚动] 两块——TouchListScrollModelTest 纯判定
+		// 核契约（findScrollBase 最近可用宿主/嵌套越过/可见且可用双读/
+		// isScrollbarHit 子树检测/clampContentPosition 钳制表含负上界坍缩；
+		// 手势状态机：容差内点击照常、严格 > 容差 onset、第一条增量全量不
+		// 抵扣、全量位移流非差分、零位移产条目、粘性不回脱、横向不触发不
+		// 取消、45° 对角归属、横后纵无缝、吞灭一次性不泄漏、null/宿主外/
+		// 滚动条起点全程不介入、drain 拷贝语义、inContentDrag 生命周期）+
+		// TouchListScrollWiringTest 接线级契约（eval 最强形态「真实
+		// TileList」＝空实例真类布局+注入 + 真实 VScrollBar；断言值全取 rig
+		// 量化网格不动点——真 ScrollBar 写路径窄化回读，写 50 读回 58，
+		// attempt-1 的 ==50 不可达被驳回后改；每用例修复前必红：对照组
+		//（轻点/横向/滚动条起点/列表外＝农场平移面）先锚定「拖动确实滚了」
+		// 再验对照面，上/下界钳制从非零网格位起步 ==900/==0（修复前停
+		// 802/303 必红）；吞灭观察面＝stage 捕获低位 999+冒泡截断双面
+		//（openfl 手工派发下 at-target 取消缺口不可断言，类头注登记）；
+		// attempt-1 的拖动期零 ROLL_OVER 用例已删（500ms 时钟 eval 不可
+		// 驱动，长按冻结面归模型 inContentDrag 契约+真机））。android 目标
+		// 闸/html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收。
+		// visit-3（review-impl 2026-12-24 驳回点收口）：LINE 模式行单位列表
+		//（ComboBox 下拉件 new List——健康模式窗小时/分钟两下拉）不介入
+		// 像素级内容拖动——模型层分流表（scrollMode==LINE → 宿主解析 null
+		// 不介入；pixel/null/未知值照常——严格相等排除非「非 pixel 集合」
+		// 排除，vScrollMode null 拷贝的机器面 ScrollBase.hx:130）+ LINE
+		// 宿主手势全程惰性 + 接线级两案（LINE 替身宿主+真实 LINE 滚动条
+		// 大拖动 pos 恒 0、CLICK 放行——未排除的实现写 100 行窄化读回 16
+		// 必红；pixel/null 形态排除不外溢——回 pixel 网格写 20 读回 29，
+		// 修复前 pos 恒 0 必红）；裁决登记＝排除（非行高换算）——行单位
+		// 写入不是「内容跟手」（13px≈81% 全程，LINE 网格探针实证）、每
+		// move 全量 rebuild 销毁命中条目、批准面只有商店/仓库，三依据逐行
+		// 登记在模型测试 LINE 表注释
+		runner.addCase(new shim.TouchListScrollModelTest());
+		runner.addCase(new shim.TouchListScrollWiringTest());
 		// issue #328（write-tests 阶段，对 throw stub 失败）：[真机画面发糊]
 		// 位图缓存按设备分辨率生成的纯逻辑契约——shim.CacheHiRes 密度门
 		//（k>1 → density=k 介入；k==1 零干预逐像素不变；k<1 过采样无糊可修；

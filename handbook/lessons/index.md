@@ -4549,3 +4549,47 @@
   Shape 的摆放矩阵在 draw 时生效，不需要把矩阵合进 draw 的 matrix 参数
   （#107 探针「draw 不带矩阵不应用对象自身变换」的另一半：子件链的相对
   变换是显示的本来语义）。draw(mc, m) 的 m 只管栅格化的像素原点/倍率。
+
+## 2026-12-24 · #328 implement（真机位图缓存不含舞台放大倍率：朦胧根修与四个引擎层坑）
+
+- **真机上位图缓存不含舞台放大倍率**（issue 验收要求的 lessons 一行）：
+  openfl 的缓存位图尺寸 = 对象逻辑尺寸 × `renderer.__pixelRatio`，而
+  `__pixelRatio` 取自 `window.scale`——真机恒 1；舞台放大 k 活在
+  `__worldTransform` 里不进缓存尺寸。凡走缓存路径的对象（带滤镜即
+  自动缓存，DisplayObject.hx:2054——弹窗族全中）先按 1 倍画小图再被
+  舞台拉大 k 倍，朦胧根因。修法是改渲染器密度（引擎摆放代数对
+  pixelRatio 是不变量），不是 cacheAsBitmapMatrix——矩阵分支把缓存
+  像素单位的偏移加在父空间坐标里且用户矩阵平移被清零，结构性无解。
+- **改 openfl 渲染器全局参数前先全量追它的消费点**：`__pixelRatio`
+  的隐患不在缓存路径本身而在 OpenGLRenderer 裁剪区（glScissor 在
+  `__backBufferWantsBestResolution` 下除以 pixelRatio，密度改 k 裁剪
+  区就错）——化解靠翻 flag，且 `configureBackBuffer` 每次 resize 重写
+  flag，必须**每帧重申**。单看「缓存密度」一个消费点会漏掉裁剪面。
+- **对账幂等要用值签名，实例同一性在引擎 clone 链上不可用**：
+  openfl `set_filters` 逐项 clone，写进去的数组/滤镜实例和读回来的
+  永远不是同一对象——按实例对账的幂等机制第一帧就失效（每帧叠乘 k，
+  阴影几帧糊满屏）。值签名对账之外还有第二重坑：**剪除注册表条目
+  不等于对象复原**——离树对象身上的克隆保持已缩放值，复用实例再
+  入树会 entryless 重扫叠乘；防线是有界缩放记忆（recentSigs），命中
+  重建条目不重写。涉「重写游戏侧数据」的 shim 都要过这两问：重复
+  施加幂等吗？对象生命周期跨接线状态吗？
+- **openfl 的监听 priority 只在同一 dispatcher 内排序，广播按注册序跨
+  dispatcher 派发**——「挂 stage + priority -1000 就能排进所有对象的
+  ENTER_FRAME 之后」是错觉（EventDispatcher.__addListenerByPriority 只
+  排自己的 list；Stage.__broadcastEvent 按 __broadcastEvents 数组的
+  push 序即注册序逐个 dispatcher 派发）。帧末扫描的正确挂钩点是
+  EXIT_FRAME：Stage.hx:2433-2439 三广播（ENTER_FRAME → FRAME_CONSTRUCTED
+  → EXIT_FRAME）同段连发后才 __enterFrame/__render，无论注册早晚一切
+  帧内写入必先落定（DeviceFontLink.hx:182 先例）。本单实存反例：
+  ResearchWin.enterframe 呼吸 glow 每帧重写 timeTxt.filters——ENTER_FRAME
+  挂钩若跑在重写前，缩放结果被同帧覆盖，不是一帧滞后而是**永久变细**。
+  凡「扫描-修正」型 shim 选挂钩相位时先问：写入方在哪个相位，相位序
+  是结构保证还是注册序巧合。
+- **量化「模糊/清晰」别用边缘过渡带宽度，也别用 bbox 宽度**：
+  SoftCanvas 软光栅的 drawImage 是最近邻采样（逐像素 floor），欠采样
+  放大呈块状而非涂抹——块状保边缘锐度，按边缘 ramp 判清晰度会漏判；
+  blur 尾巴在低阈值下延伸到缓存分配边界被裁，bbox 量的是 padding 不
+  是粗细。干净证据是**梯度段的 distinct alpha 值数**（1x 缓存尾巴
+  量化成单档 {153} 硬色块 vs k 密度 10 档平滑）+ 缓存位图尺寸比
+  （密度机制本身）。渲染探针的判据设计先于探针实现想清楚「什么算
+  退化」——欠采样的直接证据是量化，不是糊。

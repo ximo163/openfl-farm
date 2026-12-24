@@ -1,6 +1,10 @@
 package shim;
 
+import openfl.filters.BevelFilter;
 import openfl.filters.BitmapFilter;
+import openfl.filters.BlurFilter;
+import openfl.filters.DropShadowFilter;
+import openfl.filters.GlowFilter;
 
 /**
  * 位图缓存的高清化补偿（issue #328 的纯逻辑面；write-tests 阶段立契约，
@@ -94,6 +98,67 @@ import openfl.filters.BitmapFilter;
  *   eval 单测无渲染通道（单测纪律不碰显示树渲染），按 #107/#323 先例
  *   归 implement 的 tools/ 探针 + CI/真机；
  * - 显存/帧率估算（issue 验收第 4 条，k² ≈ 5.2 倍缓存面积）归 PR 说明。
+ *
+ * —— implement 阶段（2026-12-24）补记：方案选型与接线裁决 ——
+ *
+ * **两候选都被引擎级缺陷堵死之外选了 __pixelRatio**，逐条核实记录：
+ *
+ * 1. `cacheAsBitmapMatrix` 候选（方案 A）**结构性错位不可用**：
+ *    DisplayObjectRenderer.hx:491-500 非恒等支把 `offsetX/offsetY`
+ *    （k 空间量出的滤镜边界）直接加进父空间的 tx/ty，摆放误差
+ *    = offset·(1 − s/k)·k 设备像素（s 为对象在父级的缩放，普遍 1），
+ *    内容边界为负（阴影滤镜恒如此）必错位；用户矩阵的平移分量被
+ *    :365-367 `tx=0/ty=0` 无条件清零，无解空间。原文照抄 issue 的
+ *    「没有除以 k」一致，弃。
+ * 2. `__pixelRatio` 候选（方案 B）**裁剪区除法随附一坑**：OpenGLRenderer
+ *    裁剪（:772/:843/:1014-1018 `clipRect / __pixelRatio`）以
+ *    `context.__backBufferWantsBestResolution` 为闸。该闸语义是
+ *    「backbuffer 已按 window.scale 放大、clip 是物理像素需除回逻辑」
+ *    ——而 Stage 创建 context 时恒传 true（Stage.hx:1386/:3671 的
+ *    wantsBestResolution 实参），pixelRatio 乘 k 后裁剪被除成 1/k
+ *    逻辑尺寸、scrollRect 裁剪族（FarmLayer 视口）整屏裁废。**裁决：
+ *    把该 flag 置 false**——glScissor 入参本来就是帧缓冲物理像素，
+ *    不除才是恒正确；flag=false 后裁剪与 pixelRatio 完全解耦。
+ *    configureBackBuffer 每次调用都重写该 flag（Context3D.hx:611/:676），
+ *    Stage.__resize 每帧检查重调（:3664-3673），故接线每帧重申。
+ *    BitmapData.hx:3237-3245 的 fillRect 除法以 window.scale 为除数
+ *    与 flag 同闸：真机 window.scale=1 除不除无差，html5 本 shim 不介入
+ *    （密度门 k=1 恒等）零影响。
+ * 3. pixelRatio=k 的**其他消费点逐个核实为放大锐化方向**：
+ *    - 缓存子渲染器尺寸/内部栅格化同源同值（:378/:561/:563 三处一致，
+ *      引擎设计如此）；
+ *    - 未缓存文本的 GL 路径经 Context3DTextField 拷给软件渲染器
+ *      （Context3DTextField.hx:20），CairoTextField 按 pixelRatio 倍率
+ *      出文字位图——真机上未缓存文字（如工具栏）同样从 1x 栅格化升到
+ *      k 倍，方向与 issue 目标一致（更锐，非新增糊）；
+ *    - Context3DGraphics 矢量族走 GPU 三角形不读 pixelRatio，不受影响。
+ *
+ * **滤镜缩放的对象级接线**（scanObject 静态面 + CacheHiResRuntime 实例面）：
+ * 引擎滤镜在缓存位图里按像素生效（applyFilter 在 cache 空间），密度 k 后
+ * 视觉粗细变细为 1/k——须把 blur/distance 乘 k（issue 原文验收行）。
+ * 每帧 EXIT_FRAME 扫描（挂钩点裁决：priority 只在同一 dispatcher 内
+ * 排序，广播按注册序跨 dispatcher 派发——ENTER_FRAME 挂钩对每帧重写
+ * 滤镜的对象（实存 ResearchWin 呼吸 glow）会被同帧重写覆盖成永久变细；
+ * EXIT_FRAME 在三广播连发段最末、渲染之前，一切帧内写入必先落定。
+ * 完整论证在 CacheHiResRuntime 类头帧序节）；幂性靠「写入值的签名」
+ * 对账：set_filters 会逐项 clone
+ * （DisplayObject.hx:2092-2117），实例同一性不可用，值签名可用——引擎
+ * 克隆保值，签名不变即上次写入未被游戏覆盖，跳过；变了按现值当基值
+ * 重缩放重写。已知畸变（登记，不修）：游戏**读回**已缩放值再写回会被
+ * 当新基值叠乘——全仓普查无此写法（游戏只在构造/换肤时写滤镜、从不
+ * 读回修改），出现再裁决。只有透传型滤镜的对象整体跳过（无可缩放参数，
+ * 零干预）。注册表逐帧剪除不在树上的对象，窗口生命周期内无泄漏——
+ * 剪除的第二重坑（离树对象身上的引擎克隆保持已缩放值，复用实例再
+ * 入树会被 entryless 重扫叠乘）由 CacheHiResRuntime.recentSigs 缩放
+ * 记忆防住（该字段头注有完整论证）。
+ * BitmapData.draw 离屏路径自建 pixelRatio=1 的渲染器（BitmapData.hx:967），
+ * 缓存对象被 draw 进位图时滤镜已按 k 缩放会偏粗——该路径在翻译代码里
+ * 只服务 Scale9Skin 无滤镜皮肤栅格化，登记为已知边缘不影响面。
+ *
+ * **install 不做编译期目标闸**（与 TouchInput 的 #if android 不同）：
+ * 运行时密度门本身就是「k=1 零干预」的语义保证——html5/桌面逐像素不变
+ * 靠 densityFor 恒等落实，同一份代码路径在 html5 冒烟里被实测，比编译
+ * 期分叉少一层「测的和跑的不是同一份」。
  */
 class CacheHiRes {
 	/**
@@ -103,7 +168,8 @@ class CacheHiRes {
 	 * 语义与出处见类头「密度门」节。
 	 */
 	public static function densityFor(k:Float):Float {
-		throw new openfl.errors.Error("not implemented");
+		if (!(k > 1)) return 1.0; // 含 NaN：!(NaN > 1) 为 true，保守不介入
+		return k;
 	}
 
 	/**
@@ -112,7 +178,7 @@ class CacheHiRes {
 	 * 出处见类头「密度门」节）。
 	 */
 	public static function shouldIntercept(k:Float):Bool {
-		throw new openfl.errors.Error("not implemented");
+		return densityFor(k) != 1.0;
 	}
 
 	/**
@@ -121,7 +187,31 @@ class CacheHiRes {
 	 * （含 NaN）时原实例透传。
 	 */
 	public static function scaleFilter(filter:BitmapFilter, k:Float):BitmapFilter {
-		throw new openfl.errors.Error("not implemented");
+		if (filter == null) return null;
+		// 恒等闸：k <= 1 与 NaN 原实例透传（!(k > 1) 对 NaN 为 true——
+		// 与密度门同一道闸，连克隆都不做）
+		if (!(k > 1)) return filter;
+		if (Std.isOfType(filter, GlowFilter)) {
+			var f = cast(filter, GlowFilter);
+			return new GlowFilter(f.color, f.alpha, f.blurX * k, f.blurY * k, f.strength, f.quality, f.inner, f.knockout);
+		}
+		if (Std.isOfType(filter, DropShadowFilter)) {
+			var f = cast(filter, DropShadowFilter);
+			return new DropShadowFilter(f.distance * k, f.angle, f.color, f.alpha, f.blurX * k, f.blurY * k, f.strength, f.quality, f.inner,
+				f.knockout, f.hideObject);
+		}
+		if (Std.isOfType(filter, BlurFilter)) {
+			var f = cast(filter, BlurFilter);
+			return new BlurFilter(f.blurX * k, f.blurY * k, f.quality);
+		}
+		if (Std.isOfType(filter, BevelFilter)) {
+			var f = cast(filter, BevelFilter);
+			return new BevelFilter(f.distance * k, f.angle, f.highlightColor, f.highlightAlpha, f.shadowColor, f.shadowAlpha, f.blurX * k,
+				f.blurY * k, f.strength, f.quality, f.type, f.knockout);
+		}
+		// 缩放表外的一切类型（ColorMatrix/Convolution/DisplacementMap/Shader
+		// 及未知型）：原实例透传——参数语义未考证，保守不动优于猜错（类头裁决）
+		return filter;
 	}
 
 	/**
@@ -129,6 +219,12 @@ class CacheHiRes {
 	 * （含 NaN）返回原数组引用；null 入 null 出；null 元素原样透传。
 	 */
 	public static function scaleFilters(filters:Null<Array<BitmapFilter>>, k:Float):Null<Array<BitmapFilter>> {
-		throw new openfl.errors.Error("not implemented");
+		if (filters == null) return null;
+		if (!(k > 1)) return filters; // 恒等闸：连新数组都不建，原引用返回
+		var out = new Array<BitmapFilter>();
+		for (f in filters) {
+			out.push(scaleFilter(f, k));
+		}
+		return out;
 	}
 }

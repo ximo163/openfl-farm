@@ -1199,6 +1199,7 @@ class TestMain {
 		// Shader 透传，k<=1 连克隆都不做的恒等闸）。方案选型/对象级接线/
 		// 渲染量化验收/显存估算归 implement + 真机（测试类头分节）
 		runner.addCase(new shim.CacheHiResTest());
+		runner.addCase(new shim.CacheHiResWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

@@ -1183,6 +1183,23 @@ class TestMain {
 		// write-tests 阶段 18+7 个 shim 全缺必红，implement 补后转绿）
 		runner.addCase(new entities.ItemTest());
 		runner.addCase(new ToolMaterialLibrariesTest());
+		// issue #324（write-tests 阶段，对 throw stub 失败）：[商店/仓库列表
+		// 触屏按住内容区直接拖动滚动] 两块——TouchListScrollModelTest 纯判定
+		// 核契约（findScrollBase 最近可用宿主/嵌套越过/可见且可用双读/
+		// isScrollbarHit 子树检测/clampContentPosition 钳制表含负上界坍缩；
+		// 手势状态机：容差内点击照常、严格 > 容差 onset、第一条增量全量不
+		// 抵扣、全量位移流非差分、零位移产条目、粘性不回脱、横向不触发不
+		// 取消、45° 对角归属、横后纵无缝、吞灭一次性不泄漏、null/宿主外/
+		// 滚动条起点全程不介入、drain 拷贝语义、inContentDrag 生命周期）+
+		// TouchListScrollWiringTest 接线级契约（eval 最强形态「真实
+		// TileList」＝空实例真类布局+注入 + 真实 VScrollBar：拖动后
+		// scrollPosition 恰=起始+全量位移、条目 CLICK 被吞（stage 捕获低位
+		// +非捕获位双观察面——openfl 手工派发取消缺口内可断言的最强面）、
+		// 轻点对照、上界钳 max-pageSize、下界钳 0、横向不触发、滚动条起点
+		// 不介入、拖动期零合成 ROLL_OVER、连续手势隔离）。android 目标闸/
+		// html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收
+		runner.addCase(new shim.TouchListScrollModelTest());
+		runner.addCase(new shim.TouchListScrollWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

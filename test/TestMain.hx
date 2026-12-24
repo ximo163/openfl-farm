@@ -1201,7 +1201,19 @@ class TestMain {
 		//（openfl 手工派发下 at-target 取消缺口不可断言，类头注登记）；
 		// attempt-1 的拖动期零 ROLL_OVER 用例已删（500ms 时钟 eval 不可
 		// 驱动，长按冻结面归模型 inContentDrag 契约+真机））。android 目标
-		// 闸/html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收
+		// 闸/html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收。
+		// visit-3（review-impl 2026-12-24 驳回点收口）：LINE 模式行单位列表
+		//（ComboBox 下拉件 new List——健康模式窗小时/分钟两下拉）不介入
+		// 像素级内容拖动——模型层分流表（scrollMode==LINE → 宿主解析 null
+		// 不介入；pixel/null/未知值照常——严格相等排除非「非 pixel 集合」
+		// 排除，vScrollMode null 拷贝的机器面 ScrollBase.hx:130）+ LINE
+		// 宿主手势全程惰性 + 接线级两案（LINE 替身宿主+真实 LINE 滚动条
+		// 大拖动 pos 恒 0、CLICK 放行——未排除的实现写 100 行窄化读回 16
+		// 必红；pixel/null 形态排除不外溢——回 pixel 网格写 20 读回 29，
+		// 修复前 pos 恒 0 必红）；裁决登记＝排除（非行高换算）——行单位
+		// 写入不是「内容跟手」（13px≈81% 全程，LINE 网格探针实证）、每
+		// move 全量 rebuild 销毁命中条目、批准面只有商店/仓库，三依据逐行
+		// 登记在模型测试 LINE 表注释
 		runner.addCase(new shim.TouchListScrollModelTest());
 		runner.addCase(new shim.TouchListScrollWiringTest());
 		Report.create(runner);

@@ -2,6 +2,7 @@ package shim;
 
 import com.qzone.qui.containers.TileList;
 import com.qzone.qui.controls.VScrollBar;
+import com.qzone.qui.controls.scrollClasses.ScrollBarMode;
 import com.qzone.qui.events.ScrollEvent;
 import module.FarmApplication;
 import openfl.display.DisplayObject;
@@ -51,6 +52,21 @@ import utest.Assert;
  * 900——本轮更正）。这些网格值对合法实现形态稳健：探针实证「按下起始位×1
  * 次+全量位移」折叠写 40→48、再写 50→58，与逐条读回折叠（写 40 读 48，
  * 48+(50-40)=58 再写）都落 58。
+ *
+ * —— LINE 模式网格（本 visit 新增，2026-12-24 eval 探针逐值实证）——
+ * scrollMode=="line"、pageSize=9/maxScrollPosition=25（健康模式窗小时
+ * ComboBox 的机器面：24 项小时表、rowCount 9 页 9 行——// issue #324
+ * review-impl 2026-12-24 驳回点登记的用户可达面）下：页占比 9/25 → 滑块
+ * 长 max(floor(100*0.36),8)=36 → bounds.len=100-36+2=66、上界
+ * max-pageSize=16 行。实测网格（探针逐值）：写 0-16 原样读回（窄化分式
+ * 在此区间恒落恒等——thumb 初位经 setSize 零点挪位留 -1 偏置的复利）、
+ * **写 ≥17 一律读回 16**（窄化+滑块钳位把任何越界与近界写都压到顶行——
+ * 行单位下可写区间只有 0..16 共 17 行，整条轨道 66px 对 16 行：手指上移
+ * 13px 若按像素写入 13 行＝一秒跳完列表全程的 81%，「内容跟手」（issue
+ * 第 2 条）在行单位表上结构性不成立——这正是 review-impl 驳回点第 (1)
+ * 条的数值证据）。本 visit 用例的锚面只依赖「介入则 pos 偏离 0」这一
+ * 粗判，不依赖逐值网格（与 pixel 用例的精确不动点断言不同形——LINE 面
+ * 的合格行为是**零写入**，网格仅服务于「未排除实现必红」的红点推导）。
  *
  * —— 吞灭观察面（「条目没有收到 CLICK」的可断言机器面）——
  * openfl 9.5.2 手工派发的取消缺口（2026-12-24 探针实证）：
@@ -209,6 +225,36 @@ class TouchListScrollWiringTest {
 			content: content,
 			item: item
 		};
+	}
+
+	// LINE 模式行表接线夹具（本 visit 新增）：空实例 TileList 宿主（与
+	// buildListRig 同基建——真类布局+显示字段注入，ScrollBase 类型身份保真）
+	// + 真实 new VScrollBar()（**scrollMode="line"**、pageSize=9/maxScrollPosition=
+	// 25 的健康模式窗小时表形态——类头「LINE 模式网格」节）。宿主用真类布局
+	// 替身而非 ClipProps 令牌宿主是刻意选型：wiring 写入面（beginListScrollWrite）
+	// 只走真 ScrollBase 的公共字段通道（TouchInputRuntime.hx:351——令牌宿主
+	// 在生产树不存在，写入面天然空），替身宿主的 rig 机械上永远零写入，钉
+	// 不住「LINE 排除在接线端到端生效」；真 ScrollBase 宿主上写入面完备，
+	// 排除生效与否的唯一差集就是判定核的 scrollMode 闸——红点归位（行表
+	// rebuild 风暴面在 eval 替身不可现，机制链登记在模型测试 LINE 表注释）
+	private static function buildLineHostRig():{stage:Stage, app:FarmApplication, list:TileList, bar:VScrollBar, item:Sprite} {
+		var limeApp = new lime.app.Application();
+		var stage = makeStage();
+		var app:FarmApplication = Type.createEmptyInstance(FarmApplication);
+		Reflect.setField(app, "m_dispatcher", new EventDispatcher());
+		var list:TileList = Type.createEmptyInstance(TileList);
+		injectDisplayFields(list);
+		stage.addChild(list);
+		var bar = new VScrollBar();
+		list.vScrollBar = bar;
+		list.addChild(bar);
+		bar.scrollMode = ScrollBarMode.LINE;
+		bar.setScrollProperties(9, 0, 25); // pageSize 9 行 / max 25 行（上界 16 行，类头「LINE 模式网格」节）
+		var content = new Sprite();
+		list.addChild(content);
+		var item = new Sprite();
+		content.addChild(item);
+		return {stage: stage, app: app, list: list, bar: bar, item: item};
 	}
 
 	// 在命中目标上顺序派发一触序列（按下 → 逐移动 → 抬起 → CLICK，
@@ -445,6 +491,61 @@ class TouchListScrollWiringTest {
 		]);
 		Assert.equals(1, obs.cap, "拖动后紧接着的轻点 CLICK 照收（吞灭严格绑定配对的那一发不泄漏——吞灭面 (a) 计数 +1＝1）");
 		Assert.equals(1, obs.bubble, "同上冒泡面（吞灭面 (b) 计数 +1＝1）");
+	}
+
+	// —— LINE 模式行表不介入（review-impl #324 2026-12-24 驳回点收口）——
+
+	// 行单位列表（ComboBox 下拉件 new List——健康模式窗小时/分钟两下拉，
+	// HealthView.hx:199-205 的机器面）上按住拖动**不触发像素级内容拖动**：
+	// 三条机器依据逐行登记在模型测试 LINE 表（行单位写入不是「内容跟手」+
+	// 每 move 一次全量 rebuild 销毁命中条目+批准面只有商店/仓库），接线面
+	// 的红点形态：实现若未按 scrollMode 排除 LINE 宿主，拖动序列会把像素
+	// 位移写进真实 LINE 滚动条——上移 100px 折叠写 100 行，窄化钳位后读回
+	// 16（顶行，类头「LINE 模式网格」节探针实证）——pos 必偏离 0；且配对
+	// CLICK 被吞（模型已 onset 武装）。修复前（wiring 未接拖动核）与修复后
+	//（LINE 排除）pos 都恒 0、CLICK 都放行——本用例的红点不在修复前而在
+	// 「排除缺失的 implement」上：它是本 visit 评审驳回点的直接钉死，模型
+	// 层 LINE 表（TouchListScrollModelTest.test_find_scroll_base_line_mode_
+	// exclusion_table）钉宿主解析、本用例钉接线端到端
+	public function test_line_mode_list_does_not_content_drag() {
+		var rig = buildLineHostRig();
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var obs = observeClicks(rig.stage);
+		var startPos = rig.bar.scrollPosition;
+		dispatchTouchSequence(rig.item, [
+			{x: 200, y: 300},
+			{x: 200, y: 250},
+			{x: 200, y: 200} // 手指上移全量 100px——像素语义下 100 行远超 16 行上界
+		]);
+		Assert.equals(0, startPos, "rig 起始位 0（行表机器面——锚定 rig 假设，网格漂移时在此先红给出诊断）");
+		Assert.equals(0, rig.bar.scrollPosition, "LINE 模式行表大位移拖动后 scrollPosition 恒 0（review-impl 驳回点收口——像素级内容拖动不介入行单位表：未排除的实现写 100 行窄化读回 16 必红；按行换算的实现 100px÷rowHeight 行照样非 0 必红——本断言对「排除」与「换算」两选型分流，裁决登记＝排除）");
+		Assert.equals(1, obs.cap, "LINE 行表拖动的 CLICK 照常放行（不介入即不吞灭——吞灭面 (a) 计数 +1＝1；未排除的实现 onset 武装吞灭、计数 0 必红）");
+		Assert.equals(1, obs.bubble, "LINE 行表拖动的 CLICK 冒泡照常（吞灭面 (b) 计数 +1＝1——同上）");
+	}
+
+	// LINE 排除不外溢（驳回点收口的反面钉）：排除严格绑定 scrollMode==LINE，
+	// pixel 形态内容拖动照常介入——「修 LINE 误介入」不能把商店/仓库的批准
+	// 面一起修死。scrollMode 显式 "pixel"（ScrollBar 构造默认原值，ScrollBar.
+	// hx:50——商店/仓库 TileList/Canvas 的 vScrollMode 私储恒 null，经
+	// showVScroll 拷贝后 scrollMode 读数**也是 null**（ScrollBase.hx:130），
+	// null 与 "pixel" 都是放行面，模型测试 LINE 表逐值钉死；本案取显式
+	// "pixel" 一支），大位移上移后真实滚动条收到写入即证明介入照常。修复前
+	// wiring 未接拖动核、pos 恒 0 必红；把 LINE 排除写成「非 pixel 值一律
+	// 排除」/「scrollMode 非 null 即排除」等过宽形态的实现同样可能误伤
+	// null 面——模型测试 LINE 表 null 行才是该形态的直接钉，本案钉「排除
+	// 生效后 pixel 面不回退」的端到端回声
+	public function test_line_exclusion_does_not_block_pixel_mode_drag() {
+		var rig = buildListRig();
+		rig.bar.scrollMode = ScrollBarMode.PIXEL; // 构造默认原值显式化（读数面钉——生产商店/仓库 null 面归模型测试 LINE 表）
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var obs = observeClicks(rig.stage);
+		dispatchTouchSequence(rig.item, [
+			{x: 200, y: 300},
+			{x: 200, y: 280} // 上移 20px > 容差 12
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "pixel 形态内容拖动照常介入（写 20 读回 29——92 轨量化网格不动点，类头「量化网格」节；修复前 pos 恒 0 必红，排除外溢到 pixel 的实现同红——LINE 排除严格不外溢的反面钉）");
+		Assert.equals(0, obs.cap, "pixel 形态拖动的配对 CLICK 被吞（吞灭面 (a) 零增——介入照常的吞灭回声；修复前 CLICK 放行计数 1 必红）");
+		Assert.equals(0, obs.bubble, "pixel 形态拖动的配对 CLICK 被吞（吞灭面 (b) 零增——同上）");
 	}
 }
 

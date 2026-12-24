@@ -1,5 +1,7 @@
 package shim;
 
+import com.qzone.qui.controls.scrollClasses.ScrollBar;
+import com.qzone.qui.controls.scrollClasses.ScrollBarMode;
 import openfl.display.DisplayObject;
 import openfl.display.Sprite;
 import utest.Assert;
@@ -151,6 +153,62 @@ class TouchListScrollModelTest {
 		var inner = makeHost(outer, true, true);
 		var leaf = makeLeaf(inner);
 		Assert.isTrue(inner == TouchListScrollModel.findScrollBase(leaf), "两层都可用 → 最近内层优先");
+	}
+
+	// 内容拖动的 LINE 模式三闸（write-tests 登记裁决，review-impl #324
+	// 2026-12-24 驳回点收口——机器依据三行：①LINE 宿主 scrollPosition 的
+	// 单位是**行**不是像素（// legacy/decompiled/Master2_v_142/scripts/com/
+	// qzone/qui/controls/scrollClasses/ScrollBase.as:345-353 _scroll 的
+	// LINE 支写 _scrollPositionV、pixel 支写 _scrollRect.y；行重排走
+	// ListBase.as:478-481 onScrollChange→rebuild 按行换页），像素位移按行
+	// 写入不是「内容跟手」（issue 第 2 条）；②每个 move 写 scrollPosition
+	// 同步触发 contentChange→scrollChange→SCROLL→宿主 onScrollChange——
+	// LINE 宿主（ListBase 子类）该回调是**整表重建**（removeAll+重建全部
+	// 行渲染器，ListBase.as:145-203），命中条目在手势中途被销毁，点击链与
+	// hitTest 全断；③本单批准面只有商店/仓库列表（issue 正文「要做什么」
+	// 原文），LINE 列表（ComboBox 下拉件 new List，ComboBox.hx:225——健康
+	// 模式窗小时/分钟两下拉，HealthView.hx:199-205）在批准面外，接入即
+	// 越权改动。故像素级内容拖动严格三闸：vScrollBar 在场且 visible 且
+	// enabled **且 scrollMode != ScrollBarMode.LINE**。替身令牌通道同义
+	//（vScrollBarScrollMode 令牌——令牌宿主只在单测出现，行宿主无像素单位
+	// 面可钉）。本表即钳制表同形的分流枚举：LINE → null（不介入），
+	// pixel/null/未来新值 → 照常（为真 ScrollBar 读数三态——vScrollMode
+	// 私储 null 照拷进 scrollMode 的机器面 ScrollBase.hx:130、构造默认
+	// "pixel" ScrollBar.hx:50）
+	public function test_find_scroll_base_line_mode_exclusion_table() {
+		var cases:Array<{mode:Dynamic, found:Bool, why:String}> = [
+			{mode: ScrollBarMode.LINE, found: false, why: "LINE 模式 → 不介入（行单位表——像素位移按行写不是内容跟手+rebuild 风暴+批准面外，裁决登记）"},
+			{mode: ScrollBarMode.PIXEL, found: true, why: "pixel 模式 → 照常介入（商店/仓库 TileList/Canvas 的机器面——vScrollMode 从未赋值走 ScrollBar 构造默认）"},
+			{mode: null, found: true, why: "scrollMode 为 null → 照常介入（真 ScrollBase 的机器面：vScrollMode 私储恒 null 照拷进 vScrollBar.scrollMode（ScrollBase.hx:130），pixel 语义的缺省形态）"},
+			{mode: "future", found: true, why: "未知新值 → 照常介入（LINE 严格相等排除——排除的是「按行」模式不是「非 pixel」集合，未来新模式出现时该归属由新 issue 裁决）"}
+		];
+		for (c in cases) {
+			var host = makeHost(null, true, true);
+			ClipProps.set(host, "vScrollBarScrollMode", c.mode);
+			var leaf = makeLeaf(host);
+			if (c.found) {
+				Assert.isTrue(host == TouchListScrollModel.findScrollBase(leaf), c.why);
+			} else {
+				Assert.isNull(TouchListScrollModel.findScrollBase(leaf), c.why);
+			}
+		}
+	}
+
+	// LINE 排除的手势面（裁决登记的机器回声）：替身宿主持 LINE 令牌时大位
+	// 移纵向拖动手势全程不介入（无增量、不进拖动、不吞点击）——「走原有
+	// 滑块拖动」与列表外手势同形
+	public function test_line_mode_host_gesture_is_fully_inert() {
+		var host = makeHost(null, true, true);
+		ClipProps.set(host, "vScrollBarScrollMode", ScrollBarMode.LINE);
+		var leaf = makeLeaf(host);
+		var model = new TouchListScrollModel(TOL);
+		model.onDown(100, 100, leaf);
+		model.onMove(100, 40); // 大位移纵向
+		model.onMove(100, 10);
+		Assert.same([], model.drainDeltas(), "LINE 宿主内大位移拖动无增量产出（裁决登记——走原有滑块拖动）");
+		Assert.isFalse(model.inContentDrag(), "LINE 宿主内不进入内容拖动");
+		model.onUp();
+		Assert.isFalse(model.consumeClickSuppression(), "LINE 宿主内手势不吞点击");
 	}
 
 	// —— 静态纯函数：isScrollbarHit ——

@@ -88,7 +88,9 @@ class CacheHiResRuntime {
 		var runtime = new CacheHiResRuntime(stage, PlayerBox.rasterScale());
 		// EXIT_FRAME：一切 ENTER_FRAME/tween 滤镜写入落定之后、同帧渲染
 		// 之前（挂钩点裁决链见类头帧序论证；DeviceFontLink.hx:182 同相位先例）
-		stage.addEventListener(Event.EXIT_FRAME, function(_) runtime.tick(), false, -1000);
+		stage.addEventListener(Event.EXIT_FRAME, function(_) {
+			runtime.tick();
+		}, false, -1000);
 		runtime.tick(); // 首帧前先把已有滤镜与渲染器密度落位
 	}
 

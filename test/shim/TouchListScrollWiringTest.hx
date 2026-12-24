@@ -502,12 +502,39 @@ class TouchListScrollWiringTest {
 	// 的红点形态：实现若未按 scrollMode 排除 LINE 宿主，拖动序列会把像素
 	// 位移写进真实 LINE 滚动条——上移 100px 折叠写 100 行，窄化钳位后读回
 	// 16（顶行，类头「LINE 模式网格」节探针实证）——pos 必偏离 0；且配对
-	// CLICK 被吞（模型已 onset 武装）。修复前（wiring 未接拖动核）与修复后
-	//（LINE 排除）pos 都恒 0、CLICK 都放行——本用例的红点不在修复前而在
-	// 「排除缺失的 implement」上：它是本 visit 评审驳回点的直接钉死，模型
-	// 层 LINE 表（TouchListScrollModelTest.test_find_scroll_base_line_mode_
-	// exclusion_table）钉宿主解析、本用例钉接线端到端
+	// CLICK 被吞（模型已 onset 武装）。
+	//
+	// —— 修复前必红锚（write-tests review 2026-12-24 驳回点收口，驳回原文：
+	// 「该用例缺锚……先用 buildListRig（pixel 宿主）跑一段拖动、断言
+	// scrollPosition 到达网格不动点（如写 20 读回 29）以钉死『接线已激活』，
+	// 再切到 LINE rig 断言恒 0 与 CLICK 放行——修复前锚断言必红，用例才成
+	// 护栏」）——
+	// 修复前（wiring 未接拖动核）本用例的 LINE 面断言**恒绿**（无实现时
+	// pos 同样恒 0、CLICK 同样放行——零介入与正确排除不可区分，实验实测
+	// 该用例在修复前全程通过、failures 总数恰与其余 9 用例逐颗吻合），恒绿
+	// 即假护栏。锚面选型：buildListRig 与 buildLineHostRig 共用真 VScrollBar
+	// 写路径、dispatchTouchSequence 同一事件链、观察面同形——pixel rig 上
+	// 「上移 20px → 写 20 读回网格不动点 29、配对 CLICK 被吞（两面零增）」
+	// 的可介入性演示即接线激活的端到端证据；这套通道在修复前零写零吞，锚
+	// 断言必红。锚过后切换 LINE rig（同一 rig 基建、同一序列形态）断言
+	// 「唯一差集＝scrollMode==LINE」的面恒 0/放行——「pixel 介入而 LINE 不
+	// 介入」的差集才是排除生效的直接证据，且修复前锚红钉死护栏。
 	public function test_line_mode_list_does_not_content_drag() {
+		// 锚：pixel rig 上同一序列形态介入照常被演示（写 20 读回 29——92 轨
+		// 量化网格不动点，类头「量化网格」节；修复前 pos 恒 0、CLICK 恒放行，
+		// 两断言必红）
+		var pixelRig = buildListRig();
+		var pixelRuntime = new TouchInputRuntime(pixelRig.stage, pixelRig.app);
+		var pixelObs = observeClicks(pixelRig.stage);
+		dispatchTouchSequence(pixelRig.item, [
+			{x: 200, y: 300},
+			{x: 200, y: 280} // 上移 20px > 容差 12
+		]);
+		Assert.equals(29, pixelRig.bar.scrollPosition, "锚：pixel rig 上接线已激活——拖动确实滚了（写 20 经网格读回 29，不动点；修复前 pos 恒 0 本用例的红点）");
+		Assert.equals(0, pixelObs.cap, "锚：pixel rig 拖动的配对 CLICK 被吞（吞灭面 (a) 零增——修复前 CLICK 放行计数 1 必红）");
+		Assert.equals(0, pixelObs.bubble, "锚：pixel rig 拖动的配对 CLICK 被吞（吞灭面 (b) 零增——同上）");
+		// 对照：LINE rig 同一序列形态、更大位移（上移全量 100px——像素语义下
+		// 100 行远超 16 行上界）恒不介入
 		var rig = buildLineHostRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
 		var obs = observeClicks(rig.stage);
@@ -518,7 +545,7 @@ class TouchListScrollWiringTest {
 			{x: 200, y: 200} // 手指上移全量 100px——像素语义下 100 行远超 16 行上界
 		]);
 		Assert.equals(0, startPos, "rig 起始位 0（行表机器面——锚定 rig 假设，网格漂移时在此先红给出诊断）");
-		Assert.equals(0, rig.bar.scrollPosition, "LINE 模式行表大位移拖动后 scrollPosition 恒 0（review-impl 驳回点收口——像素级内容拖动不介入行单位表：未排除的实现写 100 行窄化读回 16 必红；按行换算的实现 100px÷rowHeight 行照样非 0 必红——本断言对「排除」与「换算」两选型分流，裁决登记＝排除）");
+		Assert.equals(0, rig.bar.scrollPosition, "LINE 模式行表大位移拖动后 scrollPosition 恒 0（review-impl 驳回点收口——像素级内容拖动不介入行单位表：未排除的实现写 100 行窄化读回 16 必红；按行换算的实现 100px÷rowHeight 行照样非 0 必红——本断言对「排除」与「换算」两选型分流，裁决登记＝排除；锚已证 pixel 面介入，此处恒 0 即排除生效的端到端差集证据）");
 		Assert.equals(1, obs.cap, "LINE 行表拖动的 CLICK 照常放行（不介入即不吞灭——吞灭面 (a) 计数 +1＝1；未排除的实现 onset 武装吞灭、计数 0 必红）");
 		Assert.equals(1, obs.bubble, "LINE 行表拖动的 CLICK 冒泡照常（吞灭面 (b) 计数 +1＝1——同上）");
 	}

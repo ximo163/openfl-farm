@@ -4620,3 +4620,26 @@
   `python3 tools/scan_compile_scale.py`——本扫描在「机械自检必跑」清单
   之外（CLAUDE.md 只点名 dyn_writes/cpp_typer/dyn_access），但 web-build
   门禁 [4/5] 步有它，本地漏跑到 CI 才红就是一轮往返。
+
+## 2026-12-24 · #324 implement rerun（重试 push 掐死自家在跑的 CI：web cancelled 的竞速辨认法）
+
+- **编排器重试的 push 会取消自己上一轮还没跑完的 CI**：web workflow 带
+  `concurrency: group: web-<ref>` + `cancel-in-progress: true`
+  （.github/workflows/web.yml:19-21），同分支新 push 即取消在跑的 run。
+  #324 attempt 1/2 连续报 `web-build: cancelled`（死在 T2/T3 全量对拍中段，
+  日志尾 "The operation was canceled"），流水线当失败重试——GitHub API
+  拉 run 时间线（`actions/runs?branch=<ref>`）对拍实锤是竞速不是超时：
+  每次取消都精确落在**下一次 push 之后 ~15-17 秒**（13:26 起的 run 活
+  36 分钟死在 14:02、14:01 起的活 20 分钟死在 14:21、14:21 起的活 44
+  分钟死在 15:05），被杀 run 的存活时长随 push 到达时刻漂移——这正是
+  与 60 分钟 timeout-minutes 墙的判别依据（超时死在精确 60 分钟处，
+  竞速死在任意时刻且与下一 push 的 created_at 对齐）。停 push 后同分支
+  连绿两轮（847c1567、c5e65ef4：web-build success 35.6/36.5 分钟 +
+  web-smoke 2.4 分钟，双闸全量对拍在内），代码一行没改——「cancelled」
+  从头到尾既不是代码失败也不是基建抖动。
+- **防**：CI 报 cancelled 先定性再动作——cancelled run 的 `updated_at`
+  ≈ 下一 push 的 `created_at` 即竞速取消，与当轮代码无关；此时越快重试
+  push 越必被自家后继 push 掐死（web-build 实测 ~36-50 分钟 > 重试
+  间隔），「这轮改动是否真绿」要看分支头 sha 在无后续 push 窗口内的
+  run 结论。编排器重试环的根修归流水线侧（.github/ 人管），agent 侧
+  能做的是别把 cancelled 当红去改代码、别把它当基建抖动无限原样重试。

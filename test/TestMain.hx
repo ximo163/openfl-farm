@@ -1233,6 +1233,15 @@ class TestMain {
 		// 渲染量化验收/显存估算归 implement + 真机（测试类头分节）
 		runner.addCase(new shim.CacheHiResTest());
 		runner.addCase(new shim.CacheHiResWiringTest());
+		// issue #353（write-tests 阶段，对空串 stub 失败）：[狗动画时序]
+		// FDog 多帧狗 swf 帧脚本清查收口——#301 入库时 #58 式清查未做
+		//（FrameScriptCompensation 零 FDog 条目，FDog100 695 帧带病入库）。
+		// 本门 = 清查结论的机器化去向账：权威数据 fixture（58 件逐 op
+		// 提取——全族 addFrameScript 零登记、无脚本时间轴自由循环即原版
+		// 行为）+ 结论账 DogFrameScriptSurveyNotes 58 键逐件对账（空串
+		// stub 必红，implement 填账即转绿）+ 登记表 58 键负断言虚造即红
+		//（现状即绿护网）+ fixture 变正即报警的正向护网（不是永久免责书）
+		runner.addCase(new shim.DogFrameScriptCompensationTest());
 		Report.create(runner);
 		runner.run();
 	}

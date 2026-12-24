@@ -4388,20 +4388,32 @@
 
 ## 2026-12-23 · #302 implement rerun（html5 构建冷缓存记忆死亡：swf zip 缓存的 mtime 失效链与 touch 复温法）
 
-- **构建产物 zip 缓存靠 mtime 判新，资产同步每次全库失效**：swf 3.4.0
+- **构建产物 zip 缓存靠 mtime 判新，fresh checkout 才全库失效（2026-12-24
+  #319 更正本条初稿的归因：sync 的 cp -p 不刷 mtime）**：swf 3.4.0
   processLibraries 的缓存判据是 `export/html5/obj/libraries/<库>.zip` 的
   mtime 同时晚于源 swf 与 run.n（swf/3,4,0/scripts/Tools.hx:~1045 的
-  sourceDate<cacheDate && toolDate<cacheDate）——但
-  `scripts/sync-legacy-assets.sh` 每次跑都 re-cp 全部资产副本（源 swf
-  mtime 全量刷新），于是**每次同步后首次构建是纯冷磨**。冷磨时
+  sourceDate<cacheDate && toolDate<cacheDate）。初稿曾判「
+  scripts/sync-legacy-assets.sh 每次跑都 re-cp 全部资产副本（源 swf
+  mtime 全量刷新），于是每次同步后首次构建纯冷磨」——与现状不符：该
+  脚本自骨架起文件拷贝就是 `cp -p` 保 mtime（:39），实证 resync 只传
+  原件 mtime、副本 mtime 与原件逐秒相同（2026-12-24 #357 复测同形），
+  同步不刷缓存；真正的失效源是 **fresh 容器 checkout 给 legacy/deploy
+  原件盖了当下 checkout 时刻，cp -p 原样传播到 assets/legacy/**——
+  checkout 时刻晚于既有 zip 的 mtime 即全库 sourceDate<cacheDate 翻转
+  （冷磨观察与数字照旧成立，因果链在 checkout 不在同步）。冷磨时
   generateClasses 只往 `output.assets` 内存数组推、不落盘（zip 之外的
   产物要到最后资产拷贝阶段才写），每库滞留 ~4-5MB、4658 库累计 20GB
   量级——8GB 盒 + 满 swap 上 RSS 到 5-6GB 后吞吐从 ~70 库/分崩到
   3 库/分、活进程卡死态 D（disk sleep），实测 30 分钟只磨掉 1182 库、
-  一生一死跑不完。反直觉处：CI ubuntu-latest 的构建步只要 ~11 分钟
-  （web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、缓存目录是
-  GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到 zip 缓存命中，
-  但 CI 的盒子也一样大……真正的差别待考（容器内核 I/O 与 swap 形态）。
+  一生一死跑不完。后果面不受更正影响：touch 复温对两种机理都正确
+  （zip 内容由源 swf 字节决定、与 mtime 无关——mtime 变旧而字节未变
+  即可秒级复温），microbuild 的 sha1 核验+touch 复温（tools/
+  microbuild.py scan_diff：mtime 失效不直接重转、先三关校验+swf sha1
+  裁决）对两种机理都兜底。反直觉处：CI ubuntu-latest 的构建步只要
+  ~11 分钟（web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、
+  缓存目录是 GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到
+  zip 缓存命中，但 CI 的盒子也一样大……真正的差别待考（容器内核
+  I/O 与 swap 形态）。
 - **修法（复温，成本秒级，语义严格正确）**：`export/html5/obj/libraries/`
   里已有 zip 的内容由源 swf 字节决定、与 mtime 无关——源 swf 是 legacy
   原件拷贝（bytes 不会变），所以对**所有已存在且非空的 zip `touch`**

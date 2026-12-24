@@ -1,10 +1,11 @@
 package tools;
 
+import utest.Assertation;
 import utest.TestResult;
 
 /**
- * issue #356：utest 结果的 junit XML 序列化纯逻辑（write-tests 阶段 stub，
- * 契约由 test/tools/JunitXmlTest.hx 钉死，implement 原地填充）。
+ * issue #356：utest 结果的 junit XML 序列化纯逻辑（implement 阶段填充，
+ * 契约由 test/tools/JunitXmlTest.hx 钉死）。
  *
  * 为什么存在：编排器的 write-tests 判定（.orchestrator/pipeline.yaml 的
  * `{ suite: test, expect: fail }`）需要 junit XML 做**逐测试**红形态判定
@@ -64,19 +65,129 @@ import utest.TestResult;
  *     `</testsuite>` 收尾、无末尾换行。
  *   - formatElapsed：秒 → 三位小数字符串，四舍五入含进位
  *     （0.9999 → "1.000"、0 → "0.000"）。
- *
- * stub 说明：write-tests 阶段本函数体按 stub 规矩抛 not implemented——
- * 它**不在启动路径上**（启动路径只有 TestMain 里的
- * tools.JunitReporter.install 一行，install 自身是空体 stub，见
- * JunitReporter.hx 类头），所以本 throw 不影响「测试套件照常跑完、
- * 失败只因新测试」的本阶段形态。
  */
 class JunitXml {
 	public static function serialize(results:Array<TestResult>, suiteName:String, elapsedSeconds:Null<Float>):String {
-		throw "not implemented";
+		var failures = 0;
+		var errors = 0;
+		var skipped = 0;
+		var caseLines:Array<String> = [];
+		for (r in results) {
+			var failureEntries:Array<String> = [];
+			var errorEntries:Array<String> = [];
+			var hasIgnore = false;
+			var ignoreReason:Null<String> = null;
+			for (a in r.assertations) {
+				switch (a) {
+					case Assertation.Failure(msg, pos):
+						failureEntries.push(entryText(msg, pos));
+					case Assertation.Error(e, _):
+						errorEntries.push("Error: " + Std.string(e));
+					case Assertation.SetupError(e, _):
+						errorEntries.push("SetupError: " + Std.string(e));
+					case Assertation.TeardownError(e, _):
+						errorEntries.push("TeardownError: " + Std.string(e));
+					case Assertation.TimeoutError(missed, _):
+						errorEntries.push("TimeoutError: missed async calls: " + missed);
+					case Assertation.AsyncError(e, _):
+						errorEntries.push("AsyncError: " + Std.string(e));
+					case Assertation.Ignore(reason):
+						if (!hasIgnore) ignoreReason = reason;
+						hasIgnore = true;
+					default:
+				}
+			}
+			var hasFailure = failureEntries.length > 0;
+			var hasError = errorEntries.length > 0;
+			if (hasFailure) failures++;
+			if (hasError) errors++;
+			var isSkipped = !hasFailure && !hasError && hasIgnore;
+			if (isSkipped) skipped++;
+
+			var classname = (r.pack == null || r.pack == "") ? r.cls : r.pack + "." + r.cls;
+			var head = '  <testcase name="' + escapeAttr(r.method) + '" classname="' + escapeAttr(classname) + '"';
+			if (!hasFailure && !hasError && !isSkipped) {
+				caseLines.push(head + '/>');
+				continue;
+			}
+			caseLines.push(head + '>');
+			if (hasFailure) {
+				caseLines.push('    <failure message="' + escapeAttr(failureEntries[0]) + '">'
+					+ escapeBody(failureEntries.join("\n")) + '</failure>');
+			}
+			if (hasError) {
+				caseLines.push('    <error message="' + escapeAttr(errorEntries[0]) + '">'
+					+ escapeBody(errorEntries.join("\n")) + '</error>');
+			}
+			if (isSkipped) {
+				if (ignoreReason == null || ignoreReason == "") {
+					caseLines.push('    <skipped/>');
+				} else {
+					caseLines.push('    <skipped message="' + escapeAttr(ignoreReason) + '"/>');
+				}
+			}
+			caseLines.push('  </testcase>');
+		}
+		var out = '<?xml version="1.0" encoding="UTF-8"?>\n'
+			+ '<testsuite name="' + escapeAttr(suiteName) + '" tests="' + results.length
+			+ '" failures="' + failures + '" errors="' + errors + '" skipped="' + skipped + '"'
+			+ (elapsedSeconds == null ? "" : ' time="' + formatElapsed(elapsedSeconds) + '"')
+			+ '>\n';
+		for (line in caseLines) out += line + "\n";
+		out += '</testsuite>';
+		return out;
 	}
 
 	public static function formatElapsed(seconds:Float):String {
-		throw "not implemented";
+		var msTotal = Math.round(seconds * 1000);
+		var secs = Std.int(msTotal / 1000);
+		var ms = msTotal - secs * 1000;
+		var frac = Std.string(ms);
+		while (frac.length < 3) frac = "0" + frac;
+		return secs + "." + frac;
+	}
+
+	/** Failure entry 形态：`{fileName}:{lineNumber}: {msg}`，pos 为 null 退化为裸 msg。 */
+	static function entryText(msg:String, pos:haxe.PosInfos):String {
+		if (pos == null) return msg;
+		return pos.fileName + ":" + pos.lineNumber + ": " + msg;
+	}
+
+	/** XML 1.0 非法字符（\x00-\x08 \x0B \x0C \x0E-\x1F）→ U+FFFD。合法的
+	 * \x09/\x0A/\x0D 与 \x7F 不动；替换串逐字符链式（纯 ASCII 键无 UTF-8
+	 * 码元歧义，eval/cpp/js 三目标行为一致）。& 必须在所有实体转义之前
+	 * 先行，非法字符替换产生的 U+FFFD 不含元字符，放在转义前后等价——
+	 * 这里统一放最前，读起来就是「先清洗、再转义」。 */
+	static function stripInvalid(s:String):String {
+		var out = s;
+		for (code in [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]) {
+			out = StringTools.replace(out, String.fromCharCode(code), "\u{FFFD}");
+		}
+		return out;
+	}
+
+	static function escapeAmp(s:String):String {
+		return StringTools.replace(s, "&", "&amp;");
+	}
+
+	/** 属性值转义：五字符实体 + 空白数值引用（属性值规范化会吃裸空白）。 */
+	static function escapeAttr(s:String):String {
+		var out = escapeAmp(stripInvalid(s));
+		out = StringTools.replace(out, "<", "&lt;");
+		out = StringTools.replace(out, ">", "&gt;");
+		out = StringTools.replace(out, "\"", "&quot;");
+		out = StringTools.replace(out, "'", "&apos;");
+		out = StringTools.replace(out, "\t", "&#9;");
+		out = StringTools.replace(out, "\n", "&#10;");
+		out = StringTools.replace(out, "\r", "&#13;");
+		return out;
+	}
+
+	/** 正文转义：只转义 & < > 三字符，换行/制表符/引号直排保真。 */
+	static function escapeBody(s:String):String {
+		var out = escapeAmp(stripInvalid(s));
+		out = StringTools.replace(out, "<", "&lt;");
+		out = StringTools.replace(out, ">", "&gt;");
+		return out;
 	}
 }

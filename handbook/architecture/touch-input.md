@@ -50,7 +50,7 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 | `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut）+ 点击吞灭闸。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对） |
 | `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+600ms 固定窗，族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
-| `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 双读 visible/enabled，替身走 ClipProps 令牌；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（26 用例含对角归属表/钳制表/粘性/吞灭不泄漏） |
+| `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
 | `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
 | `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭 |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
@@ -170,12 +170,20 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
   而不是上一读回值——逐条读回会把窄化误差滚进手势；起始位在按下时读
   一次，此后本手势不重读（内容 mid-gesture 重建属下一次按下的事）。上
   界钳 maxScrollPosition−pageSize 是 shim 的责任面（setter 只钳下界 0）。
-- **#324 介入面严格三闸**：宿主解析（父链最近的**可见且可用**纵向滚动
+- **#324 介入面严格四闸**：宿主解析（父链最近的**可见且可用**纵向滚动
   宿主——enabled 由 `ScrollBar.contentChange` 按 maxScrollPosition<=
   pageSize 反写，内容不足一屏即禁用，此时没有可滚动区间，介入只会空甩）、
-  滚动条子树不介入（滑块/轨道/箭头原生拖动语义原样）、宿主外不介入
-  （农场场景平移不受影响——嵌套形态如仓库 PlantsPage 的 Canvas 套
-  TileList，内层无可用滚动条时继续往外解析到 Canvas）。
+  **行单位宿主不介入**（scrollMode==LINE 的纵向滚动条不算可用——单位
+  是行不是像素，像素位移按行写入不是「内容跟手」且每 move 触发 ListBase
+  子类的整表 rebuild 销毁命中条目（onScrollChange→rebuild，
+  legacy ListBase.as:473-475/:130-188）；行表宿主＝ComboBox 下拉件
+  `new List`（ListBase 构造置 LINE、showVScroll 拷进滚动条）在本单批准
+  面外，接入即越权——排除严格绑定 LINE 相等，null（TileList/Canvas 的
+  机器面：vScrollMode 私储恒 null 照拷）/"pixel"/未来新值照常介入，
+  2026-12-24 review-impl 驳回点收口）、滚动条子树不介入（滑块/轨道/箭头
+  原生拖动语义原样）、宿主外不介入（农场场景平移不受影响——嵌套形态
+  如仓库 PlantsPage 的 Canvas 套 TileList，内层无可用滚动条时继续往外
+  解析到 Canvas；内层 LINE 同样越过继续往外）。
 - **#324 长按链喂养照常，不做 inContentDrag 冻结门**：write-tests 登记
   的「DRAGGING 期间不向 TouchGestureModel 喂 move/up」手部经 implement
   核实机械上不可用（推导在 TouchInputRuntime 类头「#324 长按链喂养
@@ -362,11 +370,13 @@ _MOUSE_WHEEL 写 thumbPosition），触屏上按住商店/仓库内容区拖动�
   钳制表（上界 maxScrollPosition−pageSize 为负时坍缩 0——内容不足一屏
   无可滚动区间）。
 - **宿主解析双通道**：真 qui 宿主走 `Std.isOfType(node, ScrollBase)` 的
-  公共字段 `vScrollBar` 双读（openfl visible + qui enabled）；替身树走
-  ClipProps 令牌（`vScrollBar`/`vScrollBarVisible`/`vScrollBarEnabled`）
-  ——测试与生产同一 shim 动态属性通道才有语义等价（模型测试的替身树基建
-  不可用真 TileList：ScrollBase 构造链在 eval 上因 null 算术不可建，
-  `Type.createEmptyInstance` 只留接线级测试用）。
+  公共字段 `vScrollBar` 三读（openfl visible + qui enabled + scrollMode
+  ——LINE 行单位宿主不算可用，裁决与机器依据见上「不能破坏的约定」
+  四闸条）；替身树走 ClipProps 令牌（`vScrollBar`/`vScrollBarVisible`/
+  `vScrollBarEnabled`/`vScrollBarScrollMode`——缺 scrollMode 令牌＝
+  pixel 缺省语义）——测试与生产同一 shim 动态属性通道才有语义等价
+  （模型测试的替身树基建不可用真 TileList：ScrollBase 构造链在 eval 上
+  因 null 算术不可建，`Type.createEmptyInstance` 只留接线级测试用）。
 - **吞灭闸并联**：`onTouchClick` 查两核的 `consumeClickSuppression()`——
   长按（#231）与拖动（#324）各武装各的一次性吞灭，同一次 CLICK 双武装
   时一次消费两清（武装严格绑定本发，两核 onDown 清残留纪律不受影响）。
@@ -382,7 +392,11 @@ bounds.len=92 下写 X 读回 floor(ceil(X·92/900)/92·900)，不动点如写 2
 断写入值必红）。吞灭的观察面是 stage 捕获位 priority 999 与非捕获位计数
 （eval 手工派发在捕获位与 at-target 之间不查 `__isCanceled`——条目本体
 at-target 监听不可断言，两面计数即「CLICK 未被放行」的等价表述；真机
-原生链无此缺口）。
+原生链无此缺口）。LINE 排除的接线级用例（`buildLineHostRig`）刻意用真
+ScrollBase 空实例替身而不用 ClipProps 令牌宿主：wiring 的写入面只走真
+ScrollBase 公共字段通道，令牌宿主机械上永远零写入——排除生效与否的差集
+只剩判定核的 scrollMode 闸，红点才归位；行表 rebuild 风暴面在 eval 替身
+不可现（宿主 ui 私有存储是空壳），机制链登记在模型测试 LINE 表注释。
 
 ## 单测口径
 

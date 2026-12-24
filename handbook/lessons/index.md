@@ -4516,3 +4516,21 @@
   tmp 目录）；撞上了不用全量重建：microbuild 校验报告即损坏清单，逐件
   `neko run.n process` 重转 + obj→bin 原子拷贝即收敛（本单实证 133/133 修复，
   4656/4656 全量校验通过）。
+
+## 2026-12-24 · #324 implement（qui 纵向滚动条同一 API 表面下有两套单位：按像素接入前必须查 scrollMode）
+
+- **`vScrollBar.scrollPosition` 的单位随 scrollMode 分裂（行/像素），「纵向
+  滚动条可见且可用」不是统一介入面**：#324 内容拖动 attempt 1 把任何可用
+  纵向宿主都当像素滚动面，漏了 ComboBox 下拉件 `new List`（健康模式窗
+  小时/分钟两下拉可达）——ListBase 构造置 `vScrollMode = "line"`
+  （ListBase.hx:82）、showVScroll 拷进滚动条（ScrollBase.hx:130），其
+  scrollPosition 单位是**行**（legacy ScrollBase.as:341-353 _scroll 的 LINE
+  支写 _scrollPositionV、pixel 支写 _scrollRect.y）：手指 13px 被写成 13
+  行（约 81% 行表全程）、每个 move 还同步触发 ListBase.onScrollChange→
+  整表 rebuild（legacy ListBase.as:473-475/:130-188）销毁命中条目——
+  且行表在 issue 批准面（商店/仓库）之外。review-impl 2026-12-24 驳回，
+  模型/接线级 4 用例红点收口（`usableVBar` 追加 scrollMode 读，LINE 排除）。
+  防：接入 qui 滚动通道（写入 scrollPosition/thumbPosition、或把滚动条当
+  手势介入面）前先读 `scrollMode`——TileList/Canvas 的私储恒 null 照拷
+  （pixel 缺省形态），只有 ListBase 族是 LINE；「宿主可用」与「宿主在
+  批准面内」是两道独立的闸，后者看 issue 原文的「要做什么」清单。

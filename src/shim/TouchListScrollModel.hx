@@ -1,5 +1,6 @@
 package shim;
 
+import com.qzone.qui.controls.scrollClasses.ScrollBarMode;
 import com.qzone.qui.controls.scrollClasses.ScrollBase;
 import openfl.display.DisplayObject;
 
@@ -132,6 +133,27 @@ import openfl.display.DisplayObject;
  *   （vScrollBar/vScrollBarVisible/vScrollBarEnabled 三令牌——测试与生产
  *   同一 shim 侧动态属性通道）。先类型后令牌择一：生产树上无人写令牌
  *   （grep 实证），替身树无类型身份，两通道不交叠。
+ * - LINE 模式排除闸（2026-12-24 review-impl 驳回点收口，review 的裁决
+ *   登记照录）：「可用」追加 scrollMode 读——scrollMode ==
+ *   ScrollBarMode.LINE 的纵向宿主不算可用，像素级内容拖动不介入。机器
+ *   依据三行：①LINE 宿主 scrollPosition 的单位是**行**不是像素
+ *   （legacy/decompiled/Master2_v_142/scripts/com/qzone/qui/controls/
+ *   scrollClasses/ScrollBase.as:341-353 _scroll 的 LINE 支写
+ *   _scrollPositionV、pixel 支写 _scrollRect.y；行重排走 ListBase.
+ *   as:473-475 onScrollChange→rebuild 按行换页），像素位移按行写入不是
+ *   issue 第 2 条的「内容跟手」（13px 即跳约 81% 的行表可滚动全程）；
+ *   ②每个 move 写 scrollPosition 同步触发 SCROLL→宿主 onScrollChange，
+ *   ListBase 子类（List）该回调是 removeAll+重建全部行渲染器的**整表
+ *   rebuild**（ListBase.as:130-188，起手 removeAll），命中条目在手势中途
+ *   被销毁、点击链与 hitTest 全断；③本单批准面只有商店/仓库列表（issue「要做什么」
+ *   原文），LINE 列表（ComboBox 下拉件 new List——quickshoot_v_0/scripts/
+ *   com/qzone/qui/controls/ComboBox.as:188，健康模式窗小时/分钟两下拉，
+ *   HealthView）在批准面外，接入即越权改动。真滚动条读公共字段
+ *   scrollMode（ListBase 构造置 LINE、showVScroll 拷进滚动条——
+ *   ListBase.hx:82/ScrollBase.hx:130；TileList/Canvas 私储恒 null＝
+ *   pixel 缺省形态）；替身读 vScrollBarScrollMode 令牌。排除严格绑定
+ *   LINE 相等：null（pixel 缺省形态）/未来新值照常介入，未来新模式的
+ *   归属由新 issue 裁决。
  * - 类头 onUp 节登记的 wiring 手部（「DRAGGING 期间不向 TouchGestureModel
  *   喂 move/up」）在 implement 期核实为**机械上不可用**，落地改为喂养照常
  *   （裁决更正，推导全文在 TouchInputRuntime 头注「#324 长按链喂养裁决」
@@ -240,18 +262,27 @@ class TouchListScrollModel {
 		return null;
 	}
 
-	// 宿主的纵向滚动条**可用**才非 null（issue 第 1 条「可见且可用」双读）：
-	// 真滚动条读 openfl visible + qui enabled；替身读可见/可用两令牌
+	// 宿主的纵向滚动条**可用**才非 null（issue 第 1 条「可见且可用」双读 +
+	// LINE 排除闸，类头「implement 增补」LINE 节）：真滚动条读 openfl
+	// visible + qui enabled + scrollMode；替身读可见/可用两令牌 +
+	// vScrollBarScrollMode 令牌（缺令牌＝pixel 缺省语义）。
+	// 排除严格绑定 LINE 相等：null/"pixel"/未来新值照常介入——真
+	// ScrollBase 的机器面是 vScrollMode 私储恒 null 照拷进 scrollMode
+	// （ScrollBase.hx:130；TileList/Canvas 不写它，ScrollBar 构造默认
+	// "pixel" ScrollBar.hx:50），LINE 是唯一行单位模式（ScrollBarMode 两值）
 	private static function usableVBar(node:DisplayObject):DisplayObject {
 		if (Std.isOfType(node, ScrollBase)) {
 			var bar = cast(node, ScrollBase).vScrollBar;
-			if (bar != null && bar.visible && bar.enabled) {
+			if (bar != null && bar.visible && bar.enabled && bar.scrollMode != ScrollBarMode.LINE) {
 				return bar;
 			}
 			return null;
 		}
 		if (ClipProps.has(node, "vScrollBar")) {
 			if (As3.truthy(ClipProps.get(node, "vScrollBarVisible")) && As3.truthy(ClipProps.get(node, "vScrollBarEnabled"))) {
+				if (ClipProps.get(node, "vScrollBarScrollMode") == ScrollBarMode.LINE) {
+					return null;
+				}
 				return cast ClipProps.get(node, "vScrollBar");
 			}
 		}

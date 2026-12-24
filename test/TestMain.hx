@@ -1191,6 +1191,20 @@ class TestMain {
 		// write-tests 阶段 18+7 个 shim 全缺必红，implement 补后转绿）
 		runner.addCase(new entities.ItemTest());
 		runner.addCase(new ToolMaterialLibrariesTest());
+		// issue #325（write-tests 阶段，除注明「现状即绿护网」外对修复前实
+		// 现失败）：[商店有机标重影] 商店瓦片 TileList 快速滚动重入（data→
+		// null→同一 data，TileList.as:148-149 摘下写 null + :132-135 同 data
+		// 重写）时绿标与角标只加不删——module.shop.widgets 两件：
+		// CropItemTest（有机绿标单一且 x/瓦片宽回到首写值——修复前实测绿标
+		// 34→103 排成一串、瓦片宽 70→139→208；_isFood 标记加绿标组合两件都
+		// 清；餐厅标记单一；_loaded 置真后早退门不变与无标常态路径零叠加两条
+		// 现状即绿护网）+ FishItemTest（鱼苗锁角标同形重复：lock 0/2 单一、
+		// lock 1 零角标护网——eval 上 FishLocked/FishUnlock 由测试类自锚，
+		// dceAnchor 表 #if !eval）。CropItemVip/ToolItem 无同形可重入路径
+		//（_vipIcon 构造器一次；ToolItem 早退门无 _loaded 且 TileList 重建
+		// 即换新瓦片），核对结论见 PR 说明
+		runner.addCase(new module.shop.widgets.CropItemTest());
+		runner.addCase(new module.shop.widgets.FishItemTest());
 		Report.create(runner);
 		runner.run();
 	}

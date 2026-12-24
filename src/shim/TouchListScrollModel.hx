@@ -66,7 +66,10 @@ import openfl.display.DisplayObject;
  *   登记，三证：第 4 条「拖动期间不触发长按 Tip」的机器面是时序上
  *   不可能——进入拖动在 12px ≈ 百毫秒内发生，远早于 500ms 长按到点，
  *   Tip 还根本没出；wiring 的手部即「DRAGGING 期间不向 TouchGestureModel
- *   喂 move/up」——模型的长按链就此冻结、无被动屏蔽之需；唯一时序
+ *   喂 move/up」——模型的长按链就此冻结、无被动屏蔽之需（write-tests 期
+ *   登记的手部，implement 期核实机械上不可用、落地为喂养照常——裁决更正
+ *   见下「implement 增补」末条，推导全文在 TouchInputRuntime 头注「#324
+ *   长按链喂养裁决」节）；唯一时序
  *   交叠面是「长按已出 Tip 再转拖动」——此时 Tip 已显示、该收，而
  *   收起 Tip 的合成 ROLL_OUT 由 TouchGestureModel 的移出容差支照常
  *   产出，与本模型无关）。

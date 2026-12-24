@@ -371,7 +371,7 @@ class Master2 extends Sprite {
 		addChild(_loc1_);
 	}
 
-	// Master2.as:347-351
+	// Master2.as:332-336
 	private function addCursorLayer():Void {
 		var _loc1_:CursorLayer = new CursorLayer();
 		addChild(_loc1_);

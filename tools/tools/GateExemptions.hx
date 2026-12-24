@@ -28,11 +28,19 @@ class GateExemptions {
 	/** 已裁决登记的偏差候选（后续按裁决流增删——每条都要能追到 handbook
 	 * render-gate 页「CI 接线与裁决流」节的裁决记录）。首条 farmui1_v_42
 	 * @T3：#56 全清单首跑的唯一诚实红，2026-11-26 #94 接线时按裁决流登记
-	 * （定性出处 handbook/architecture/timeline-gate.md「全清单现状」节）。 */
+	 * （定性出处 handbook/architecture/timeline-gate.md「全清单现状」节）。
+	 *
+	 * 条目尾注 // assets/legacy-assets.txt:N 是取证时点的清单行号快照
+	 * （2026-12-24 #357 逐条复核：farmui1 :82→:94、farmui2 :190→:202
+	 * 已按当日实测更正，其余 #249/#301 批次仍准），不随清单维护——清单
+	 * 上方增删即漂（#311 实证 farmui1 :82 漂到 :94），定位以 asset 路径
+	 * 检索清单为准；契约面只钉路径整行匹配（test/tools/
+	 * GateExemptionsTest.hx 的 test_registered_assets_are_manifest_lines），
+	 * 尾注行号不参与判定。 */
 	static public final registered:Array<GateExemption> = [
 		{
 			gate: Timeline,
-			asset: "source/core/module/mc/main/farmui1_v_42.swf", // assets/legacy-assets.txt:82
+			asset: "source/core/module/mc/main/farmui1_v_42.swf", // assets/legacy-assets.txt:94
 			reason: "farmui1_v_42 的 GiftIcon、farmui1_fla.Timeline_39、farmui1_fla.a_151 三剪辑帧脚本是"
 				+ " gotoAndPlay 族（含 gotoAndPlay(Math.floor(Math.random()*100))），脚本驱动播放头、"
 				+ "期望侧 swf 结构静态提取推不出——非移植跑偏的诚实红，已裁决为偏差候选待人裁"
@@ -40,7 +48,7 @@ class GateExemptions {
 		},
 		{
 			gate: Timeline,
-			asset: "source/core/module/mc/main/farmui2_v_44.swf", // assets/legacy-assets.txt:190
+			asset: "source/core/module/mc/main/farmui2_v_44.swf", // assets/legacy-assets.txt:202
 			reason: "farmui2_v_44 的 SpecialFeedEnd/SpecialFeedCanEnd 两剪辑末帧帧脚本是"
 				+ " stop()+gotoAndStop(1)+parent.removeChild(this)（scriptFrames=[1,33,60]/[1,31,45]，"
 				+ "swf 字节实证）——脚本驱动播放头+脚本卸载自身，期望侧 swf 结构静态提取推不出，"

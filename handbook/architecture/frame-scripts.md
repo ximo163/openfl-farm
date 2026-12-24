@@ -131,10 +131,21 @@ PR 正文零「帧脚本」字样（issue #353【现状】；swf_code_audit 关�
   FrameScriptAudit 同款链路限定狗族目录的逐 op 提取——全族零登记
   （58 件 DoABC 构造器只有 OThis/OScope/OConstructSuper/ORetVoid 壳，
   FDog100/FDog4/FDog95 抽样直解核实非假阴性）。
+- **implement 复核（2026-12-24，两路独立核验补强「零登记非假阴性」）**：
+  (1) 9 件抽样 format.abc 直解构造器原始 op 流——FDog95 族 6 类
+  （Dog_1…Dog_5+FDog95）全壳、FDog99 唯一 field 是 FVar 数据字段非
+  frameN 方法；(2) 全族 raw 走查 tag 流（length-walk，免疫 FDog95 系
+  format Reader 的 Invalid string）逐件过：ShowFrame 计数与 fixture
+  rootShowFrames 逐件一致、**帧级 DoAction(12)/DoInitAction(59) tag
+  全族零命中**。第二面是 FrameScriptAudit 的盲区——它只读根级 DoABC，
+  「查过、无」的结论必须把 AS2 时代帧动作 tag 一并走查，否则清查面
+  不完整（未来任何族的清空结论照办）。
 - **结论账** `src/shim/DogFrameScriptSurveyNotes.hx`：58 键（反射键
   FDog<num>/Dog<num>）逐件 verdict——产品树登记账（Issue68TriageNotes
   先例），红测门逐件钉非空 + 计数面与 fixture 一致 + 多帧狗五件
   （FDog4/5/7/99/100 根 57/57/695/245/695 帧）必须明写时间轴形状。
+  implement 已按上述两路证据逐件填齐（verdict 行内含提取方法与
+  复核记录，PR 说明逐件可对账）。
 - **行为面结论**：多帧狗是无脚本时间轴**自由循环**——没有 stop() 钉帧、
   没有 gotoAndPlay 回跳、没有自报事件，时序由 swf 结构本体决定（openfl
   Timeline 按帧率推进），原版与移植一致，零补偿义务。登记表对狗族

@@ -13,8 +13,10 @@ import openfl.filters.BitmapFilter;
  * （openfl 9.5.2 src/openfl/display/DisplayObjectRenderer.hx
  * __updateCacheBitmap：filterWidth = ceil((rect.width + 1) * pixelRatio)，
  * rect 由 __getFilterBounds(rect, __cacheBitmapMatrix) 量自对象本地坐标；
- * __pixelRatio 赋值点 src/openfl/display/OpenGLRenderer.hx:967
- * `= window.scale`）。真机 1024 逻辑宽放大到 2340 物理像素（k ≈ 2.285，
+ * __pixelRatio 赋值点 src/openfl/display/Stage.hx:1413
+ * `= window.scale`——渲染器走舞台路径；draw 离屏路径同口径见
+ * BitmapData.hx:967 `= Lib.current.stage.window.scale`）。真机 1024
+ * 逻辑宽放大到 2340 物理像素（k ≈ 2.285，
  * PlayerBox.rasterScale() 同公式），凡走缓存路径的对象先按 1 倍画成小图
  * 再被舞台拉大 k 倍——真机「朦胧感」的根因（issue #328 所有者 2026-12-23
  * 真机反馈，PC 原版对比清晰）。受影响面：所有弹窗（PopUpLayer.addPopUp

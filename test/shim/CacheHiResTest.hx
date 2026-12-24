@@ -23,9 +23,9 @@ import utest.Assert;
  * 标 legacy 行号。机制出处（openfl 9.5.2 引擎码）：缓存位图尺寸＝逻辑
  * bounds × __pixelRatio（DisplayObjectRenderer.hx __updateCacheBitmap
  * `filterWidth = ceil((rect.width + 1) * pixelRatio)`），__pixelRatio
- * 取自 window.scale（OpenGLRenderer.hx:967）、真机上为 1，舞台放大在
- * renderer.__worldTransform 不进缓存尺寸；带滤镜对象恒走缓存
- * （DisplayObject.hx:2054-2057 get_cacheAsBitmap）。
+ * 取自 window.scale（赋值点 Stage.hx:1413，draw 离屏路径 BitmapData.hx:967）
+ * 、真机上为 1，舞台放大在 renderer.__worldTransform 不进缓存尺寸；带滤镜
+ * 对象恒走缓存（DisplayObject.hx:2054-2057 get_cacheAsBitmap）。
  *
  * 期望值手工预计算，不用被测公式反推：K = 2340/1024 = 2.28515625（issue
  * #328 原文「1024 宽的逻辑画面放大到 2340 像素，倍率 k ≈ 2.285」；
@@ -142,7 +142,7 @@ class CacheHiResTest {
 
 	// 输入锚：new DropShadowFilter(5, 45, 0, 0.6, 5, 5)
 	// // legacy/decompiled/main3_v_221/scripts/com/qzone/qui/styles/
-	// Style.as:163（getShadowFilter——legacy PopUpLayer.as:104
+	// Style.as:164（getShadowFilter 内构造行，方法起于 :160——legacy PopUpLayer.as:104
 	// `param1.filters = Style.getShadowFilter()` 给每个弹窗挂的阴影，
 	// issue 根因节点名）。期望：distance/blurX/blurY 乘 k（distance
 	// 即 issue 说的「偏移」）→ 5K = 11.42578125；angle 方向角不动
@@ -191,7 +191,14 @@ class CacheHiResTest {
 		Assert.equals(0, out.shadowColor, "shadowColor 不动");
 		Assert.floatEquals(0.8, out.shadowAlpha, 1e-9, "shadowAlpha 不动");
 		Assert.isFalse(out.knockout, "knockout 不动");
-		Assert.equals(BitmapFilterType.INNER, out.type, "type 不动");
+		// 强类型比式进 isTrue，不进 Assert.equals 的 Dynamic 形参：openfl
+		// 9.5.2 BitmapFilterType 是 enum abstract over Null<Int>（运行时
+		// 值是 Int 1），而 BevelFilter.type 是 String（"inner"，类头
+		// get_type():String）；装箱后 @:to String 转换丢失，eval 实测
+		// 1 == "inner" 严格不等（review-tests round 1 驳回点 + 容器内
+		// eval 复现）——同一行强类型 == 由编译器在比较点插入 String
+		// 转换，实测为 true
+		Assert.isTrue(BitmapFilterType.INNER == out.type, "type 不动");
 	}
 
 	// —— 无像素量纲参数的类型原实例透传（裁决登记，stub 类头缩放表）——

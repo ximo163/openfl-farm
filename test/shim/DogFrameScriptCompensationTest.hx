@@ -35,7 +35,8 @@ import utest.Assert;
  * rootShowFrames 出自根标签流 ShowFrame 计数（dump_swf.php「根时间轴:
  * ShowFrame=N」行同算法，逐件复跑核验）。清查事实（本文件钉死的原版
  * 行为面）：
- * - 58 件每件 DoABC×1（Flash IDE 自动 stub，280-832 字节），全部 format
+ * - 58 件每件 DoABC×1（Flash IDE 自动 stub，263-832 字节：b 档 281-832、
+ *   s 档 263-398，最小 FDog1b/FDog3b=263、最大 FDog95_v_1=832），全部 format
  *   主路读通；addFrameScript 登记总数 0 条、frameN 方法无登记异常 0 条；
  *   构造器原始 op 逐字只有 OThis OScope OThis OConstructSuper(0) ORetVoid
  *   壳（FDog100/FDog4/FDog95 抽样直解核实——零不是「解不动静默当零」的
@@ -43,8 +44,8 @@ import utest.Assert;
  * - 多帧狗（#311 点名的面，逐件复跑核验的确切形状）：根多帧恰 5 件——
  *   b 档 FDog4_v_2.swf 57 帧/FDog5_v_1.swf 57 帧/FDog7_v_1.swf 695 帧/
  *   FDog99_v_1.swf 245 帧/FDog100_v_1.swf 695 帧（s 档全族根单帧）；
- *   嵌套 sprite 多帧面更广（FDog10 18 个/FDog22 14 个/FDog12/13/15/18 各
- *   12 个/FDog16/17 5-7 个——sprite 帧数是形状面不是脚本面，不进
+ *   嵌套 sprite 多帧面更广（FDog10 18 个/FDog22 14 个/FDog12/15/18 各
+ *   12 个/FDog13 13 个/FDog16/17 5-7 个——sprite 帧数是形状面不是脚本面，不进
  *   fixture 行）；FDog4/FDog5/FDog7/FDog99/FDog100 的 57/245/695 帧狗
  *   动画是**无脚本时间轴**——播放头自由循环，没有 stop() 钉帧、没有
  *   gotoAndPlay 回跳、没有自报事件。动画时序由 swf 结构本体决定
@@ -53,6 +54,13 @@ import utest.Assert;
  * - 结论：FrameScriptCompensation 对狗族 58 键（库 id × 导出符号名）
  *   恒零登记；`entriesFor` 返回 [] 是**正确行为不是遗漏**，本门钉死
  *   不许虚造（#58「空体不登记/不虚造」先例的全族形态）。
+ *
+ * 【2026-12-24 write-tests 复测修正（review-impl 驳回点 B/C）】本头注与
+ * fixture method 字段的两处数字改为当日逐件复测实测值（dump_swf.php 同款
+ * tag 流 + FrameScriptAudit 全清单复跑）：DoABC 尺寸全域原写 280-832 字节，
+ * 未按 58 件声明域测出——实测 tag 体长 263-832；多帧 sprite 枚举原写
+ * 「FDog12/13/15/18 各 12 个」——FDog13_v_2 实为 13 个（dump：
+ * DefineSprite 总数 27、多帧 13；FDog12/15/18 复测确为 12）。
  *
  * 【断言面】
  * (a) fixture 完整性：58 行、file 唯一、计数非负、verdict 逐字——权威
@@ -72,7 +80,13 @@ import utest.Assert;
  *     的虚造）；
  * (f) 正向护网：fixture 任何行的 addFrameScriptCount 变正（未来重查
  *     发现真有帧脚本）即红并指名「登记补偿」——本门因此同时是「出现
- *     补偿义务」的报警器，不是永久免责书。
+ *     补偿义务」的报警器，不是永久免责书；
+ * (g) 核验叙述净度门（review-impl 驳回点 A，redo 新增，对 implement
+ *     attempt 1 现状红）：账行 58 键与 handbook frame-scripts 页不得含
+ *     编造的工具链故障串「Invalid string」——format/swf 库无此报错串、
+ *     58 件狗族复跑全部 format 主路读通；raw 走查的充分理由是补
+ *     FrameScriptAudit 只读根级 DoABC 的盲区（真实 fallback 典故是
+ *     a6291_1 抛 Eof，与狗族无关），不是免疫不存在的故障。
  */
 class DogFrameScriptCompensationTest {
 	public function new() {}
@@ -416,5 +430,53 @@ class DogFrameScriptCompensationTest {
 			"fixture 出现正计数 = 该 swf 有 addFrameScript 登记——按 issue #353【要做什么】" +
 			"必须同步登记 FrameScriptCompensation 补偿（补偿语义照 #58/#249 先例），" +
 			"并把门 4 对应该键从负断言翻为正断言：" + headOf(positive));
+	}
+
+	// ---- 门 6：核验叙述净度（review-impl 驳回点 A——对 implement attempt 1
+	// 的现状红，implement 删/改写该括号后转绿；needs-impl 的验收面） ----
+	// issue #353 的交付物就是清查记录本身，review-impl（2026-12-24）发现
+	// implement 填的 58 行 verdict 混入编造的核验情节：raw 走查被写成
+	// 「length-walk 免疫 FDog95 系 format Reader 的 Invalid string」。
+	// 三重证伪（当日复测逐条核实为真）：
+	// (1) format 3.7.0 / swf 3.4.0 的读取栈无「Invalid string」报错串
+	//     （haxelib 全 swf 读取代码零命中）；
+	// (2) 不可复现：FrameScriptAudit 全清单复跑，58 件狗族全部 format
+	//     主路读通（狗族零「raw 走查」标记；真实 fallback 典故是 a6291_1
+	//     的 PlaceObject3 className 抛 Eof，FrameScriptAudit.hx:28 头注
+	//     原文，与狗族无关）；
+	// (3) 与本仓 fixture method 字段自相矛盾（「58 件全部 format 主路
+	//     读通（无 raw 走查 fallback、无 ABC 解不动）」）。
+	// raw 走查的充分理由同段已有：补 FrameScriptAudit 只读根级 DoABC 的
+	// 盲区（AS2 时代帧动作 tag 面）——不需要虚构故障来正当化。「查过、无」
+	// 与「没查」是两回事，「查过」的叙述里也不能有没发生过的核验情节：
+	// 本门钉死该串不得回潮。
+	public function test_survey_notes_cite_no_fabricated_reader_failure() {
+		var offenders:Array<String> = [];
+		for (k in enumerateDogKeys()) {
+			var note = surveyNotes().get(k.sym) ?? "";
+			if (note.indexOf("Invalid string") != -1) {
+				offenders.push(k.sym);
+			}
+		}
+		Assert.equals(0, offenders.length,
+			"清查结论账出现「Invalid string」：format/swf 库无此报错串、" +
+			"58 件狗族复跑全部 format 主路读通（fixture method 字段原文同记录），" +
+			"该核验情节是编造的（issue #353 review-impl 驳回点 A）——raw 走查的" +
+			"充分理由是补 FrameScriptAudit 只读根级 DoABC 的盲区，不是免疫不存在的" +
+			"故障；implement 删/改写该括号后本门转绿：" + headOf(offenders));
+	}
+
+	// 手册同钉（驳回点 A 的另一半）：handbook/architecture/frame-scripts.md
+	// #353 节的 implement 复核段写了同款括号，且该节要求「未来任何族的
+	// 清空结论照办」——把虚构的工具链故障写进未来清查的流程模板，正是本
+	// issue 要消灭的「宣称有据、实际无据」。读 md 与读 fixture/nc_data.php
+	// 同通道（eval 允许的仓库文件读，loadRows/manifestDogFiles 先例）。
+	public function test_handbook_frame_scripts_page_cites_no_fabricated_reader_failure() {
+		var page = File.getContent("handbook/architecture/frame-scripts.md");
+		Assert.isTrue(page.indexOf("Invalid string") == -1,
+			"handbook/architecture/frame-scripts.md 出现「Invalid string」：" +
+			"format/swf 库无此报错串、58 件狗族复跑全部 format 主路读通，raw 走查的" +
+			"充分理由是补 FrameScriptAudit 只读根级 DoABC 的盲区（issue #353 " +
+			"review-impl 驳回点 A）——删/改写该括号后本门转绿");
 	}
 }

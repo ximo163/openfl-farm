@@ -55,6 +55,9 @@ class Main extends FarmLite {
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();
+		// issue #328：位图缓存按设备分辨率生成（k=1 密度门恒等零干预，
+		// html5/桌面行为逐字节不变——接线裁决见 shim.CacheHiRes 类头）
+		shim.CacheHiResRuntime.install(Lib.current.stage);
 		FrameRateGlue.applyAtFirstFrame(this);
 	}
 }

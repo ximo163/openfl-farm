@@ -178,6 +178,33 @@ sys/android 的 `files/diag/session-*.log` 落盘通道**与此开关无关、�
 行为契约钉在 `test/shim/DiagLogTraceTest.hx`（fake-orig 三形态驱动真钩子
 + DiagLogCapture 捕获缝观测落行）。
 
+## assetLibraryFailed 打点的同款收口（#355）
+
+照 #303 守护边界补的第二面：库加载失败打点 `assetLibraryFailed` 里的
+`Std.string(err)`（err 来自 openfl/lime 加载链，风险低于任意游戏对象的
+trace 面但同形）——try/catch 包住，失败记占位 `<unstringable>`（#303
+先例文案）+ 照常落行；落行通道另包一层 catch，自写面任何异常不许逃出
+打点入口。err 只读不写、无穿透通道，加载链对 err 自己的 throw 路径
+不吞（原始异常语义不动）。
+
+**该入口不设 ioOn 闸**（崩溃漏斗 reportCrash 同款裁决）：库加载失败
+WARN 行是真机黑屏现场的关键留痕，不该被 eval 的单测关停闸掉；eval 零
+副作用逐项仍成立——log 是 no-op（或被捕获缝换装成纯记录）、
+clearPendingOfLibrary 的唯一入表方 assetPending 仍带闸（Map 恒空，空表
+迭代零效果）、本函数不碰 Timer。其他打点入口（assetPending/
+assetAttach/assetLibraryLoaded/net 族）的闸**不动**：摘它们的闸会把
+真实 Map/Timer 副作用带进 eval，且那些行不是「不能丢」级留痕。
+
+接线面诚实声明：真机上敌意 err 会先炸在 SymbolClass onError 闭包里
+assetLibraryFailed 之前的**原版 trace 行**（trace 钩子记占位后原样
+穿透、guardNative 记 CAT_CRASH 重抛）——那是原版行为与崩溃钩子的
+覆盖面，不是打点本体的缺陷；打点本体的契约（留痕不抛）由直调入口的
+单测钉死。
+
+行为契约钉在 `test/shim/DiagLogAssetTest.hx`（敌意夹具直调打点入口 +
+DiagLogCapture 捕获缝观测落行 + 敌意不毒化后续行 + 正常 err 五形态
+逐字节零回归）。
+
 ## 崩溃钩子覆盖面（#275 按派发链核实修订）
 
 #274 真机闪退（2026-12-19，升级窗裸取具名子件 null.addEventListener）复盘：

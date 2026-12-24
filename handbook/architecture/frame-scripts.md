@@ -117,6 +117,34 @@ cite = 字节码 op 流原文）——登记门因此从「行内注释 + PR 报
   mc/submodule 16 件（class 级实义 AS3）——后者归 main_swfs 收编裁决，
   硬补偿即越权。
 
+## #353 看门狗族：清查结论的「清空形态」收口（2026-12-24）
+
+#301 狗族入库（[assets.md](assets.md) 狗族节）把 #58 式帧脚本清查跳过了
+——生成器注释里那行「DogFrameAudit 58 件全量清查登记 0 条」没有工件、
+PR 正文零「帧脚本」字样（issue #353【现状】；swf_code_audit 关键词表
+不含 stop()，stub 豁免不证明无帧脚本）。#353 的收口形态与 #249 相反相成：
+#249 是 1622 行**有**补偿的登记先行，狗族是 58 件**无**补偿的清空结论——
+两者都需要机器账，「查过、无」与「没查」是两回事：
+
+- **权威数据** `test/fixtures/dog-frame-scripts.json`：58 行（dog_info
+  29 条 × b/s 双档，与清单狗族行集对账），行内 addFrameScriptCount 出自
+  FrameScriptAudit 同款链路限定狗族目录的逐 op 提取——全族零登记
+  （58 件 DoABC 构造器只有 OThis/OScope/OConstructSuper/ORetVoid 壳，
+  FDog100/FDog4/FDog95 抽样直解核实非假阴性）。
+- **结论账** `src/shim/DogFrameScriptSurveyNotes.hx`：58 键（反射键
+  FDog<num>/Dog<num>）逐件 verdict——产品树登记账（Issue68TriageNotes
+  先例），红测门逐件钉非空 + 计数面与 fixture 一致 + 多帧狗五件
+  （FDog4/5/7/99/100 根 57/57/695/245/695 帧）必须明写时间轴形状。
+- **行为面结论**：多帧狗是无脚本时间轴**自由循环**——没有 stop() 钉帧、
+  没有 gotoAndPlay 回跳、没有自报事件，时序由 swf 结构本体决定（openfl
+  Timeline 按帧率推进），原版与移植一致，零补偿义务。登记表对狗族
+  58 键 + 根轴键恒 []——**这是正确行为不是遗漏**，测试负断言钉死
+  不许虚造；fixture 任何行计数变正（未来重查发现实义脚本）即红并
+  指名登记义务（不是永久免责书）。
+
+教训同款（#301 跳过的根因）：**入库批次的「生成器注释宣称已清查」不是
+清查**——清查结论必须有工件（fixture/账/PR 逐件记录），否则按没查论。
+
 ## 登记纪律（新符号/新库开工时照办）
 
 1. **先跑审计**：`FrameScriptAudit`（或 CI swf-audit 同款差集）看该库有

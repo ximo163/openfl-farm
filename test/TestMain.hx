@@ -1192,12 +1192,16 @@ class TestMain {
 		// 取消、45° 对角归属、横后纵无缝、吞灭一次性不泄漏、null/宿主外/
 		// 滚动条起点全程不介入、drain 拷贝语义、inContentDrag 生命周期）+
 		// TouchListScrollWiringTest 接线级契约（eval 最强形态「真实
-		// TileList」＝空实例真类布局+注入 + 真实 VScrollBar：拖动后
-		// scrollPosition 恰=起始+全量位移、条目 CLICK 被吞（stage 捕获低位
-		// +非捕获位双观察面——openfl 手工派发取消缺口内可断言的最强面）、
-		// 轻点对照、上界钳 max-pageSize、下界钳 0、横向不触发、滚动条起点
-		// 不介入、拖动期零合成 ROLL_OVER、连续手势隔离）。android 目标闸/
-		// html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收
+		// TileList」＝空实例真类布局+注入 + 真实 VScrollBar；断言值全取 rig
+		// 量化网格不动点——真 ScrollBar 写路径窄化回读，写 50 读回 58，
+		// attempt-1 的 ==50 不可达被驳回后改；每用例修复前必红：对照组
+		//（轻点/横向/滚动条起点/列表外＝农场平移面）先锚定「拖动确实滚了」
+		// 再验对照面，上/下界钳制从非零网格位起步 ==900/==0（修复前停
+		// 802/303 必红）；吞灭观察面＝stage 捕获低位 999+冒泡截断双面
+		//（openfl 手工派发下 at-target 取消缺口不可断言，类头注登记）；
+		// attempt-1 的拖动期零 ROLL_OVER 用例已删（500ms 时钟 eval 不可
+		// 驱动，长按冻结面归模型 inContentDrag 契约+真机））。android 目标
+		// 闸/html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收
 		runner.addCase(new shim.TouchListScrollModelTest());
 		runner.addCase(new shim.TouchListScrollWiringTest());
 		Report.create(runner);

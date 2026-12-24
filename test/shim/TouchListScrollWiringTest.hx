@@ -20,49 +20,88 @@ import utest.Assert;
 /**
  * shim.TouchInputRuntime 的列表内容拖动接线级契约（// issue #324 验收原文：
  * 「接线级测试：对真实 TileList 走『按下 → 移动 → 抬起 → CLICK』，断言
- * scrollPosition 变化，且条目没有收到 CLICK。该测试在修复前必须是红的」）。
- * write-tests 阶段对 not-implemented stub 失败（模型 throw 即红）。
+ * scrollPosition 变化，且条目没有收到 CLICK」）。
  *
- * 「真实 TileList」的机器面（eval 约束下的最强形态，取舍逐条登记）：
+ * —— 修复前必红纪律（attempt 1 驳回教训，review 2026-12-24）——
+ * 修复前状态＝当前分支：TouchInputRuntime 尚未接 TouchListScrollModel
+ *（stub 无人调用），拖动零滚动、CLICK 零吞灭。attempt 1 的 6 个对照/钳制
+ * 用例在该状态下恒绿（假护栏）被驳回。本轮规则：每个用例必须自带修复前
+ * 必假的断言——对照组（轻点/横向/滚动条起点/列表外）先在同 rig 锚定
+ * 「拖动确实改变了 scrollPosition」（建立基线敏感性），钳制用例从非零
+ * 网格位起步（修复前停在读回位、断言钳制目标值必红）。
+ *
+ * —— rig 量化网格（本文件一切精确断言的取值依据）——
+ * rig 的真 VScrollBar 写路径自带窄化回读，这不是测试误差而是 ScrollBar 机器
+ * 的一部分：set_scrollPosition（ScrollBar.hx:297-303）同步跑 contentChange →
+ * setThumbSize 把滑块位按 ceil(X/(max-pageSize)*bounds.len)+bounds.pos 回推
+ *（ScrollBar.hx:282），scrollChange 再按滑块占比反推
+ * floor((thumb[posProp]-bounds[posProp])/bounds.len*(max-pageSize)) 写回
+ * _scrollPosition（ScrollBar.hx:347-357）。本 rig 的 bounds.len=92：VScrollBar
+ * 构造 _height=100（VScrollBar.hx:15）、eval 无库箭头皮肤 height 0 →
+ * setThumbSize 的 _loc3_=100、_loc4_=max(floor(100*100/1000),
+ * Style.ScrollBarMinSize=8)=10（Style.hx:71）→ bounds.len=100-10+2=92
+ *（ScrollBar.hx:275-277）。故写 X 读回 floor(ceil(X*92/900)/92*900)——
+ * 不动点网格 0,9,19,29,39,48,58,…,303,…,802,…,900，步长 900/92≈9.78
+ *（2026-12-24 eval 探针对本 rig 全扫 [0,900] 实证；attempt 1 的 ==50 断言
+ * 在该网格上永不可达——任何写入值都读不回 50——被驳回）。本文件精确断言
+ * 一律取「序列净位移的写入值在网格上的读回不动点」：写 50 读回 58、写 20
+ * 读回 29、写 300 读回 303、写 800 读回 802、写 900/1202/2000 都读回 900
+ *（越界写被 setThumbSize 的滑块钳位压到轨道顶端 → percent 1 → 900。
+ * attempt 1 注释称「setter 写 2000 原样收」与探针实证不符——写 2000 读回
+ * 900——本轮更正）。这些网格值对合法实现形态稳健：探针实证「按下起始位×1
+ * 次+全量位移」折叠写 40→48、再写 50→58，与逐条读回折叠（写 40 读 48，
+ * 48+(50-40)=58 再写）都落 58。
+ *
+ * —— 吞灭观察面（「条目没有收到 CLICK」的可断言机器面）——
+ * openfl 9.5.2 手工派发的取消缺口（2026-12-24 探针实证）：
+ * DisplayObject.__dispatchWithCapture（DisplayObject.hx:1538-1577）在捕获相
+ * 与 at-target 之间**不查** event.__isCanceled——stage 捕获位的
+ * stopImmediatePropagation 挡不住条目 at-target 监听（探针：捕获位 1000
+ * 拦截后 atItem=1）。所以 at-target 计数不可断言（吞没吞都收 1），attempt 1
+ * 却断言了它（恒红面）。可断言面有二（探针实证）：
+ * (a) 同对象监听循环中断——EventDispatcher.__dispatchEvent 每个监听器后查
+ *     __isCanceledNow 即 break（EventDispatcher.hx:481-484）→ stage 捕获位
+ *     priority 999 观察监听（低于 wiring 吞灭闸的 1000）收不到被吞 CLICK；
+ * (b) 冒泡相截断——DisplayObject.__dispatchEvent 在本体监听后查
+ *     __isCanceled 早退（DisplayObject.hx:1518-1521）→ 冒泡到 stage **非
+ *     捕获**位的观察监听收不到被吞 CLICK。
+ * issue 验收原文「条目没有收到 CLICK」＝「CLICK 未被放行通过 wiring」在
+ * (a)+(b) 上的等价表述。生产对照：真机 lime 原生链走 Stage.__dispatchStack
+ *（Stage.hx:1511/:1521/:1535——捕获段每对象后、at-target 前、冒泡段每对象
+ * 后都查 __isCanceled），捕获位吞灭在真机上确实挡住条目 CLICK——缺口是
+ * eval 手工派发形态独有，不影响生产行为。
+ *
+ * —— 已删用例（attempt 1 的 test_no_longpress_tip_rollup_during_content_drag，
+ * review 裁决）——
+ * 「拖动期间不触发长按 Tip」需要 500ms 到点判定，eval 无合成时钟可喂、真时钟
+ * 驱动违反无 sleep 纪律——该用例的事件序列毫秒级不到点，断言修复前后恒绿
+ *（假护栏），删除。判定面归模型层契约：TouchListScrollModelTest.
+ * test_in_content_drag_lifecycle 钉死 inContentDrag 生命周期（wiring 的手部
+ * 判定合同——true 期间不向 TouchGestureModel 喂 move/up，模型类头登记），
+ * 真机 Tip 面归 CI 场景/真机验收。
+ *
+ * 「真实 TileList」的机器面（eval 约束下的最强形态，attempt 1 已获审原样保留）：
  * TileList 构造链在 eval 上**不可建**——ScrollBase 构造器
  * `new Rectangle(0,0,this._width - this._scrollW - this.borderSizeH*2, ...)`
  * 对未初始化 Int/Float 字段做算术，eval 读 null 抛 Invalid operation
  *（2026-12-23 eval 探针 Probe3/Probe4 实证——反编译原文如此，不是翻译
- * 偏差）。故用 `Type.createEmptyInstance(TileList)` 拿**真 TileList 类
- * 布局**的实例 + openfl 显示对象族字段注入（TouchInputWiringTest 的
- * Stage 替身同款基建，出处见其类头注「eval 舞台替身」节）——类型身份
- * 保真（Std.isOfType(x, TileList)/(x, ScrollBase) 全真），ui 私有存储面
- * 是空壳。滚动条用**真实 new VScrollBar()**——构造链在 eval 可建
- *（2026-12-24 探针 Probe8/Probe11 实证：构造+入树+setScrollProperties+
- * scrollPosition 写回读+SCROLL 事件派发全绿），scrollPosition 写路径
- * 走真 ScrollBar 机器（含 scrollChange 的滑块占比反推**窄化回读**——
- * 写 300 读回 303，探针实证——正是 wiring 必须「按下时读一次起始位置
- * + 全量位移折叠」而不能逐条读回折叠的原因，模型类头登记）。
+ * 偏差）。故用 `Type.createEmptyInstance(TileList)` 拿**真 TileList 类布局**
+ * 的实例 + openfl 显示对象族字段注入（TouchInputWiringTest 的 Stage 替身同款
+ * 基建，出处见其类头注「eval 舞台替身」节）——类型身份保真
+ *（Std.isOfType(x, TileList)/(x, ScrollBase) 全真），ui 私有存储面是空壳。
+ * 滚动条用**真实 new VScrollBar()**——构造链在 eval 可建（探针实证：构造+
+ * 入树+setScrollProperties+scrollPosition 写回读+SCROLL 事件派发全绿），
+ * scrollPosition 写路径走真 ScrollBar 机器（即上文量化网格）。
  *
- * 断言面的坐标纪律：位移量全部轴对齐喂入（stageX/stageY 经 openfl 身份
- * 变换链真实换算——探针 Probe11 实证 stageX=local+链上偏移正确累加），
- * 触点横纵分量即构造的 localX/Y。事件三连/四连（按下 → 移动×N → 抬起
- * → CLICK）手动派发 bubbles=true 对齐 lime 合成链形态（TouchInputWiringTest
- * tapLeaf 同款先例）。
- *
- * 吞灭观察面（探针 Probe7/Probe10-Q5 实证的 openfl 手工派发取消缺口
- * 约束，逐条登记）：stopImmediatePropagation 在 stage 捕获位**不能**阻断
- * at-target 的条目监听（openfl 9.5.2 DisplayObject.__dispatchEvent 先跑
- * 本体监听再查 __isCanceled 冒泡截断，__dispatchWithCapture 无 AT_TARGET
- * 前取消检查——「条目没有收到 CLICK」的机器面在手工派发下**不可断言**）。
- * 可断言的吞灭面有二：(a) 同对象监听循环中断被遵守——stage 捕获位
- * priority 999（低于 wiring 的 1000）的观察监听收不到被吞的 CLICK
- *（探针实证 high=1 low=0）；(b) 冒泡相截断被遵守——冒泡到 stage **非
- * 捕获**位的观察监听收不到被吞的 CLICK。issue 验收原文「条目没有收到
- * CLICK」在这两个面上的等价表述＝「CLICK 根本没被放行通过 stage 捕获
- * 链」——条目收不到是它的下游推论，openfl 手工派发的引擎缺口不影响
- * 生产（真机 lime 链的 CLICK 由 wiring 拦截后根本不再合成/转发）。
+ * 坐标纪律：位移量轴对齐喂入（stageX/Y 经 openfl 身份变换链真实换算，rig 全
+ * 树零平移零缩放故 stageX=localX，探针实证）；事件三连/四连（按下 → 移动×N
+ * → 抬起 → CLICK）手动派发 bubbles=true 对齐 lime 合成链形态
+ *（TouchInputWiringTest tapLeaf 同款先例）。
  *
  * 归 implement 不进本测试的面：android 目标闸（install 的 #if android）、
- * html5/桌面不变（CI web 冒烟负责）、商店/仓库真实页面的拇指同步观感
- *（CI 场景连拍）、农场场景拖动平移不受影响的真机面。时钟纪律同
- * TouchInputWiringTest——wiring 内部读 As3.getTimer() 真时钟无碍：
- * 手势全程毫秒级，无 sleep 无等待。
+ * html5/桌面不变（CI web 冒烟负责）、商店/仓库真实页面的拇指同步观感（CI
+ * 场景连拍）、长按 Tip 真机面。时钟纪律同 TouchInputWiringTest——wiring 内部
+ * 读 As3.getTimer() 真时钟无碍：手势全程毫秒级，无 sleep 无等待。
  */
 class TouchListScrollWiringTest {
 	public function new() {}
@@ -138,12 +177,11 @@ class TouchListScrollWiringTest {
 		return stage;
 	}
 
-	// 列表接线夹具（issue 验收原文「真实 TileList」的 eval 最强形态，
-	// 取舍见类头注）：空实例 TileList（真类布局）+ 显示对象族字段注入
-	// + **真实 new VScrollBar()**（构造链 eval 可建，探针实证）挂为
-	// vScrollBar 公共字段 + 内容 Sprite 内挂条目叶子。pageSize=100/
-	// maxScrollPosition=1000（内容十倍于视口——可滚动区间 900 足够喂
-	// 大位移断言）；起始 scrollPosition=0
+	// 列表接线夹具（issue 验收原文「真实 TileList」的 eval 最强形态，取舍见
+	// 类头注）：空实例 TileList（真类布局）+ 显示对象族字段注入 + **真实
+	// new VScrollBar()** 挂为 vScrollBar 公共字段 + 内容 Sprite 内挂条目叶子。
+	// pageSize=100/maxScrollPosition=1000（内容十倍于视口——可滚动区间
+	// 900=max-pageSize 足够喂钳制断言）；起始 scrollPosition=0
 	private static function buildListRig():ListRig {
 		var limeApp = new lime.app.Application(); // Mouse.hide/show 的 Application.current 非空（TouchInputWiringTest 同款）
 		var stage = makeStage();
@@ -156,9 +194,9 @@ class TouchListScrollWiringTest {
 		list.vScrollBar = bar;
 		list.addChild(bar);
 		bar.setScrollProperties(100, 0, 1000);
-		// 内容区与条目（item 是「按下/CLICK 的命中叶子」——商店/仓库格子
-		// 的机器面）；座标随意（身份变换链下 stageX/Y=local+偏移累加，断言
-		// 只看相对位移不看绝对坐标）
+		// 内容区与条目（item 是「按下/CLICK 的命中叶子」——商店/仓库格子的
+		// 机器面）；座标随意（rig 全树零平移，stageX/Y=localX/Y，断言只看
+		// 相对位移不看绝对坐标）
 		var content = new Sprite();
 		list.addChild(content);
 		var item = new Sprite();
@@ -173,180 +211,240 @@ class TouchListScrollWiringTest {
 		};
 	}
 
-	// 在条目叶子上顺序派发一触序列（按下 → 逐移动 → 抬起 → CLICK，
-	// bubbles=true 对齐 lime 合成链形态——TouchInputWiringTest tapLeaf
-	// 同款先例；localX/localY 逐点喂入，身份变换链下 stageX/Y 正确累加
-	// 探针实证）
-	private static function dispatchTouchSequence(item:Sprite, points:Array<{x:Float, y:Float}>):Void {
-		item.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true, false, points[0].x, points[0].y));
+	// 在命中目标上顺序派发一触序列（按下 → 逐移动 → 抬起 → CLICK，
+	// bubbles=true 对齐 lime 合成链形态——TouchInputWiringTest tapLeaf 同款
+	// 先例；localX/localY 逐点喂入，rig 零平移下 stageX/Y=localX/Y）
+	private static function dispatchTouchSequence(target:Sprite, points:Array<{x:Float, y:Float}>):Void {
+		target.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true, false, points[0].x, points[0].y));
 		var i = 1;
 		while (i < points.length) {
-			item.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_MOVE, true, false, points[i].x, points[i].y));
+			target.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_MOVE, true, false, points[i].x, points[i].y));
 			i++;
 		}
 		var last = points[points.length - 1];
-		item.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_UP, true, false, last.x, last.y));
-		item.dispatchEvent(new MouseEvent(MouseEvent.CLICK, true, false, last.x, last.y));
+		target.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_UP, true, false, last.x, last.y));
+		target.dispatchEvent(new MouseEvent(MouseEvent.CLICK, true, false, last.x, last.y));
+	}
+
+	// 吞灭观察面挂载（类头「吞灭观察面」节的两面）：(a) stage 捕获位
+	// priority 999（低于 wiring 吞灭闸的 1000——同对象监听循环中断被遵守则
+	// 它收不到被吞 CLICK）；(b) stage 非捕获位（冒泡相截断被遵守则它收不到）。
+	// CLICK 被放行时两面各 +1，被吞时两面都是 +0——「CLICK 没有被放行通过
+	// wiring」即两面计数不增
+	private static function observeClicks(stage:Stage):ClickObs {
+		var obs:ClickObs = {cap: 0, bubble: 0};
+		stage.addEventListener(MouseEvent.CLICK, function(e) obs.cap++, true, 999);
+		stage.addEventListener(MouseEvent.CLICK, function(e) obs.bubble++, false, 0);
+		return obs;
 	}
 
 	// —— issue #324 验收主测试 ——
 
 	// 验收原文逐字对应：对真实 TileList 走「按下 → 移动 → 抬起 → CLICK」，
-	// 断言 scrollPosition 变化且条目没有收到 CLICK（的机器面——吞灭观察
-	// 面取舍见类头注）。手指上移 40px（纵位移 40 > 容差 12）→ 内容滚动
-	// 位置增大 40（起始 0 + 全量位移折叠 +40，issue 第 2 条「手指上移则
-	// 内容上移」；钳制在界内不生效）。SCROLL 事件随写派发（ScrollBar
-	// 写路径同步 contentChange+scrollChange 的真机器，探针实证派 1 发/
-	// 写）；吞灭面＝stage 捕获低位与非捕获位观察监听皆收不到 CLICK
+	// 断言 scrollPosition 变化且条目没有收到 CLICK（机器面＝类头「吞灭观察
+	// 面」节的两面计数零增——CLICK 未被放行通过 wiring）。手指上移 50px
+	//（> 容差 12，issue 第 2 条「手指上移则内容上移」）：wiring 折叠形态＝
+	// 按下时读起始位 0 × 1 次 + 全量位移（模型契约，TouchListScrollModel
+	// 类头「为什么折叠是 wiring 的手」节）→ 终值写 50，经 rig 量化网格读回
+	// **58**（写 50 → setThumbSize ceil(50/900*92)=6 → scrollChange
+	// floor(6/92*900)=58；50 不在不动点网格上永不可达——attempt 1 的 ==50
+	// 断言因此被驳回，本轮按「序列净位移落点的网格不动点」改，2026-12-24
+	// 探针实证）。修复前：pos 恒 0、SCROLL 零发、CLICK 零吞——四组断言全红。
 	public function test_content_drag_scrolls_and_swallows_click() {
 		var rig = buildListRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		var itemClicks:Int = 0;
-		rig.item.addEventListener(MouseEvent.CLICK, function(e) itemClicks++);
-		// 吞灭观察面（类头注「吞灭观察面」节）：stage 捕获低位 999（wiring
-		// 拦截在 1000——同对象监听循环中断被遵守则它收不到被吞的 CLICK）
-		// + 非捕获位（冒泡相截断被遵守则它收不到）
-		var stageCaptureClicks:Int = 0;
-		rig.stage.addEventListener(MouseEvent.CLICK, function(e) stageCaptureClicks++, true, 999);
-		var stageBubbleClicks:Int = 0;
-		rig.stage.addEventListener(MouseEvent.CLICK, function(e) stageBubbleClicks++, false, 0);
+		var obs = observeClicks(rig.stage);
 		var scrollEvents:Array<Dynamic> = [];
 		rig.bar.addEventListener(ScrollEvent.SCROLL, function(e:ScrollEvent) scrollEvents.push(e.position));
 
-		// 按下 (200,300) → 上移到 (200,260)（纵位移 -40）→ 再移 (200,250)
-		// → 抬起 → CLICK。坐标取大数值避开负局部坐标边角
+		// 按下 (200,300) → 上移 (200,260)（全量位移 40）→ 上移 (200,250)
+		//（全量位移 50）→ 抬起 → CLICK。坐标取大数值避开负局部坐标边角
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 300},
 			{x: 200, y: 260},
 			{x: 200, y: 250}
 		]);
 
-		Assert.isTrue(rig.bar.scrollPosition > 0, "内容拖动后 scrollPosition 增大（issue 验收原文「scrollPosition 变化」——手指上移 50px 净位移 → 内容上移）");
-		Assert.equals(50, rig.bar.scrollPosition, "scrollPosition 恰＝起始 0 + 全量位移 50（折叠形态钉——窄化回读（写 300 读 303）不得滚进增量，模型类头登记；若实现逐条读回折叠此处必偏）");
-		Assert.isTrue(scrollEvents.length > 0, "SCROLL 事件随写派发（滚动条拇指同步的机器面——ScrollBar 写路径同步 scrollChange，探针实证）");
-		Assert.equals(0, itemClicks, "条目没有收到 CLICK（issue 验收原文——拖动配对的那发点击被吞）");
-		Assert.equals(0, stageCaptureClicks, "stage 捕获低位观察监听收不到 CLICK（吞灭的同对象循环中断面，探针实证可断言）");
-		Assert.equals(0, stageBubbleClicks, "stage 非捕获位观察监听收不到 CLICK（吞灭的冒泡截断面）");
+		Assert.equals(58, rig.bar.scrollPosition, "scrollPosition 恰＝净位移写入值 50 在 rig 量化网格上的读回不动点 58（issue 验收原文「scrollPosition 变化」+第 2 条「手指上移则内容上移」；窄化回读与网格推导见类头「量化网格」节——修复前 pos 恒 0 本断言必红；实现若把增量流累计（40+50 写 90）则读回 97、方向翻转则钳 0，都红）");
+		Assert.isTrue(scrollEvents.length > 0, "SCROLL 事件随写派发（滚动条拇指同步的机器面——ScrollBar 写路径同步 scrollChange 派发，探针实证每写一发；修复前零写零发必红）");
+		Assert.equals(0, obs.cap, "stage 捕获低位观察面收不到 CLICK（吞灭面 (a)——同对象监听循环中断；＝「条目没有收到 CLICK」的放行面证据，类头「吞灭观察面」节。修复前 CLICK 照放行计数 1 必红）");
+		Assert.equals(0, obs.bubble, "stage 非捕获位观察面收不到 CLICK（吞灭面 (b)——冒泡相截断；同上。修复前必红）");
 	}
 
-	// 轻点对照组（issue 验收原文「轻点照样开购买窗」的机器面）：容差内
-	// 微移后抬起——scrollPosition 不变、条目 CLICK 照收（购买窗照开的
-	// 事件面）、无吞灭
-	public function test_light_tap_does_not_scroll_and_click_passes() {
-		var rig = buildListRig();
-		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		var itemClicks:Int = 0;
-		rig.item.addEventListener(MouseEvent.CLICK, function(e) itemClicks++);
-		var posBefore = rig.bar.scrollPosition;
-		dispatchTouchSequence(rig.item, [
-			{x: 200, y: 300},
-			{x: 203, y: 296} // 位移远小于容差 12
-		]);
-		Assert.equals(posBefore, rig.bar.scrollPosition, "轻点后 scrollPosition 不变（未超容差不介入，issue 验收原文）");
-		Assert.equals(1, itemClicks, "条目照收 CLICK（轻点照样开购买窗的事件面）");
-	}
+	// —— 钳制接线面（issue 第 2 条第 3 款）——
 
-	// 上界钳制接线面（issue 第 2 条第 3 款原文「上界由 shim 钳到
-	// maxScrollPosition - pageSize」——setter 自身只钳下界，探针实证写
-	// 2000 不钳）：从高位起大位移上拖，写进 scrollPosition 的值不得越过
-	// 1000-100=900
+	// 上界：issue 第 2 条第 3 款原文「上界由 shim 钳到 maxScrollPosition -
+	// pageSize」＝1000-100=900。从高位起大位移上拖：直接写 800 经窄化回读
+	// 起始位是 **802**（网格不动点，探针实证），上移 400 → 折叠目标 802+400
+	// =1202 越上界 → 钳 900 → 写 900 读回 900（网格不动点）。修复前拖动零
+	// 介入、pos 停 802——==900 必红（attempt 1 的 `<=900`/`>=800` 双过形式
+	// 在修复前全绿被驳回：`<=900` 在本 rig 结构性恒真，本轮改等值断言）
 	public function test_drag_clamps_to_upper_bound_minus_page_size() {
 		var rig = buildListRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		rig.bar.scrollPosition = 800; // 起始高位
+		rig.bar.scrollPosition = 800;
+		var startPos = rig.bar.scrollPosition;
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 500},
-			{x: 200, y: 100} // 手指上移 400px——800+400=1200 越上界
+			{x: 200, y: 100} // 手指上移 400px——802+400=1202 越上界
 		]);
-		Assert.isTrue(rig.bar.scrollPosition <= 900, "越上界被钳到 maxScrollPosition-pageSize=900 以内（shim 钳制——setter 自身不钳，探针实证写 2000 原样收）");
-		Assert.isTrue(rig.bar.scrollPosition >= 800, "钳制后不回退到起始位之下（方向不反——钳制不是回弹）");
+		Assert.equals(802, startPos, "起始位读数＝写 800 的窄化回读 802（rig 量化网格不动点，探针实证——本断言钉 rig 网格假设，网格漂移时在此先红给出诊断）");
+		Assert.equals(900, rig.bar.scrollPosition, "越上界钳 maxScrollPosition-pageSize=900（issue 原文上界公式；900 是网格不动点——修复前 pos 停 802 本断言必红。注：越界写不经 shim 钳也被滑块钳位压回 900（写 1202/2000 同读回 900，探针实证——attempt 1 的「setter 原样收 2000」注释有误已更正），shim 钳制公式的责任面在模型测试 clampContentPosition 表）");
 	}
 
-	// 下界钳制接线面（setter 负值钳零对齐，ScrollBar.hx:345-361）：低位
-	// 起向下猛拖不写负
+	// 下界：issue 第 2 条第 3 款原文「该 setter 只在下界钳零」对齐
+	//（ScrollBar.hx:352-354 scrollChange 负值钳零）。从滚动过的非零位起向下
+	// 猛拖：直接写 300 经窄化回读起始位是 **303**（网格不动点），下移 400 →
+	// 折叠目标 303-400 越下界 → 钳 0 → 写 0 读回 0。修复前拖动零介入、pos
+	// 停 303——==0 必红（attempt 1 从 0 起步时 ==0 恒绿被驳回，本轮从非零
+	// 网格位起步）
 	public function test_drag_clamps_to_zero_lower_bound() {
 		var rig = buildListRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		rig.bar.scrollPosition = 300;
+		var startPos = rig.bar.scrollPosition;
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 100},
-			{x: 200, y: 500} // 手指下移 400px——0-400 越下界
+			{x: 200, y: 500} // 手指下移 400px——303-400 越下界
 		]);
-		Assert.equals(0, rig.bar.scrollPosition, "越下界钳 0（与 setter 负值钳零语义对齐）");
+		Assert.equals(303, startPos, "起始位读数＝写 300 的窄化回读 303（rig 量化网格不动点，探针实证——同上界用例的网格钉）");
+		Assert.equals(0, rig.bar.scrollPosition, "越下界钳 0（与 setter 负值钳零语义对齐，issue 原文；0 是网格不动点——修复前 pos 停 303 本断言必红）");
 	}
 
-	// 横向移动不触发接线面（issue 验收原文「横向移动不触发」）：纯横向
-	// 大位移后 scrollPosition 不变、CLICK 照收
+	// —— 对照组（先锚定接线已激活，再验对照面——修复前必红纪律见类头）——
+
+	// 轻点对照（issue 验收原文「轻点商品仍能打开购买窗」）：先在同 rig 拖动
+	// 上移 20px 锚定「拖动确实滚了」——终值写 20 经网格读回 **29**（不动点，
+	// 探针实证），配对 CLICK 被吞（吞灭面两面零增）；随后容差内 4px 轻点：
+	// scrollPosition 不变、CLICK 照常放行（购买窗照开的事件面）。修复前锚
+	// 断言全红（pos 恒 0、CLICK 恒放行）——attempt 1 无锚版本两断言恒绿被驳回
+	public function test_light_tap_does_not_scroll_and_click_passes() {
+		var rig = buildListRig();
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var obs = observeClicks(rig.stage);
+		// 锚：上移 20 > 容差 12 → 进入内容拖动（issue 第 2 条）
+		dispatchTouchSequence(rig.item, [
+			{x: 200, y: 300},
+			{x: 200, y: 280}
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "锚：拖动确实滚了（写 20 经网格读回 29——不动点，类头「量化网格」节；修复前 pos 恒 0 本用例的红点）");
+		Assert.equals(0, obs.cap, "锚：拖动配对的 CLICK 被吞（吞灭面 (a) 零增——修复前 CLICK 放行计数 1 必红）");
+		Assert.equals(0, obs.bubble, "锚：拖动配对的 CLICK 被吞（吞灭面 (b) 零增——同上）");
+		// 对照：轻点（位移 4 << 容差 12，issue 验收原文「未超容差时点击照常」）
+		dispatchTouchSequence(rig.item, [
+			{x: 200, y: 300},
+			{x: 200, y: 296}
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "轻点后 scrollPosition 不变（未超容差不介入——实现若把容差内微移也当拖动，写入后 pos 偏离 29 即红）");
+		Assert.equals(1, obs.cap, "轻点 CLICK 照常放行（吞灭面 (a) 计数 +1＝1——「轻点商品仍能打开购买窗」的放行面证据；锚的 CLICK 已被吞不计入）");
+		Assert.equals(1, obs.bubble, "轻点 CLICK 冒泡照常穿透到 stage（吞灭面 (b) 计数 +1＝1——同上）");
+	}
+
+	// 横向对照（issue 验收原文「横向移动不触发」）：同 rig 先锚定拖动滚了
+	//（写 20 读回 29、配对 CLICK 被吞），随后纯横向 100px 大位移：
+	// scrollPosition 不变、CLICK 照常放行（横向不触发也不吞——模型契约，
+	// TouchListScrollModelTest.test_horizontal_movement_never_triggers）。
+	// 修复前锚断言全红；attempt 1 无锚版本 pos 不变/CLICK 照收恒绿被驳回
 	public function test_horizontal_drag_does_not_scroll() {
 		var rig = buildListRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		var itemClicks:Int = 0;
-		rig.item.addEventListener(MouseEvent.CLICK, function(e) itemClicks++);
-		var posBefore = rig.bar.scrollPosition;
+		var obs = observeClicks(rig.stage);
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 300},
-			{x: 300, y: 300} // 纯横向 100px
+			{x: 200, y: 280}
 		]);
-		Assert.equals(posBefore, rig.bar.scrollPosition, "纯横向大位移 scrollPosition 不变（issue 验收原文）");
-		Assert.equals(1, itemClicks, "横向手势 CLICK 照收（横向不吞）");
+		Assert.equals(29, rig.bar.scrollPosition, "锚：拖动确实滚了（写 20 读回 29——网格不动点；修复前 pos 恒 0 本用例的红点）");
+		Assert.equals(0, obs.cap, "锚：拖动配对的 CLICK 被吞（吞灭面 (a) 零增——修复前计数 1 必红）");
+		// 对照：纯横向 100px——横向分量主导不进入内容拖动
+		dispatchTouchSequence(rig.item, [
+			{x: 200, y: 300},
+			{x: 300, y: 300}
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "纯横向大位移 scrollPosition 不变（issue 验收原文「横向移动不触发」——实现若横向也介入，写入后 pos 偏离 29 即红）");
+		Assert.equals(1, obs.cap, "横向手势 CLICK 照常放行（横向不触发即不武装吞灭——吞灭面 (a) 计数 +1＝1；修复前锚的 CLICK 也放行、此处计数 2 必红）");
+		Assert.equals(1, obs.bubble, "横向手势 CLICK 冒泡照常（吞灭面 (b) 计数 +1＝1——同上）");
 	}
 
-	// 起点落在滚动条自身上不介入接线面（issue 第 1 条第 3 款）：在真实
-	// VScrollBar 本体上按下大拖——scrollPosition 不因内容拖动逻辑变化
-	//（原有滑块拖动语义归 ScrollBar 自身事件链，本测试不驱动其拖动只
-	// 钉「内容拖动不介入」）
+	// 滚动条起点对照（issue 第 1 条第 3 款原文「起点落在滚动条自身上时不介
+	// 入，走原有滑块拖动」）：同 rig 先锚定拖动滚了，随后在**真实 VScrollBar
+	// 本体**上派大纵向位移序列——内容拖动不介入（pos 不动）、CLICK 照常放行。
+	// 滑块拖动语义归滚动条自身事件链，本测试只钉「内容拖动不介入」不驱动其
+	// 拖动（rig 零平移下驱动不了 startDrag 命中链，真机面归 CI）。修复前锚
+	// 断言全红；attempt 1 无锚版本 pos 不变恒绿被驳回
 	public function test_press_on_scrollbar_does_not_content_drag() {
 		var rig = buildListRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		var posBefore = rig.bar.scrollPosition;
-		// 在滚动条本体上派一触序列（大纵向位移）
-		rig.bar.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true, false, 5, 300));
-		rig.bar.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_MOVE, true, false, 5, 200));
-		rig.bar.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_UP, true, false, 5, 200));
-		rig.bar.dispatchEvent(new MouseEvent(MouseEvent.CLICK, true, false, 5, 200));
-		Assert.equals(posBefore, rig.bar.scrollPosition, "滚动条起点大拖不触发内容拖动（issue 第 1 条第 3 款——走原有滑块拖动语义）");
-	}
-
-	// 拖动期间不触发长按 Tip 接线面（issue 第 4 条「拖动期间不触发长按
-	// Tip」的机器面）：wiring 手部＝DRAGGING 期间冻结 TouchGestureModel
-	// 喂养——拖动手势全程不得合成 ROLL_OVER（Tip 调出的事件面，
-	// TouchGestureModel 的 SynthOver 派发形态）。补偿证明：若 wiring 不
-	// 冻结，按住满 500ms 的心跳/事件入口到点判定会产 over——本测试驱动
-	// 序列毫秒级不到点，该面由「down 之后拖动开始即冻结」钉：合成
-	// ROLL_OVER 在整个拖动序列中零发
-	public function test_no_longpress_tip_rollup_during_content_drag() {
-		var rig = buildListRig();
-		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		var rollOvers:Int = 0;
-		rig.item.addEventListener(MouseEvent.ROLL_OVER, function(e) rollOvers++);
-		rig.content.addEventListener(MouseEvent.ROLL_OVER, function(e) rollOvers++);
+		var obs = observeClicks(rig.stage);
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 300},
-			{x: 200, y: 260},
-			{x: 200, y: 240}
+			{x: 200, y: 280}
 		]);
-		Assert.equals(0, rollOvers, "内容拖动全程零合成 ROLL_OVER（Tip 冻结的事件面——wiring 在 DRAGGING 期间不向 TouchGestureModel 喂 move/up，长按链冻结）");
+		Assert.equals(29, rig.bar.scrollPosition, "锚：拖动确实滚了（写 20 读回 29——网格不动点；修复前 pos 恒 0 本用例的红点）");
+		Assert.equals(0, obs.cap, "锚：拖动配对的 CLICK 被吞（吞灭面 (a) 零增——修复前计数 1 必红）");
+		// 对照：在滚动条本体上派一触序列（大纵向位移 100px）——事件冒泡经
+		// list→stage 到 wiring 捕获位，target＝滚动条本体
+		dispatchTouchSequence(rig.bar, [
+			{x: 5, y: 300},
+			{x: 5, y: 200}
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "滚动条起点大拖不触发内容拖动（issue 第 1 条第 3 款——宿主解析撞上滚动条子树判定即不介入，走原有滑块拖动；实现若介入则写入后 pos 偏离 29 即红）");
+		Assert.equals(1, obs.cap, "滚动条上的 CLICK 照常放行（不介入即不吞灭——吞灭面 (a) 计数 +1＝1；修复前锚的 CLICK 也放行、此处计数 2 必红）");
+		Assert.equals(1, obs.bubble, "滚动条上的 CLICK 冒泡照常（吞灭面 (b) 计数 +1＝1——同上）");
 	}
 
-	// 连续手势隔离接线面（吞灭不泄漏的机器面——TouchGestureModel 同款
-	// 裁决在接线层的回声）：拖动手势吞掉配对 CLICK 后，紧接着的轻点
-	// 手势 CLICK 照收
+	// 列表外对照（issue 验收原文「农场场景的拖动平移不受影响」+ 第 1 条
+	//「找不到就不介入」的接线面）：同 rig 先锚定拖动滚了，随后在挂在 stage
+	// 上的普通 Sprite（列表外——宿主解析沿父链无可用 ScrollBase → null →
+	// 全程不介入）上派大纵向位移序列：列表 scrollPosition 不动、CLICK 照常
+	// 放行。本对照钉死「介入严格限定在列表内」——实现若对宿主外手势也武装
+	// 吞灭，此处即红；修复前的红点全在锚断言上（修复前列表外同样不吞，属
+	// 非回归面）
+	public function test_drag_outside_scrollable_list_leaves_click_alone() {
+		var rig = buildListRig();
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var obs = observeClicks(rig.stage);
+		dispatchTouchSequence(rig.item, [
+			{x: 200, y: 300},
+			{x: 200, y: 280}
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "锚：拖动确实滚了（写 20 读回 29——网格不动点；修复前 pos 恒 0 本用例的红点）");
+		Assert.equals(0, obs.cap, "锚：拖动配对的 CLICK 被吞（吞灭面 (a) 零增——修复前计数 1 必红）");
+		// 对照：普通 Sprite 直接挂 stage（列表的兄弟节点——父链上没有
+		// ScrollBase，农场场景拖动平移的机器面同形）
+		var outside = new Sprite();
+		rig.stage.addChild(outside);
+		dispatchTouchSequence(outside, [
+			{x: 100, y: 400},
+			{x: 100, y: 300} // 上移 100px 大位移
+		]);
+		Assert.equals(29, rig.bar.scrollPosition, "列表外大位移拖动不改变列表 scrollPosition（宿主解析 null 不介入——农场场景平移不受影响的面）");
+		Assert.equals(1, obs.cap, "列表外拖动的 CLICK 照常放行（宿主外手势不吞灭——吞灭面 (a) 计数 +1＝1；修复前锚的 CLICK 也放行、此处计数 2 必红）");
+		Assert.equals(1, obs.bubble, "列表外拖动的 CLICK 冒泡照常（吞灭面 (b) 计数 +1＝1——同上）");
+	}
+
+	// 连续手势隔离（issue 第 3 条「吞掉配对 CLICK……一次性吞灭机制」的接线
+	// 回声）：拖动手势吞掉配对 CLICK 后，紧接着的轻点 CLICK 照收——吞灭严格
+	// 绑定配对的那一发，不泄漏进下一次手势。观察面＝吞灭面 (a)/(b) 计数：
+	// 拖动后零增（吞）、轻点后 +1（放行）。修复前拖动的 CLICK 照放行、
+	// (a) 计数 1 即红
 	public function test_tap_after_drag_clicks_normally() {
 		var rig = buildListRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
-		var itemClicks:Int = 0;
-		rig.item.addEventListener(MouseEvent.CLICK, function(e) itemClicks++);
-		// 第一手势：拖动（CLICK 被吞）
+		var obs = observeClicks(rig.stage);
+		// 第一手势：拖动上移 20（CLICK 被吞）
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 300},
-			{x: 200, y: 260}
+			{x: 200, y: 280}
 		]);
-		Assert.equals(0, itemClicks, "拖动手势的 CLICK 被吞");
-		// 第二手势：轻点（CLICK 照收——吞灭不泄漏）
+		Assert.equals(0, obs.cap, "拖动手势的 CLICK 被吞（吞灭面 (a) 零增——修复前 CLICK 照放行计数 1 必红）");
+		Assert.equals(0, obs.bubble, "拖动手势的 CLICK 被吞（吞灭面 (b) 零增——同上）");
+		// 第二手势：轻点（位移 2 << 容差）——CLICK 照收，吞灭不泄漏
 		dispatchTouchSequence(rig.item, [
 			{x: 200, y: 300},
 			{x: 202, y: 298}
 		]);
-		Assert.equals(1, itemClicks, "拖动后紧接着的轻点 CLICK 照收（吞灭严格绑定配对的那一发，不泄漏）");
+		Assert.equals(1, obs.cap, "拖动后紧接着的轻点 CLICK 照收（吞灭严格绑定配对的那一发不泄漏——吞灭面 (a) 计数 +1＝1）");
+		Assert.equals(1, obs.bubble, "同上冒泡面（吞灭面 (b) 计数 +1＝1）");
 	}
 }
 
@@ -358,4 +456,13 @@ typedef ListRig = {
 	bar:VScrollBar,
 	content:Sprite,
 	item:Sprite
+}
+
+// 吞灭观察面计数（挂载见 observeClicks；字段语义见类头「吞灭观察面」节：
+// cap＝stage 捕获位 priority 999 观察监听收到的 CLICK 数（吞灭面 (a)——
+// 被吞 CLICK 不达），bubble＝stage 非捕获位观察监听收到的 CLICK 数
+//（吞灭面 (b)——被吞 CLICK 的冒泡在条目层就被截断不达））
+typedef ClickObs = {
+	cap:Int,
+	bubble:Int
 }

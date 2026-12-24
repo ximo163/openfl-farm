@@ -93,9 +93,11 @@ import openfl.display.DisplayObject;
  *   再加增量）会把窄化误差滚进后续每条增量；「起始位置 × 1 次 + 全量
  *   位移」的折叠形态天然免疫——起始位置在按下时读一次（此时无窄化
  *   往返），逐条全量位移是纯几何量。
- * - inContentDrag()：拖动中观察面（wiring 的手部判定——true 期间
- *   wiring 不向 TouchGestureModel 喂 move/up；公开查询实现化 wiring
- *   无需旁路记账）。
+ * - inContentDrag()：拖动中观察面（write-tests 期登记的手部「true 期间
+ *   wiring 不向 TouchGestureModel 喂 move/up」经 implement 裁决更正为
+ *   喂养照常——生产无消费者，本面保留为单测生命周期契约与未来观察位；
+ *   更正全文见下「implement 增补」末条与 TouchInputRuntime 头注「#324
+ *   长按链喂养裁决」节）。
  *
  * —— 状态机语义（v = 手指距按下点的纵向位移、h = 横向位移，符号：
  * 手指上移 v 为负、内容上移增量为正——符号方向契约见测试）——

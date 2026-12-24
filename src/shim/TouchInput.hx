@@ -161,7 +161,7 @@ import openfl.display.Stage;
  * 不动（换图标/跟随/stageClick 播动作段照旧——剪辑在隐藏期间照播：
  * openfl 的 __enterFrame 广播不判 visible，DisplayObjectContainer.hx:726
  * 全子级无条件逐层下传，与原版 Flash「visible 不冻结时间轴」同形）。
- * 牧场：Master2.addCursorLayer（Master2.hx:347-351）原样是局部变量
+ * 牧场：Master2.addCursorLayer（Master2.hx:375-378）原样是局部变量
  * addChild、无名字登记，按类型扫显示树取 mc.view.main.cursor.CursorLayer
  * 实例。#231 时是「整层常隐」；#292 改为与农场同款「常态隐 + 瞬显窗口开」
  * ——层 visible = TouchPastureFeedbackModel.shouldShowCursorLayer()，

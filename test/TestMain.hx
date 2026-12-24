@@ -668,6 +668,14 @@ class TestMain {
 		// .hx:814 早退），现状对 implement 失败
 		runner.addCase(new shim.Scale9SkinHitTest());
 
+		// issue #323（write-tests 阶段，对 stub 失败）：滚动条皮肤符号的
+		// 摆放矩阵丢失——AnimateTimeline 吸收 shape 子件时丢矩阵，
+		// VScrollBarThumb 以未旋转 65×14 参与九宫格补偿（歪 + 到不了底）。
+		// 本用例钉「吸收子件 bounds × 摆放矩阵」的摆放后 bounds 纯几何
+		//（shim.Scale9Skin.placedChildBounds stub）+ 629 真参数的九片 src
+		// 在栅格化位图内的验收包含判定；渲染面走 CI web-smoke/场景对拍
+		runner.addCase(new shim.Scale9SkinPlacedBoundsTest());
+
 		// issue #92（write-tests 阶段，对 stub 失败）：牧场场景装配——
 		// WhistleManager 队形阵列/排序 quirks/落位跳过链/MAO_PAO 派发、
 		// ToolBar 光标路由往返开关与野兽闸早退/setPosition 步进、

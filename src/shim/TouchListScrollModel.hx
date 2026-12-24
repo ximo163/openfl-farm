@@ -350,8 +350,10 @@ class TouchListScrollModel {
 		return true;
 	}
 
-	/** 拖动中观察面（wiring 的手部判定：true 期间不向 TouchGestureModel
-	 * 喂 move/up——模型长按链冻结即「拖动期间不触发长按 Tip」的机器面）。 */
+	/** 拖动中观察面（生产无消费者：wiring 落地为长按链**喂养照常**，「拖动
+	 * 期间不触发长按 Tip」由 onset 判据同源于容差自洽达成——推导全文在
+	 * TouchInputRuntime 头注「#324 长按链喂养裁决」节，类头「implement 增补」
+	 * 节同记；本面保留为单测生命周期契约与未来观察位）。 */
 	public function inContentDrag():Bool {
 		return this.state == DRAGGING;
 	}

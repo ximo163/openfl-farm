@@ -48,7 +48,10 @@ import openfl.display.DisplayObject;
  *
  * —— 手势状态机（与 TouchGestureModel 同轨的构造注入/输入入口/输出
  * 队列结构；tolerancePx 构造注入，注册值归 implement 在 TouchInput
- * 头注登记——注册值 issue 原文「沿用 TOLERANCE_PX = 12」）——
+ * 头注登记——注册值 issue 原文「沿用 TOLERANCE_PX = 12」；复用而非另立
+ * 常量是行为要求：onset 判据必须与长按链移出容差同源同值，「拖动期间
+ * 不触发长按 Tip」才在喂养照常下自洽，推导全文在 TouchInputRuntime
+ * 头注「#324 长按链喂养裁决」节）——
  *
  * - onDown(x, y, target)：按下。target = 命中链上实际子目标（wiring
  *   喂 MouseEvent.target 原样）——模型自己经 findScrollBase 求滚动宿主

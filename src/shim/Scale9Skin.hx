@@ -8,6 +8,15 @@ import openfl.events.Event;
 import openfl.geom.Matrix;
 import openfl.geom.Point;
 import openfl.geom.Rectangle;
+#if !eval
+import openfl.display.Shape;
+import swf.exporters.animate.AnimateFrameObjectType;
+import swf.exporters.animate.AnimateLibrary;
+import swf.exporters.animate.AnimateShapeSymbol;
+import swf.exporters.animate.AnimateSpriteSymbol;
+import swf.exporters.animate.AnimateSymbol;
+import swf.exporters.animate.AnimateTimeline;
+#end
 
 /**
  * 带九宫格皮肤符号的渲染补偿（issue #107）。
@@ -86,6 +95,19 @@ import openfl.geom.Rectangle;
  *   的 k（html5/桌面 860 窗口恒 1，真机 ≈2.285），切片位图落屏时再反缩放
  *   1/k——矢量细节按设备分辨率光栅化，不再被舞台放大成低分辨率位图；
  *   切片缓存键带 k。
+ *
+ * #323 补回（2026-12，被吸收子件的摆放矩阵）：吸收分支 copyFrom 只搬
+ * graphics、不搬子件的摆放矩阵——符号里带旋转/缩放/平移摆放的 shape
+ *（全库 census 共 6 枚非恒等：farmui_full char#625/629/632 滚动条族、
+ * Fertilizer char#82/83 化肥罐族、arborDayLv2 char#38；清单见
+ * test/shim/Scale9SkinPlacedBoundsTest.hx 类头）在 compensateSelf 量到的
+ * 是未变换的子件 bounds，VScrollBarThumb 按 65×14 而非摆放后的 14×65
+ * 进九宫格（宽越窗＝「歪」、grid 底缘越界负跨度钳 0＝「到不了底」）。
+ * compensateSelf 在测量前先把本体 graphics 里残留的原始内容搬回一个带
+ * 摆放矩阵的临时 Shape（restoreAbsorbedPlacement）——测量与栅格化从此
+ * 都是摆放后形态；恒等/null 矩阵、非 Shape 首件、多帧/UPDATE/DESTROY
+ * 等形态不碰，#107/#229 的原路径逐字节不变。测量半边的纯几何形态
+ * （raw×矩阵 → AABB）单测钉在 placedChildBounds。
  *
  * 坐标系全部是像素（px）：AnimateLibrary 装库时已把导出 data.json 的 twips
  * 值 ÷20 换成 px（AnimateLibrary.hx:742-743），运行时从实例上读到的
@@ -304,9 +326,8 @@ class Scale9Skin {
 	}
 
 	/**
-	 * 被 AnimateTimeline 吸收的 shape 子件的**摆放后** bounds（issue #323
-	 * write-tests 阶段 stub，契约全文在本头注；原版无此补偿，需求出处
-	 * issue #323）。
+	 * 被 AnimateTimeline 吸收的 shape 子件的**摆放后** bounds（issue #323；
+	 * 原版无此补偿，需求出处 issue #323）。
 	 *
 	 * 为什么需要（issue #323 根因链）：scale9 皮肤符号的 shape 子件在
 	 * 符号里是**带摆放矩阵**摆进来的——VScrollBarThumb（farmui_full_v_40
@@ -337,14 +358,149 @@ class Scale9Skin {
 	 * 硬约束：#107/#229 不得回归）。
 	 *
 	 * 实现注意：issue #323 要求摆放矩阵**既进测量也进栅格化**——本函数
-	 * 只钉测量半边；栅格化半边由 compensateSelf/rasterizeSlices 的调用
-	 * 链把同一矩阵合进 draw（BitmapData.draw 的合成矩阵，或等价地把内容
-	 * 预变换进摆放后形态再走现有 draw），使位图像素与本函数量到的 bounds
-	 * 同一坐标系。坐标全部是 px（装库已 ÷20，见类头坐标系说明）。
+	 * 是测量半边在纯几何层的样子；运行时测量/栅格化两边由
+	 * restoreAbsorbedPlacement 一次完成：吸收是无条件 graphics.clear() 后
+	 * copyFrom 的形状搬运，本体 graphics 里剩的恰好就是被吸收子件的原始
+	 * 内容，把它原样搬进一个临时 Shape、带上符号数据里的摆放矩阵挂回
+	 * mc，恢复后的结构与吸收前等价——其后 getBounds(mc) 与
+	 * BitmapData.draw(mc)（子件变换照常合成）自然都是摆放后形态，下游
+	 * rasterizeSlices/layout 零改动，临时 Shape 随既有的摘子件流程一起
+	 * 清掉。坐标全部是 px（装库已 ÷20，见类头坐标系说明）。
 	 */
 	public static function placedChildBounds(rawBounds:Rectangle, matrix:Null<Matrix>):Rectangle {
-		throw new openfl.errors.Error("not implemented");
+		if (matrix == null) {
+			return rawBounds.clone();
+		}
+		if (matrix.a == 1 && matrix.b == 0 && matrix.c == 0 && matrix.d == 1 && matrix.tx == 0 && matrix.ty == 0) {
+			return rawBounds.clone();
+		}
+		// 仿射变换的矩形像是平行四边形：x'/y' 都是 x/y 的线性函数，极值
+		// 必在四角取到——扫四角求 AABB（旋转/斜切类矩阵的正确形态，不能
+		// 只换宽高）
+		var x0 = matrix.a * rawBounds.x + matrix.c * rawBounds.y + matrix.tx;
+		var y0 = matrix.b * rawBounds.x + matrix.d * rawBounds.y + matrix.ty;
+		var minX = x0;
+		var minY = y0;
+		var maxX = x0;
+		var maxY = y0;
+		var xr = rawBounds.x + rawBounds.width;
+		var yb = rawBounds.y + rawBounds.height;
+		var corners = [
+			[rawBounds.x, yb],
+			[xr, rawBounds.y],
+			[xr, yb]
+		];
+		for (corner in corners) {
+			var cxp = matrix.a * corner[0] + matrix.c * corner[1] + matrix.tx;
+			var cyp = matrix.b * corner[0] + matrix.d * corner[1] + matrix.ty;
+			if (cxp < minX) minX = cxp;
+			if (cxp > maxX) maxX = cxp;
+			if (cyp < minY) minY = cyp;
+			if (cyp > maxY) maxY = cyp;
+		}
+		return new Rectangle(minX, minY, maxX - minX, maxY - minY);
 	}
+
+	#if !eval
+	// 恢复被 AnimateTimeline 吸收的 shape 子件的摆放结构（issue #323 运行
+	// 时半边；只在非 eval 目标编译——swf 库不进 test.hxml 的类路径）。
+	// 吸收链（AnimateTimeline.hx:269-287）：scale9Grid 非空时本体
+	// graphics.clear() → copyFrom(currentInstances[0].shape.graphics) →
+	// removeChild——本体 graphics 里剩的**恰好**是被吸收子件未变换的原始
+	// 内容。恢复＝原样搬进临时 Shape、带上符号数据第 1 帧的摆放矩阵挂回：
+	// 其后的 getBounds/draw 与矩阵未丢时逐值等价（测量与栅格化一次到位），
+	// 临时 Shape 不进缓存位图键之外的任何状态，随既有摘子件流程清掉。
+	//
+	// 实例集合复刻 AnimateTimeline.init/enterFrame(1) 的帧一快照：
+	// CREATE 去重（先按 frameObject.id、再按 (characterID,depth) 合异 id
+	// 同窗体——swf 导出器偶发重复 id 的 TODO 注释同款）、帧一 CREATE 按序
+	// 重应用矩阵（构造矩阵为底、非 null 覆盖——UPDATE/DESTROY 或 多帧 符号
+	// 超出本恢复面的保守边界，直接放弃恢复、走 #107/#229 原路径），深度
+	// 排序取第一。放弃恢复的安全条件（任一命中即返回，行为与修复前逐值
+	// 相同）：首实例非 Shape 符号（吸收根本没发生——本体 graphics 是空的，
+	// 搬空内容只会更糟）、矩阵为 null/恒等（原路径逐字节不变的硬约束）、
+	// 实例被遮罩（clipDepth>0——遮罩语义恢复形态未验证，census 无命中）、
+	// 摆放 visible=false（不可见摆放恢复后会改变渲染，census 无命中）。
+	private static function restoreAbsorbedPlacement(mc:MovieClip):Void {
+		var timeline:openfl.display.Timeline = @:privateAccess mc.__timeline;
+		if (!Std.isOfType(timeline, AnimateTimeline)) return;
+		var at:AnimateTimeline = cast timeline;
+		var symbol:AnimateSpriteSymbol = @:privateAccess at.__symbol;
+		var library:AnimateLibrary = @:privateAccess at.__library;
+		if (symbol == null || library == null) return;
+		if (symbol.frames == null || symbol.frames.length != 1) return;
+		var frameData = symbol.frames[0];
+		if (frameData.objects == null) return;
+
+		// 帧一必须是纯 CREATE 列表（census 全部 94 枚 scale9 符号的实查形态；
+		// UPDATE/DESTROY 同帧出现时有效矩阵的复刻成本不值，放弃恢复）
+		for (fo in frameData.objects) {
+			if (fo.type != AnimateFrameObjectType.CREATE) return;
+		}
+
+		// init() 的实例构造复刻：CREATE 按 id 去重，(characterID,depth) 相同
+		// 合并为同一实例；矩阵随创建记录、同帧后续 CREATE 的非 null 矩阵覆盖
+		//（enterFrame 的 __updateDisplayObject(reset=true) 同式）
+		var instByObjectId:Map<Int, Int> = new Map(); // frameObject.id → 实例序号
+		var instances:Array<{characterID:Int, depth:Int, clipDepth:Int, matrix:Null<Matrix>, visible:Null<Bool>, isShape:Bool}> = [];
+		for (fo in frameData.objects) {
+			var idx = -1;
+			if (instByObjectId.exists(fo.id)) {
+				idx = instByObjectId.get(fo.id);
+			} else {
+				for (i in 0...instances.length) {
+					if (instances[i].characterID == fo.symbol && instances[i].depth == fo.depth) {
+						idx = i;
+						break;
+					}
+				}
+				if (idx == -1) {
+					var childSymbol:AnimateSymbol = @:privateAccess library.symbols.get(fo.symbol);
+					if (childSymbol == null) continue;
+					instances.push({
+						characterID: fo.symbol,
+						depth: fo.depth,
+						clipDepth: fo.clipDepth,
+						matrix: fo.matrix,
+						visible: fo.visible,
+						isShape: Std.isOfType(childSymbol, AnimateShapeSymbol)
+					});
+					idx = instances.length - 1;
+				}
+				instByObjectId.set(fo.id, idx);
+			}
+			if (fo.matrix != null) instances[idx].matrix = fo.matrix;
+			if (fo.visible != null) instances[idx].visible = fo.visible;
+		}
+		if (instances.length == 0) return;
+
+		// enterFrame 的深度排序取第一（__sortDepths：depth 升序）
+		var first = instances[0];
+		for (inst in instances) {
+			if (inst.depth < first.depth) first = inst;
+		}
+
+		// 安全条件：任一命中即放弃恢复（行为与修复前逐值相同，见头注）
+		if (!first.isShape) return;
+		if (first.clipDepth > 0) return;
+		if (first.visible == false) return;
+		var matrix = first.matrix;
+		if (matrix == null) return;
+		if (matrix.a == 1 && matrix.b == 0 && matrix.c == 0 && matrix.d == 1 && matrix.tx == 0 && matrix.ty == 0) return;
+
+		// 恢复：本体 graphics 里的原始内容搬进临时 Shape、带摆放矩阵挂回
+		// 最底层（被吸收实例恒为 currentInstances[0] 即最浅深度——addChildAt
+		// (…, 0) 还原它在显示列表里的层位；索引在测量/栅格化语义上无影响，
+		// 层位只为与吸收前结构逐值等价）
+		var shape = new Shape();
+		shape.graphics.copyFrom(mc.graphics);
+		mc.graphics.clear();
+		shape.transform.matrix = matrix.clone();
+		shape.transform = shape.transform;
+		mc.addChildAt(shape, 0);
+	}
+	#end
+
 
 	/**
 	 * SymbolClass 绑定漏斗（bindAny/attach 各路径）对每只绑定实例调用：
@@ -391,6 +547,14 @@ class Scale9Skin {
 		for (i in 0...mc.numChildren) {
 			if (Std.isOfType(mc.getChildAt(i), MovieClip)) return;
 		}
+
+		// #323：被吸收 shape 子件的摆放矩阵随吸收丢失——量尺寸与栅格化之前
+		// 先恢复摆放结构（非恒等摆放才动手；恒等/null/非 Shape 首件/多帧
+		// 等形态内部分支直接返回，原路径逐值不变）。恢复后下方 getBounds
+		// 量到的就是摆放后 bounds、draw 画出的就是摆放后像素
+		#if !eval
+		restoreAbsorbedPlacement(mc);
+		#end
 
 		// 素材天然尺寸：getBounds(self) 走恒等矩阵（DisplayObject.hx
 		// getBounds 的 targetCoordinateSpace == this 分支），与实例自身

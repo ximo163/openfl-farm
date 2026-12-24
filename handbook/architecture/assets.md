@@ -138,6 +138,23 @@
   **皮肤符号 bounds/grid 普遍非整数**——#107 类头「实查全部 bounds 为
   整数」不成立：ItemBg y=-0.5、TabSelected x=0.5、WindowBg 502.05×312.1，
   44 枚参数底表见 test/shim/Scale9SkinTest.hx 的 FARMUI_GRIDS。
+  #323（2026-12-24）补回**被吸收 shape 子件的摆放矩阵**：swf 3.4.0 的
+  吸收分支 copyFrom 只搬 graphics、子件的 PlaceObject2 摆放矩阵随
+  removeChild 一起丢——符号里带旋转/缩放/平移摆放的皮肤（全库 census
+  94 枚 scale9 符号中非恒等仅 6 枚：farmui_full char#625/629/632 滚动
+  条族、Fertilizer char#82/83 化肥罐族、arborDayLv2 char#38；清单与
+  矩阵值底表见 test/shim/Scale9SkinPlacedBoundsTest.hx 类头）量到的
+  是未变换的子件 bounds——VScrollBarThumb 按 65×14 横条而非摆放后的
+  14×65 竖条进九宫格：宽越窗（「歪」）、grid 底缘 61 越出内容高 14
+  负跨度钳 0（「到不了底」）。compensateSelf 在测量前先把本体
+  graphics 里残留的原始内容搬回一个带摆放矩阵的临时 Shape
+  （restoreAbsorbedPlacement）——吸收是无条件 graphics.clear() 后
+  copyFrom 的搬运，本体 graphics 恰好只剩被吸收子件的未变换内容，
+  恢复后测量（getBounds）与栅格化（draw）自然都是摆放后形态，下游
+  零改动；恒等/null 矩阵、非 Shape 首件、遮罩/不可见摆放、多帧或
+  UPDATE/DESTROY 符号一概不碰（#107/#229 原路径逐字节不变）。测量
+  半边的纯几何形态（raw bounds × 摆放矩阵 → AABB）钉在
+  `Scale9Skin.placedChildBounds` 单测。
   目标尺寸小于边条和的收缩态（经验条低百分比，ExpBar 写 119×percent%
   的小宽度）沿 slices() 的自然坐标压缩分区：边条同
   比例缩、中心归零。护栏：子件含 MovieClip 的符号不补偿（不冻结动

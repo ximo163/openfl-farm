@@ -52,8 +52,28 @@ CacheHiRes.hx 类头「implement 阶段补记」）：引擎的矩阵分支
    类头——strength/quality/angle/color/alpha 等非像素量纲不动，其余
    滤镜类型原实例透传）。
 3. **BitmapData.draw 离屏路径**：draw 自造渲染器 pixelRatio=window.scale
-   （BitmapData.hx:967）——draw 出来的缓存对象滤镜仍按 1x 渲染（偏粗）。
-   全仓消费点只有 Scale9Skin（无滤镜），无害，登记为已知边界。
+   （BitmapData.hx:967）——被 draw 的树上对象若带 shim 已缩放的像素量纲
+   滤镜，缩放值在 1x 密度里栅格化，**截获产物里滤镜渲染得比真实视觉粗
+   约 k 倍**（相对截获的逻辑尺度）。消费面普查（2026-12-24 复查，勿再照抄
+   旧版「只有 Scale9Skin」的错误结论）：
+   - 无暴露：Scale9Skin/S9bmp 皮肤切件、ResourceManager（新载内容未入树）；
+   - 无观察面：Debug.bitmap（LocalConnection shim 空体）；
+   - 死码：DiyScene.makeMirror（原版 Master2 亦无调用方）；
+   - **暴露面 a（现行可达，瞬态）**：TweenEffect/Move.getSnap 过渡快照——
+     BaseWindow 构造链 effect=Move（TitleWindow 的 popUpEffect 原版即恒
+     null 未赋值，BaseWindow 后置赋值生效），PopUpLayer 关窗走
+     EffectManager.Out→Move.Out→getSnap，快照绘制于 shim 已缩放阴影在树
+     期间——**弹窗关闭过渡位图里阴影粗约 k 倍**（开窗不受影响：addPopUp
+     每次先重写未缩放滤镜再快照）。过场淡变短暂，属瞬态失真；
+   - **暴露面 b（接线后即达）**：QuickShootController.buildPreview /
+     ToolCommand.drawPic 农场/牧场场景翻拍——场景内悬停 glow 件
+     （rollOverFilter 族 GlowFilter(…,10,10)，ProductContainer/
+     GrassCutter/InsectScene/BBScene/Hunter/WildAnimal 悬停写入）点亮
+     恰在截屏瞬间时截获产物 glow 偏粗；quickshoot 链路当前休眠未接线
+     （牧场 QuickShootWindow 为签名 stub），悬停由触屏长按合成
+     ROLL_OVER 触发故 android 可达。
+   shim 无法在 draw 路径甄别还原（离屏渲染器引擎自建、改引擎被禁）——
+   触发苛刻、范围有界（单张截获产物），登记为已知边缘不修。
 
 ## 结构
 
@@ -185,6 +205,12 @@ TextField backing 每维放大 5.17 ≈ **k²**（面积 ×26：35×40 → 181×
   2026-12-24 普查 src/ 无滤镜读回消费点（qui 族只写不读），登记为
   已知失真而非缺陷。
 - recentSigs 碰撞面见上「叠乘防线」节。
+- **截获类产物滤镜偏粗**（`BitmapData.draw` 消费面——场景翻拍/过渡快照
+  里的像素量纲滤镜比真实视觉粗约 k 倍）：**现行可达的一例**是
+  BaseWindow 弹窗的关闭过渡（Move.Out 快照，见「随附坑」第 3 条暴露面 a）
+  ——关窗淡变位图里阴影粗约 k 倍，瞬态。普查逐件与其余暴露面评估见该
+  条；调查截获渲染回归（拍照合成、窗口过渡快照）时先读该条，不要往
+  缓存密度方向查——路径不同源。
 - **k 在 install 时取一次**——旋转/分屏改变窗口尺寸不重新取值：与
   PlayerBox.install 的一次性语义同级（其类头已登记「旋转/分屏不在
   覆盖」），不是本 shim 新引入的限制。

@@ -151,9 +151,34 @@ import openfl.filters.GlowFilter;
  * 剪除的第二重坑（离树对象身上的引擎克隆保持已缩放值，复用实例再
  * 入树会被 entryless 重扫叠乘）由 CacheHiResRuntime.recentSigs 缩放
  * 记忆防住（该字段头注有完整论证）。
- * BitmapData.draw 离屏路径自建 pixelRatio=1 的渲染器（BitmapData.hx:967），
- * 缓存对象被 draw 进位图时滤镜已按 k 缩放会偏粗——该路径在翻译代码里
- * 只服务 Scale9Skin 无滤镜皮肤栅格化，登记为已知边缘不影响面。
+ * BitmapData.draw 离屏路径自建 pixelRatio=1 的渲染器（BitmapData.hx:967）。
+ * 被 draw 的树上对象若带 shim 已缩放的像素量纲滤镜，缩放值在 1x 密度
+ * 里栅格化——截获产物里该滤镜渲染得比真实视觉粗约 k 倍（相对截获的
+ * 逻辑尺度）。draw 消费面普查（2026-12-24 复查，全仓 src/）：
+ *    - 无暴露：Scale9Skin/S9bmp 九宫格皮肤切件、ResourceManager（ loader
+ *      新载内容未入树、无 shim 缩放滤镜）；
+ *    - 无观察面：Debug.bitmap（LocalConnection shim 空体，位图无处上报）；
+ *    - 死码：DiyScene.makeMirror（原版 Master2 亦无调用方，全 legacy
+ *      scripts 零调用点）；
+ *    - 暴露面（k>1 时截获产物滤镜偏粗）：
+ *      a) TweenEffect/Move.getSnap 过渡快照——**现行可达**：BaseWindow
+ *         构造链 effect=Move（TitleWindow 的 popUpEffect 原版即恒 null
+ *         未赋值，BaseWindow 后置赋值生效），PopUpLayer 关窗走
+ *         EffectManager.Out→Move.Out→getSnap，快照绘制于 shim 已缩放
+ *         阴影在树期间——弹窗关闭过渡位图里的阴影粗约 k 倍（开窗反向
+ *         不受影响：addPopUp 每次先重写未缩放滤镜再快照）。过场淡变
+ *         短暂，属瞬态失真；
+ *      b) QuickShootController.buildPreview（农场场景翻拍）与
+ *         ToolCommand.drawPic（牧场场景翻拍，legacy 调用方
+ *         QuickShootWindow.as:164）——场景内悬停 glow 件
+ *         （rollOverFilter 族 GlowFilter(…,10,10)：ProductContainer/
+ *         GrassCutter/InsectScene/BBScene/Hunter/WildAnimal 悬停写入）
+ *         点亮恰在截屏瞬间时截获产物 glow 偏粗；两 quickshoot 链路当前
+ *         休眠交付未接线（牧场侧 QuickShootWindow 为签名 stub），接线
+ *         后即达；悬停由触屏长按合成 ROLL_OVER 触发，android 可达。
+ *    shim 无法在 draw 路径甄别并还原滤镜值（离屏渲染器是引擎内部自建，
+ *    改引擎被 issue 明令禁止）——登记为已知边缘不修：触发条件苛刻（悬停
+ *    glow 点亮恰在截屏瞬间/滤镜件入过渡快照）、范围有界（单张截获产物）。
  *
  * **install 不做编译期目标闸**（与 TouchInput 的 #if android 不同）：
  * 运行时密度门本身就是「k=1 零干预」的语义保证——html5/桌面逐像素不变

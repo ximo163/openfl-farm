@@ -1191,6 +1191,15 @@ class TestMain {
 		// write-tests 阶段 18+7 个 shim 全缺必红，implement 补后转绿）
 		runner.addCase(new entities.ItemTest());
 		runner.addCase(new ToolMaterialLibrariesTest());
+		// issue #328（write-tests 阶段，对 throw stub 失败）：[真机画面发糊]
+		// 位图缓存按设备分辨率生成的纯逻辑契约——shim.CacheHiRes 密度门
+		//（k>1 → density=k 介入；k==1 零干预逐像素不变；k<1 过采样无糊可修；
+		// NaN 保守不介入）+ 滤镜像素参数缩放表（Glow/DropShadow/Blur/Bevel
+		// 的 blur/distance 乘 k，ColorMatrix/Convolution/DisplacementMap/
+		// Shader 透传，k<=1 连克隆都不做的恒等闸）。方案选型/对象级接线/
+		// 渲染量化验收/显存估算归 implement + 真机（测试类头分节）
+		runner.addCase(new shim.CacheHiResTest());
+		runner.addCase(new shim.CacheHiResWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

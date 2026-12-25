@@ -184,8 +184,15 @@ Loader；RedUpWindow 三页签（红/黑/金牌，jinPaiLand 配置窗口期才�
 CMD_UPGRADE_BLACK(op=0)、金牌购买 CMD_ALLIANCE_PRICE + getInGamePay。
 `redUpBanner` 是非预载库符号且 requestClass 被 shim 短路：gotoAndStop
 帧落点经 `SymbolClass.afterAttach` 登记（Crop 先例，见 assets.md 的
-按需拉起）；#274 同族补雷——金牌页签开窗的同步链（init → requestClass
-短路 → onRedBannerLoaded → showTheTab(2) → refreshJPLand →
+按需拉起）；#326——requestClass 命中分支在移植版**同步回调**（原版
+非预载类走 miss 分支、回调永远排在开窗链 init+首个 setData 之后），
+init 第一步直传 onRedBannerLoaded 会把 `_confirmButton`/`_tabNav` 裸写
+在 null 字段上（cpp 真机点「升级土地」即崩）：回调换 onRedBannerReady
+只置 `_redBannerPending` 待旗，真正执行移到首个 setData 尾部
+（tryRunRedBannerLoaded 门：pending+data 齐才放行），onClosed 作废
+待旗挡离场窗口（lessons 2026-12-25 #326 条）；#274 同族补雷——金牌页签
+开窗的同步链（init → requestClass 短路 → onRedBannerLoaded → showTheTab(2) →
+refreshJPLand →
 updateGoldLandBtn/updateBtnStatus，updateGoldLandNote 派
 GOLD_LAND_UPDATE_TIME 经 FarmLandController 同步回呼
 updateGoldLandTimeShow）上 buyTime/chanceTime/allIsGoldLand 子件接线

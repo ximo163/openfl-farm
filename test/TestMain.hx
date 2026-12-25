@@ -1292,6 +1292,20 @@ class TestMain {
 		// stub 必红，implement 填账即转绿）+ 登记表 58 键负断言虚造即红
 		//（现状即绿护网）+ fixture 变正即报警的正向护网（不是永久免责书）
 		runner.addCase(new shim.DogFrameScriptCompensationTest());
+		// issue #329（write-tests 阶段，对 stub 失败）：[真机滤镜失真]
+		// 时间轴自带滤镜两症状的纯逻辑契约——TimelineFilters：data.json
+		// 滤镜编码 decode 表（Glow/DropShadow/Blur/ColorMatrix 四型 +
+		// fixed8 小数原样/负强度/blur 0 边界 + null/空/未知型回退）、
+		// 主界面常驻六库普查登记表（条目数 129/范围闸/白光 3/3/10 文字
+		// 族恰 7 条完整性/与代码路 GlowFilter(0xFFFFFF,1,3,3,7) 元组
+		// 不相交——「现有描边不变差」的机器面）；PopUpShadowPad：弹窗
+		// 阴影「同参数」对 Style.getShadowFilter 的单一来源守卫、openfl
+		// 偏移 Std.int 截断表、WindowBg 半透明底板事实（0xF8FDFF、
+		// 234/255）、over 合成四列表（有阴影垫底预测与 PC 取色
+		// 236,241,244 每通道 ≤5、无阴影判别式失败、手机取色吻合
+		// 无阴影计算=带病证据链）
+		runner.addCase(new shim.TimelineFiltersTest());
+		runner.addCase(new shim.PopUpShadowPadTest());
 		Report.create(runner);
 		runner.run();
 	}

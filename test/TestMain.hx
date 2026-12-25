@@ -1264,6 +1264,17 @@ class TestMain {
 		// 渲染量化验收/显存估算归 implement + 真机（测试类头分节）
 		runner.addCase(new shim.CacheHiResTest());
 		runner.addCase(new shim.CacheHiResWiringTest());
+		// issue #327（write-tests 阶段，对修复前实现失败）：[种子详情页] 两块
+		// ——BuySeedWindowContentTest（buildContent 种子详情说明串对真实 crops
+		// 装配：cropTime 补全后「季作物/成熟时间/再次成熟」行齐全、cropGrow
+		// 下标钉 4、边界 id "0"/查无作物恒空——Type.createEmptyInstance 空实例
+		// + 反射写 _data + @:access 直调真 buildContent，DogFoodWindowTest 同型）
+		// + DeviceFontHeiTest（「黑体」度量表登记：flashMetrics("黑体")==SimHei
+		// 行值相同、lineMetricsForFace 按名命中非 null、与 SimHei 端到端行为
+		// 一致、alias 通道换算、SimHei 行/表外名对照锚点——fontID 20「黑体」
+		// 出处 farmui_full_v_40/swf.xml:35932、值出处同 swf.xml:74337 SimHei）
+		runner.addCase(new module.shop.widgets.BuySeedWindowContentTest());
+		runner.addCase(new shim.DeviceFontHeiTest());
 		// issue #356（write-tests 阶段，对 stub 失败）：junit XML 报告器两
 		// 块——JunitXmlTest 序列化纯逻辑契约（Surefire 单 testsuite 根方言
 		// 逐字锚、计数按 testcase 归账、failure/error 合并形态、skipped

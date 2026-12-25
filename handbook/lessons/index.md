@@ -4738,3 +4738,73 @@
   污染无关断言甚至崩在报告之后。绑定「首个数据齐备点」而不是「墙钟/
   帧」既还原原版时序（回调永远在 data 可用之后）又让单测可在
   setData 完成后同步断言。
+
+## 2026-12-25 · #329 implement（时间轴滤镜两症状：白光暗晕 + 弹窗透底）
+
+- **Haxe 模块 import 会把 enum 构造器带进短名作用域、遮蔽同名类**：
+  `import shim.TimelineFilters`（为拿模块子类型 enum TimelineFilter）
+  之后，裸写 `GlowFilter` 解析到 **enum 构造器**而不是
+  openfl.filters.GlowFilter 类——`Std.isOfType(f, GlowFilter)` 编译成
+  对 enum 构造器对象的 instanceof，**恒 false 且编译器零警告**
+  （enum 构造器在 js 里是普通对象，instanceof 语义上合法）。探针实锤
+  路径：手工复制同一函数体返回 true、调真身返回 false，同输入一真
+  一假才定位到编译产物里的 `js_Boot.__instanceof(f, shim_TimelineFilter
+  .GlowFilter)`。防：凡 import 了带 enum 的模块且 enum 构造器名与类
+  撞名，该文件一切类型判断/构造/cast 用**全限定类名**
+  （openfl.filters.GlowFilter），enum 构造器只在 `EnumType.Ctor` 全
+  限定形态出现；类头注释登记此坑（TimelineGlowRuntime.hx import 段
+  即范例）。
+- **k=1 容器内不可见的顺序雷：多 shim 同挂一相位时，顺序是正确性
+  契约要实锤不能靠猜**。TimelineGlowRuntime 与 CacheHiResRuntime 同
+  挂 EXIT_FRAME：族签名按 census 原值（blur 3）匹配，CacheHiRes 在
+  android 把 blur ×k——CacheHiRes 先跑则 TimelineGlow 永不着火，
+  症状 1 修复在真机整链死掉；而 html5/容器 k=1 时 CacheHiRes 恒等
+  零干预、顺序不可见，**全部本地验证（探针/单测/扫描门）全绿照藏
+  此雷**。防：（1）多 shim 相位耦合时写 OrderSim 式最小模拟（构造
+  滤镜 → 按两序各跑一遍 → 断言终态），把顺序差变成可证伪的实锤
+  而不是推理；（2）顺序契约会进 priority 数字（-999 先于 -1000）
+  与 install 序双重锚定，并在两处注释互指；（3）单测同时钉正序
+  复合正确与**反序即死的反向证据**（test_reverse_order_kills_
+  expansion）——反向用例是后来者改顺序时的报警器。
+- **lime 软件路 gaussianBlur 丢 strength（8.3.2 ImageDataUtil.hx:644
+  形参从不传给 StackBlur.blur :661）**：一切 strength>1 的时间轴
+  glow 在软件路被画成强度 1。引擎缺陷不能改 haxelib 时的 shim 侧
+  等效画法 = 把滤镜展开成 N=round(strength) 遍同参数副本叠进
+  filters 数组（alpha 多遍累乘 ≈ Flash strength 后处理）；N 扫描
+  验证取 round 不能少（strength 10：N=7 晕只到 225、N=10 才 255
+  实心）。注意**不能**改 strength 字段放大——GPU 路 BlurAlphaShader
+  只在最后模糊遍应用 strength，放大会把 alpha 早钳成实心色块。
+- **openfl 滤镜渲染两路的合成语义不同，修一路前必须两路都量**：
+  症状 2 阴影垫底在软件路（canvas）引擎本来就对（板心 237,241,243
+  ≈ PC），GPU 路 CombineShader `src + glow*(1-src.a)` 才把板下阴影
+  衰减到近零——最初设计「无条件插垫层」在软件路双重压暗
+  （232,236,238 偏暗违验收）。防：filter/合成类 shim 的介入闸门
+  按 `stage.context3D != null` 分路（openfl 只在 GL 系上下文建
+  Context3D，Stage.hx:1376-1389）；探针场景必须覆盖「软件路零
+  干预」 verdict（s2_swZeroIntervention）而不只是「GPU 路修了」。
+- **zip 构建期 mid-write 腐蚀**：openfl build 的库 zip 是逐个重写
+  的，扫 zip 内容（普查/审计）撞上构建窗口会读到半写文件
+  （python zipfile 报 "File is not a zip file" 但魔数 PK 正常——
+  中央目录在文件尾、尾部还没写）。防：资产普查类扫描等构建结束
+  再跑，或对 BadZipFile 按「写入中」跳过重试，别当数据损坏。
+
+## 2026-12-25 · #329 implement round 2（review-impl round 1 驳回回炉）
+
+- **shim 私插显示件的生命周期没人替你管——插入者必须自剪**：往显示树
+  里插兄弟件（弹窗垫层之类）时，原版清理链（removePopUp/removedEffectEnd/
+  ToolTipLayer 收尾）只删它认识的子件，shim 插的第三个兄弟**永远留在
+  层里**——每次关窗漏一块、逐次累积；而「现有测试全绿」照藏此病，因为
+  套件根本没建模「载体离树」这条路径。防：插入面（ensureX）必须配对账
+  剪除面（扫描里「上方邻居不再是载体/本代未见」即 removeChild），
+  生命周期测试要真开真关（addPopUp/removePopUp 真路径）走一遍——
+  契约测试要覆盖的不是插入的形状，是**移除的形状**。
+- **「行为特征识别」的假阳性面：同值元组可能不止一处挂点**：用
+  `filters == Style.getShadowFilter 同值` 当「进 PopUpLayer 的弹窗」
+  识别器，前提是「同值只此一处挂」——实际 rg 出**三处**
+  （PopUpLayer.hx:112 / ToolTip.hx:81 / FarmLandController.hx:324），
+  值匹配器无法区分，tooltip 底下被垫出黑方块 Artifact。防：落值特征
+  识别前先全 src rg 同 API 挂点核实唯一性；多处挂点时改**身份甄别**
+  （父容器 Std.isOfType(parent, PopUpLayer)——import 翻译类是
+  TouchInputRuntime 既有先例，别为洁癖留假阳性面）；也别用结构特征
+  代替身份——「modal 兄弟在场」两头判错（ComboBox.hx:251 非 modal
+  下拉仍是载体，PlaneWindow 反而带 modal 兄弟）。

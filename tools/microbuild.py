@@ -42,10 +42,14 @@ run.n 都新即命中）——容器内 mini 工程实证（2026-12-23）：预�
   python3 tools/microbuild.py --build-only    # 跳过转换，直接构建（obj 需已备好）
   python3 tools/microbuild.py -j 6            # 并行度（默认 4）
   python3 tools/microbuild.py --dry-run       # 打印将执行的转换清单后退出
+  python3 tools/microbuild.py --lock-timeout 60   # 构建互斥锁等待上限（默认 1800s；
+                                              # #359——与扫描门自拉构建互斥，详注在
+                                              # tools/buildmutex.py 头注）
 
 退出码：0 全绿；1 转换/校验/修复有未收敛件或构建失败；2 用法/环境错误。
 """
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -56,6 +60,8 @@ import threading
 import time
 import zipfile
 import xml.etree.ElementTree as ET
+
+import buildmutex
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -570,7 +576,32 @@ def main():
     ap.add_argument("--obj-dir", default=None, help="obj/libraries 目录覆写")
     ap.add_argument("--bin-dir", default=None, help="bin/lib 目录覆写")
     ap.add_argument("--verbose", action="store_true", help="逐件打印转换进度")
+    ap.add_argument("--lock-timeout", type=float, default=1800.0,
+                    help="构建互斥锁竞争等待上限秒数（默认 1800；0=立即拒跑）")
     args = ap.parse_args()
+
+    # 构建互斥（issue #359，裁决登记在 tools/buildmutex.py 头注）：本工具的
+    # 转换+构建+修复三段都写 obj/bin 共享面，而扫描门（scan_dyn_access.sh/
+    # scan_cpp_typer.sh）debug.hxml 缺席时会自拉 openfl 构建——并发即交叉
+    # 腐蚀（lessons 2026-12-23 #322 条实证 133 件截断 zip，本工单即该次
+    # 「任务自己踩的腐蚀面」的事前互斥化）。mutating 形全程持锁；
+    # --scan/--dry-run 是纯读形（不写 zip 内容，state 簿记 os.replace 原子、
+    # utime 复温对任何构建读都无冲突面）不入锁——登记此裁决。释放走
+    # atexit：sys.exit 的任何路径（die 转换不收敛/构建失败含）都会放，
+    # 避免为包 try/finally 重排全函数缩进；SIGKILL 则锁随进程死亡陈腐
+    # 自愈（pid+starttime 双锚，tools/buildmutex.py 头注）。
+    if not args.scan and not args.dry_run:
+        try:
+            mutex_token = buildmutex.acquire(
+                timeout=args.lock_timeout, owner="microbuild",
+                log=lambda m: log(m))
+        except buildmutex.Locked as e:
+            die(f"构建互斥锁拿不到（{e}）——等持锁方收工再跑；"
+                "扫描门自拉构建最长不过一次冷构建的量级，"
+                "超时仍拒跑请核实持锁进程是否僵死（pid 见上）", code=2)
+        atexit.register(buildmutex.release, buildmutex.default_lock_path(),
+                        mutex_token)
+        log("microbuild：构建互斥锁已持有（扫描门自拉构建将等待/拒跑）")
 
     run_n = find_run_n(args.run_n)
     run_n_mtime = os.stat(run_n).st_mtime

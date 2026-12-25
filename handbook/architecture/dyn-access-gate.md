@@ -146,6 +146,15 @@ bash tools/scan_dyn_access.sh --ci-injection # 净树差集 + 注入笔恰红两
 前置：`export/html5/haxe/debug.hxml` 不在时壳侧先跑
 `haxelib run openfl build Project.xml html5` 生成（scan_cpp_typer.sh 同一段）。
 
+**构建互斥（#359）**：自拉构建那一小段在 `tools/buildmutex.py` 锁的临界区
+里——microbuild 在跑（或另一扫描门在自拉构建）时扫描门等
+`SCAN_BUILD_LOCK_TIMEOUT`（默认 30s，0=立即拒跑）后拒跑退 2 并给指引，
+反过来 microbuild 会等扫描门的构建收工（--lock-timeout 默认 1800s）。
+typer 扫描本体只写各自 /tmp 工作目录、不入锁；无竞争拿放毫秒级。并发
+不互斥会把 obj/libraries/*.zip 交叉腐蚀（lessons 2026-12-23 #322 条实证
+133 件截断 zip）；锁语义/陈锁自愈/伪进程夹具自检
+（`python3 tools/buildmutex.py --self-test`）都在该文件头注。
+
 ## 坑
 
 - **cpp typer 未过全量时本门退 2 拒绝判定**：include 树有 typer 错误时

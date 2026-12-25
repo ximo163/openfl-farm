@@ -14,19 +14,32 @@
 //   2. assets/legacy-assets.txt（跳 # 注释）逐行 → swf 路径；
 //   3. libraries.xml 的 <library path id> 反查库 id → export/html5/bin/lib/<id>.zip
 //      （先跑过 haxelib run openfl build html5 才有这些 zip）；
-//   4. node tools/run-openfl-node.js <探针> <swf> <zip>，stdout 末行 = 单行 JSON
+//   4. 消费前 zip 腐蚀闸门（#358，tools/ZipGate.mjs——T2 RenderGate 同源机制）：
+//      选中资产逐只过三关（CRC/双 JSON 真 parse），腐蚀的进并发重转换修复池，
+//      4 轮不收敛响亮红错误行。为什么 T3 也要自己修：CI 跑序 T3 在 T2 之前
+//      （ci-gates.sh [2/5]），只有 T2 会修的话沾染同族腐蚀时 T3 先全量红在
+//      **不可豁免**的错误行（judge 判式钉死），且 T2 修复步跑序在后永远
+//      轮不到救；#304 容器实证转换腐蚀率 ~4.4%（570/4655），不是理论风险。
+//      自检模式同款前置（目标资产单只先修）；
+//   5. node tools/run-openfl-node.js <探针> <swf> <zip>，stdout 末行 = 单行 JSON
 //      （探针已把库侧日志拦进 JSON 的 scriptLog）；
-//   5. 聚合：通过/红/错误、降级（盲区）剪辑与资产数、via=raw（走查 fallback）数，
+//   6. 聚合：通过/红/错误、降级（盲区）剪辑与资产数、via=raw（走查 fallback）数，
 //      大报告打到 stdout 并落 export/timeline-gate/report.txt（贴 issue 评论用，
 //      不提交）。
 //
 // 退出码：0 全通过；1 有红或有错；2 基建坏（haxe 编译失败 / lib zip 整体缺失）。
 
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// zip 腐蚀防护机制本体（#263 → #358 两闸共享；行为参数 env 覆写
+// ZIP_CONVERT_TIMEOUT_MS / ZIP_CONVERT_MAX_ROUNDS 见该模块文件头）
+import {
+  ZIP_CONVERT_MAX_ROUNDS, spawnCapture, runPool,
+  inspectZip, repairZip, validateRepairZips,
+} from './ZipGate.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROBE_JS = path.join(REPO, 'export/timeline-gate/timeline-probe.js');
@@ -84,71 +97,7 @@ if (assets.length === 0) {
   process.exit(2);
 }
 
-// ---- 4. 跑探针 ----
-// spawnSync → 异步 spawn 的等价物（并发池的底座，RenderGate 同款，
-// 2026-12-17 #249）：返回 spawnSync 同款形状 {status, stdout, stderr, error}，
-// 下游解析逻辑逐字不变。timeout/maxBuffer 手实现：node 20 的 spawn 超时只杀
-// 进程不发 error 事件（实验实测 close(null, SIGTERM)），不额外标记的话超时
-// 会被误读成「探针正常退出但 stdout 不是 JSON」；maxBuffer 同理。
-function spawnCapture(cmd, args, opts) {
-  return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd: opts.cwd });
-    let stdout = '';
-    let stderr = '';
-    let error = null;
-    let settled = false;
-    let killTimer = null;
-    const finish = (status) => {
-      if (settled) return;
-      settled = true;
-      if (killTimer) clearTimeout(killTimer);
-      resolve({ status, stdout, stderr, error });
-    };
-    const timeoutTimer = setTimeout(() => {
-      error = new Error('spawnSync node ETIMEDOUT');
-      error.code = 'ETIMEDOUT';
-      try { child.kill('SIGTERM'); } catch { /* 进程可能已退 */ }
-      killTimer = setTimeout(() => {
-        try { child.kill('SIGKILL'); } catch { /* 进程可能已退 */ }
-      }, 5000);
-    }, opts.timeout);
-    child.stdout.on('data', (buf) => {
-      stdout += buf.toString('utf8');
-      if (stdout.length > opts.maxBuffer && !error) {
-        error = new Error('spawnSync node ENOBUFS');
-        error.code = 'ENOBUFS';
-        try { child.kill('SIGTERM'); } catch { /* 进程可能已退 */ }
-      }
-    });
-    child.stderr.on('data', (buf) => { stderr += buf.toString('utf8'); });
-    child.on('error', (e) => {
-      error = error || e;
-      clearTimeout(timeoutTimer);
-      finish(null);
-    });
-    child.on('close', (code) => {
-      clearTimeout(timeoutTimer);
-      finish(code);
-    });
-  });
-}
-
-// 限宽并发池（#249，2026-12-17）：items 序发车、最多 width 个在飞，结果数组
-// 与 items 同序（聚合按原始下标回填——并发只改墙钟不改报告内容）。
-async function runPool(items, width, fn) {
-  const results = new Array(items.length);
-  let next = 0;
-  async function worker() {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i], i);
-    }
-  }
-  const workers = [];
-  for (let w = 0; w < Math.min(width, items.length); w++) workers.push(worker());
-  await Promise.all(workers);
-  return results;
-}
+// ---- 5. 跑探针 ----
 
 // 探针输出 JSON 行 → 资产结果（spawn 与解析分离，2026-12-17 #249：批量模式
 // 的逐行解析与单跑的末行解析共用同一套判定，报告逐字节同构的前提）。
@@ -289,9 +238,24 @@ async function runBatched(assets, jobs) {
   return assets.map(a => preErrors.get(a) || byAsset.get(a));
 }
 
-// ---- 5. 自检模式 ----
+// ---- 6. 自检模式 ----
 if (selfCheck) {
   const target = assets[0];
+  // 自检目标 zip 先过腐蚀闸门（#358，RenderGate 同款前置）：ci-gates.sh 跑序
+  // T3 自检是两闸里最先消费 zip 的一步，不自愈的话开局即腐蚀的目标 zip
+  // 会让自检死成混淆形态（正常跑红/注入红定位不到——全是 zip 坏不是门禁
+  // 坏）。修复成本单资产秒级。
+  {
+    const zp = zipOf(target);
+    if (zp != null && !inspectZip(zp).valid) {
+      const rep = await repairZip(target, zp);
+      if (!rep.ok) {
+        console.error(`自检前置失败：${target} zip 腐蚀且 ${ZIP_CONVERT_MAX_ROUNDS} 轮重转换不收敛——${rep.detail}`);
+        process.exit(1);
+      }
+      console.error(`自检前置：${target} zip 腐蚀已修复（${rep.rounds} 轮收敛）`);
+    }
+  }
   const normal = await runProbe(target, false);
   const injected = await runProbe(target, true);
   const lines = [];
@@ -312,10 +276,27 @@ if (selfCheck) {
   process.exit(ok ? 0 : 1);
 }
 
-// ---- 5'. 全量模式 ----
+// ---- 6'. 全量模式 ----
 // 批量编排（BATCH_SIZE 资产一进程摊掉 boot；自检仍是单资产跑——注入语义
 // 按「第一个记录目标」定义，天然单资产）。结果与串行逐资产逐字节同构。
-const results = await runBatched(assets, jobs);
+// #358 起消费前先过 zip 腐蚀闸门（文件头流水线步 4）：errored 资产走与
+// 单跑同形状的错误行（judge 不可豁免通道），不进批量清单；探针只喂三关
+// 全过的 zip。
+const zipGate = await validateRepairZips(assets, jobs, 'T3 比对', zipOf, zipError);
+const zipErrors = new Map();
+const runnable = [];
+for (const asset of assets) {
+  const g = zipGate.get(asset);
+  if (g == null || g.error != null) {
+    zipErrors.set(asset, (g && g.error) || zipError(asset));
+  } else {
+    runnable.push(asset);
+  }
+}
+const probed = await runBatched(runnable, jobs);
+const probedByAsset = new Map(probed.map(r => [r.asset, r]));
+const results = assets.map(a => zipErrors.get(a) || probedByAsset.get(a)
+  || { asset: a, kind: 'error', detail: '编排内部错误：探针结果缺失（既未进闸错误也无重探结果）' });
 const pass = results.filter(r => r.kind === 'pass');
 const red = results.filter(r => r.kind === 'red');
 const err = results.filter(r => r.kind === 'error');

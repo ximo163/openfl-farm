@@ -5,7 +5,10 @@ import utest.ui.Report;
 
 class TestMain {
 	/** Report.create 在 eval 目标上跑完会以退出码收尾：全绿 0、有失败 1。
-	 * orchestrator 的 expect:fail / verify 都按退出码判定（无 junit）。 */
+	 * orchestrator 的 expect:fail / verify 历史上按退出码判定（无 junit）；
+	 * // changed for #356: junit 报告器接线进本文件（install 行见尾段注释），
+	 * yaml 侧 suite junit: 路径接线由所有者手工 PR 落地后，expect:fail 升级为
+	 * 逐测试红形态判定——退出码语义不变（红仍非零），junit 是叠加的机器面。 */
 	static function main() {
 		var runner = new Runner();
 		// issue #264：QQOutletCapture 安装器必须最前注册——构造器在注册段
@@ -1257,6 +1260,25 @@ class TestMain {
 		// 渲染量化验收/显存估算归 implement + 真机（测试类头分节）
 		runner.addCase(new shim.CacheHiResTest());
 		runner.addCase(new shim.CacheHiResWiringTest());
+		// issue #356（write-tests 阶段，对 stub 失败）：junit XML 报告器两
+		// 块——JunitXmlTest 序列化纯逻辑契约（Surefire 单 testsuite 根方言
+		// 逐字锚、计数按 testcase 归账、failure/error 合并形态、skipped
+		// 分流、五字符+非法字符转义硬保证）+ JunitReporterWiringTest 接线
+		// 级契约（嵌套 Runner + 恒绿/恒红/抛错三探针实跑：文件落盘、逐测试
+		// 命名、计数与 utest 汇总一致、onComplete 订阅序时序契约、覆写语义）
+		runner.addCase(new tools.JunitXmlTest());
+		runner.addCase(new tools.JunitReporterWiringTest());
+		// issue #356：junit 报告器接线（tools.JunitReporter.install）必须排在
+		// Report.create **之前**——utest 的 PlainTextReport 在 eval 目标的
+		// onComplete 里直接 Sys.exit（utest/ui/text/PlainTextReport.hx
+		// complete()），onComplete 按订阅序派发，订阅比它晚的报告器连执行
+		// 机会都没有（时序契约由 test/tools/JunitReporterWiringTest.hx
+		// test_xml_written_before_later_oncomplete_handlers 钉死）。write-tests
+		// 阶段 install 是空体 stub（原因见 tools/tools/JunitReporter.hx 类头），
+		// implement 填充后 haxe test.hxml 跑完在仓库根落 test-report.xml。
+		// yaml 侧（suite junit: 路径 + preflight 接线）由所有者/Claude 手工
+		// PR 落地（.orchestrator/ 保护路径，// issue #356 要做什么节第 2 条）。
+		tools.JunitReporter.install(runner, "test-report.xml");
 		// issue #353（write-tests 阶段，对空串 stub 失败）：[狗动画时序]
 		// FDog 多帧狗 swf 帧脚本清查收口——#301 入库时 #58 式清查未做
 		//（FrameScriptCompensation 零 FDog 条目，FDog100 695 帧带病入库）。

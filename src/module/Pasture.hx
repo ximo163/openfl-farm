@@ -312,7 +312,7 @@ class Pasture extends Sprite {
 		Cursor.setAPICurosr("Cursor_Wild_Arrow", null, "CursorWildArrow");
 	}
 
-	// Pasture.as:309-316
+	// Pasture.as:306-314
 	private function denshedResearchShouOK(param1:ResearchEvent):Void {
 		var _loc2_:ResearchShouH = cast(Std.isOfType(this.rollCollection.getChildByName("__researchsh__"), ResearchShouH) ? this.rollCollection.getChildByName("__researchsh__") : null, ResearchShouH);
 		if (As3.truthy(_loc2_)) {

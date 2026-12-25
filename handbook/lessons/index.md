@@ -4388,20 +4388,32 @@
 
 ## 2026-12-23 · #302 implement rerun（html5 构建冷缓存记忆死亡：swf zip 缓存的 mtime 失效链与 touch 复温法）
 
-- **构建产物 zip 缓存靠 mtime 判新，资产同步每次全库失效**：swf 3.4.0
+- **构建产物 zip 缓存靠 mtime 判新，fresh checkout 才全库失效（2026-12-24
+  #319 更正本条初稿的归因：sync 的 cp -p 不刷 mtime）**：swf 3.4.0
   processLibraries 的缓存判据是 `export/html5/obj/libraries/<库>.zip` 的
   mtime 同时晚于源 swf 与 run.n（swf/3,4,0/scripts/Tools.hx:~1045 的
-  sourceDate<cacheDate && toolDate<cacheDate）——但
-  `scripts/sync-legacy-assets.sh` 每次跑都 re-cp 全部资产副本（源 swf
-  mtime 全量刷新），于是**每次同步后首次构建是纯冷磨**。冷磨时
+  sourceDate<cacheDate && toolDate<cacheDate）。初稿曾判「
+  scripts/sync-legacy-assets.sh 每次跑都 re-cp 全部资产副本（源 swf
+  mtime 全量刷新），于是每次同步后首次构建纯冷磨」——与现状不符：该
+  脚本自骨架起文件拷贝就是 `cp -p` 保 mtime（:39），实证 resync 只传
+  原件 mtime、副本 mtime 与原件逐秒相同（2026-12-24 #357 复测同形），
+  同步不刷缓存；真正的失效源是 **fresh 容器 checkout 给 legacy/deploy
+  原件盖了当下 checkout 时刻，cp -p 原样传播到 assets/legacy/**——
+  checkout 时刻晚于既有 zip 的 mtime 即全库 sourceDate<cacheDate 翻转
+  （冷磨观察与数字照旧成立，因果链在 checkout 不在同步）。冷磨时
   generateClasses 只往 `output.assets` 内存数组推、不落盘（zip 之外的
   产物要到最后资产拷贝阶段才写），每库滞留 ~4-5MB、4658 库累计 20GB
   量级——8GB 盒 + 满 swap 上 RSS 到 5-6GB 后吞吐从 ~70 库/分崩到
   3 库/分、活进程卡死态 D（disk sleep），实测 30 分钟只磨掉 1182 库、
-  一生一死跑不完。反直觉处：CI ubuntu-latest 的构建步只要 ~11 分钟
-  （web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、缓存目录是
-  GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到 zip 缓存命中，
-  但 CI 的盒子也一样大……真正的差别待考（容器内核 I/O 与 swap 形态）。
+  一生一死跑不完。后果面不受更正影响：touch 复温对两种机理都正确
+  （zip 内容由源 swf 字节决定、与 mtime 无关——mtime 变旧而字节未变
+  即可秒级复温），microbuild 的 sha1 核验+touch 复温（tools/
+  microbuild.py scan_diff：mtime 失效不直接重转、先三关校验+swf sha1
+  裁决）对两种机理都兜底。反直觉处：CI ubuntu-latest 的构建步只要
+  ~11 分钟（web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、
+  缓存目录是 GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到
+  zip 缓存命中，但 CI 的盒子也一样大……真正的差别待考（容器内核
+  I/O 与 swap 形态）。
 - **修法（复温，成本秒级，语义严格正确）**：`export/html5/obj/libraries/`
   里已有 zip 的内容由源 swf 字节决定、与 mtime 无关——源 swf 是 legacy
   原件拷贝（bytes 不会变），所以对**所有已存在且非空的 zip `touch`**
@@ -4516,6 +4528,11 @@
   tmp 目录）；撞上了不用全量重建：microbuild 校验报告即损坏清单，逐件
   `neko run.n process` 重转 + obj→bin 原子拷贝即收敛（本单实证 133/133 修复，
   4656/4656 全量校验通过）。
+  **（2026-12-25 #359 起「防」段机械化，纪律作废）**：两边都接了
+  `tools/buildmutex.py` 互斥锁——microbuild mutating 形全程持锁、扫描门
+  自拉构建段持锁，并发变成等待/拒跑而不是腐蚀；本条机理（为什么必须
+  互斥）仍然是锁的存在理由，「撞上后差集重转」的收敛法对锁上线前的
+  旧腐蚀面仍有效。
 
 ## 2026-12-24 · #323 implement（swf 吸收丢摆放矩阵：scale9 皮肤滚动条歪/到不了底）
 
@@ -4620,3 +4637,43 @@
   `python3 tools/scan_compile_scale.py`——本扫描在「机械自检必跑」清单
   之外（CLAUDE.md 只点名 dyn_writes/cpp_typer/dyn_access），但 web-build
   门禁 [4/5] 步有它，本地漏跑到 CI 才红就是一轮往返。
+
+## 2026-12-25 · #359 implement（扫描门×microbuild 构建互斥：lockfile 陈锁自愈锁的落法）
+
+- **#322 条的「撞上后按校验报告差集重转」是事后收敛，事前互斥在
+  tools/buildmutex.py**（pid+starttime 双锚 lockfile，裁决登记在头注）：
+  microbuild mutating 形全程持锁、扫描门只圈自拉构建那一小段、
+  --scan/--dry-run 纯读形不入锁。同一锁顺带盖住扫描门 vs 扫描门与
+  microbuild vs microbuild 两族同形竞争（两个活进程的正常写交叉，
+  与 #108 死进程遗留写不同族）。拒跑侧（扫描门默认等 30s，
+  SCAN_BUILD_LOCK_TIMEOUT 调）给「等 microbuild 收工再跑」指引；
+  等待侧（microbuild --lock-timeout 默认 1800s）按扫描门一次冷构建的
+  量级给上限。撞锁报错里的 pid 就是核实对象——超时仍拒跑先查持锁
+  进程是不是僵尸（lessons 2026-12-19 实证存在 D 态不死的构建进程）。
+- **lockfile 别用 flock**：flock 的 fd 会被子进程继承——本仓库实证过
+  构建僵尸进程（D 态不死的 run.n process），它们拿着继承 fd 不放时
+  锁比持有者的命还长，恰恰在最需要自愈的场景失效。pid 文件 + 判活
+  的弱点是 pid 复用，用 /proc/<pid>/stat 的 starttime（field 22，comm
+  段可含空格括号必须以最后一个 ) 切）做双锚：锚不符＝原主已死 pid
+  被回收，按陈锁收。锚读不到时**保守按活论**——错杀活锁（两人同进
+  临界区腐蚀 zip）比错等死锁（超时拒跑）代价大得多，不对称性决定
+  默认方向。
+- **陈锁回收的竞争收口是「原子摘尸」不是「判死后删」**：判死到删锁
+  之间是两个操作，两个竞争者同时判死后都删都建＝都拿到锁。
+  os.replace(lock, corpse) 改名原子——改名成功的一方独占回收权，
+  失败方回循环重判（要么锁没了别人在建、要么原主其实活着又写了
+  一手）。O_EXCL 创建与内容写完之间有微秒级空窗：读到空/半 JSON
+  的锁件按 mtime 宽限 5s 内按「写入中」论不抢，超宽限按残骸回收——
+  没有这个宽限，抢锁的会把写了一半的锁当陈锁摘掉，刚拿到锁的人
+  锁就没了。
+- **CLI 工具拿锁必须传调用方长命进程的 pid**（bash 传 $$）：acquire
+  型的 CLI 拿完锁进程就退出——写自己的 pid 等于没锁（下一个竞争者
+  立即把「陈锁」收走）。python 库内调用（microbuild）os.getpid()
+  天然是长命进程不用传。放锁用随机 token 验主，不用 pid 验——
+  release 也是短命 CLI，pid 对不上任何锁。
+- **bash 脚本里 trap 链式覆盖的坑**：扫描门的 EXIT trap 在 WORK 清理
+  段会被重设覆盖——覆盖点之前必须显式 release 并清空 token（覆盖后
+  的 trap 里 release 拿空串是幂等 no-op），别把唯一的放锁指望在会被
+  覆盖的 trap 上。SIGKILL 反正谁也拦不住，靠陈锁自愈兜底（这就是
+  「显式放锁只是优化不是正确性」的含义——拿放毫秒级，无竞争逐字节
+  不变的验收实测 cpp/dyn 两扫描门 stdout/stderr/rc 全同）。

@@ -615,13 +615,37 @@ class DiagLog {
 		debug(CAT_ASSET, "SymbolClass library loaded " + libraryId);
 	}
 
-	/** 库拉起失败：该库全部待绑摘表 + WARN 行（按原版「类不存在」处理、留痕不抛——shim/SymbolClass onError）。 */
+	/**
+	 * 库拉起失败：该库全部待绑摘表 + WARN 行（按原版「类不存在」处理、留痕
+	 * 不抛——shim/SymbolClass onError）。
+	 *
+	 * // issue #355：本入口**不设 ioOn 闸**（崩溃漏斗 reportCrash 同款裁决）：
+	 * 库加载失败 WARN 行是真机黑屏现场的关键留痕，不该被 eval 的单测关停闸
+	 * 掉。关停闸要保的「eval 零副作用」逐项仍成立：log 本就是 no-op（或被
+	 * 捕获缝 DiagLogCapture 换装成纯记录）、clearPendingOfLibrary 的唯一入表
+	 * 方 assetPending 仍带闸（Map 恒空，空表迭代零效果）、本函数不碰 Timer。
+	 */
 	public static function assetLibraryFailed(libraryId:String, err:Dynamic):Void {
-		if (!ioOn) {
-			return;
-		}
 		clearPendingOfLibrary(libraryId);
-		log(LEVEL_WARN, CAT_ASSET, "SymbolClass library load failed " + libraryId + " (" + Std.string(err) + ")");
+		// #355：Std.string 会调 err 的 toString 且异常原样传播（#303 hookTrace
+		// 同族缺口；err 来自 openfl/lime 加载链，风险低于任意游戏对象的 trace
+		// 面但同形）——守护只罩自写面：自爆记占位（#303 先例文案）+ 照常落行，
+		// 日志行不许丢（诊断工具自己在故障对象上丢日志 = 诊断失明）；err 只读
+		// 不写、无穿透通道，加载链若自己对 err 有 throw 路径那是它的行为，不吞
+		// （原始异常语义不动）。
+		var errText:String;
+		try {
+			errText = Std.string(err);
+		} catch (e:Dynamic) {
+			errText = "<unstringable>";
+		}
+		try {
+			log(LEVEL_WARN, CAT_ASSET, "SymbolClass library load failed " + libraryId + " (" + errText + ")");
+		} catch (e2:Dynamic) {
+			// 落行通道自身也不许让异常逃出打点入口（log 的实现不抛是设计前提，
+			// 此层防未来回归——#303 hookTrace 落行同款）；调用处（SymbolClass
+			// onError 的 guardNative）本来只想留一行痕，不许收到诊断层制造的异常
+		}
 	}
 
 	private static function clearPendingOfLibrary(libraryId:String):Void {

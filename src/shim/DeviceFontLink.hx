@@ -146,13 +146,13 @@ class DeviceFontLink {
 	 * （__updateLayout 由 __layoutDirty 门控，量测读数与渲染共用同一惰性
 	 * 入口），所以「突变之后、布局消费之前」的唯一全口径插入点是帧广播
 	 * 段。挂两条（html5/eval 不挂，见类头）：
-	 * - ENTER_FRAME 最高优先级（int 最小值方向）：先于一切游戏侧帧处理器
-	 *   扫——网络/定时器回调（帧广播段之外）突变的文本此时已修正，帧
-	 *   处理器里的量测读数（Label.setSize 的 textWidth/textHeight 读链）
-	 *   拿到的是修正后布局；
-	 * - EXIT_FRAME 最低优先级：末扫——帧处理器与 FRAME_CONSTRUCTED 相位
-	 *   突变的文本在 __render 前补齐，**像素渲染永不出现未修正形态**
-	 *   （同帧无闪烁）。
+	 * - ENTER_FRAME 首扫（先于一切游戏侧帧处理器——占先靠安装最早+
+	 *   广播注册序，非 priority，机理见下方接线行注）：网络/定时器回调
+	 *   （帧广播段之外）突变的文本此时已修正，帧处理器里的量测读数
+	 *   （Label.setSize 的 textWidth/textHeight 读链）拿到的是修正后布局；
+	 * - EXIT_FRAME 末扫（三广播同段连发后才 __render——结构保证）：帧
+	 *   处理器与 FRAME_CONSTRUCTED 相位突变的文本在 __render 前补齐，
+	 *   **像素渲染永不出现未修正形态**（同帧无闪烁）。
 	 * 已知残差（登记不修）：突变与量测读同调用序列的边例（set_text 后同帧
 	 * 同步 textChanged→setSize 读 textHeight）读到的是未修正布局——只影响
 	 * 多行文本的 height=max(25,textHeight) 钉高一个分支差（0.146em≈1.76px
@@ -175,9 +175,9 @@ class DeviceFontLink {
 			return;
 		}
 		installed = true;
-		// 优先级 ±512：openfl 事件派发按优先级降序，游戏侧监听全部默认 0——
-		// +512 保证 ENTER_FRAME 扫描先于一切帧处理器，-512 保证 EXIT_FRAME
-		// 扫描晚于一切帧处理器（同优先级按注册序，本 shim 安装最早也占先）
+		// ±512 只排 stage 自己的监听表（先/后于同挂 stage 的默认 0 监听）；
+		// 帧处理器在树内各 dispatcher、广播按注册序派发（lessons #328）——
+		// 先于/晚于它们实际靠安装最早+三广播序结构，priority 管不到
 		stage.addEventListener(openfl.events.Event.ENTER_FRAME, onFrameScanEnter, false, 512, false);
 		stage.addEventListener(openfl.events.Event.EXIT_FRAME, onFrameScanExit, false, -512, false);
 		#end

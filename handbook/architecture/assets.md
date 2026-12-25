@@ -63,6 +63,13 @@
   判据：zip.mtime 同时晚于源 swf 与 run.n）。**动了 legacy-assets.txt
   的任务本地验证构建前先跑它**，别裸 `openfl build` 撞冷磨。用法细节
   在工具文件头注释；后台长跑姿势见 lessons 2026-12-19 微批条。
+  **构建互斥（#359）**：microbuild 的 mutating 形全程持
+  `tools/buildmutex.py` 锁（`export/html5/.build-mutex`，pid+starttime
+  双锚陈锁自愈），扫描门（scan_dyn_access/scan_cpp_typer）自拉构建与
+  另一 microbuild 会等/拒跑而不是并发腐蚀 obj/libraries/*.zip（lessons
+  2026-12-23 #322 条实证的事前互斥化）；--scan/--dry-run 纯读形不入锁。
+  锁竞争拒跑时按报错指引等持锁方收工；`--lock-timeout` 调等待上限
+  （默认 1800s）。
 - **SymbolClass 符号 shim**（`src/shim/SymbolClass.hx` + 各同名类）：原版
   swf 的 SymbolClass 把导出符号绑到同名 AS3 类，视图 `new Farmland_Lite()`
   直构带时间轴；openfl 只有 `Assets.getMovieClip` 实例化才挂时间轴。同
@@ -278,9 +285,17 @@ Type.resolveClass 反射：shim 缺席即狗静默消失，不崩不留痕（iss
   的符号名只按 dump_swf.php 实测导出表（58 件零例外：b 档导出
   `FDog<num>`、s 档导出 `Dog<num>`；b 档另导出 `Dog => char#0` 文档类，
   无人消费不处理）。
-- **帧脚本零登记义务**：DogFrameAudit（FrameScriptAudit 克隆改文件清单
-  入参）58 件全量清查 addFrameScript 登记 0 条（2026-12-22，报告贴 PR，
-  不入库）；swf_code_audit 同批零命中（IDE 自动 stub 级 ABC）。dog_info
+- **帧脚本零登记义务**（#353 收口）：#301 生成器注释曾写「DogFrameAudit
+  （FrameScriptAudit 克隆）58 件全量清查 addFrameScript 登记 0 条
+  （2026-12-22，报告贴 PR）」——**该清查实际未做**（PR #310 正文零
+  「帧脚本」字样、无工件，issue #353【现状】），本行是改对后的状态：
+  清查结论的机器账在 `test/fixtures/dog-frame-scripts.json`（58 件逐 op
+  提取全零登记，含根多帧 5 件 FDog4/5/7/99/100）+ 产品树结论账
+  `src/shim/DogFrameScriptSurveyNotes.hx`（58 键逐件 verdict），红测门
+  `test/shim/DogFrameScriptCompensationTest.hx`（详见
+  [frame-scripts.md](frame-scripts.md) 狗族节）。多帧狗（FDog4/FDog5 各
+  57 帧、FDog99 245 帧、FDog7/FDog100 各 695 帧根时间轴）是**无脚本
+  时间轴自由循环**——时序由 swf 结构本体决定，无补偿义务。dog_info
   变更（增号/换档）即家族定义变更——重跑生成器 + 对账门先红提示对账。
 - 生成器 `tools/gen_dog_shims.py`（幂等、只补差集）：shim + 清单行 +
   libraries.xml 声明（不 preload；FDog100_v_1 的 V1 探路存量行由生成器

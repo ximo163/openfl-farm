@@ -988,6 +988,16 @@ class TestMain {
 		// 不回归）。真钩子本体经 @:privateAccess hookTrace + haxe.Log.trace
 		// 换装驱动（eval 实证 Probe2.hx），捕获缝 support/DiagLogCapture
 		runner.addCase(new shim.DiagLogTraceTest());
+		// issue #355（write-tests 阶段，对未修复实现失败）：assetLibraryFailed
+		// 打点的 Std.string(err) 自写面守护（src/shim/DiagLog.hx:624 裸调，
+		// 与 #303 hookTrace 同族敌意 toString 缺口）。钉：敌意 toString 夹具下
+		// 打点不逃异常、占位行 `<unstringable>`（#303 先例措辞）照常落盘、
+		// 敌意不毒化后续行；正常 err 五形态（字符串/int/null/Exception/良性
+		// toString）落行逐字节不变零回归（行格式锚 src/shim/DiagLog.hx:624
+		// 原样）。eval 观测面 = support/DiagLogCapture 捕获缝——WARN 行须按
+		// 捕获缝类头「特意不设 ioOn 闸」通道落槽（崩溃漏斗 #275 先例），
+		// 未修复实现 ioOn 闸早退捕获槽恒 0 行全红
+		runner.addCase(new shim.DiagLogAssetTest());
 		// issue #185（write-tests 阶段，对 stub 失败）：启动失败/卡住不再黑屏
 		// ——shim 启动看门狗 + 「网络异常，请重试」层的纯逻辑面
 		// （shim.BootRetryModel：触发判定 + 看门狗状态机 + 重试闸）。钉：

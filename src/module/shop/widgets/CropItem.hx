@@ -31,6 +31,8 @@ import shim.As3;
  * 装配段开头先把上一轮的标记/绿标摘掉再重建（_markIcon 追踪标记——
  * addGreenIcon 会覆盖 _icon，只剩后一个引用，两个都要清），_noIcon
  * 同步复位。首次显示路径两引用皆 null，画面不变。
+ * 滚出/滚回的触发面另含 #324 内容拖动（TouchListScroll 钳写
+ * scrollPosition → 派 SCROLL → TileList.onScrollChange 重排，同一回收写序）。
  */
 class CropItem extends BaseTileItem {
 	// CropItem.as:9

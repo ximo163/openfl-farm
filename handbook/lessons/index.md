@@ -396,6 +396,13 @@
   没有——库全 404、`__openflFarmReady` 永不置位、30s 看门狗超时，日志里
   只见 `/lite_ui_v_0?数字` 一条 404。防：跑 nodeboot/scenario 前确认
   assets/legacy/ 已同步（本地跑一遍 sync 脚本即可，不违规）。
+  反面坑（issue #325 2026-12-25 本容器实测）：没有 assets/legacy 时
+  `openfl build Project.xml html5` 反而快——4656 个 library 全走
+  "Could not find library file" 警告后跳过、exit 0、10 分钟内走完（两次
+  实测）；一旦为别的目的跑了 sync，同一命令切到逐库 "Processing
+  library" 全量处理，实测 20 分钟只到 4270/4656（aswf 族 2-4 库/分钟）
+  即被容器后台时限杀掉，门禁等不完。防：只为过门禁时别同步；带全量
+  资产的构建交给 CI web-build，本地别替它跑。
 
 ## 2026-11 · #10（V4 真机）
 

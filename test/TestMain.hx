@@ -1306,6 +1306,16 @@ class TestMain {
 		// 无阴影计算=带病证据链）
 		runner.addCase(new shim.TimelineFiltersTest());
 		runner.addCase(new shim.PopUpShadowPadTest());
+		// issue #329（implement 阶段新增，test/ append-only）：TimelineGlowRuntime
+		// 的纯逻辑契约——expandFilters 展开表（族白光 strength 10 → 10 遍、
+		// 代码路 …,7 透传不相交、混合保序）、hasFamilyGlow 族识别、scanObject
+		// 幂性（重写一次后重扫不再写）与 ×N² 叠乘防线（recentSigs 记忆）
+		runner.addCase(new shim.TimelineGlowRuntimeTest());
+		// issue #329（implement 阶段新增，test/ append-only）：PopUpShadowPadRuntime
+		// 的纯逻辑契约——isShadowedPopUpAtK 行为特征识别（原值/×k 缩放值双元组
+		// 命中、时间轴阴影不误伤）、scanTree GPU 路插入/幂等/软件路零干预、
+		// 垫层几何跟随与 syncPad 重画判据
+		runner.addCase(new shim.PopUpShadowPadRuntimeTest());
 		Report.create(runner);
 		runner.run();
 	}

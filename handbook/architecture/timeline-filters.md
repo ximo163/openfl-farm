@@ -1,0 +1,224 @@
+# 时间轴滤镜渲染修复（timeline-filters：真机白描边暗晕 + 弹窗透底发白）
+
+> 子系统：`src/shim/TimelineFilters.hx`（decode + census 登记面，纯逻辑）
+> + `src/shim/TimelineGlowRuntime.hx`（症状 1 白光强度补偿的实例级接线）
+> + `src/shim/PopUpShadowPad.hx`（症状 2 阴影参数/色彩学纯逻辑）
+> + `src/shim/PopUpShadowPadRuntime.hx`（症状 2 阴影垫底的实例级接线）
+> + `tools/Issue329Probe.hx`（双症状渲染实证探针，12 项 verdicts）。
+> 出处 issue #329（2026-12-25 所有者真机反馈：长按土地详情浮层白描边
+> 变暗晕、叠层弹窗透底发白）。平台胶水，无 legacy 对应物——修的是
+> openfl/lime 与 Flash 播放器的引擎行为差。**动手前先把
+> [cache-hires.md](cache-hires.md) 读了**——两 shim 同挂 EXIT_FRAME、
+> 同用签名幂等 + recentSigs 叠乘防线模式，且相互之间有正确性顺序契约
+> （见下「与 CacheHiRes 的顺序契约」节）。
+
+## 两症状的机制（闭案结论，非推测）
+
+### 症状 1：白光描边变暗晕（strength 丢失）
+
+时间轴自带的发光滤镜挂在**文本框**上（farmui_full_v_40 char#184
+FarmInfoPlus 的 healthText/growText/stepText，census 白光 3/3/10 族
+恰 7 条）。真机上文本滤镜落进软件路 Canvas/Cairo 的 `__applyFilter`——
+**lime 8.3.2 ImageDataUtil.gaussianBlur（:644）的 strength 形参从不传
+给 StackBlur.blur（:661 调用点丢参）**，强度 10 的白光被画成强度 1，
+深色泥地上只剩弱晕（修复前最亮晕像素亮度 59 vs 修复后 255）。
+**这是 haxelib 引擎缺陷，issue 硬约束不改 haxelib**——shim 侧等效
+画法：把族滤镜展开成 N=round(strength) 遍同一 GlowFilter（strength
+字段保持原值）叠进 filters 数组，alpha 多遍累乘 ≈ Flash 的 strength
+后处理语义。N 扫描验证：N=10（=strength 10）晕像素达 255 实心白，
+N=7 只到 225——展开遍数必须取 round(strength) 不能少。
+
+为什么**不**改 strength 字段放大：软件路根本不读 strength（丢参），
+GPU 路 BlurAlphaShader 只在最后一个模糊遍应用 strength，放大会把
+alpha 早钳到 1 成实心色块——不是 Flash 的描边语义。
+
+为什么只碰白光 3/3/10 族：差分证据——同一真机上代码路
+Style.getTextGlowFilter()（GlowFilter(0xFFFFFF,1,3,3,**7**)）挂的
+「金币」描边正常。代码路滤镜不在 census 表内（冻结测试
+test_census_disjoint 钉死），按 census 值签名匹配天然不碰它——
+「现有描边不变差」的机器面。census 里另有 strength 10 的非白光族
+（FFFF99 黄 2/2/10 等 11 条）与低强度 glow 69 条（s=1）——它们的
+渲染失真与症状 1 同根（strength 丢失），但**不在 issue 症状内、
+无真机带病证据**（黄光是悬停高亮非描边，s=1 无强度可丢），本 shim
+不介入；若后续真机报告它们失真，扩容方向是放宽 familySigs 的族键
+（census 表已有全量值），须立项。
+
+### 症状 2：弹窗透底发白（GPU 路阴影合成衰减）
+
+Flash 里挂窗口容器上的 DropShadowFilter 阴影**先画在窗口之后的场景
+上**，半透明底板（WindowBg 0xF8FDFF alpha 234/255）透出被阴影压暗
+的场景——板色发灰压得住背景。openfl 缓存位图管线把窗口整棵子树
+连同滤镜合成进自己的缓存纹理，两路命运不同：
+
+- **软件路（html5 canvas，症状不复现）**：阴影在纹理内全强度存在，
+  板在其上正常混色——板心实测 237,241,243 ≈ PC 236,241,244，
+  引擎自己就是对的；
+- **GPU 路（android 真机，症状现场）**：CombineShader
+  `out = src + glow*(1-src.a)`——阴影按 (1−板alpha)=0.083 加权，
+  板下阴影几乎归零，纹理盖场景时板下无影、透出亮场景——发白。
+  真机取色 246,252,252 ≈ 无阴影计算值，是带病证据链。
+
+修法（issue 明示可用等效画法）：**只在 GPU 路**（`stage.context3D
+!= null` 闸门）给每个挂 Style.getShadowFilter 同值阴影的弹窗插入
+同级前驱垫层 Sprite——黑色矩形（color/alpha 同参数）、尺寸随窗口、
+位置偏移 shadowOffset(5,45°)=(3,3)。垫层在窗口之下、遮罩之上，
+还原「阴影压在场景上、板透出暗底」的 Flash 层序。软件路**零干预**
+（再垫会双重压暗：实测 232,236,238 偏暗违验收）。垫层是**硬边**
+阴影（不叠滤镜避免重入缓存吞影）——登记为已知偏差候选：验收只钉
+板色 ±5 与「右下侧有阴影」，硬边在板下压暗效果与原版一致。
+
+## 与 CacheHiRes 的顺序契约（正确性，踩过即死的雷）
+
+两 shim 同挂 EXIT_FRAME。**TimelineGlowRuntime 必须先跑**
+（install 在 CacheHiResRuntime 之前 + priority -999 先于其 -1000）：
+
+1. 族签名按 census **原值**（blur 3）匹配；
+2. CacheHiRes 在 android（k>1）把 blur 缩放 ×k（3→6.86）；
+3. 若 CacheHiRes 先跑，TimelineGlow 看到的是缩放值、签名永不命中
+   ——症状 1 修复在真机整链死掉，且 **html5 容器内不可见**
+   （k=1 时 CacheHiRes 恒等零干预，顺序无所谓，探针全绿照藏雷）。
+   OrderSim 模拟实锤（2026-12-25）：反序 count 恒 1。
+
+正确序下两者复合：展开（遍数乘）→ 缩放（参数乘），10 枚 blur 3
+各缩成 blur 3k，帧 2 双侧幂等（缩放后值不在族签名空间，扫描天然
+跳过）。单元测试 test_composes_with_cachehires_scaling_at_android_k
+与 test_reverse_order_kills_expansion 钉死这条契约。**改任何一侧的
+挂钩点/priority/安装序前，先跑这两个测试理解为什么不能反。**
+
+**PopUpShadowPadRuntime 与 CacheHiRes 的值域交互（同族第二雷，
+2026-12-25 PadOrderSim 实锤）**：垫层扫描在每帧先于 CacheHiRes 跑
+（同 priority -1000、注册序先），帧 1 看到窗口阴影的原值
+（5/45/…/5/5）——但 CacheHiRes 当帧把像素量纲 ×k 重写后，**帧 2
+起扫描看到的是缩放值**（11.4/45/…/11.4/11.4）。只按原值匹配会让
+垫层同步在 android 帧 2 起死掉（窗口移动/进出场后垫层冻结在插入
+几何）。化解：isShadowedPopUpAtK 的像素量纲三元（distance/blurX/
+blurY）接受**原值或 ×k 缩放值**两元组——缩放是确定性乘算不是
+模糊匹配，angle/color/alpha（scale-invariant）仍精确等值，census
+时间轴阴影（angle 44.999/distance 0）两值域都不误命中。k 显式化
+传参（无参版取 PlayerBox.rasterScale() 但 html5 编译期恒 1，eval/
+node 测不出 k>1 形态——单测与探针经 isShadowedPopUpAtK/scanTree
+的显式 k 参制造真机形态）。测试 test_match_scaled_tuple_at_android_k
+与 test_scaled_tuple_differs_from_original 钉死接受域的存在理由。
+
+## 结构
+
+```
+Main.hx 构造链（顺序即契约）：
+  TimelineGlowRuntime.install(stage)     ← priority -999，先派
+  PopUpShadowPadRuntime.install(stage)   ← priority -1000
+  CacheHiResRuntime.install(stage)       ← priority -1000，后派
+
+TimelineGlowRuntime.tick()（每帧 EXIT_FRAME）：
+  generation++ → scanObject 全树递归：
+    hasFamilyGlow（族签名 O(1) 查）→ entries 签名对账幂等
+    → expandFilters：族滤镜原位展开 N=round(strength) 遍、
+      非族透传保序 → recentSigs FIFO(256) 记录展开签名（叠乘防线）
+  → 剪除本代未见（离树）条目
+
+PopUpShadowPadRuntime.tick()（每帧 EXIT_FRAME）：
+  isGpuPath(stage)（context3D != null）→ 非 GPU 整帧零干预
+  → scanTree：isShadowedPopUp（filters 逐字段对 Style.getShadowFilter
+    同值 5/45/0/0.6/5/5——行为特征识别，不 import 翻译类）
+  → ensurePad：同级前驱插入/几何同步（尺寸变化才重画，
+    位置逐帧直写——进出场效果跟随）
+```
+
+幂等机制与 CacheHiRes 同模式：set_filters 逐项 clone，实例同一性
+不可用，一切对账靠值签名；recentSigs 防离树重入叠乘（对象离树剪
+条目后引擎克隆保持展开值，复用再入树凭签名命中记忆不重新展开——
+无记忆会 ×N²）。
+
+## 全资产普查清单（issue 要做什么 #3 的机器面）
+
+census() 范围钉在**主界面常驻六库**（129 行：farmui2_v_58 ×42、
+lite_ui_v_0 ×24、farmui_full_v_40/farmui1_v_42 各 ×20、water_ui_v_0
+×15、commonui_v_12 ×8；116 glow + 14 shadow，有一行同时两型）。
+
+**全资产普查**（implement 阶段 2026-12-25 对 microbuild 校验修复后
+的全量 4656 转换 zip 逐扫 data.json，结构 = `symbols[].frames[]
+.objects[].filters`）：**194 库 11422 行**（冻结文档里 write-tests
+晨扫数 196 库 11441 行为同数据集的独立扫描——差 2 库 19 行系扫描
+口径微差，两数同量级、共识结论不变）。实例分布：glow 8442 / blur
+2759 / colormatrix 287 / shadow 49。glow 强度分布大头：s=1 五千余、
+s=3 ×1782、s=10 ×58。行数大库：plane_v_0 ×2305、a1593_1 ×898、
+a1119/1120/1121_1 各 ×498（活动/作物库主导）。strength≥10 滤镜
+全资产面 96 例：最大族 shadow E2B28B/1/1/s10 ×25（作物库投影）、
+glow 709C32/5/5/s10 ×15 与 62892C/5/5/s10 ×7（绿色装饰光）。
+
+关键裁决事实（全资产面）：
+
+- **白光 3/3/10 文字族在全资产内恰 7 行——与六库 census 完全同集**
+  （FarmInfoPlus healthText/growText/stepText、MCFishTip growText/
+  stepText、Animalnfo info、ProductInfo info）。症状 1 族不存在于
+  六库之外——census 范围裁决被全量数据后验证实，无漏网成员。
+- strength≥10 的滤镜在全资产面共 96 例（glow 71 + shadow 25）：
+  最大族是 shadow E2B28B/1/1/s10 ×25（作物库投影，阴影型不受本
+  shim 管——症状 2 只涉代码路 Style 阴影）与 glow 709C32/5/5/s10
+  ×15、62892C/5/5/s10 ×7（绿色装饰光，作物/活动库）。这些与症状
+  1 同根（strength 丢失）但**不在 issue 症状内、无真机带病证据**，
+  本 shim 不介入——介入面收窄理由见下。
+
+六库内分布（census 表值）：
+
+| 滤镜参数族 | 条数 | 介入？ |
+|---|---|---|
+| FFFFFF/1/3/3/**10** 白光文字描边 | 7 | **是**——症状 1 族，展开 10 遍 |
+| FFCC00/1/5/5/1 黄光（产量/标题装饰） | 48 | 否——s=1 无强度可丢 |
+| FFFF66/1/3/3/1 浅黄 | 7 | 否——同上 |
+| FFFF99/1/2/2/**10** 黄 2/2 | 5 | 否——非症状族，无带病证据 |
+| FFFFFF/1/5/5/**10** 白光 blur 5（FishUnlockBg） | 2 | 否——非症状族（blur 不同键） |
+| strength 10 其他（E7E0E7/FB1FFF 等） | 4 | 否——同上 |
+| s=1 其余 glow | 69 | 否——无强度可丢 |
+| DropShadow 时间轴阴影（distance 多 0） | 14 | 否——症状 2 只涉代码路 Style 阴影 |
+
+「确认一起修好」的裁决（implement 阶段，2026-12-25）：**strength 丢失
+是全 strength>1 时间轴 glow 的同根病**（全资产面 s=3 ×1782 与 s=10
+×58 在软件路全都渲染成 s=1），但 issue 验收只钉白光 3/3/10 文字族，
+其余高强度族无真机带病证据（装饰性发光非深色底描边，strength 差异
+肉眼不可辨；作物/活动库的 green glow 挂在彩色内容上非文字描边）。
+介入面刻意收窄在症状族——familySigs 从 census 表按值派生，扩容是
+改键不改进制。若真机后续报告其他族失真（候选排头兵：s=3 大队列
+1782 例——它们渲染成 s=1 后发光范围不变只变稀，视觉差微弱；
+709C32/62892C 绿色 strength 10 族），按 census 值逐族放宽即可，
+不必再普查。
+
+## 实证探针（tools/Issue329Probe.hx）
+
+node + SoftCanvas 软光栅通道（CacheHiResProbe 同款），12 项 verdicts
+单行 JSON。关键实测数：
+
+| 量 | 修复前 | 修复后 | 判据 |
+|---|---|---|---|
+| 症状 1 halo 最亮像素亮度 | 59（弱晕） | **255**（实心白描边） | s1_postHaloBrighter |
+| 代码路 GlowFilter(…,7) 哈希 | 53d43a30 | 53d43a30（逐字节不变） | s1_codePathUnchanged |
+| 症状 2 板心色 | 249,253,255（发白） | **236,240,242** | s2_postMatchesPC：与 PC 236,241,244 每通道 ≤5 |
+| GPU 路垫层插入/幂等/位置 | — | 插入 1 枚、重扫不重复、紧随窗下 | s2_gpuPad* 三 verdict |
+| 软件路干预 | — | 零（padCount 恒 0） | s2_swZeroIntervention |
+
+RED-before-fix 实证：neuter 两 runtime 后 s1_preHaloWeak/
+s1_postHaloBrighter/s2_gpuPad*/s2_padDirectlyBelowWindow 五项转红，
+恢复后 12 项全绿——验收第 3 条「渲染测试修复前红」的机器面。
+
+## 已知边界与未验证面
+
+- **GPU 路行为在容器内无法实证**（无 GL 上下文）——isGpuPath 闸门、
+  垫层在真机合成序中的实际表现只有真机验收能定。探针的 popupScene
+  是 GPU 现实的**模型**（filterless 窗 + 垫层），不是真 GPU 渲染。
+- 症状 1 的机制链「真机文本滤镜落软件路」以引擎源码核实（文本框不
+  走 GPU 滤镜管线），真机渲染器分流未实测。
+- 帧脚本写滤镜落后一帧的残差与 CacheHiRes 同（FarmInfoPlus 单帧素材
+  实例化即落定，不受影响）。
+- 游戏代码读回 filters 值会读到展开的 10 遍数组（长度变形）——普查
+  src/ 无 filters 长度/枚举消费点（qui 只写不读），登记为已知失真。
+- 垫层硬边 vs Flash 柔边的差异：板下压暗色彩学一致，边缘锐度差在
+  验收容差外——deviations 候选（登记型，shim 头注已点名事实照抄）。
+
+## 测试面
+
+- `test/shim/TimelineFiltersTest.hx`（write-tests 冻结）：decode 表
+  四型 + census 登记面（六库 129 行/族完整性/代码路不相交）。
+- `test/shim/PopUpShadowPadTest.hx`（write-tests 冻结）：阴影参数单一
+  来源/偏移截断/底板事实/over 合成四列表（236,241,244 ≤5）。
+- `test/shim/TimelineGlowRuntimeTest.hx`（implement 新增）：展开表/
+  族识别/扫描幂等/×N² 防线/**CacheHiRes 顺序契约两测试**。
+- 渲染面归探针 + CI/真机（eval 无渲染通道）。

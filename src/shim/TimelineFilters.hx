@@ -114,7 +114,23 @@ class TimelineFilters {
 	 * 同构（普查条目全部是良构的）。
 	 */
 	public static function decodeFilter(entry:Array<Dynamic>):TimelineFilter {
-		throw new openfl.errors.Error("not implemented");
+		// 编码唯一来源 = haxelib swf 3.4.0 AnimateLibrary.__parseFilters
+		// （src/swf/exporters/animate/AnimateLibrary.hx:580-610）的 switch：
+		// null/空/未知型号不产出（与库同口径）
+		if (entry == null || entry.length == 0) return null;
+		switch (entry[0]) {
+			case 0:
+				return TimelineFilter.BlurFilter(entry[1], entry[2], entry[3]);
+			case 1:
+				return TimelineFilter.ColorMatrixFilter(entry[1]);
+			case 2:
+				return TimelineFilter.DropShadowFilter(entry[1], entry[2], entry[3], entry[4], entry[5], entry[6], entry[7], entry[8],
+					entry[9], entry[10], entry[11]);
+			case 3:
+				return TimelineFilter.GlowFilter(entry[1], entry[2], entry[3], entry[4], entry[5], entry[6], entry[7], entry[8]);
+			default:
+				return null;
+		}
 	}
 
 	/**
@@ -133,7 +149,141 @@ class TimelineFilters {
 		child:String,
 		filters:Array<TimelineFilter>
 	}> {
-		throw new openfl.errors.Error("not implemented");
+		// 提取配方见类头「census」节：2026-12-25 对六个常驻 UI 库 swf 的
+		// PlaceObject2/3 surfaceFilterList 实扫（haxelib swf 3.4.0 解析，
+		// 编码按 AnimateLibraryExporter.serializeFilters 同款）——计数对账
+		// 20/20/42/24/8/15 合计 129 与 data.json 扫描一致
+		return [
+			{library: "farmui1_v_42", symbolId: 357, symbol: "CandoMC", child: "doTxt", filters: [TimelineFilter.GlowFilter(3355443, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 289, symbol: "Animalnfo", child: "info", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 283, symbol: "ProductInfo", child: "info", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 181, symbol: "LevelYellow", child: "level_txt", filters: [TimelineFilter.GlowFilter(13056, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 179, symbol: "LevelBlue", child: "level_txt", filters: [TimelineFilter.GlowFilter(13056, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 145, symbol: "GrassPoint", child: "", filters: [TimelineFilter.GlowFilter(5315328, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 143, symbol: "WorkPoint", child: "", filters: [TimelineFilter.GlowFilter(5315328, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "nummc", filters: [TimelineFilter.GlowFilter(16777215, 1, 0, 0, 1, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16766421, 1, 0, 0, 0.828125, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16755627, 1, 0, 0, 0.65625, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16744576, 1, 0, 0, 0.5, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16733525, 1, 0, 0, 0.328125, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16722731, 1, 0, 0, 0.15625, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16711680, 1, 0, 0, 0, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16711680, 1, 0, 0, 0, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16711680, 1, 0, 0, 0, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16711680, 1, 0, 0, 0, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16711680, 1, 0, 0, 0, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 115, symbol: "BB", child: "", filters: [TimelineFilter.GlowFilter(16711680, 1, 0, 0, 0, 1, false, false)]},
+			{library: "farmui1_v_42", symbolId: 68, symbol: "NewIcon", child: "", filters: [TimelineFilter.GlowFilter(13369344, 1, 2, 2, 5, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 588, symbol: "farmui_full_1_fla.lock_mc_46", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 14236937, 1, 2, 2, 3.296875, 2, false, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 588, symbol: "farmui_full_1_fla.lock_mc_46", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 14236937, 1, 2, 2, 3.296875, 2, false, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 699, symbol: "", child: "", filters: [TimelineFilter.DropShadowFilter(1, 89.9993809572637, 16777215, 1, 1, 1, 1, 3, false, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 707, symbol: "", child: "", filters: [TimelineFilter.DropShadowFilter(1, 89.9993809572637, 16777215, 1, 1, 1, 1, 3, false, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 297, symbol: "SortA_btn", child: "", filters: [TimelineFilter.GlowFilter(13260, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 294, symbol: "SortB_btn", child: "", filters: [TimelineFilter.GlowFilter(13260, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 328, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16777215, 1, 2, 2, 1, 3, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 328, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(0, 1, 3, 3, 1, 3, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 328, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16777215, 1, 2, 2, 1, 3, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 270, symbol: "HarvestPlusA", child: "txt", filters: [TimelineFilter.GlowFilter(16777113, 1, 2, 2, 10, 2, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 270, symbol: "HarvestPlusA", child: "", filters: [TimelineFilter.GlowFilter(16777113, 1, 2, 2, 10, 2, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 265, symbol: "HarvestPlusB", child: "txt", filters: [TimelineFilter.GlowFilter(16777113, 1, 2, 2, 10, 2, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 265, symbol: "HarvestPlusB", child: "", filters: [TimelineFilter.GlowFilter(16777113, 1, 2, 2, 10, 2, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 265, symbol: "HarvestPlusB", child: "", filters: [TimelineFilter.GlowFilter(16777113, 1, 2, 2, 10, 2, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 184, symbol: "FarmInfoPlus", child: "healthText", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 184, symbol: "FarmInfoPlus", child: "growText", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 184, symbol: "FarmInfoPlus", child: "stepText", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 151, symbol: "PostWindowBG", child: "", filters: [TimelineFilter.GlowFilter(1207695, 1, 2, 2, -1, 1, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 151, symbol: "PostWindowBG", child: "", filters: [TimelineFilter.GlowFilter(4238807, 1, 6, 6, 19.8984375, 1, false, false), TimelineFilter.DropShadowFilter(2, 44.999253346525, 1207695, 1, 2, 2, 8, 1, false, false, false)]},
+			{library: "farmui_full_v_40", symbolId: 22, symbol: "dailyMissionButton", child: "timeLimitText", filters: [TimelineFilter.GlowFilter(16441494, 1, 5, 5, 10, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 229, symbol: "Freegift", child: "bg", filters: [TimelineFilter.GlowFilter(3302795, 1, 5, 5, 5, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 229, symbol: "Freegift", child: "__id0_", filters: [TimelineFilter.GlowFilter(3302795, 1, 3, 3, 5, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 202, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16705569, 1, 7, 7, 1.5, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 204, symbol: "MonthEndIcon", child: "", filters: [TimelineFilter.GlowFilter(6427415, 1, 5, 5, 4, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 204, symbol: "MonthEndIcon", child: "", filters: [TimelineFilter.GlowFilter(10576405, 1, 4, 4, 4, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 183, symbol: "", child: "", filters: [TimelineFilter.DropShadowFilter(1, 89.9993809572637, 16777215, 1, 1, 1, 1, 3, false, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.GlowFilter(16777062, 1, 3, 3, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "tfNum", filters: [TimelineFilter.GlowFilter(4066573, 1, 5, 5, 3, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 4066573, 1, 5, 5, 10, 1, false, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "tfPlace", filters: [TimelineFilter.GlowFilter(4066573, 1, 5, 5, 5, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 146, symbol: "BlackUpgradeShare", child: "tfNum", filters: [TimelineFilter.GlowFilter(4066573, 1, 5, 5, 3, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 85, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 87, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "farmui2_v_58", symbolId: 5, symbol: "FightFlag", child: "", filters: [TimelineFilter.GlowFilter(5315328, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 34, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "lite_ui_v_0", symbolId: 36, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 5, 5, 1, 1, false, false)]},
+			{library: "commonui_v_12", symbolId: 61, symbol: "SortB_btn", child: "", filters: [TimelineFilter.GlowFilter(13260, 1, 5, 5, 1, 1, false, false)]},
+			{library: "commonui_v_12", symbolId: 66, symbol: "SortA_btn", child: "", filters: [TimelineFilter.GlowFilter(13260, 1, 5, 5, 1, 1, false, false)]},
+			{library: "commonui_v_12", symbolId: 72, symbol: "", child: "", filters: [TimelineFilter.DropShadowFilter(1, 89.9993809572637, 16777215, 1, 1, 1, 1, 3, false, false, false)]},
+			{library: "commonui_v_12", symbolId: 75, symbol: "List_Open", child: "", filters: [TimelineFilter.DropShadowFilter(1, 89.9993809572637, 16777215, 1, 1, 1, 1, 3, false, false, false)]},
+			{library: "commonui_v_12", symbolId: 76, symbol: "List_Close", child: "", filters: [TimelineFilter.DropShadowFilter(1, 89.9993809572637, 16777215, 1, 1, 1, 1, 3, false, false, false)]},
+			{library: "commonui_v_12", symbolId: 227, symbol: "WarehouseForm2", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 14236937, 1, 2, 2, 3.296875, 2, false, false, false)]},
+			{library: "commonui_v_12", symbolId: 240, symbol: "WarehouseForm", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 14236937, 1, 2, 2, 3.296875, 2, false, false, false)]},
+			{library: "commonui_v_12", symbolId: 240, symbol: "WarehouseForm", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 14236937, 1, 2, 2, 3.296875, 2, false, false, false)]},
+			{library: "water_ui_v_0", symbolId: 27, symbol: "FishUnlockBg", child: "", filters: [TimelineFilter.GlowFilter(16777215, 1, 5, 5, 10, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 27, symbol: "FishUnlockBg", child: "fishName", filters: [TimelineFilter.GlowFilter(16777215, 1, 5, 5, 10, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 27, symbol: "FishUnlockBg", child: "goldText", filters: [TimelineFilter.GlowFilter(15198183, 1, 2, 2, 10, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 27, symbol: "FishUnlockBg", child: "crystalText", filters: [TimelineFilter.GlowFilter(15198183, 1, 2, 2, 10, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 27, symbol: "FishUnlockBg", child: "lvlText", filters: [TimelineFilter.GlowFilter(15198183, 1, 2, 2, 10, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 33, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16707328, 1, 5, 5, 1.8984375, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 33, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16707328, 1, 5, 5, 1.8984375, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 33, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16707328, 1, 5, 5, 1.8984375, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 33, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16707328, 1, 5, 5, 1.8984375, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 33, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16707328, 1, 5, 5, 1.8984375, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 33, symbol: "", child: "", filters: [TimelineFilter.GlowFilter(16763904, 1, 9, 9, 1.3984375, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 49, symbol: "HarvestFishFlag", child: "", filters: [TimelineFilter.GlowFilter(13158, 1, 3, 3, 3, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 49, symbol: "HarvestFishFlag", child: "", filters: [TimelineFilter.DropShadowFilter(0, 44.999253346525, 0, 1, 3, 3, 0.5, 1, false, false, false)]},
+			{library: "water_ui_v_0", symbolId: 75, symbol: "MCFishTip", child: "growText", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+			{library: "water_ui_v_0", symbolId: 75, symbol: "MCFishTip", child: "stepText", filters: [TimelineFilter.GlowFilter(16777215, 1, 3, 3, 10, 1, false, false)]},
+		];
 	}
 }
 

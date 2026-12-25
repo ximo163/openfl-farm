@@ -84,7 +84,19 @@ class PopUpShadowPad {
 		blurX:Float,
 		blurY:Float
 	} {
-		throw new openfl.errors.Error("not implemented");
+		// 单一来源 = Style.getShadowFilter()（翻译类同文
+		// legacy Style.as:160-167）——垫层「同参数」不另抄常量，与 Style
+		// 分叉时 PopUpShadowPadTest 的对账断言红
+		var list:Array<Dynamic> = com.qzone.qui.styles.Style.getShadowFilter();
+		var f:openfl.filters.DropShadowFilter = cast list[0];
+		return {
+			distance: f.distance,
+			angle: f.angle,
+			color: f.color,
+			alpha: f.alpha,
+			blurX: f.blurX,
+			blurY: f.blurY
+		};
 	}
 
 	/**
@@ -98,7 +110,12 @@ class PopUpShadowPad {
 		x:Int,
 		y:Int
 	} {
-		throw new openfl.errors.Error("not implemented");
+		// openfl 9.5.2 DropShadowFilter.hx:392-400 __updateSize 同式——
+		// Std.int 截断向零（非 floor：-3.5355 → -3）
+		return {
+			x: Std.int(distance * Math.cos(angle * Math.PI / 180)),
+			y: Std.int(distance * Math.sin(angle * Math.PI / 180))
+		};
 	}
 
 	/**
@@ -113,7 +130,10 @@ class PopUpShadowPad {
 		color:Int,
 		alpha:Float
 	} {
-		throw new openfl.errors.Error("not implemented");
+		// farmui_full_v_40 char#552 WindowBg 子 shape #551 帧命令
+		// BEGIN_FILL(3, 1, 16317951, 0.917647058823529)（转换产物 data.json
+		// 实读）= issue 正文「填充 248,253,255，alpha 234/255」
+		return {color: 16317951, alpha: 234 / 255};
 	}
 
 	/**
@@ -127,6 +147,11 @@ class PopUpShadowPad {
 		g:Int,
 		b:Int
 	} {
-		throw new openfl.errors.Error("not implemented");
+		// Porter-Duff over（dst 视为不透明）：out = top·α + bottom·(1−α)，
+		// 每通道四舍五入取整
+		inline function ch(t:Int, b:Int):Int {
+			return Math.round(t * topAlpha + b * (1 - topAlpha));
+		}
+		return {r: ch(top.r, bottom.r), g: ch(top.g, bottom.g), b: ch(top.b, bottom.b)};
 	}
 }

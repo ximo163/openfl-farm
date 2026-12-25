@@ -276,6 +276,10 @@ class TestMain {
 		runner.addCase(new common.view.window.ValidateCodeWindowTest());
 		runner.addCase(new common.view.window.RequestErrorWindowTest());
 		runner.addCase(new common.view.window.RedUpWindowTest());
+		// issue #326（write-tests 阶段，对现状失败）：真实 init() 的
+		// requestClass 同步回调时序——onRedBannerLoaded 必须在 init() 和
+		// 首次 setData() 都完成后执行（cpp null 字段写崩进程）
+		runner.addCase(new common.view.window.RedUpWindowInitTest());
 		runner.addCase(new common.view.window.UpgradeBlackWindowTest());
 		// issue #264（write-tests 阶段，判别行对现状失败）：StringTools.urlEncode
 		// 冒充 AS3 encodeURIComponent 的四处既有调用点扫尾——四处的分享/上传

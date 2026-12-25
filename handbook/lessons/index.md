@@ -4713,3 +4713,28 @@
   覆盖的 trap 上。SIGKILL 反正谁也拦不住，靠陈锁自愈兜底（这就是
   「显式放锁只是优化不是正确性」的含义——拿放毫秒级，无竞争逐字节
   不变的验收实测 cpp/dyn 两扫描门 stdout/stderr/rc 全同）。
+
+## 2026-12-25 · #326 implement（requestClass 同步回调撞上未初始化字段）
+
+- **requestClass 在移植版会同步回调，不能在依赖字段建好之前调用**。
+  原版 RSLManager 代码逐字相同但行为不同：原版素材类不在预载域、
+  init 时必走 miss 分支（回调排在网络装载完成后，永远晚于开窗链的
+  init+首个 setData）；移植版素材符号编译期注册进 ApplicationDomain，
+  命中分支（RSLManager.hx:141）**当场同步执行回调**——RedUpWindow.init
+  第一步发请求，回调里 `_confirmButton.visible`/`_tabNav.selectedIndex`
+  落在还没 new 出来的字段上，cpp 真机点「升级土地」即崩。防：凡是
+  「回调里用到调用之后才创建的字段」的 requestClass 调用点，回调换
+  包装只置待旗，真正执行移到首个数据齐备点（RedUpWindow 是首个
+  setData 尾部，原版回调时点的等价物——原版此刻回调排进队列接下来
+  就执行）。离场守卫同族：关窗时作废待旗，不然 miss 分支晚到的回调
+  对已 removePopUp 的窗口裸写字段。甄别方法：回调体里每个 `this.X`
+  字段对照创建点行号，凡创建点在 requestClass 调用行之后的都是同族
+  雷（#326 全仓普查：MaterialProxy/LandInfoTip/RequestErrorWindow/
+  DogRender/WelcomeView/WelcomeTaskWindow/PoolInfoWindow/CardsGameWindow/
+  WildAnimal/Pasturelands/GrassCutter/Animal/MaterialLoaderProxy 全部
+  「依赖先就位」或「自含无副作用」，RedUpWindow 是唯一命中）。
+- **修法别照搬「推迟一帧」的直觉**：setTimeout(0)/下一帧在 eval 的
+  utest 里是全套测试跑完才排进自然 drain——回调在测试季后开火，
+  污染无关断言甚至崩在报告之后。绑定「首个数据齐备点」而不是「墙钟/
+  帧」既还原原版时序（回调永远在 data 可用之后）又让单测可在
+  setData 完成后同步断言。

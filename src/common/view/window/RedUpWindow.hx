@@ -135,6 +135,10 @@ class RedUpWindow extends ConfirmWindow {
 	// RedUpWindow.as:88
 	private var _isFirst:Bool = true;
 
+	// PORT-NOTE(// issue #326) 实现字段，原版无：banner 回调已到、正等
+	// 首个 setData 落定（细节见 init/onRedBannerReady/setData 的方法注）
+	private var _redBannerPending:Bool = false;
+
 	// RedUpWindow.as:90
 	private var _redEnable:Bool;
 
@@ -252,7 +256,16 @@ class RedUpWindow extends ConfirmWindow {
 		};
 		var className:String = "redUpBanner";
 		var url:String = Settings.getInstance().getSecondUrl(className);
-		CommonData.rslManager.requestClass(className, this.onRedBannerLoaded, url);
+		// PORT-NOTE(// issue #326)：原版回调直传 onRedBannerLoaded 安全，是因为
+		// 原版类不在部署包预载域——init() 里必走 miss 分支、回调永远在
+		// rslLoader COMPLETE 之后，即开窗链（init → 首个 setData）全部完成之后；
+		// 移植版素材符号编译期注册，requestClass 命中分支**当场同步回调**
+		// （RSLManager.hx:141），原文直传会在 _tabNav(:261)/_confirmButton(:296)/
+		// _newIcon(:305) 建好之前执行 onRedBannerLoaded——cpp 读写 null 字段崩
+		// 进程。回调换成包装 onRedBannerReady 只置待旗，真正执行移到首个
+		// setData 尾部（见 setData 注）——首个 setData 之后两前提必已成立
+		// （init 完成、data 可用），即原版回调时点。
+		CommonData.rslManager.requestClass(className, this.onRedBannerReady, url);
 		addEventListener(Event.ADDED_TO_STAGE, onAddToStage, false, 0, true);
 		// 原版是零参匿名函数，openfl 监听签名要事件参，补形参
 		addEventListener(Event.REMOVED_FROM_STAGE, function(param1:Event):Void {
@@ -447,6 +460,29 @@ class RedUpWindow extends ConfirmWindow {
 			_confirmFn = null;
 			super.close();
 		}
+	}
+
+	// PORT-NOTE(// issue #326) 实现方法，原版无：requestClass 的回调面。
+	// 只置待旗——同步命中时此刻还在 init() 第一步，控件与 data 都不存在；
+	// 原版 miss 路径下回调发生时 init/首个 setData 早已完成，真正的执行
+	// 点等价地落在首个 setData 尾部（setData 里的 tryRunRedBannerLoaded）。
+	private function onRedBannerReady(data:Dynamic = null):Void {
+		if (data != null) {
+			return;
+		}
+		this._redBannerPending = true;
+		this.tryRunRedBannerLoaded();
+	}
+
+	// PORT-NOTE(// issue #326) 实现方法，原版无：两前提齐才放行的门——
+	// 回调已到（_redBannerPending）且 data 已存在（原版回调时点 data 恒非
+	// null：开窗链 data 赋值在前、网络回调在后）。
+	private function tryRunRedBannerLoaded():Void {
+		if (!this._redBannerPending || this.data == null) {
+			return;
+		}
+		this._redBannerPending = false;
+		this.onRedBannerLoaded();
 	}
 
 	// RedUpWindow.as:432-468
@@ -720,6 +756,13 @@ class RedUpWindow extends ConfirmWindow {
 			this.showTheTab(this._tabNav.selectedIndex);
 		}
 		this.graphics.clear();
+		// PORT-NOTE(// issue #326)：首个 setData 落定点即原版 banner 回调时点
+		// ——原版此时回调已在网络装载完成后排进队列，接下来第一次事件泵空转就
+		// 执行它；这里等价地在 setData 尾部执行（init 完成、data 可用两前提
+		// 已由 tryRun 的门核定）。重开链（窗口复用）上回调可能仍未到——
+		// 待旗留到每次 setData 尾部重试，与原版「回调晚到、迟到时窗口已重开
+		// 数据齐备」同形态。回调未到时这是空操作，原版无对应行。
+		this.tryRunRedBannerLoaded();
 	}
 
 	// RedUpWindow.as:723-737
@@ -810,6 +853,15 @@ class RedUpWindow extends ConfirmWindow {
 
 	// RedUpWindow.as:827-837
 	private function onClosed(param1:Event):Void {
+		// PORT-NOTE(// issue #326)：pending 作废——关窗后回调若才到（命中分支
+		// 已在 init 同步到、miss 分支属网络晚到），不得对离场窗口执行
+		// onRedBannerLoaded（addChild/页签切换全是裸字段写）。原版网络慢到
+		// 关窗后回调仍执行属原版事故面，此处按 issue #326 验收的「窗口在
+		// 回调前被关闭时不能操作已离场窗口」裁掉。重开时 init 已跑过、
+		// requestClass 命中不再置旗，但执行门只认 pending+data——
+		// 重开窗口横幅接线由首开已完成的 _confirmIcon/_isFirst 状态
+		// 承接（原版窗口实例复用同形）。
+		this._redBannerPending = false;
 		this._checkBlack = true;
 		this._checking = false;
 		this._redText = "";

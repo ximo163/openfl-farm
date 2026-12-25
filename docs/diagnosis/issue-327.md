@@ -1,60 +1,80 @@
-# issue #327 诊断：任务从未起跑——write-tests 唯一一次实质会话死于服务商 400「Devin … try a different model」事故窗（同窗连杀 #326/#327 及诊断 #338 本身），零提交、分支从未创建；9 小时后 owner 以 from:write-tests 标签恢复，撞上续接路径的 BranchHead 前置硬错转 needs-human。解法是编排器错误信息自己写的：不带 -from 从头重跑
+# 诊断 issue-327（第二次）：rerun 真把工做完了——实现已推上分支（aac6835c，全套 69678 断言仅剩 1 红），但 write-tests 自己提交的验收测试经类型闭包打破了 approved 的 ModuleShopTest:41（implement 写面无忠实解，四轮独立会话同判 NEEDS-TESTS）；终局停机是编排器 attempt-2 拿陈旧入口基线把自己的推送判成「agent 运行期间被推」三连自锁
 
-- 诊断对象：#327「[种子详情页] 名称下半截被裁（度量表缺「黑体」）+ 缺「季作物/成熟时间」（GetCropID.cropTime 仍是空壳）」（默认流水线，label agent:ready / status:needs-human；issue 正文经 write-tests 阶段提示词逐字携带，`/task-logs/write-tests-attempt-1-try-1.log` prompt 节）。
-- 结束方式：2026-12-24 12:32 UTC needs-human——恢复运行（"continue at stage write-tests"）第一个动作 BranchHead 报不可重试 ConfigError：「ximo163/openfl-farm has no branch task/issue-327 to continue from; run without -from to start from the beginning」（`/task-logs/activities/00131-BranchHead-try-1.json`）→ CreateDiagnosisIssue 开出本单 #348 → SetStatus needs-human → Notify（`00137`/`00149`/`00155`）。
-- 结论先行：**任务的工作面是零——没有分支、没有 commit、没有任何阶段产物可抢救；任务本体也没有暴露任何仓内缺陷**（run 1 preflight 绿：History 首屏「重用 2026-12-24 03:18 任務 issue-335 在 8e9a756c 上的 preflight 結果」，`00203-CreateDiagnosisIssue` comment 节）。死因两层：① 03:32–03:36 的模型服务商 400 事故窗连杀本轮 write-tests（agent 已正常起跑、读完手册路由表，第三次模型调用被拒）；② 恢复走的是 -from 续接语义（GitHub #327 时间线：owner 移除 status:needs-human、加 from:write-tests 标签），其 BranchHead 前置假设「分支已存在」——而本轮死得太早从未建分支。编排器错误信息自带正确解法（run without -from），机器重跑一轮 fresh 路径即可解锁（BranchAhead + allowMissingBranch，run 1 已实证放行缺失分支）。**RERUN，不带 from**——同形故障 #326 的诊断（docs/diagnosis/issue-326.md，d1bcc5bd/PR #346 已合流）同款判定。
+> 本文件覆盖第一次诊断（其全文存于 main `3c733435`；那轮判 rerun，机器已执行——就是本报告诊断的这轮重跑）。
 
-## 一、两轮运行实际发生了什么（每条有日志出处）
+## 结论先行
 
-| 时刻 (UTC) | 事件 | 结果 |
+- **第一次诊断的 rerun 不是空转**：这轮把 #327 的两个缺陷真做完了。write-tests 产出 0fa62ccb（BuySeedWindowContentTest 273 行 + DeviceFontHeiTest 218 行，review-tests round 1 批准）；implement attempt 1 的首个会话（08:48–08:56 UTC，51 turns，$1.31）实现两缺陷并被自己的 push 阶段推上分支——**aac6835c**（GetCropID.hx cropTime 按 legacy GetCropID.as:725-737 补全 + DeviceFontMetrics.hx `case "SimHei" | "黑体"` 登记 + DeviceFontLink.hx，3 文件 +28/−9）。全套 69678 断言仅剩 1 红。
+- **剩下的这 1 红是结构性死墙**：`ModuleShopTest.hx:41 Assert.isNull(shop._shopCtrl)` 是 #29 壳时代的 approved 测试，前提「eval 上 getClass 恒 null」被**本单 write-tests 自己提交的 BuySeedWindowContentTest** 打破——后者必须引用真类 BuySeedWindow（:55 `@:access`、:122 `fakeWindowWith():BuySeedWindow`、类头自述「是真实现不是复刻」），经 `_parent:ShopView`（BuySeedWindow.hx:58＝legacy BuySeedWindow.as:44 逐字）→ `m_controller:ShopController`（ShopView.hx:89＝legacy ShopView.as:55 逐字）的类型闭包把 ShopController 拉进 eval 单编译图，`Utils.getClass`（ModuleShop.hx:53）非 null、`onModuleLoadSuccess`（legacy ModuleShop.as:45-54）照原版构造 ctrl，:41 必红。铁证：**0fa62ccb（实现未动一行）verify 即红同一条**（write-tests-attempt-1-verify-try-1.log:4946-4948）。implement 写面对 test/** append-only（00269/00401 input）、类型链 legacy 逐字、给 getClass 加 eval 特判＝测试特判且毁 html5 生产同一调用——**四轮独立会话同判 NEEDS-TESTS**（00350 summary + attempt-2 三条收尾）。
+- **两道本该拦住它的门都没响**：write-tests 收尾自相矛盾（一边声明「EXIT=1 按本阶段要求 FAIL——新测试红、既有测试绿」，一边承认「临时实现实验里它同样是这唯一一红」；极性还预测反了——「implement 把 ShopController 拉进产物→自然转绿」，拉进图恰恰使 :41 转红）；verify 门 `expectFail:true + junit:null`（00233 input）退化为退出码判定——#373 交付的 junit 报告器基建（ed129c8f，09:42 +0800 合流，早于本轮起跑 7 小时）在 `.orchestrator/pipeline.yaml` 的 owner 侧接线仍未落地（pipeline.yaml:80 自注），run 首行警告照响。
+- **终局停机面与任务本体无关**：attempt-2 的重启机器以为 attempt-1 的工没推（prompt 自述 e6368648 "attempt-N recovery, not pushed"），把它在陈旧入口基线 0fa62ccb 上重做成本地提交（树与 aac6835c 逐 blob 相同），push 守卫随即把**编排器自己 08:56:49 推的 aac6835c** 当「agent 运行期间被外推」拒绝——三条 try（26m8s/21m25s/18m51s，各重新判出同一 NEEDS-TESTS）同文报错三连（16:06:58/16:29:08/16:48:55）→ phaseFailure 耗尽 → needs-human。implement 配置里的自愈出口 `onExhausted:"write-tests"`——恰好是这堵墙需要的裁决路由——没机会触发。
+- **第二次诊断按规则只问**：解锁动作全在 owner 面——按 ShopModelTest 先例（shop.md:132-136，NEEDS-TESTS→write-tests 轮改 approved 测试期望）以 from:write-tests 恢复，让 write-tests 轮三选一改钉 :41。
+
+## 任务被要求做什么
+
+#327（owner 真机反馈）：种子详情窗名称下半截被裁（度量表缺「黑体」）+ 缺「季作物/成熟时间」（GetCropID.cropTime 空壳）。main 现状逐行核实：`src/common/GetCropID.hx:679-681` 仍 `// stub 返回 ""`；`src/shim/DeviceFontMetrics.hx:78` 仅 `case "SimHei"` 无「黑体」族名。两缺陷在分支 aac6835c 均已按 legacy 出处补全（本报告逐行对照过 legacy GetCropID.as:725-737 与 farmui_full_v_40/swf.xml 引用注释）。
+
+## 这轮重跑实际发生了什么（UTC；git 与 /task-logs 活动记录核实）
+
+| 时刻 | 事件 | 证据 |
 |---|---|---|
-| 03:27–03:36 | （同窗背景）兄弟任务 #326 的 write-tests 同因 400 死于 03:29；本任务诊断前单 #338 的 diagnose 阶段第一跑也被同一 400 拒 | owner 关闭 #338：「同墙双死，零诊断产出」，注记 orchestrator-agent #914（模型事故不再派生诊断单），「#324–#327 俟模型侧修复后恢复」（GitHub #338 时间线与关闭评论） |
-| 03:32:26 | **Run 1**（fresh）：BranchAhead(task/issue-327, base main, allowMissingBranch: true) | OK——**分支不存在被明确允许**（`00131-BranchAhead-try-1.json`，output 0, error null） |
-| 03:32:27–31 | ProbeModel(strong) | ok：`probe-strong-20261224-033231-t1.log` result "OK"，同组 group/auto-glm-5-3，3 秒——**探针照常探不出实跑请求的死法** |
-| 03:32:38–03:36:39 | StageAgent write-tests attempt 1 起跑（`00197-StageAgent-write-tests-try-1.json`） | |
-| 03:32:48→03:34:34 | agent 第一次模型调用成功（~105 秒） | thinking 规划正确（cropTime/flashMetrics 测试方向），并行发两个 Bash：读 `handbook/index.md` 路由表、列 `test/` 与 `src/common/`——**工具结果正常返回，仓库无任何阻碍**（`write-tests-attempt-1-try-1.log` 行 130-134） |
-| 03:34:34→03:36:11 | 第二次模型调用（上下文 22548 token，~97 秒） | **400**：synthetic「API Error: 400 Devin: There is an issue with this request, please try a different model.」，api_error_status 400，terminal_reason api_error，num_turns 3（同 log 行 135-136） |
-| 03:36:39 | StageAgent 收口 | noChanges: true，commitSha 空，costUsd $0.098，limitResetHint 零值（编排器不认为这是限流）；attempts 预算 4 只烧 1，escalate 未触发 |
-| 03:36:39–49 | CreateDiagnosisIssue → **#338**；SetStatus needs-human；Notify（runs 1, took 4m1s） | 400 被编排器判为确定性接口拒绝：「重试多少次、换多强的模型都只会撞同一面墙，所以任务不烧任何尝试，直接转人工」（`00203`/`00215`/`00221`） |
-| （03:36→12:32 之间的处理轨迹见 UNVERIFIED） | | |
-| 12:32:35 | **Run 2**（continue at stage write-tests，-from 语义；触发面是 GitHub #327 时间线上 owner 账号「移除 status:needs-human + 加 from:write-tests 标签」）：LoadProject | 正常加载；stages[0] 即 write-tests——**「从 write-tests 续」与「从头跑」在语义上等价**（`00019-LoadProject-try-1.json`） |
-| 12:32:40 | BranchHead(task/issue-327) | **ConfigError**：分支不存在，retryable: false（`00131-BranchHead-try-1.json`） |
-| 12:32:40–48 | CreateDiagnosisIssue → 本单 #348；SetStatus needs-human；Notify | 本诊断任务的由来（`00137`/`00149`/`00155`） |
+| 08:00:03 | run 起（probe ok；preflight 于 main 绿；**junit 基线警告照响**） | History 首行 16:00:01 CST |
+| 08:01:26–08:41:35 | write-tests a1 → **0fa62ccb**（test 3 文件 +502） | 00209 |
+| 08:41:43 | verify **passed**——suite exit 1，**:41 已红**，但 `expectFail:true + junit:null` 退出码回落判过 | 00233 input；verify log :4946-4948 |
+| 08:48:16 | review-tests round 1 批准（唯一一次提到 :41 是转抄 followup） | 00251；review log |
+| 08:48:19–08:56:54 | implement a1 会话 1：51 turns、$1.31、noChanges:false，**做完实现**，死于 429；push 阶段 08:56:49 推 **aac6835c** | 00269 output（commitSha、limitHit:true） |
+| 09:00:04 | 续接会话 d17515ea；编排器暂停窗 09:00–15:02 | 00303-00338 |
+| 15:02:30–15:38:51 | 续接会话：75 turns、$4.51、noChanges:true → **NEEDS-TESTS 收尾** | 00350（closingParsed:true） |
+| 15:38:53 | verify @aac6835c：**69678 断言仅 :41 一红**（"expected null but it is module.shop.ShopController"）→ a1 failed；review-impl 同刻作废 | 00376/00377 |
+| 15:40:15–16:48:55 | attempt 2（00401）三 try：容器重建 0fa62ccb+本地 recovery e6368648（树=blob 级同于 aac6835c）；各跑全量会话再判 NEEDS-TESTS；push 守卫**三连同文拒绝**（"it is at aac6835c now, the agent started from 0fa62ccb"） | 00401 try-1/2/3 error 全同；try-1 log 首 command `git show e6368648` |
+| 16:48:58–16:49 | CleanupVolumes → CreateDiagnosisIssue **#389（second:true）** → SetStatus needs-human（stop aac6835c） | 00407/00413/00425 |
 
-分支状态本轮实查：`git ls-remote origin refs/heads/task/issue-327` → 空（本诊断容器内执行）；task/issue-326、-338、-348 同查皆空；本地 clone 全 refs 无任何提及 327/338 的 commit。**task/issue-327 从未存在过**——03:36 的 noChanges 收口、12:32 编排器自己的 BranchHead 错误、本轮 ls-remote 三点互证。
+## 根因
 
-任务本体在当前 main（d1bcc5bd）仍未动工，issue 所述两缺陷俱在（本轮逐行核实）：`src/common/GetCropID.hx:680-682` cropTime 仍是 `return ""` 的 stub（类注释自认「签名照抄；stub 返回 ""」）；`src/shim/DeviceFontMetrics.hx:78` 仅登记 `case "SimHei"`，而 :67 的 SimSun 已是 `"SimSun" | "宋体"` 双名——「黑体」缺登记如 issue 所述。三处调用方 `BuySeedWindow.hx:202`、`BuyAdSeedWindow.hx:157`、`FarmLandModel.hx:425` 均在位。任务有完整、未受污染的工作可做。
+### 第一层（实质墙）：approved 的 :41 前提被本单自己的验收测试结构性打破
 
-## 二、根因
+:41 的前提注释自述（ModuleShopTest.hx:19-25）：「openfl 不执行外部 swf 的 AS3（probe 验证 eval 上 hasDefinition 恒 false → getClass null）……这是后续『功能 swf 翻译』批次的接入点」。shop.md「拉起链与 DCE 锚」早已写明边界：「eval 无锚（表本身 `#if !eval`）：ModuleShopTest:41 以 getClass 恒 null 为前提，**别把锚弄进 eval**」（SymbolClass.hx:75-76 `#if !eval`、:190/:202 注释同义）。锚表堵住了，但**类型闭包是第二条路**：BuySeedWindowContentTest 同包引用真类即把 ShopController 编进 eval 图——write-tests 踩的正是这条，且 0fa62ccb 的 verify 红先于任何实现存在。implement 侧无忠实解三重钉死：test/** 对该阶段 append-only；类型链是 legacy 逐字翻译（改字段＝偏离 1:1）；eval 特判 getClass 破坏 html5 生产同一条拉起链。
 
-### 第一层（真正的事故）：服务商 400 事故窗，模型组对实跑请求的路由拒绝
+### 第二层：两道门都没拦
 
-write-tests 的 agent 起跑完全正常：第一次调用成功产出正确的测试规划并读完手册路由表；死于**第二次**调用（03:36:11，上下文 22548 token）——「API Error: 400 Devin: There is an issue with this request, please try a different model.」（`write-tests-attempt-1-try-1.log` 行 135，is_api_error_message）。这不是任务的错也不是仓库的错：同一模型组 1 分钟前的 ProbeModel 探针 OK（小请求活、实跑大请求死，探针探不出）；StageAgent 收口 limitResetHint 零值（非限流）；agent 连一行被测代码都还没读。同窗实证是批量事故而非本任务特异：#326 的 write-tests 03:29 同文死、本任务的诊断前单 #338 的 diagnose 阶段也被同一 400 拒死（owner 关闭评论「同墙双死」）。
+write-tests 收尾两处自相矛盾（引文见「结论先行」第 3 条）说明它**看见了**（followup 里写「本组即触发」）却判成不阻塞；verify 门因 junit 接线未落地只能看退出码——「新测试按设计红」与「既有测试被搞红」在 exit 1 里不可分；review-tests 逐条核了新测试的红绿分布后照单批准。
 
-### 第二层（为什么 9 小时后转成 BranchHead 硬错）：恢复指令用了 -from 续接语义，撞上「死得太早 ⇒ 无分支」
+### 第三层（停机面）：陈旧入口基线自锁，无并发版
 
-GitHub #327 时间线：两轮 needs-human 之间，owner 账号「移除 status:needs-human、加 from:write-tests 标签」——恢复指令带 -from 语义。该路径第一个动作 **BranchHead 要求分支存在**（对照：fresh 路径同位置是 BranchAhead 且 allowMissingBranch: true，run 1 于 03:32:26 实证放行缺失分支）。本轮 attempt 死于首个实质模型调用、noChanges，分支从未创建，于是 BranchHead 以不可重试 ConfigError 硬停，按设计转 needs-human 并开出本单 #348。**错误信息自己写明了正确解法：「run without -from to start from the beginning」**——write-tests 本就是默认流水线首阶段（`00019-LoadProject` stages[0]），零提交之下「从 write-tests 续」与「从头跑」唯一差别就是这条 BranchHead 前置；不带 -from 语义恢复即解。当前 #327 标签面已无 from:write-tests（本轮 WebFetch 核实：agent:ready / source:owner / status:needs-human），fresh 重跑无标签阻碍。
+attempt-2 prompt 写着前次工「not pushed」并令其从 e6368648 起步（挂在 0fa62ccb 上），但 00269 的 push 阶段 08:56:49 已把同一棵树推成 aac6835c——编排器一只手推的，另一只手当外推拒掉。三条 try 复用同一陈旧 input，错误逐字相同，attempts 预算 4 只烧到 2，`onExhausted:"write-tests"` 的设计路由被 phaseFailure 短路。与 issue-325 第三诊断的「陈旧入口基线判全区间」同族（那边是并发双执行版）；本例证明**不需要并发**——限流续接路径的 mid-stage 推送就足以让 attempt-N 自锁。
 
-## 三、为什么 RERUN（不带 from），其余三者为什么不适用
+### 第四层：这堵墙的裁决面是 write-tests，流水线自己已两处写明
 
-- **零损失**：没有分支、没有 commit、write-tests 就是首阶段——从头重跑没有任何需要恢复的东西。
-- **必须不带 from**（与 issue-249/#302 的带 from rerun 不同，原因与 issue-326 诊断 §三 相同）：带 from 的恢复走的就是撞墙的续接路径（BranchHead 前置）；分支不存在时逐次同形 ConfigError。不带 from 的新一轮走 BranchAhead(allowMissingBranch)，run 1 已实证放行。若 owner 侧手工恢复，同样免用 from:* 标签，裸 agent:ready 重跑。
-- **瞬态性**：400 发生在 03:36，距本诊断 9 小时；事故窗后同组 group/auto-glm-5-3 已连续跑通三个大上下文会话——#324 诊断（PR #344，11:54 UTC 合流）、#326 诊断（PR #346，12:29:44 UTC 合流）、本诊断会话自身——且 owner 在 #338 关闭评论已宣告模型侧修复并恢复 #324–#327。无 limitResetHint → 无等待依据，不写 in。
-- **失败有下限保护**：write-tests attempts 4、escalate after 2 → strong2；budget maxRuns 30 / maxTime 12h（`00019-LoadProject` budget 节），只烧掉 1 轮。若重跑仍确定性 400，按规则第二次诊断恒转 NEEDS-OWNER，届时归模型路由/凭证侧——那是重跑才暴露的分叉，不是现在预猜的理由。
-- **不是 FILE-FIX**：main 基线 preflight 绿（History 首屏行）；事故点在模型网关（仓外）与编排器续接语义（`.orchestrator/`，AlwaysProtected，任何流水线写面开不到——判 FILE-FIX 点名它们只会自动落 needs-owner 绕一圈，issue-324 诊断 :57 已成文）——无可修文件。
-- **不是 FILE-OPT**：阻塞本体不是仓内可立项的薄弱项；续接语义边角已在 issue-326 诊断登记 FOLLOW-UP，本轮只补新证据（见文末），不占本判定唯一的机器动作——那个动作必须是重跑本身。
-- **不是 NEEDS-OWNER**：本单正文无「第二次诊断」标记（#348 正文已核实）；对 #327 机器从未执行过任何判定驱动的自动动作（首个诊断 #338 死于判定产出之前、被 owner 零产出关闭）；模型侧已修复（owner 自己的行动 + 三个后续会话实证）；解锁路径完全机械——编排器错误信息自己写明了它。
+先例：ShopModelTest 自相矛盾按 NEEDS-TESTS 报告在 write-tests 轮改期望（shop.md:132-136）；配置：implement 的 `onExhausted:"write-tests"`（00401 stage input）。四轮会话共识的三个改法：:41 改钉反射成功分支（eval 实证构造干净）/ 删 isNull 行保留壳语义与 null 控制器不崩面（另一方法 onNetRequestStopped 不受影响）/ 换控制器确实不在 eval 图的姊妹模块（ModuleWarehouse/ModuleWater/ModuleDecorate 现均绿）钉反射失败分支。
 
-## 四、报告范围与核实手段声明
+## 怎么办
 
-本轮核实：/task-logs 全量活动 JSON（两轮 runId 各自关键事件：BranchAhead / ProbeModel / StageAgent / CreateDiagnosisIssue×2 / BranchHead / SetStatus / Notify）、write-tests attempt-1 全文日志 142 行（含 issue #327 正文逐字与 agent 两次模型调用的完整轨迹）、probe 日志、克隆 git ls-remote（origin 无 task/issue-327/-326/-338/-348）与全 refs 提交检索、GitHub #327/#338/#348 页面（web 读取：标签流、owner 评论、#338 关闭记录、#348 无「第二次诊断」）、当前 main 两缺陷代码逐行（GetCropID.hx:680、DeviceFontMetrics.hx:67/78 及三调用方）、既往诊断报告的判定先例与格式（issue-249/#302 带 from rerun、issue-326 同形 rerun、issue-324 needs-owner）。未动任何产品代码，仅新增本文件；未提交、未推送，由编排器收口。
+1. **owner 一次动作解锁**：按 first-diagnosis 时 owner 已演示过的机制（去 status:needs-human、挂 from:write-tests——首次该操作死于 BranchHead「无分支」，现在分支在 aac6835c，前置可过）恢复 #327；write-tests 轮按第四层三选一改 :41。
+2. **恢复后的剩余面**：aac6835c 的实现从未过 review-impl（同刻作废）、CLAUDE.md 机械自检从未对这份 diff 跑过（429 先杀）——新 cropTime 里 `Reflect.field(_loc2_, "cropGrow")` 是 Dynamic 裸读，dyn-access 门登记分流、scan_dyn_writes/cpp-typer、handbook 度量表与 cropTime 页、issue 第 2 条普查账，全归该轮 implement+review-impl。
+3. **顺手的 owner 面卫生（不阻塞）**：junit 基线接线落地（#373 基建已在 main）；本例「无并发版陈旧基线自锁」并入 #324/#325 诊断 + orchestrator issue #795 已递达的根修裁决面。
 
-UNVERIFIED: 03:36→12:32 的恢复轨迹细节——挂载活动日志只覆盖两轮 run 的关键事件，from:write-tests 标签由谁的手发出（owner 控制台批量恢复 #324–#327，还是其工具代发；时间上紧随 #326 诊断 PR 合流 12:29:44 之后 2m51s、#326 的 run 2 11:57 同样紧随 #344 合流 11:54，但相关不等于因果）从容器内不可分；不影响判定：续接语义（BranchHead 前置）与零提交事实由活动日志 + ls-remote 钉死。
-UNVERIFIED: 服务商 400 的供给侧成因与「模型侧修复」的具体内容不可从本容器直读（无网关日志/路由访问权；仅有 owner 在 #338 关闭评论的陈述）。「已恢复」基于同组三个大上下文会话全正常 + owner 恢复动作本身；原 400 无法在本环境复现。
-UNVERIFIED: 机器执行 rerun 判定的确切机制（是否走 BranchAhead allowMissingBranch 的 fresh 路径）不可直读；fresh 路径放行缺失分支已由 run 1 的 BranchAhead 活动实证，且 #326 诊断同款判定已合流在案。
+## 为什么是 NEEDS-OWNER（其余三种为什么不适用）
 
-FOLLOW-UP: 编排器续接语义/恢复 UX 边角（issue-326 诊断 :51 已登记候选方向：BranchHead 遇缺失分支 ConfigError 自动降级 fresh start）——本轮新增实证：触发面已从「机器排程」扩大到「owner 手工 from:<stage> 标签恢复」：零提交任务（首阶段 attempt 死于 API 错误、noChanges）任何 from 恢复必然同形硬错，一小时内同墙烧掉两轮诊断循环（#345 11:57、#348 12:32）。补充建议：恢复入口对「无分支任务」提示免用 from 标签（或消费 from 标签前先查分支存在性）。引擎侧（`.orchestrator/`，本仓写面外），供所有者参酌，不阻塞本单。
+- **不是 RERUN**：第二次诊断按规则只问；实质上 attempt-2 三 try 已免费实证 rerun 只会第五次重判同一堵墙——实现侧四轮一致 NEEDS-TESTS，机器动作解锁不了 test/** 写面。
+- **不是 FILE-FIX**：修改点 test/** 归 write-tests 阶段写面（本任务流水线开不进去）；停机机理落点 `.orchestrator/`（AlwaysProtected，任何修复 issue 点名它只会自动落 needs-owner 绕一圈——issue-324 诊断 :57 已成文）。
+- **不是 FILE-OPT**：junit 接线与陈旧基线族均已递达 owner（#373 自述接线归 owner 手工；issue-325 第三诊断已并入 #795 根修面）——另立案只增噪音，证据并入本报告。
+
+## UNVERIFIED
+
+- attempt-2 三个被弃工作卷的逐文件终态不可读（push 守卫拒绝即弃）；「无内容损失」由 aac6835c 逐 blob 持有同树实现 + 三条收尾同判 NEEDS-TESTS 侧证，非逐文件核验。
+- push 守卫「the agent started from 0fa62ccb」的内部账目字段（00401 input 的 startFrom 为空串）不可直读——引擎源不在仓内；行为由三条同文错误 + 容器 git 实况（recovery 前像 blob b497fb6d＝0fa62ccb＝main，后像 7a70b9ca＝aac6835c）钉死。
+- from:write-tests 恢复后 write-tests 阶段的 expect:fail 判定形态：实现已在分支、:41 修好后全套绿，若重入仍按 expectFail 判退出码会反绿为红——编排器重入语义无文档可查，owner 恢复时自会面对。
+- aac6835c 能否过机械自检/review-impl/CI 画面比对（从未跑过，归恢复后的轮次与 CI）。
+- GitHub #327 当前标签面与 #389 之外的 issue 状态：容器无网络，以任务正文与 git/日志为准。
+
+## FOLLOW-UP（不阻塞）
+
+- **junit 基线接线**（`.orchestrator/pipeline.yaml`，owner 手工）：本轮是这条缺口最贵的一次实害——结构性冲突测试树穿过 write-tests verify 与 review-tests，烧掉四轮 implement 会话（run 记账 $11.30，attempt-2 三 try 共 66 分钟未入 Usage 表）。证据并入既有根修面，不另立案。
+- **陈旧入口基线族新证据**：无需并发的自锁实例（限流续接路径 mid-stage 推送 → attempt-N restart 拿旧基线判「被外推」三连拒绝，preempt onExhausted 自愈环）——并入 #324/#325 诊断 + orchestrator issue #795 递达的根修裁决面。
+- 四壳测试同前提腐蚀、字体名普查账：run 自己的收尾 FOLLOW-UP 节已登记，恢复后的 write-tests/implement 轮承接，不另立案。
+
+{"status":"done","unverified":[{"surface":"attempt-2 三个被弃工作卷的逐文件终态","reason":"push 守卫拒绝即弃，无终态检查记录；无损失由 aac6835c 同树持有 + 三条收尾同判 NEEDS-TESTS 侧证"},{"surface":"编排器 push 守卫内部账目与 from:write-tests 重入语义","reason":"引擎源不在仓内、无编排器文档可查；行为由日志与容器 git 实况钉死"},{"surface":"GitHub issue/标签面实时状态","reason":"容器无网络"},{"surface":"aac6835c 过机械自检/review-impl/CI 的能力","reason":"从未跑过（429 先杀、review-impl 同刻作废），归恢复后的轮次与 CI"}],"followups":[{"title":"junit 基线接线仍未落地（owner 手工面）","detail":"#373 基建在 main，.orchestrator/pipeline.yaml 接线未做；本轮实害：冲突测试树穿两道门烧四轮 implement 会话——并入既有根修面"},{"title":"陈旧入口基线族：无并发版自锁实例","detail":"限流续接 mid-stage 推送使 attempt-2 拿旧基线三连拒推、preempt onExhausted:write-tests 自愈环——并入 #324/#325 诊断与 orchestrator issue #795"}]}
 
 ```json
-{"verdict":"rerun"}
+{"verdict":"needs-owner","question":"批准按 ShopModelTest 先例（shop.md:132-136）以 from:write-tests 恢复 #327（分支 aac6835c 已含两缺陷实现、仅 ModuleShopTest:41 被本单验收测试的类型闭包结构性搞红且 implement 无忠实解，BranchHead 现可过），由 write-tests 轮三选一改钉 :41（改钉反射成功分支/删 isNull 行/换姊妹模块钉反射失败分支）后走完 review→implement→merge 吗？"}
 ```

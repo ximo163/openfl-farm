@@ -54,7 +54,30 @@ esac
 #    行变换的起点是它，assets 未同步时构建只 warn 缺库文件、hxml 照样产出）
 if [ ! -f "$DEBUG_HXML" ]; then
     echo "scan_dyn_access: $DEBUG_HXML 不在，先 haxelib run openfl build html5 生成" >&2
-    if ! haxelib run openfl build Project.xml html5 >&2; then
+    # 构建互斥（issue #359，裁决登记在 tools/buildmutex.py 头注）：自拉构建与
+    # 在跑的 microbuild 并发会把 obj/libraries/*.zip 交叉腐蚀（lime 内嵌转换器
+    # 非原子覆写，lessons 2026-12-23 #322 条实证 133 件截断 zip）。锁只圈构建
+    # 这一小段——下面的 typer 扫描只写本脚本 /tmp 工作目录、不入锁；无竞争时
+    # 拿放毫秒级，输出逐字节不变。
+    MUTEX_TOKEN=""
+    if ! MUTEX_TOKEN="$(python3 tools/buildmutex.py acquire --pid $$ \
+            --owner "scan_dyn_access 自拉构建" \
+            --timeout "${SCAN_BUILD_LOCK_TIMEOUT:-30}")"; then
+        echo "scan_dyn_access: 构建互斥锁拿不到（持锁方见上 buildmutex 行）——" >&2
+        echo "  等持锁方收工再跑本扫描；microbuild 在跑的话它收工时产出" >&2
+        echo "  debug.hxml 并修齐 obj/libraries，届时本扫描跳过构建直接扫" >&2
+        echo "  （等待秒数 SCAN_BUILD_LOCK_TIMEOUT 可调，0=立即拒跑）" >&2
+        exit 2
+    fi
+    # 中断/被杀放锁兜底（拿到锁才 arm；SIGKILL 则锁随进程死亡陈腐自愈）。
+    # 注意本 trap 随后被 WORK 清理 trap 覆盖——覆盖前 release 已显式做过、
+    # token 已清空，覆盖无损失。
+    trap 'if [ -n "$MUTEX_TOKEN" ]; then python3 tools/buildmutex.py release "$MUTEX_TOKEN" 2>/dev/null; fi' EXIT
+    BUILD_RC=0
+    haxelib run openfl build Project.xml html5 >&2 || BUILD_RC=$?
+    python3 tools/buildmutex.py release "$MUTEX_TOKEN" 2>/dev/null
+    MUTEX_TOKEN=""
+    if [ "$BUILD_RC" -ne 0 ]; then
         echo "scan_dyn_access: openfl build html5 失败，没有 debug.hxml 可扫" >&2
         exit 2
     fi

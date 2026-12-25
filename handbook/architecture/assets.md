@@ -63,6 +63,13 @@
   判据：zip.mtime 同时晚于源 swf 与 run.n）。**动了 legacy-assets.txt
   的任务本地验证构建前先跑它**，别裸 `openfl build` 撞冷磨。用法细节
   在工具文件头注释；后台长跑姿势见 lessons 2026-12-19 微批条。
+  **构建互斥（#359）**：microbuild 的 mutating 形全程持
+  `tools/buildmutex.py` 锁（`export/html5/.build-mutex`，pid+starttime
+  双锚陈锁自愈），扫描门（scan_dyn_access/scan_cpp_typer）自拉构建与
+  另一 microbuild 会等/拒跑而不是并发腐蚀 obj/libraries/*.zip（lessons
+  2026-12-23 #322 条实证的事前互斥化）；--scan/--dry-run 纯读形不入锁。
+  锁竞争拒跑时按报错指引等持锁方收工；`--lock-timeout` 调等待上限
+  （默认 1800s）。
 - **SymbolClass 符号 shim**（`src/shim/SymbolClass.hx` + 各同名类）：原版
   swf 的 SymbolClass 把导出符号绑到同名 AS3 类，视图 `new Farmland_Lite()`
   直构带时间轴；openfl 只有 `Assets.getMovieClip` 实例化才挂时间轴。同

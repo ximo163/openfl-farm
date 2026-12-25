@@ -12,7 +12,7 @@ html5 同一套运行时上**固定步长推进**录得，逐项 diff，报告�
 
 | 文件 | 内容 |
 |---|---|
-| `tools/TimelineGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → **批量模式**跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，限宽并发池 `--jobs N`，缺省 `os.availableParallelism`；缺行/坏行资产降级回单资产重跑归因）→ 聚合大报告按清单序逐字节同构（stdout + `export/timeline-gate/report.txt`）。`--only <子串>` 调试、`--self-check` 注入自检（单资产语义，不走批量）。为什么批量：#249 入库把清单拉到 4598 资产，单资产一进程的 boot 开销（~0.5s CPU/资产）在 CI 撞 60m 作业墙——attempt-1 实证门禁步 40 分钟未跑完被砍（2026-12-17） |
+| `tools/TimelineGate.mjs` | 编排 CLI：编探针 → 读清单/libraries.xml → **zip 腐蚀防护闸门**（#358，见下「zip 腐蚀防护」节）→ **批量模式**跑探针（BATCH_SIZE=40 资产一进程摊掉 node boot，限宽并发池 `--jobs N`，缺省 `os.availableParallelism`；缺行/坏行资产降级回单资产重跑归因）→ 聚合大报告按清单序逐字节同构（stdout + `export/timeline-gate/report.txt`）。`--only <子串>` 调试、`--self-check` 注入自检（单资产语义，不走批量）。为什么批量：#249 入库把清单拉到 4598 资产，单资产一进程的 boot 开销（~0.5s CPU/资产）在 CI 撞 60m 作业墙——attempt-1 实证门禁步 40 分钟未跑完被砍（2026-12-17） |
 | `tools/TimelineProbe.hx` | 实跑侧探针（编译到 `export/timeline-gate/timeline-probe.js`，出口单行 JSON；期望侧提取同进程）。步进语义逐字复用 `tools/StepAnimate.hx`（stopTree/stepTree/根 `(currentFrame % totalFrames) + 1`）。`--batch <listfile>`（行 `<swf>\t<zip>`）逐资产一行 JSON 即时落 stdout（writeSync），每资产重置步号/事件归属/日志缓冲增量——每行与同资产单跑逐字节同构 |
 | `tools/tools/TimelineExtract.hx` | 期望侧提取器：swf 字节 → 结构 JSON。format 3.7.0 Reader 主路 + 自带标签走查 fallback（a6291_1） |
 | `test/tools/TimelineTypes.hx` | 两侧共用的纯数据形状（typedef） |
@@ -36,6 +36,34 @@ node tools/TimelineGate.mjs --self-check --only fish_01.swf   # 注入自检
 
 退出码：0 全过；1 有红或有错；2 基建（探针编译失败/缺 lib）。报告 artifact
 落 `export/timeline-gate/report.txt`（gitignored，贴 issue 评论，不提交）。
+
+## zip 腐蚀防护（#358 接入，2026-12-24）
+
+T3 消费与 T2 RenderGate 同一批转换 zip（`export/html5/bin/lib/<id>.zip`）。
+#263 的校验/重转换机制（三关校验、standalone 重转收敛、响亮红）落地时
+只接在 T2 写面，T3 侧是登记过的空白——而 **CI 跑序 T3 在 T2 之前**
+（ci-gates.sh [2/5] `node tools/TimelineGate.mjs` 先行）：沾染同族腐蚀
+（#304 容器实证转换腐蚀率 ~4.4%）时 T3 会先全量红在**不可豁免**的错误
+行（judge 判式钉死：错误行是闸的执行失败，不是比对偏差候选），且 T2
+修复步跑序在后永远轮不到救。#358 起机制本体抽进 `tools/ZipGate.mjs`
+（动机、行为参数 env 覆写、超时 300s 校准全见
+[render-gate.md](render-gate.md)「转换超时参数化」节与该模块文件头），
+本闸同源复用：
+
+- **全量模式开跑前** `validateRepairZips` 逐只过三关（CRC + 解压长度 +
+  data.json/library.json 真 JSON.parse 非空对象）：腐蚀的进并发重转换
+  修复池（`min(jobs*2,16)`，与 T2 同宽），收敛后照常进探针（**红在真
+  腐蚀不收敛（四要素点名资产/轮次/错误形态）而不是消费窗口红在不可
+  豁免错误行**）；闸错误资产走与 zip 缺失同形状的错误行，不进批量
+  清单，探针只喂三关全过的 zip。
+- **自检模式同款前置**：自检目标资产单只先修（RenderGate 自检同款，
+  ci-gates.sh 跑序 T3 自检是两闸里最先消费 zip 的一步）。
+- 报告形状/判定语义/红绿通道**逐字节不变**：健康资产零干预；批量
+  编排、降级盲区、豁免登记全部不动。机制的消费成本（三关校验一遍）
+  与 T2 同型——全量 4655 zip 实测秒级到十几秒级，远小于探针成本。
+- 两闸同源连带收益：TimelineGate 本地的 `spawnCapture`/`runPool` 副本
+  删除（原版缺 SIGTERM 杀不动时的 SIGKILL 兜底——死循环进程会拖住
+  killTimer 不死，RenderGate 副本有；统一后同一份再无漂移）。
 
 ## 判定语义（改语义要连契约测试一起看）
 

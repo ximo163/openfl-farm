@@ -22,3 +22,7 @@ legacy/deploy/QFarmFlash/data/
 .DS_Store
 Thumbs.db
 __pycache__/
+
+# junit XML 报告器产物（issue #356：haxe test.hxml 每次运行覆写落盘，
+# 是编排器 junit baseline 的输入、不是仓内基线）——勿入库
+test-report.xml

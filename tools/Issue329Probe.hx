@@ -1,6 +1,8 @@
 package;
 
 import haxe.Json;
+import com.qzone.qui.managers.PopUpLayer;
+import com.qzone.qui.managers.ToolTipLayer;
 import openfl.display.BitmapData;
 import openfl.display.CanvasRenderer;
 import openfl.display.DisplayObject;
@@ -215,17 +217,21 @@ class Issue329Probe {
 	/**
 	 * 结构面：scanTree 在 GPU 路（gpuPath=true）对挂阴影滤镜的弹窗检测
 	 * 并插入垫层、幂等不重复插、软件路（gpuPath=false）零干预。不靠渲染
-	 * ——直接断言显示树结构。
+	 * ——直接断言显示树结构。round 2（review-impl 驳回补缺）加两条：
+	 * 载体离树后垫层剪除（缺陷 1）、ToolTip 同值元组载体零干预（缺陷 2）。
 	 */
 	static function structureScene():Dynamic {
 		var r:Dynamic = {};
-		// 造挂阴影滤镜的弹窗（isShadowedPopUp 行为特征）
-		var layer = new Sprite();
+		var sp = PopUpShadowPad.shadowParams();
+		// 造挂阴影滤镜的弹窗。载体甄别（review-impl round 1 缺陷 2）后
+		// 合法载体 = 父容器确为 PopUpLayer 的挂 Style 阴影对象——attempt 1
+		// 的裸 Sprite 代层在甄别落地后不再是载体，必须用真 PopUpLayer 实例
+		// （ctor 无素材依赖直 new，PopUpLayerTest 同款）
+		var layer = new PopUpLayer();
 		var window = new Sprite();
 		window.graphics.beginFill(0xF8FDFF, 234 / 255);
 		window.graphics.drawRect(0, 0, 100, 70);
 		window.graphics.endFill();
-		var sp = PopUpShadowPad.shadowParams();
 		window.filters = [new DropShadowFilter(sp.distance, sp.angle, sp.color, sp.alpha, sp.blurX, sp.blurY)];
 		layer.addChild(window);
 		// GPU 路扫描：应插入垫层
@@ -235,8 +241,8 @@ class Issue329Probe {
 		// 幂等：再扫不重复插
 		PopUpShadowPadRuntime.scanTree(layer, true);
 		r.gpuPadCountAfterRescan = countPads(layer);
-		// 软件路零干预
-		var layer2 = new Sprite();
+		// 软件路零干预（真 PopUpLayer 形态——gpuPath=false 早退在甄别之前）
+		var layer2 = new PopUpLayer();
 		var window2 = new Sprite();
 		window2.graphics.beginFill(0xF8FDFF, 234 / 255);
 		window2.graphics.drawRect(0, 0, 100, 70);
@@ -246,7 +252,7 @@ class Issue329Probe {
 		var swChanged = PopUpShadowPadRuntime.scanTree(layer2, false);
 		r.swPadCount = countPads(layer2);
 		r.swChangedFlag = swChanged;
-		// 垫层在窗口正下方（同级前驱）且不吃触摸
+		// 垫层在窗口正下方（同级前驱）且不吃触摸——必须在载体离树前量
 		var padIdx = -1, winIdx = -1;
 		for (i in 0...layer.numChildren) {
 			var c = layer.getChildAt(i);
@@ -254,6 +260,29 @@ class Issue329Probe {
 			if (c == window) winIdx = i;
 		}
 		r.padDirectlyBelowWindow = padIdx >= 0 && winIdx == padIdx + 1;
+		r.padMouseDisabled = padIdx >= 0 && !cast(layer.getChildAt(padIdx), Sprite).mouseEnabled;
+		// 载体生命周期（review-impl round 1 缺陷 1）：载体离树 = 关窗
+		// removedEffectEnd（PopUpLayer.hx:92-94 parent.removeChild）的终态
+		// ——原版清理链不认识垫层，剪除只能由扫描对账承担，重扫后垫层
+		// 必须消失（不剪即关窗留永久黑块）
+		layer.removeChild(window);
+		PopUpShadowPadRuntime.scanTree(layer, true);
+		r.padPrunedOnCarrierExit = countPads(layer) == 0;
+		// 载体甄别（缺陷 2）反向面：ToolTip 路径——同值元组挂在
+		// ToolTipLayer 的提示本体上（ToolTip.hx:81 的真实挂法、
+		// ToolTipLayer.hx:140-141 addChild(this._toolTip) 同构父级），
+		// 扫描零干预（tooltip 的外圈阴影在 GPU 路本来就画得对）
+		var scene = new Sprite();
+		var tipLayer = new ToolTipLayer();
+		var tip = new Sprite();
+		tip.graphics.beginFill(0xF8FDFF, 234 / 255);
+		tip.graphics.drawRect(0, 0, 60, 30);
+		tip.graphics.endFill();
+		tip.filters = [new DropShadowFilter(sp.distance, sp.angle, sp.color, sp.alpha, sp.blurX, sp.blurY)];
+		tipLayer.addChild(tip);
+		scene.addChild(tipLayer);
+		var tipChanged = PopUpShadowPadRuntime.scanTree(scene, true);
+		r.tooltipZeroIntervention = !tipChanged && countPads(tipLayer) == 0 && countPads(scene) == 0;
 		return r;
 	}
 
@@ -379,6 +408,11 @@ class Issue329Probe {
 		v.s2_gpuPadIdempotent = st.gpuPadCountAfterRescan == 1;
 		v.s2_swZeroIntervention = st.swPadCount == 0 && !st.swChangedFlag;
 		v.s2_padDirectlyBelowWindow = st.padDirectlyBelowWindow;
+		// round 2（review-impl round 1 驳回补缺）：
+		// 载体离树后垫层剪除（缺陷 1——不剪即关窗留永久黑块）
+		v.s2_padPrunedOnCarrierExit = st.padPrunedOnCarrierExit;
+		// ToolTip 同值元组载体零干预（缺陷 2——值匹配假阳性面）
+		v.s2_tooltipZeroIntervention = st.tooltipZeroIntervention;
 		return v;
 	}
 

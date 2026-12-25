@@ -4787,3 +4787,24 @@
   （python zipfile 报 "File is not a zip file" 但魔数 PK 正常——
   中央目录在文件尾、尾部还没写）。防：资产普查类扫描等构建结束
   再跑，或对 BadZipFile 按「写入中」跳过重试，别当数据损坏。
+
+## 2026-12-25 · #329 implement round 2（review-impl round 1 驳回回炉）
+
+- **shim 私插显示件的生命周期没人替你管——插入者必须自剪**：往显示树
+  里插兄弟件（弹窗垫层之类）时，原版清理链（removePopUp/removedEffectEnd/
+  ToolTipLayer 收尾）只删它认识的子件，shim 插的第三个兄弟**永远留在
+  层里**——每次关窗漏一块、逐次累积；而「现有测试全绿」照藏此病，因为
+  套件根本没建模「载体离树」这条路径。防：插入面（ensureX）必须配对账
+  剪除面（扫描里「上方邻居不再是载体/本代未见」即 removeChild），
+  生命周期测试要真开真关（addPopUp/removePopUp 真路径）走一遍——
+  契约测试要覆盖的不是插入的形状，是**移除的形状**。
+- **「行为特征识别」的假阳性面：同值元组可能不止一处挂点**：用
+  `filters == Style.getShadowFilter 同值` 当「进 PopUpLayer 的弹窗」
+  识别器，前提是「同值只此一处挂」——实际 rg 出**三处**
+  （PopUpLayer.hx:112 / ToolTip.hx:81 / FarmLandController.hx:324），
+  值匹配器无法区分，tooltip 底下被垫出黑方块 Artifact。防：落值特征
+  识别前先全 src rg 同 API 挂点核实唯一性；多处挂点时改**身份甄别**
+  （父容器 Std.isOfType(parent, PopUpLayer)——import 翻译类是
+  TouchInputRuntime 既有先例，别为洁癖留假阳性面）；也别用结构特征
+  代替身份——「modal 兄弟在场」两头判错（ComboBox.hx:251 非 modal
+  下拉仍是载体，PlaneWindow 反而带 modal 兄弟）。

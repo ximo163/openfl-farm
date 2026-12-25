@@ -1,5 +1,6 @@
 package shim;
 
+import com.qzone.qui.managers.PopUpLayer;
 import openfl.display.DisplayObject;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.Sprite;
@@ -69,19 +70,62 @@ import openfl.filters.DropShadowFilter;
  *    窗口缓存纹理再 alpha-over 盖上——板下压暗完全不经过
  *    CombineShader 的 (1-src.a) 衰减。右下外扩的 (3,3) 偏移提供
  *    「有阴影」的视觉证据。
+ * 5. **已知偏差二条（PR 登记全文，deviations 候选——登记型）**：
+ *    - 硬边：垫层是硬边矩形，Flash 原版是 blur 5/5 柔边（上文裁决）。
+ *    - **右下双重阴影（round 1 补披露）**：窗口自己的引擎滤镜**不摘**
+ *      （摘了要改翻译类/制造窗口闪变），GPU 路上它在窗口缓存纹理
+ *      **外圈**仍全强度画软阴影（窗外 src.a=0，CombineShader 不过
+ *      衰减）——垫层矩形在窗右下 (3,3) 偏移处与这圈引擎软阴影叠加，
+ *      右下比原版**略浓**（原版只有一圈软阴影；修复后是软阴影+硬边
+ *      垫的组合）。板下方向不受影响（引擎阴影被 (1−板alpha) 衰减到
+ *      近零，板下压暗由垫层独撑——这正是修复的本意）。验收钉「右下
+ *      侧有与原版相当的阴影」——双重叠加只会更浓不会消失，方向上
+ *      安全；浓出程度在真机验收对照片里核对。
  *
  * **为什么不碰遮罩**：issue 明示「遮罩不用改」——popUpModalColor/
  * popUpModalAlpha = 0xFFFFFF/0.15 两端取色已证一致。垫层只还原阴影
  * 垫底，不动模态白遮罩。
  *
  * **挂点选型**：PopUpLayer 是翻译类不能改。接缝 = EXIT_FRAME 树扫
- * （CacheHiResRuntime 先例）：扫描 PopUpLayer 容器的直接子件，对
- * 「已挂 DropShadowFilter 且尚无阴影垫」的弹窗实例插入垫层。识别
- * PopUpLayer 不靠类型（避免 import 翻译类形成反向依赖）——靠「子件
- * 挂着与 Style.getShadowFilter 同值的 DropShadowFilter」这一行为特征
- * （addPopUp 的第 112 行 `param1.filters = cast Style.getShadowFilter()`
- * 是唯一的批量挂阴影点）。垫层对象用 ClipProps 侧表标记
- * （`__shadowPad`），幂等——已垫过的不重复插。
+ * （CacheHiResRuntime 先例）：扫描显示树，对「父容器确为 PopUpLayer 且
+ * 挂着与 Style.getShadowFilter 同值 DropShadowFilter、尚无阴影垫」的弹窗
+ * 实例插入垫层（addPopUp 的第 112 行 `param1.filters = cast
+ * Style.getShadowFilter()` 是唯一该垫的挂点）。垫层对象用 ClipProps 侧表
+ * 标记（`__shadowPad`），幂等——已垫过的不重复插。
+ *
+ * —— review-impl round 1 驳改（round 2 落地，2026-12-25）——
+ *
+ * attempt 1 被驳回的两条代码级缺陷（契约已由 write-tests 回炉钉死在
+ * test/shim/PopUpShadowPadLifecycleTest，13 断言对 attempt 1 即红）：
+ *
+ * 1. **载体甄别（缺陷 2：值元组匹配的假阳性面）**：同值元组在移植代码
+ *    有**三处**挂点——PopUpLayer.hx:112（addPopUp，唯一该垫的点）、
+ *    ToolTip.hx:81（QUI 工具提示 setSkin，真机经 #291 长按悬停合成真实
+ *    显示）、FarmLandController.hx:324（PlaneWindow 直挂 stage）。值匹配
+ *    无法区分三者：tooltip 底下被塞全包围盒硬黑方块（ToolTipSkin 圆角
+ *    透明角+3px 外扩全是黑边），在没有病灶的地方制造 Artifact——而
+ *    tooltip 的外圈阴影在 GPU 路本来就画得对（窗口纹理外 src.a=0，
+ *    CombineShader 全强度）。修法 = 甄别按**父容器身份**
+ *    （Std.isOfType(parent, PopUpLayer)，import 翻译类是 TouchInputRuntime
+ *    既有先例——attempt 1 「不 import 翻译类」的洁癖给假阳性面让路）：
+ *    ToolTip 的父级是 ToolTipLayer（:140-141 addChild(this._toolTip)）、
+ *    PlaneWindow 的父级是 stage，都不是 PopUpLayer——零干预。**不得**改用
+ *    「modal 兄弟在场」的结构特征收窄：ComboBox.hx:251 的
+ *    `addPopUp(this._dropdwon, false, false, _loc1_)` 无 modal 兄弟但
+ *    照样进 PopUpLayer、addPopUp:112 无条件挂阴影，仍是载体；而
+ *    PlaneWindow（FarmLandController.hx:318-325 modal 先挂 stage、plane
+ *    后挂）反而带 modal 兄弟——结构特征两头都会判错，只有父容器身份
+ *    两头都对。
+ *
+ * 2. **垫层生命周期（缺陷 1：垫层永不清除）**：原版清理链不认识 shim
+ *    私插的垫层——removePopUp 只删 modal（PopUpLayer.hx:60）与弹窗本体
+ *    （:87-94 removedEffectEnd 的 parent.removeChild），ToolTipLayer 收尾只
+ *    删提示本体——垫层是层里多出来的第三个兄弟子件，无人删它：每次关窗
+ *    留一块 60% 黑、窗口原尺寸的方块，永久压在农场画面上、逐次累积
+ *    （issue 验收场景两层弹窗走完关窗就留两块）。修法 = 扫描对账自剪
+ *    （TimelineGlowRuntime 代际剪除同思路）：每帧对每个 PopUpLayer 剪除
+ *    「上方邻居不再是载体」的垫层——垫层的移除责任在插入者（本扫描），
+ *    不在翻译类。
  *
  * **垫层在窗口内部的层级**：Panel.setSkin 把 _skin（WindowBg 实例）
  * addChildAt(_, 0)——底板在窗口子件第 0 层。垫层要压在底板下，需
@@ -154,39 +198,56 @@ class PopUpShadowPadRuntime {
 	}
 
 	/**
-	 * 显示树递归扫描：找「挂着与 Style.getShadowFilter 同值
-	 * DropShadowFilter 的显示对象」（= 进 PopUpLayer 的弹窗），对其
-	 * 确保有垫层并同步几何。返回是否发生插入/同步，供测试观察。
+	 * 显示树递归扫描：找「父容器确为 PopUpLayer 且挂着与
+	 * Style.getShadowFilter 同值 DropShadowFilter」的显示对象（= 进
+	 * PopUpLayer 的弹窗，见类头「review-impl round 1 驳改」缺陷 2），对其
+	 * 确保有垫层并同步几何；同时对每个 PopUpLayer 剪除孤儿垫层（载体已
+	 * 离树，缺陷 1）。返回是否发生插入/剪除/几何同步，供测试观察。
 	 * gpuPath 参显式传渲染路——测试用 eval/node 显示对象没有真 GPU
 	 * 渲染器，靠显式 true 模拟真机路；install 的 tick 已按 isGpuPath
 	 * 闸门，扫描本体只按传入值行动。
 	 */
 	public static function scanTree(root:DisplayObject, gpuPath:Bool, ?k:Float):Bool {
-		var changed = false;
 		if (root == null) return false;
 		if (!gpuPath) return false; // 软件路零干预（引擎自身已正确垫底）
 		if (!(k > 0)) k = PlayerBox.rasterScale(); // 未显式传 k 时按平台取值（html5 恒 1）
-		if (isShadowedPopUpAtK(root, k)) {
-			if (ensurePad(root)) changed = true;
+		return scanNode(root, k);
+	}
+
+	/**
+	 * 单节点：载体（isCarrier）确保垫层；PopUpLayer 容器剪孤儿垫层；
+	 * 其后递归子件。与 attempt 1 的差别 = 两个驳回缺陷的修法都落在这层：
+	 * 垫谁由父容器身份甄别，垫层的清除由本扫描对账承担（原版清理链
+	 * 不认识垫层——removePopUp 只删 modal 与弹窗本体，见类头）。
+	 */
+	static function scanNode(obj:DisplayObject, k:Float):Bool {
+		var changed = false;
+		if (isCarrier(obj, k)) {
+			if (ensurePad(obj)) changed = true;
 		}
-		if (Std.isOfType(root, DisplayObjectContainer)) {
-			var children = @:privateAccess cast(root, DisplayObjectContainer).__children;
+		if (Std.isOfType(obj, DisplayObjectContainer)) {
+			var container:DisplayObjectContainer = cast obj;
+			// 垫层生命周期：垫层只存在于 PopUpLayer 里（ensurePad 的父容器
+			// 甄别保证）——剪除面只需覆盖 PopUpLayer
+			if (Std.isOfType(container, PopUpLayer)) {
+				if (pruneOrphanPads(container, k)) changed = true;
+			}
+			var children = @:privateAccess container.__children;
 			if (children != null) {
-				// 直迭代不拷贝（扫描是同步事件处理器，插入垫层只动父容器
-				// 子表、不在当前迭代的容器上——迭代的是 root 的子表，垫层
-				// 插在 root 的父级。但弹窗本身在子表里被检测，ensurePad 会
-				// 在其父容器插入——父容器子表变化。防护：先收集再处理）
+				// 迭代中 ensurePad 可能往**本容器**的子表里插垫层（被检测
+				// 的子件父级就是本容器）——先收集目标再处理，迭代面不被
+				// 插入扰动
 				var targets:Array<DisplayObject> = null;
 				for (i in 0...children.length) {
 					var child = children[i];
-					if (Std.isOfType(child, DisplayObjectContainer) || isShadowedPopUpAtK(child, k)) {
+					if (Std.isOfType(child, DisplayObjectContainer) || isCarrier(child, k)) {
 						if (targets == null) targets = [];
 						targets.push(child);
 					}
 				}
 				if (targets != null) {
 					for (child in targets) {
-						if (scanTree(child, gpuPath, k)) changed = true;
+						if (scanNode(child, k)) changed = true;
 					}
 				}
 			}
@@ -195,10 +256,58 @@ class PopUpShadowPadRuntime {
 	}
 
 	/**
-	 * 是否「进 PopUpLayer 的弹窗」行为特征：filters 里有一枚与
-	 * Style.getShadowFilter 同值的 DropShadowFilter。逐字段比对
-	 * （distance/angle/color/alpha/blurX/blurY 全同），排除翻译代码
-	 * 其他阴影（census 时间轴阴影的 distance 多为 0、angle 44.999，
+	 * 载体甄别（review-impl round 1 缺陷 2 修法）：既是「挂 Style 同值
+	 * 阴影」又是 **PopUpLayer 的直接子件**才算弹窗载体。同值元组的三处
+	 * 挂点里只有 addPopUp（PopUpLayer.hx:112）的载体父容器是 PopUpLayer
+	 * ——ToolTip.hx:81 的父级是 ToolTipLayer、FarmLandController.hx:324 的
+	 * 父级是 stage，都不垫。不按「modal 兄弟在场」结构特征甄别：
+	 * ComboBox.hx:251 非 modal 下拉仍是载体，PlaneWindow 反而带 modal 兄弟
+	 * （契约钉在 test/shim/PopUpShadowPadLifecycleTest）。
+	 */
+	public static function isCarrier(obj:DisplayObject, k:Float):Bool {
+		if (obj == null) return false;
+		if (!isShadowedPopUpAtK(obj, k)) return false;
+		return Std.isOfType(obj.parent, PopUpLayer);
+	}
+
+	/**
+	 * 剪除 PopUpLayer 里的孤儿垫层：ensurePad 的插入不变式是「垫层紧随
+	 * 载体之下」，反之「上方邻居不再是载体」= 载体已离树/被删/摘了阴影
+	 * ——垫层当场 removeChild（不剪即每次关窗留一块 60% 黑的永久方块，
+	 * review-impl round 1 缺陷 1）。自愈面：双垫叠在一个载体下、垫层落
+	 * 到非载体兄弟上面，同判据一并清掉。
+	 */
+	static function pruneOrphanPads(layer:DisplayObjectContainer, k:Float):Bool {
+		var n = layer.numChildren;
+		if (n == 0) return false;
+		var orphans:Array<DisplayObject> = null;
+		for (i in 0...n) {
+			var c = layer.getChildAt(i);
+			if (!Std.isOfType(c, Sprite) || !ClipProps.has(c, PAD_FLAG)) continue;
+			var above:DisplayObject = i + 1 < n ? layer.getChildAt(i + 1) : null;
+			if (!isCarrier(above, k)) {
+				if (orphans == null) orphans = [];
+				orphans.push(c);
+			}
+		}
+		var changed = false;
+		if (orphans != null) {
+			for (orphan in orphans) {
+				layer.removeChild(orphan);
+				ClipProps.remove(orphan, PAD_FLAG);
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	/**
+	 * 「挂 Style 同值阴影元组」的行为特征——**值元组半边**，载体判定还需
+	 * isCarrier 的父容器甄别（同值元组在移植代码有三处挂点，只有
+	 * PopUpLayer.hx:112 该垫，见类头「review-impl round 1 驳改」）。
+	 * filters 里有一枚与 Style.getShadowFilter 同值的 DropShadowFilter。
+	 * 逐字段比对（distance/angle/color/alpha/blurX/blurY 全同），排除翻译
+	 * 代码其他阴影（census 时间轴阴影的 distance 多为 0、angle 44.999，
 	 * 与 Style 的 5/45 不同值，天然不命中）。
 	 *
 	 * **CacheHiRes 交互（2026-12-25 PadOrderSim 实锤）**：本扫描在每帧
@@ -218,7 +327,9 @@ class PopUpShadowPadRuntime {
 	}
 
 	/**
-	 * 按显式 k 判「进 PopUpLayer 的弹窗」行为特征：filters 里有一枚与
+	 * 按显式 k 判「挂 Style 同值阴影元组」（值元组半边——是否真的垫由
+	 * isCarrier 加「父容器确为 PopUpLayer」共同判定，ToolTip.hx:81/
+	 * FarmLandController.hx:324 的同值元组不垫）：filters 里有一枚与
 	 * Style.getShadowFilter 同值的 DropShadowFilter。逐字段比对
 	 * （angle/color/alpha 全同；distance/blurX/blurY 接受原值或 ×k
 	 * 缩放值），排除翻译代码其他阴影（census 时间轴阴影的 distance
@@ -267,10 +378,16 @@ class PopUpShadowPadRuntime {
 	/**
 	 * 确保弹窗有垫层：无则插入（同级前驱），有则同步几何（窗口移动/
 	 * 缩放/进出场效果后垫层跟随）。返回是否发生插入或几何变更。
+	 *
+	 * 载体甄别的硬闸（review-impl round 1 缺陷 2）：父容器不是
+	 * PopUpLayer 一律不垫——扫描路径 isCarrier 已甄别过一遍，这里再闸
+	 * 一次让「垫层只进 PopUpLayer」成为本函数自身的不变式，任何未来
+	 * 直调（ToolTip/PlaneWindow 形态的挂点）都进不来。
 	 */
 	public static function ensurePad(popup:DisplayObject):Bool {
 		var parent = popup.parent;
 		if (parent == null) return false;
+		if (!Std.isOfType(parent, PopUpLayer)) return false;
 		// 已垫过（同级前驱里有标记的垫层）→ 只同步几何
 		var existing = findPad(parent, popup);
 		if (existing != null) {

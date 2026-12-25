@@ -3,8 +3,9 @@
 > 子系统：`src/shim/TimelineFilters.hx`（decode + census 登记面，纯逻辑）
 > + `src/shim/TimelineGlowRuntime.hx`（症状 1 白光强度补偿的实例级接线）
 > + `src/shim/PopUpShadowPad.hx`（症状 2 阴影参数/色彩学纯逻辑）
-> + `src/shim/PopUpShadowPadRuntime.hx`（症状 2 阴影垫底的实例级接线）
-> + `tools/Issue329Probe.hx`（双症状渲染实证探针，12 项 verdicts）。
+> + `src/shim/PopUpShadowPadRuntime.hx`（症状 2 阴影垫底的实例级接线，
+>   round 2 起含载体甄别与垫层剪除）
+> + `tools/Issue329Probe.hx`（双症状渲染实证探针，14 项 verdicts）。
 > 出处 issue #329（2026-12-25 所有者真机反馈：长按土地详情浮层白描边
 > 变暗晕、叠层弹窗透底发白）。平台胶水，无 legacy 对应物——修的是
 > openfl/lime 与 Flash 播放器的引擎行为差。**动手前先把
@@ -117,12 +118,16 @@ TimelineGlowRuntime.tick()（每帧 EXIT_FRAME）：
 
 PopUpShadowPadRuntime.tick()（每帧 EXIT_FRAME）：
   isGpuPath(stage)（context3D != null）→ 非 GPU 整帧零干预
-  → scanTree：isShadowedPopUp（filters 逐字段对 Style.getShadowFilter
-    同值 5/45/0/0.6/5/5——行为特征识别，不 import 翻译类）
-  → ensurePad：同级前驱插入/几何同步（尺寸变化才重画，
-    位置逐帧直写——进出场效果跟随）
-  （以上为 attempt 1 形态——review-impl round 1 驳回，round 2 契约见
-  下「review-impl round 1 驳回面」节）
+  → scanTree/scanNode 全树递归：
+    isCarrier = isShadowedPopUpAtK（filters 逐字段对 Style.getShadowFilter
+      同值 5/45/0/0.6/5/5，接受 ×k 缩放值）**且父容器 Std.isOfType(…, PopUpLayer)**
+      ——round 2 载体甄别：同值元组三处挂点里只有 addPopUp 的载体父级
+      是 PopUpLayer（ToolTip/PlaneWindow 零干预；不按 modal 兄弟结构收窄）
+    → ensurePad（父容器硬闸同判据）：同级前驱插入/几何同步（尺寸变化才
+      重画，位置逐帧直写——进出场效果跟随）
+    → PopUpLayer 容器 pruneOrphanPads：「上方邻居不再是载体」的垫层当场
+      removeChild——原版清理链不认识垫层（removePopUp 只删 modal 与弹窗
+      本体），剪除责任在插入者（round 2 缺陷 1 修法）
 ```
 
 幂等机制与 CacheHiRes 同模式：set_filters 逐项 clone，实例同一性
@@ -149,7 +154,7 @@ round 1 以两条代码级缺陷驳回（症状 1 侧 TimelineGlowRuntime 的实
    没病灶的地方制造 Artifact，违「现有不变差」。
 
 implement round 2 的验收契约已落 test/shim/PopUpShadowPadLifecycleTest
-（对 attempt 1 即红，13 断言）：
+（对 attempt 1 即红，13 断言；round 2 落地后全绿）：
 
 - **生命周期**：垫层随载体离树移除（扫描对账）——真 addPopUp/
   removePopUp 路径后垫层必须消失、开关循环不累积、关顶层只剪顶层垫
@@ -160,9 +165,25 @@ implement round 2 的验收契约已落 test/shim/PopUpShadowPadLifecycleTest
   「modal 兄弟在场」结构特征收窄：PlaneWindow 真实形态就带 modal 兄弟
   （FarmLandController.hx:318-325 modal 先挂 stage、plane 后挂）。
 
-甄别落地时 **tools/Issue329Probe.hx 的 popupScene 要同步把窗挂到真
-PopUpLayer 实例下**（:232 起的 scanTree 调用现在是裸 Sprite 造景），
-否则 s2_gpuPad* 三 verdicts 翻红。
+round 2 落地形态（2026-12-25，PopUpShadowPadRuntime.hx 类头同述）：
+
+- 甄别 = `isCarrier`（isShadowedPopUpAtK **加** 父容器
+  `Std.isOfType(parent, PopUpLayer)`——import 翻译类是 TouchInputRuntime
+  既有先例，attempt 1「不 import 翻译类」的洁癖给假阳性面让路）；
+  ensurePad 自身再闸一次同判据，「垫层只进 PopUpLayer」是函数级不变式。
+- 剪除 = scanNode 对每个 PopUpLayer 跑 pruneOrphanPads：「上方邻居不再是
+  载体」的垫层当场 removeChild（自愈面：双垫叠一个载体、垫落到非载体
+  兄弟上，同判据一并清掉）。
+- 修法不碰「值元组匹配」本体：isShadowedPopUpAtK 保持原值/×k 两元组
+  接受域不变（CacheHiRes 交互契约、PopUpShadowPadRuntimeTest 五断言
+  原样绿）——甄别是**加在值匹配之上**的父容器闸，不是改匹配键。
+
+**tools/Issue329Probe.hx 的 structureScene 已同步**（round 2）：GPU/软
+两景的父级从裸 Sprite 换真 PopUpLayer 实例（甄别落地后裸 Sprite 父级
+不再是载体，不换则 s2_gpuPad* 三 verdicts 翻红）；新增两条 verdicts：
+s2_padPrunedOnCarrierExit（载体离树重扫垫层清零——pre-fix 实证红）、
+s2_tooltipZeroIntervention（ToolTip 同值元组零干预——pre-fix 实证红），
+共 14 项。
 
 ## 全资产普查清单（issue 要做什么 #3 的机器面）
 
@@ -220,8 +241,9 @@ glow 709C32/5/5/s10 ×15 与 62892C/5/5/s10 ×7（绿色装饰光）。
 
 ## 实证探针（tools/Issue329Probe.hx）
 
-node + SoftCanvas 软光栅通道（CacheHiResProbe 同款），12 项 verdicts
-单行 JSON。关键实测数：
+node + SoftCanvas 软光栅通道（CacheHiResProbe 同款），14 项 verdicts
+单行 JSON（round 2 加 s2_padPrunedOnCarrierExit /
+s2_tooltipZeroIntervention 两条）。关键实测数：
 
 | 量 | 修复前 | 修复后 | 判据 |
 |---|---|---|---|
@@ -230,10 +252,14 @@ node + SoftCanvas 软光栅通道（CacheHiResProbe 同款），12 项 verdicts
 | 症状 2 板心色 | 249,253,255（发白） | **236,240,242** | s2_postMatchesPC：与 PC 236,241,244 每通道 ≤5 |
 | GPU 路垫层插入/幂等/位置 | — | 插入 1 枚、重扫不重复、紧随窗下 | s2_gpuPad* 三 verdict |
 | 软件路干预 | — | 零（padCount 恒 0） | s2_swZeroIntervention |
+| 载体离树后垫层 | 留（永久黑块） | 重扫清零 | s2_padPrunedOnCarrierExit |
+| ToolTip 同值元组 | 被垫黑方块 | 零干预 | s2_tooltipZeroIntervention |
 
 RED-before-fix 实证：neuter 两 runtime 后 s1_preHaloWeak/
 s1_postHaloBrighter/s2_gpuPad*/s2_padDirectlyBelowWindow 五项转红，
-恢复后 12 项全绿——验收第 3 条「渲染测试修复前红」的机器面。
+恢复后全绿；round 2 两条对 attempt 1 实证红（pre-fix 运行
+padPrunedOnCarrierExit=false / tooltipZeroIntervention=false）、round 2
+落地后 14 项全绿——验收第 3 条「渲染测试修复前红」的机器面。
 
 ## 已知边界与未验证面
 
@@ -248,6 +274,12 @@ s1_postHaloBrighter/s2_gpuPad*/s2_padDirectlyBelowWindow 五项转红，
   src/ 无 filters 长度/枚举消费点（qui 只写不读），登记为已知失真。
 - 垫层硬边 vs Flash 柔边的差异：板下压暗色彩学一致，边缘锐度差在
   验收容差外——deviations 候选（登记型，shim 头注已点名事实照抄）。
+- **右下双重阴影（round 1 补披露，deviations 候选第二条）**：窗口自身
+  的引擎滤镜不摘，GPU 路它在窗外圈仍全强度画软阴影（窗外 src.a=0 不过
+  CombineShader 衰减）——垫层硬边在窗右下 (3,3) 偏移处与这圈软阴影
+  叠加，右下比原版略浓；板下不受影响（引擎阴影被 (1−板alpha) 衰减到
+  近零，压暗由垫层独撑）。全画法登记在 PopUpShadowPadRuntime.hx 类头
+  「垫层画法」第 5 条。
 
 ## 测试面
 
@@ -258,9 +290,10 @@ s1_postHaloBrighter/s2_gpuPad*/s2_padDirectlyBelowWindow 五项转红，
 - `test/shim/TimelineGlowRuntimeTest.hx`（implement 新增）：展开表/
   族识别/扫描幂等/×N² 防线/**CacheHiRes 顺序契约两测试**。
 - `test/shim/PopUpShadowPadLifecycleTest.hx`（write-tests 回炉 round 1，
-  对 attempt 1 即红）：载体生命周期（真 addPopUp/removePopUp 路径——
-  垫层随载体离树剪除、开关循环不累积、关顶层只剪顶层垫）与载体甄别
-  （ToolTip.hx:81/FarmLandController.hx:324 同值元组零干预、非 modal
-  弹窗 ComboBox.hx:251 仍是载体）。PopUpShadowPadRuntimeTest 三处树
-  测试的父级同步换真 PopUpLayer 实例（// changed for #329）。
+  对 attempt 1 即红，round 2 落地后全绿）：载体生命周期（真 addPopUp/
+  removePopUp 路径——垫层随载体离树剪除、开关循环不累积、关顶层只剪
+  顶层垫）与载体甄别（ToolTip.hx:81/FarmLandController.hx:324 同值元组
+  零干预、非 modal 弹窗 ComboBox.hx:251 仍是载体）。
+  PopUpShadowPadRuntimeTest 三处树测试的父级同步换真 PopUpLayer 实例
+  （// changed for #329）。
 - 渲染面归探针 + CI/真机（eval 无渲染通道）。

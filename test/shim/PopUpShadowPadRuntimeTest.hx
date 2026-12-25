@@ -1,5 +1,6 @@
 package shim;
 
+import com.qzone.qui.managers.PopUpLayer;
 import openfl.display.Sprite;
 import openfl.filters.DropShadowFilter;
 import shim.PopUpShadowPadRuntime;
@@ -21,11 +22,30 @@ import utest.Assert;
  * CacheHiRes 交互实锤（PadOrderSim：CacheHiRes 把像素量纲 ×k 重写
  * 后只按原值匹配会让垫层同步死在 android 帧 2——PopUpShadowPadRuntime
  * .hx isShadowedPopUpAtK 类头同述）。
+ *
+ * —— write-tests 回炉（review-impl round 1，// issue #329）——
+ *
+ * 三处树测试的父级从裸 Sprite 换成真 PopUpLayer 实例（各测试上方
+ * // changed for #329 注释）：驳回理由缺陷 2 判定「同值元组匹配」有假
+ * 阳性面——Style.getShadowFilter 同值元组在移植代码有三处挂点
+ * （PopUpLayer.hx:112 / ToolTip.hx:81 / FarmLandController.hx:324），
+ * 修复方向是把载体甄别收窄到「父容器确为 PopUpLayer」——裸 Sprite
+ * 父级在新契约下不再命中，原断言形态会挡死甄别修复。甄别/生命周期
+ * 的新契约在同 commit 的 PopUpShadowPadLifecycleTest。
  */
 class PopUpShadowPadRuntimeTest {
 	public function new() {}
 
 	static final K:Float = 2.28515625; // 真机 k 锚（2340/1024，cache-hires 页同值）
+
+	// changed for #329: 载体甄别收窄后合法载体 = 父容器确为 PopUpLayer 的
+	// 挂 Style 阴影对象（review-impl round 1 缺陷 2）。原用裸 Sprite 代层，
+	// 甄别落地后不再命中——换真 PopUpLayer 实例作父级（ctor 无素材依赖
+	// 直接 new，PopUpLayerTest 同款）。本助手只造父级，子件照旧手工镜像
+	// addPopUp 的层级（modal 在窗之下）。
+	static function popUpLayer():PopUpLayer {
+		return new PopUpLayer();
+	}
 
 	static function shadowedWindow():Sprite {
 		var win = new Sprite();
@@ -77,8 +97,10 @@ class PopUpShadowPadRuntimeTest {
 
 	// —— scanTree：GPU 路插入/幂等/软件路零干预 ——
 
+	// changed for #329: 父级换真 PopUpLayer（popUpLayer() 助手——甄别收窄
+	// 后裸 Sprite 父级不再命中），子件层级照旧镜像 addPopUp 的 modal+窗
 	public function test_scanTree_gpu_inserts_pad_below_window() {
-		var layer = new Sprite();
+		var layer = popUpLayer();
 		var modal = new Sprite(); // 模态遮罩在窗之下（addPopUp 先遮罩后窗）
 		layer.addChild(modal);
 		var win = shadowedWindow();
@@ -107,8 +129,12 @@ class PopUpShadowPadRuntimeTest {
 	}
 
 	// 垫层跟随：窗口移动后重扫，垫层几何同步
+	// changed for #329: 父级换真 PopUpLayer 且**不带 modal 兄弟**——
+	// ComboBox.hx:251 `PopUpManager.addPopUp(this._dropdwon, false, false,
+	// _loc1_)` 的非 modal 形态：甄别按父容器身份，不得依赖「modal 兄弟
+	// 在场」的结构特征收窄（否则真机 ComboBox 下拉丢阴影垫底）
 	public function test_pad_follows_window_move() {
-		var layer = new Sprite();
+		var layer = popUpLayer();
 		var win = shadowedWindow();
 		layer.addChild(win);
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
@@ -124,9 +150,11 @@ class PopUpShadowPadRuntimeTest {
 	// —— ensurePad/syncPad 幂等细节 ——
 
 	// 尺寸不变时 syncPad 不重画（返回 false 的幂等面）；尺寸变化才重画
+	// changed for #329: 父级换真 PopUpLayer（甄别收窄后裸 Sprite 父级
+	// 不再命中，同 test_pad_follows_window_move）
 	public function test_syncPad_redraw_only_on_size_change() {
 		var win = shadowedWindow();
-		var layer = new Sprite();
+		var layer = popUpLayer();
 		layer.addChild(win);
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		var pad = cast(layer.getChildAt(0), Sprite);

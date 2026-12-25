@@ -1316,6 +1316,14 @@ class TestMain {
 		// 命中、时间轴阴影不误伤）、scanTree GPU 路插入/幂等/软件路零干预、
 		// 垫层几何跟随与 syncPad 重画判据
 		runner.addCase(new shim.PopUpShadowPadRuntimeTest());
+		// issue #329（write-tests 回炉，review-impl round 1 驳回补缺）：载体
+		// 生命周期与载体甄别契约——真 addPopUp/removePopUp 路径（removePopUp
+		// 只删 modal 与弹窗本体，垫层必须由扫描对账随载体离树移除，开关循环
+		// 不累积、关顶层只剪顶层垫）；值元组假阳性面零干预（ToolTip.hx:81 /
+		// FarmLandController.hx:324 同值元组不垫）；非 modal 弹窗（ComboBox.hx
+		// :251）仍是载体——甄别按父容器身份不按 modal 兄弟。对 implement
+		// attempt 1 的现行 PopUpShadowPadRuntime 即红（缺陷 1/2）
+		runner.addCase(new shim.PopUpShadowPadLifecycleTest());
 		Report.create(runner);
 		runner.run();
 	}

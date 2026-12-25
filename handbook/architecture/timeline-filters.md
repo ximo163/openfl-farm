@@ -121,12 +121,48 @@ PopUpShadowPadRuntime.tick()（每帧 EXIT_FRAME）：
     同值 5/45/0/0.6/5/5——行为特征识别，不 import 翻译类）
   → ensurePad：同级前驱插入/几何同步（尺寸变化才重画，
     位置逐帧直写——进出场效果跟随）
+  （以上为 attempt 1 形态——review-impl round 1 驳回，round 2 契约见
+  下「review-impl round 1 驳回面」节）
 ```
 
 幂等机制与 CacheHiRes 同模式：set_filters 逐项 clone，实例同一性
 不可用，一切对账靠值签名；recentSigs 防离树重入叠乘（对象离树剪
 条目后引擎克隆保持展开值，复用再入树凭签名命中记忆不重新展开——
 无记忆会 ×N²）。
+
+## review-impl round 1 驳回面（write-tests 回炉 2026-12-25，契约已钉死）
+
+implement attempt 1 的 **PopUpShadowPadRuntime 侧**被 review-impl
+round 1 以两条代码级缺陷驳回（症状 1 侧 TimelineGlowRuntime 的实现、
+契约、普查登记均过硬，未驳回）：
+
+1. **垫层永不清除**：原版清理链不认识垫层——removePopUp 只删 modal
+   （PopUpLayer.hx:60）与弹窗本体（:87-94 removedEffectEnd），ToolTipLayer
+   收尾只删提示本体（:148-155 removeEffectEnd）。attempt 1 全类无任何
+   removeChild 路径，每次关窗/收 tooltip 都把 60% 黑、窗口原尺寸的垫层
+   永久留在层里，逐次累积。
+2. **值元组匹配假阳性**：「addPopUp:112 是唯一的批量挂阴影点」不成立
+   ——Style.getShadowFilter 同值元组在移植代码有**三处**挂点
+   （PopUpLayer.hx:112 / ToolTip.hx:81 QUI 工具提示 / FarmLandController
+   .hx:324 PlaneWindow 直挂 stage），值匹配器无法区分，tooltip 底下被
+   塞全包围盒黑方块（ToolTipSkin 圆角透明角+3px 外扩全是黑边）——在
+   没病灶的地方制造 Artifact，违「现有不变差」。
+
+implement round 2 的验收契约已落 test/shim/PopUpShadowPadLifecycleTest
+（对 attempt 1 即红，13 断言）：
+
+- **生命周期**：垫层随载体离树移除（扫描对账）——真 addPopUp/
+  removePopUp 路径后垫层必须消失、开关循环不累积、关顶层只剪顶层垫
+  （底层垫不误剪）；
+- **甄别按父容器身份**（确为 PopUpLayer），ToolTip/PlaneWindow 同值
+  元组零干预；**非 modal 弹窗同样是载体**（ComboBox.hx:251
+  `addPopUp(this._dropdwon, false, false, …)` 无遮罩兄弟）——不得改用
+  「modal 兄弟在场」结构特征收窄：PlaneWindow 真实形态就带 modal 兄弟
+  （FarmLandController.hx:318-325 modal 先挂 stage、plane 后挂）。
+
+甄别落地时 **tools/Issue329Probe.hx 的 popupScene 要同步把窗挂到真
+PopUpLayer 实例下**（:232 起的 scanTree 调用现在是裸 Sprite 造景），
+否则 s2_gpuPad* 三 verdicts 翻红。
 
 ## 全资产普查清单（issue 要做什么 #3 的机器面）
 
@@ -221,4 +257,10 @@ s1_postHaloBrighter/s2_gpuPad*/s2_padDirectlyBelowWindow 五项转红，
   来源/偏移截断/底板事实/over 合成四列表（236,241,244 ≤5）。
 - `test/shim/TimelineGlowRuntimeTest.hx`（implement 新增）：展开表/
   族识别/扫描幂等/×N² 防线/**CacheHiRes 顺序契约两测试**。
+- `test/shim/PopUpShadowPadLifecycleTest.hx`（write-tests 回炉 round 1，
+  对 attempt 1 即红）：载体生命周期（真 addPopUp/removePopUp 路径——
+  垫层随载体离树剪除、开关循环不累积、关顶层只剪顶层垫）与载体甄别
+  （ToolTip.hx:81/FarmLandController.hx:324 同值元组零干预、非 modal
+  弹窗 ComboBox.hx:251 仍是载体）。PopUpShadowPadRuntimeTest 三处树
+  测试的父级同步换真 PopUpLayer 实例（// changed for #329）。
 - 渲染面归探针 + CI/真机（eval 无渲染通道）。

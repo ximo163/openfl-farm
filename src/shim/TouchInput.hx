@@ -48,7 +48,12 @@ import openfl.display.Stage;
  * - 「触屏隐藏工具光标层」（hover-cursor 条，原版始终自绘光标）；
  * - 「动作瞬间显示」与「工具栏按钮高亮」（hover-cursor 条 2026-12-20
  *   修订的两条例外——原版光标常态可见、工具栏无选中态，issue #291
- *   农场、#292 牧场含按帧迹分流的终止裁决）。
+ *   农场、#292 牧场含按帧迹分流的终止裁决）；
+ * - 「商店/仓库列表内容区按住拖动滚动」（#324，所有者 2026-12-23 直接
+ *   提出、issue 正文即批准依据——原版 qui 列表只响应滚动条拖拽与滚轮
+ *   （ScrollBase.as:144-158 _MOUSE_WHEEL 写 thumbPosition），触屏无滚轮
+ *   无悬停拖拽通道；判定核 TouchListScrollModel、接线 TouchInputRuntime
+ *   头注「#324」节，spec/interaction-map.json 的条目由所有者合并后代登）。
  *
  * 目标闸：install() 体整段 #if android——html5/桌面编译进本类但从不激活，
  * 行为逐字节不变（web-smoke 与 T1 场景不漂移是本单验收线）。处理函数本体
@@ -156,7 +161,7 @@ import openfl.display.Stage;
  * 不动（换图标/跟随/stageClick 播动作段照旧——剪辑在隐藏期间照播：
  * openfl 的 __enterFrame 广播不判 visible，DisplayObjectContainer.hx:726
  * 全子级无条件逐层下传，与原版 Flash「visible 不冻结时间轴」同形）。
- * 牧场：Master2.addCursorLayer（Master2.hx:347-351）原样是局部变量
+ * 牧场：Master2.addCursorLayer（Master2.hx:375-378）原样是局部变量
  * addChild、无名字登记，按类型扫显示树取 mc.view.main.cursor.CursorLayer
  * 实例。#231 时是「整层常隐」；#292 改为与农场同款「常态隐 + 瞬显窗口开」
  * ——层 visible = TouchPastureFeedbackModel.shouldShowCursorLayer()，
@@ -321,6 +326,20 @@ import openfl.display.Stage;
  *   CursorTool 的动作段在内层素材剪辑（CursorTool2<id> 十二件
  *   frameCount=10 @24fps≈417ms < 600ms）：播完即收优先于固定窗、不被窗口
  *   截断；段卡死时由超时兜底（帧迹分流，模型类头）。
+ *
+ * —— 实现参数登记（issue #324 列表内容拖动：无新增常量，登记复用面）——
+ * 内容拖动 onset 的容差复用 TOLERANCE_PX = 12（issue 原文「沿用
+ * TOLERANCE_PX = 12」），不另立常量。为什么复用是行为要求不只是省参数：
+ * 判定核与长按链 TouchGestureModel 的移出容差必须同源同值——onset 判据
+ * |v| 严格 > 12 时长按链的欧氏度量（>= |v|）必然同拍超过同一容差，长按链
+ * 在 onset move 上自 PENDING→CANCELLED，「拖动期间不触发长按 Tip」由此
+ * 自洽（推导全文在 TouchInputRuntime 头注「#324 长按链喂养裁决」节——
+ * write-tests 登记的字面冻结手部经 implement 核实不可用，落地为喂养
+ * 照常）。上界/下界钳制公式、宿主解析双通道、增量全量起算等行为裁决在
+ * TouchListScrollModel 类头（单测契约 test/shim/
+ * TouchListScrollModelTest.hx），接线取法在 TouchInputRuntime 头注
+ * 「#324 列表内容拖动接线」节（接线级契约 test/shim/
+ * TouchListScrollWiringTest.hx）。
  */
 class TouchInput {
 	/** 移动容差（逻辑舞台单位，取值推导见类头「实现参数登记」节）。 */

@@ -988,6 +988,16 @@ class TestMain {
 		// 不回归）。真钩子本体经 @:privateAccess hookTrace + haxe.Log.trace
 		// 换装驱动（eval 实证 Probe2.hx），捕获缝 support/DiagLogCapture
 		runner.addCase(new shim.DiagLogTraceTest());
+		// issue #355（write-tests 阶段，对未修复实现失败）：assetLibraryFailed
+		// 打点的 Std.string(err) 自写面守护（src/shim/DiagLog.hx:624 裸调，
+		// 与 #303 hookTrace 同族敌意 toString 缺口）。钉：敌意 toString 夹具下
+		// 打点不逃异常、占位行 `<unstringable>`（#303 先例措辞）照常落盘、
+		// 敌意不毒化后续行；正常 err 五形态（字符串/int/null/Exception/良性
+		// toString）落行逐字节不变零回归（行格式锚 src/shim/DiagLog.hx:624
+		// 原样）。eval 观测面 = support/DiagLogCapture 捕获缝——WARN 行须按
+		// 捕获缝类头「特意不设 ioOn 闸」通道落槽（崩溃漏斗 #275 先例），
+		// 未修复实现 ioOn 闸早退捕获槽恒 0 行全红
+		runner.addCase(new shim.DiagLogAssetTest());
 		// issue #185（write-tests 阶段，对 stub 失败）：启动失败/卡住不再黑屏
 		// ——shim 启动看门狗 + 「网络异常，请重试」层的纯逻辑面
 		// （shim.BootRetryModel：触发判定 + 看门狗状态机 + 重试闸）。钉：
@@ -1205,6 +1215,39 @@ class TestMain {
 		// 即换新瓦片），核对结论见 PR 说明
 		runner.addCase(new module.shop.widgets.CropItemTest());
 		runner.addCase(new module.shop.widgets.FishItemTest());
+		// issue #324（write-tests 阶段，对 throw stub 失败）：[商店/仓库列表
+		// 触屏按住内容区直接拖动滚动] 两块——TouchListScrollModelTest 纯判定
+		// 核契约（findScrollBase 最近可用宿主/嵌套越过/可见且可用双读/
+		// isScrollbarHit 子树检测/clampContentPosition 钳制表含负上界坍缩；
+		// 手势状态机：容差内点击照常、严格 > 容差 onset、第一条增量全量不
+		// 抵扣、全量位移流非差分、零位移产条目、粘性不回脱、横向不触发不
+		// 取消、45° 对角归属、横后纵无缝、吞灭一次性不泄漏、null/宿主外/
+		// 滚动条起点全程不介入、drain 拷贝语义、inContentDrag 生命周期）+
+		// TouchListScrollWiringTest 接线级契约（eval 最强形态「真实
+		// TileList」＝空实例真类布局+注入 + 真实 VScrollBar；断言值全取 rig
+		// 量化网格不动点——真 ScrollBar 写路径窄化回读，写 50 读回 58，
+		// attempt-1 的 ==50 不可达被驳回后改；每用例修复前必红：对照组
+		//（轻点/横向/滚动条起点/列表外＝农场平移面）先锚定「拖动确实滚了」
+		// 再验对照面，上/下界钳制从非零网格位起步 ==900/==0（修复前停
+		// 802/303 必红）；吞灭观察面＝stage 捕获低位 999+冒泡截断双面
+		//（openfl 手工派发下 at-target 取消缺口不可断言，类头注登记）；
+		// attempt-1 的拖动期零 ROLL_OVER 用例已删（500ms 时钟 eval 不可
+		// 驱动，长按冻结面归模型 inContentDrag 契约+真机））。android 目标
+		// 闸/html5 不变/真实页面拇指同步观感归 implement + CI 场景/真机验收。
+		// visit-3（review-impl 2026-12-24 驳回点收口）：LINE 模式行单位列表
+		//（ComboBox 下拉件 new List——健康模式窗小时/分钟两下拉）不介入
+		// 像素级内容拖动——模型层分流表（scrollMode==LINE → 宿主解析 null
+		// 不介入；pixel/null/未知值照常——严格相等排除非「非 pixel 集合」
+		// 排除，vScrollMode null 拷贝的机器面 ScrollBase.hx:130）+ LINE
+		// 宿主手势全程惰性 + 接线级两案（LINE 替身宿主+真实 LINE 滚动条
+		// 大拖动 pos 恒 0、CLICK 放行——未排除的实现写 100 行窄化读回 16
+		// 必红；pixel/null 形态排除不外溢——回 pixel 网格写 20 读回 29，
+		// 修复前 pos 恒 0 必红）；裁决登记＝排除（非行高换算）——行单位
+		// 写入不是「内容跟手」（13px≈81% 全程，LINE 网格探针实证）、每
+		// move 全量 rebuild 销毁命中条目、批准面只有商店/仓库，三依据逐行
+		// 登记在模型测试 LINE 表注释
+		runner.addCase(new shim.TouchListScrollModelTest());
+		runner.addCase(new shim.TouchListScrollWiringTest());
 		// issue #328（write-tests 阶段，对 throw stub 失败）：[真机画面发糊]
 		// 位图缓存按设备分辨率生成的纯逻辑契约——shim.CacheHiRes 密度门
 		//（k>1 → density=k 介入；k==1 零干预逐像素不变；k<1 过采样无糊可修；
@@ -1214,6 +1257,15 @@ class TestMain {
 		// 渲染量化验收/显存估算归 implement + 真机（测试类头分节）
 		runner.addCase(new shim.CacheHiResTest());
 		runner.addCase(new shim.CacheHiResWiringTest());
+		// issue #353（write-tests 阶段，对空串 stub 失败）：[狗动画时序]
+		// FDog 多帧狗 swf 帧脚本清查收口——#301 入库时 #58 式清查未做
+		//（FrameScriptCompensation 零 FDog 条目，FDog100 695 帧带病入库）。
+		// 本门 = 清查结论的机器化去向账：权威数据 fixture（58 件逐 op
+		// 提取——全族 addFrameScript 零登记、无脚本时间轴自由循环即原版
+		// 行为）+ 结论账 DogFrameScriptSurveyNotes 58 键逐件对账（空串
+		// stub 必红，implement 填账即转绿）+ 登记表 58 键负断言虚造即红
+		//（现状即绿护网）+ fixture 变正即报警的正向护网（不是永久免责书）
+		runner.addCase(new shim.DogFrameScriptCompensationTest());
 		Report.create(runner);
 		runner.run();
 	}

@@ -4388,20 +4388,32 @@
 
 ## 2026-12-23 · #302 implement rerun（html5 构建冷缓存记忆死亡：swf zip 缓存的 mtime 失效链与 touch 复温法）
 
-- **构建产物 zip 缓存靠 mtime 判新，资产同步每次全库失效**：swf 3.4.0
+- **构建产物 zip 缓存靠 mtime 判新，fresh checkout 才全库失效（2026-12-24
+  #319 更正本条初稿的归因：sync 的 cp -p 不刷 mtime）**：swf 3.4.0
   processLibraries 的缓存判据是 `export/html5/obj/libraries/<库>.zip` 的
   mtime 同时晚于源 swf 与 run.n（swf/3,4,0/scripts/Tools.hx:~1045 的
-  sourceDate<cacheDate && toolDate<cacheDate）——但
-  `scripts/sync-legacy-assets.sh` 每次跑都 re-cp 全部资产副本（源 swf
-  mtime 全量刷新），于是**每次同步后首次构建是纯冷磨**。冷磨时
+  sourceDate<cacheDate && toolDate<cacheDate）。初稿曾判「
+  scripts/sync-legacy-assets.sh 每次跑都 re-cp 全部资产副本（源 swf
+  mtime 全量刷新），于是每次同步后首次构建纯冷磨」——与现状不符：该
+  脚本自骨架起文件拷贝就是 `cp -p` 保 mtime（:39），实证 resync 只传
+  原件 mtime、副本 mtime 与原件逐秒相同（2026-12-24 #357 复测同形），
+  同步不刷缓存；真正的失效源是 **fresh 容器 checkout 给 legacy/deploy
+  原件盖了当下 checkout 时刻，cp -p 原样传播到 assets/legacy/**——
+  checkout 时刻晚于既有 zip 的 mtime 即全库 sourceDate<cacheDate 翻转
+  （冷磨观察与数字照旧成立，因果链在 checkout 不在同步）。冷磨时
   generateClasses 只往 `output.assets` 内存数组推、不落盘（zip 之外的
   产物要到最后资产拷贝阶段才写），每库滞留 ~4-5MB、4658 库累计 20GB
   量级——8GB 盒 + 满 swap 上 RSS 到 5-6GB 后吞吐从 ~70 库/分崩到
   3 库/分、活进程卡死态 D（disk sleep），实测 30 分钟只磨掉 1182 库、
-  一生一死跑不完。反直觉处：CI ubuntu-latest 的构建步只要 ~11 分钟
-  （web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、缓存目录是
-  GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到 zip 缓存命中，
-  但 CI 的盒子也一样大……真正的差别待考（容器内核 I/O 与 swap 形态）。
+  一生一死跑不完。后果面不受更正影响：touch 复温对两种机理都正确
+  （zip 内容由源 swf 字节决定、与 mtime 无关——mtime 变旧而字节未变
+  即可秒级复温），microbuild 的 sha1 核验+touch 复温（tools/
+  microbuild.py scan_diff：mtime 失效不直接重转、先三关校验+swf sha1
+  裁决）对两种机理都兜底。反直觉处：CI ubuntu-latest 的构建步只要
+  ~11 分钟（web.yml 注释实测 11m01s），因为 CI 每次干净 checkout、
+  缓存目录是 GitHub 的 ~/haxelib 缓存不含 obj——所以 CI 全程走不到
+  zip 缓存命中，但 CI 的盒子也一样大……真正的差别待考（容器内核
+  I/O 与 swap 形态）。
 - **修法（复温，成本秒级，语义严格正确）**：`export/html5/obj/libraries/`
   里已有 zip 的内容由源 swf 字节决定、与 mtime 无关——源 swf 是 legacy
   原件拷贝（bytes 不会变），所以对**所有已存在且非空的 zip `touch`**
@@ -4550,6 +4562,23 @@
   （#107 探针「draw 不带矩阵不应用对象自身变换」的另一半：子件链的相对
   变换是显示的本来语义）。draw(mc, m) 的 m 只管栅格化的像素原点/倍率。
 
+## 2026-12-24 · #324 implement（qui 纵向滚动条同一 API 表面下有两套单位：按像素接入前必须查 scrollMode）
+
+- **`vScrollBar.scrollPosition` 的单位随 scrollMode 分裂（行/像素），「纵向
+  滚动条可见且可用」不是统一介入面**：#324 内容拖动 attempt 1 把任何可用
+  纵向宿主都当像素滚动面，漏了 ComboBox 下拉件 `new List`（健康模式窗
+  小时/分钟两下拉可达）——ListBase 构造置 `vScrollMode = "line"`
+  （ListBase.hx:82）、showVScroll 拷进滚动条（ScrollBase.hx:130），其
+  scrollPosition 单位是**行**（legacy ScrollBase.as:341-353 _scroll 的 LINE
+  支写 _scrollPositionV、pixel 支写 _scrollRect.y）：手指 13px 被写成 13
+  行（约 81% 行表全程）、每个 move 还同步触发 ListBase.onScrollChange→
+  整表 rebuild（legacy ListBase.as:473-475/:130-188）销毁命中条目——
+  且行表在 issue 批准面（商店/仓库）之外。review-impl 2026-12-24 驳回，
+  模型/接线级 4 用例红点收口（`usableVBar` 追加 scrollMode 读，LINE 排除）。
+  防：接入 qui 滚动通道（写入 scrollPosition/thumbPosition、或把滚动条当
+  手势介入面）前先读 `scrollMode`——TileList/Canvas 的私储恒 null 照拷
+  （pixel 缺省形态），只有 ListBase 族是 LINE；「宿主可用」与「宿主在
+  批准面内」是两道独立的闸，后者看 issue 原文的「要做什么」清单。
 ## 2026-12-24 · #328 implement（真机位图缓存不含舞台放大倍率：朦胧根修与四个引擎层坑）
 
 - **真机上位图缓存不含舞台放大倍率**（issue 验收要求的 lessons 一行）：

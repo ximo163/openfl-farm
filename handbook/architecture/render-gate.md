@@ -205,8 +205,7 @@ T3 自检/全量开跑前同款过闸——T3 遇腐蚀 zip 现在走本机制�
 `runPool` 原语）自 #358 起不再住在 RenderGate.mjs 内联，全部在
 `tools/ZipGate.mjs`（T2/T3 同源 import——T3 接入是该 issue 的第二半，
 也是抽模块的直接动机；机制本来就把 T2 的批量编排原语建在里面，两闸
-探针批量同源一份顺带消除了 TimelineGate 副本缺 SIGTERM→SIGKILL 兜底
-的漂移）。**机制注释的唯一权威是 ZipGate.mjs 文件头**——本页「zip
+探针批量同源一份）。**机制注释的唯一权威是 ZipGate.mjs 文件头**——本页「zip
 腐蚀防护」节记动机与事实链，实现细节（三关判式、轮次语义、临时件
 命名、响亮红三要素）以该模块为准。T2 侧调用形状不变：三种模式开跑
 前 `validateRepairZips` 过闸、`--self-check` 第二组三组注入不变，

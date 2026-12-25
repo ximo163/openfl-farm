@@ -62,8 +62,11 @@ T3 消费与 T2 RenderGate 同一批转换 zip（`export/html5/bin/lib/<id>.zip`
   编排、降级盲区、豁免登记全部不动。机制的消费成本（三关校验一遍）
   与 T2 同型——全量 4655 zip 实测秒级到十几秒级，远小于探针成本。
 - 两闸同源连带收益：TimelineGate 本地的 `spawnCapture`/`runPool` 副本
-  删除（原版缺 SIGTERM 杀不动时的 SIGKILL 兜底——死循环进程会拖住
-  killTimer 不死，RenderGate 副本有；统一后同一份再无漂移）。
+  删除。两份旧副本代码体一致——SIGTERM 杀不动时的 SIGKILL 兜底（死循环
+  进程不响应 SIGTERM，5s 后补 SIGKILL）两边都有，差异仅 RenderGate 多
+  一行「兜底 SIGKILL」注释。单源化的真实收益是消除**未来**漂移的风险面
+  （同一原语两处拷贝，改一处忘另一处只是时间问题），不是修复既有漂移
+  ——统一后原语只此一份，两闸 spawn/zip 语义不可能再分叉。
 
 ## 判定语义（改语义要连契约测试一起看）
 

@@ -40,23 +40,27 @@ class ServerTimePin {
 	 * （get_serverTime 的 _serverTime==0 纯分支——此后 getter 恒报 0、
 	 * 不触 getTimer），返回受控值。两次调用跨整秒边界不再影响任何期望。 */
 	public static function inject():Float {
-		throw new haxe.Exception("not implemented"); // #354 stub，implement 原地填充
+		CommonData._serverTime = 0;
+		CommonData._clientTime = 0;
+		return CommonData._serverTime;
 	}
 
 	/** 模拟跨整秒边界：漂移项 floor(getTimer()/1000)-_clientTime 等效推进
 	 * n 秒（直写 `_clientTime -= n`，不读真实时间、不 sleep）——供用例内
 	 * 自证「注入与读数之间过了秒边界，期望不变」。 */
 	public static function crossSecondBoundaries(n:Int):Void {
-		throw new haxe.Exception("not implemented"); // #354 stub，implement 原地填充
+		CommonData._clientTime -= n;
 	}
 
 	/** 保存/还原 CommonData 的两个静态位（用例首尾卫生，HealthModelTest
 	 * 的 setup/teardown 保存还原同款）——注入不污染后续用例。 */
 	public static function save():Void {
-		throw new haxe.Exception("not implemented"); // #354 stub，implement 原地填充
+		savedServerTime = CommonData._serverTime;
+		savedClientTime = CommonData._clientTime;
 	}
 
 	public static function restore():Void {
-		throw new haxe.Exception("not implemented"); // #354 stub，implement 原地填充
+		CommonData._serverTime = savedServerTime;
+		CommonData._clientTime = savedClientTime;
 	}
 }

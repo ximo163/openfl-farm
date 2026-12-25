@@ -4808,3 +4808,29 @@
   TouchInputRuntime 既有先例，别为洁癖留假阳性面）；也别用结构特征
   代替身份——「modal 兄弟在场」两头判错（ComboBox.hx:251 非 modal
   下拉仍是载体，PlaneWindow 反而带 modal 兄弟）。
+
+## 2026-12-25 · #354 implement（serverTime 受控注入：0 纯分支是定点断言的唯一无窗锚）
+
+- **定点哈希/定点等值断言对 serverTime 没有「宽余量」逃法——#91 的
+  「唯一正解是宽余量」只救区间/布尔断言**：#91 记的漂移钟（非零分支
+  `_serverTime + (floor(getTimer()/1000) - _clientTime)`，
+  CommonData.hx:163-167）上，「注入后立刻读」的任何非零锚都留着
+  墙钟窗——floor(getTimer()/1000) 项随真实时钟整秒走，跨秒即漂。
+  #91 的宽余量（±120 秒）对 `SHA1(String(serverTime))` 类定点哈希
+  （MainData.getKey2，MainData.as:343-346）救不了——期望值是单点，
+  无区间可放宽（#328 run 首轮 sha1('1700000001') 红、二轮复绿的
+  flaky 即此）。真正的无窗通道是 getter 的 `_serverTime == 0` 早退支
+  （CommonData.hx:164-165：直接 return 0，**根本不读 getTimer**）——
+  受控值锚 0 即彻底无窗。防：定点断言把 serverTime 钉 0（tools/
+  ServerTimePin 直写静态位），区间/布尔断言仍按 #91 宽余量——两族
+  各走各的，别用宽余量的结论反推「定点钉死不可能」。
+- **公共 setter 做不了注入面：±1 同值守卫静默吞 0 邻域赋值、setter
+  自带真表读**：`CommonData.serverTime = 0` 走 set_serverTime
+  （CommonData.hx:142-155）——`|旧-新| <= 1` 时 no-op（残留 0.5 时
+  赋值不落位、纯分支没钉上、墙钟窗**悄悄回归**不报错），落位时又写
+  `_clientTime = floor(getTimer()/1000)`（真表读）。防：测试注入直写
+  两个静态位（`@:access(common.CommonData)` + `CommonData._serverTime
+  /_clientTime`，HealthModelTest/CardsGameControllerTest 先例）；「跨秒
+  边界不再影响期望」的自证不 sleep 不读真钟——直写 `_clientTime -= n`
+  把漂移项等效推进 n 秒（tools/tools/ServerTimePin.hx 即此面，选型
+  登记在其类头；stub 归 tools/ 树的规矩见 #56 / test.hxml 注）。

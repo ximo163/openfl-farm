@@ -33,6 +33,8 @@ import shim.As3;
  * 同步复位。首次显示路径两引用皆 null，画面不变。
  * 滚出/滚回的触发面另含 #324 内容拖动（TouchListScroll 钳写
  * scrollPosition → 派 SCROLL → TileList.onScrollChange 重排，同一回收写序）。
+ * 兄弟瓦片核对结论（CropItemVip/ToolItem 无同形可重入路径，不受影响）
+ * 见 handbook/architecture/shop.md「已知偏差/待裁决」节。
  */
 class CropItem extends BaseTileItem {
 	// CropItem.as:9

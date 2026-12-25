@@ -100,6 +100,21 @@ getMaterial 反射）——两者都已锚。
 
 ## 已知偏差/待裁决
 
+- **[所有者批准偏离，issue #325] CropItem/FishItem 重入清标**：原版
+  两个瓦片的标记/绿标/锁角标只加不删（原版自身缺陷），TileList 滚出
+  写 null 清掉 1000ms 定时器后 1 秒内滚回同 data 重写，`_loaded` 门
+  不满足 → 装配段整段重跑，绿标向右排成一串（绿标内 TextField 默认宽
+  100 撑宽瓦片，新标 `x=this.width-36` 落更右）、锁角标原位叠加。偏离
+  修法（两文件 PORT-NOTE）：装配段开头先摘上一轮标记并清空引用——
+  CropItem 新增私有 `_markIcon` 追踪标记（`addGreenIcon` 覆盖 `_icon`
+  后只剩绿标引用，两轨才能都摘）；FishItem 摘 `_lockIcon`。首次显示
+  路径引用皆 null、空摘不动作，首显画面不变；`_loaded` 置真后的早退
+  门保持原样。TileList 不写回不同 data 对象给同一瓦片实例（rebuild
+  整批重建 itemRenderer、layout 对 null 槽位新建），所以只需防同 data
+  重入。**ToolItem/CropItemVip 核对为不受影响**：ToolItem 早退门是
+  `param1 == null || param1 == _item`（无 `_loaded` 条件），滚出滚回
+  整链都被门挡住，「已售完」Label 不可能重复；CropItemVip 的 set_data
+  不加任何显示子件（VipSeedIcon 只在构造器挂一次）。
 - **[deviations 候选] openfl 派发器吞监听器异常**（ShopController.
   onUnlockFishSuccess 水晶分支触发）：原版 Flash 里监听器抛错沿用户栈
   解退，ShopModel.as:135 派发后的 `loadFishInfo(true)` 被跳过；openfl

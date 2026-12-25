@@ -21,6 +21,18 @@ import shim.As3;
  * _isActivity 选标记符号（无标则空位），有机另盖绿标；红/黑土地种子换
  * ItemBgRed/ItemBgBlack 底；等级色 233195（可种）/其余默认 9211020。
  * 素材同样延迟 1 秒挂（FrameTimer 防滚动连发，照抄）。
+ *
+ * PORT-NOTE（issue #325，所有者点名批准的偏离）：原版 set_data 重入时
+ * 标记/绿标只加不删——TileList 滚出（写 null 清掉 1000ms 定时器）1 秒内
+ * 滚回同 data 重写，早退门要 _loaded==true 不满足，装配段整段重跑：
+ * addGreenIcon 每次新建 Sprite addChild 不摘旧标，绿标内未设宽的
+ * TextField（默认宽 100）把瓦片撑宽，新标 x=this.width-36 落得更右，
+ * 向右排成一串（owner 2026-12-23 真机反馈「有机标重影」）。偏离点：
+ * 装配段开头先把上一轮的标记/绿标摘掉再重建（_markIcon 追踪标记——
+ * addGreenIcon 会覆盖 _icon，只剩后一个引用，两个都要清），_noIcon
+ * 同步复位。首次显示路径两引用皆 null，画面不变。
+ * 滚出/滚回的触发面另含 #324 内容拖动（TouchListScroll 钳写
+ * scrollPosition → 派 SCROLL → TileList.onScrollChange 重排，同一回收写序）。
  */
 class CropItem extends BaseTileItem {
 	// CropItem.as:9
@@ -40,6 +52,11 @@ class CropItem extends BaseTileItem {
 
 	// CropItem.as:19
 	private var _noIcon:Bool = false;
+
+	// issue #325 偏离新增：追踪标记符号（ShopFoodMarkIcon 等）。原版无此
+	// 字段——标记直接覆写进 _icon，addGreenIcon 再覆盖一次后只剩绿标引用，
+	// 重入时旧标记摘不掉
+	private var _markIcon:Sprite;
 
 	// CropItem.as:21-50
 	public function new() {
@@ -80,17 +97,34 @@ class CropItem extends BaseTileItem {
 		}
 		this.clearTimer();
 		this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		// issue #325 偏离：重入装配前先摘上一轮标记/绿标并复位 _noIcon
+		// （首次写入两引用皆 null，DisplayUtil.removeChild 空摘不动作，
+		// 首显画面不变）。绿标摘掉后 this.width 回到未撑宽的值，
+		// addGreenIcon 的 x=this.width-36 落回首写位。_noIcon 的复位
+		// 不是卫生动作：原版标记分支不写它（CropItem.as:73-95，仅
+		// else 支置 true、isGreen 支置 false），上一轮无标种子滚出滚回
+		// 后残留的 true 会让下方 if(this._noIcon) 当场摘掉本轮新加的
+		// 标记——同一缺陷的镜像面（重入后标记凭空消失），复位后关死。
+		DisplayUtil.removeChild(this, this._markIcon);
+		this._markIcon = null;
+		DisplayUtil.removeChild(this, this._icon);
+		this._icon = null;
+		this._noIcon = false;
 		if (_loc2_._isFood > 0) {
 			this._icon = new ShopFoodMarkIcon();
+			this._markIcon = this._icon;
 			addChild(this._icon);
 		} else if (_loc2_._isRestaurant == 1) {
 			this._icon = new RestaurantMarkIcon();
+			this._markIcon = this._icon;
 			addChild(this._icon);
 		} else if (_loc2_._isRestaurant == 2) {
 			this._icon = new ShopSuperMarketIcon();
+			this._markIcon = this._icon;
 			addChild(this._icon);
 		} else if (_loc2_._isActivity > 0) {
 			this._icon = new ActivityMarkIcon();
+			this._markIcon = this._icon;
 			addChild(this._icon);
 		} else {
 			this._noIcon = true;

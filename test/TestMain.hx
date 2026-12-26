@@ -1403,6 +1403,18 @@ class TestMain {
 		// 与 files/icon-cache/ 文件实现归 implement，真机验收归所有者侧
 		//（issue 验收 3）
 		runner.addCase(new shim.IconCacheTest());
+		// issue #410（write-tests 阶段，对未修复的红）：[真机崩溃面]
+		// LandPickIcon 懒建失败链两处无判空 null 崩——creatCanPickIcon 的
+		// asMovieClip(null) 后 :50 mouseChildren 裸写、play() :40-41 末两行
+		// 裸用（原版同形，#274 族 getMaterial-null 崩真机先例）。契约测试钉
+		// issue 的两处防护（creatCanPickIcon 失败早退不留半态 + play() null
+		// 安全，含失败链生命周期组合）+ 一条夹具前提 canary：失败路径靠
+		// 「eval 无库 → getMaterial("canPickIcon") 回 null」驱动，前提是
+		// CanPickIcon 不被任何测试代码锚进编译单元（eval 按引用收模块，
+		// 探针实证——锚定即互斥，故成功懒建路径归 CI 门禁不在此测）；
+		// moveTo :67 的第三处裸用在两处修复后仍崩，归 followup 不在本单
+		// 验收面。登记型偏差候选进 PR 正文。
+		runner.addCase(new module.mainScene.farmLand.widgets.LandPickIconTest());
 		Report.create(runner);
 		runner.run();
 	}

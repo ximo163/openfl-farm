@@ -4644,6 +4644,11 @@
   `python3 tools/scan_compile_scale.py`——本扫描在「机械自检必跑」清单
   之外（CLAUDE.md 只点名 dyn_writes/cpp_typer/dyn_access），但 web-build
   门禁 [4/5] 步有它，本地漏跑到 CI 才红就是一轮往返。
+  （2026-12-26 #360 更新：**扫描器已修、约束解除**——无花括号 lambda 体改
+  按表达式边界收口，上述配对样例全形态转绿，全树测量面零变化；新代码写
+  单行 `function(_) bar()` 不再受限，2026-12-24 workaround 期已按本条改写成
+  花括号体的旧代码**不改**（顺手改超范围）。配对样例随 `--self-check` 与
+  CI [4/5] 步 `--ci-injection` 常驻，解析面回退当场红。）
 
 ## 2026-12-24 · #358（RenderGate/TimelineGate 转换面耐受：超时参数化 + T3 zip 闸同源）
 

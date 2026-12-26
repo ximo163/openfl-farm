@@ -30,11 +30,12 @@ main 全树在门下绿。数组维宽容已知局限（同项数下匿名结构
 
 用法（仓库任意位置）：
   python3 tools/scan_compile_scale.py                全量扫描 + 阈值判定
-  python3 tools/scan_compile_scale.py --self-check   只看扫描器自身的注入
-                                                     样例会不会被抓（快，不移
+  python3 tools/scan_compile_scale.py --self-check   注入样例 + 配对样例
+                                                     （#360 无花括号 lambda
+                                                     边界）双自检（快，不移
                                                      动 src——内嵌样例直喂解析）
-  python3 tools/scan_compile_scale.py --ci-injection 净树判定 + 注入自检一
-                                                     次跑完（ci-gates.sh 接线
+  python3 tools/scan_compile_scale.py --ci-injection 净树判定 + 注入/配对自检
+                                                     一次跑完（ci-gates.sh 接线
                                                      步用：临时件落 src/ 扫完
                                                      即删，finally 兜底勿入库）
 
@@ -219,10 +220,24 @@ def measure_text(text):
             if j >= len(toks):
                 raise ParseFailure(f"line {ln}: 形参表未闭合")
             j += 1
-            # 返回类型跳过：类型参数 <...> 里的结构类型（Null<{ascentEm:Float}>
-            # 族——src/shim/DeviceFontMetrics.hx:55 实证）与直接结构类型
-            # （):{x:Int}）的 { 都不是体。brace/angle 深度跟踪；箭头类型 A->B
-            # 的 > 不吃进 angle（prev 是 - 时跳过）
+            if j < len(toks) and toks[j][1] not in (":", "{"):
+                # 无花括号 lambda（#360 修正）：形参表后既非返回类型 : 也非
+                # 体 {，体是表达式——不做任何跳扫，直接从首个体令牌恢复主
+                # 循环。表达式边界由主循环自身的配对账目自然收口：深度 0 的
+                # ,/)/]/;/} 属于外层上下文（实参分隔/调用闭合/语句终止），
+                # 照常处理就是正确的体终止。原实现在这里做找 { 的跳扫，把体
+                # 连同后续实参一路吞到语句级 ;——外层调用的闭 ) 被跳掉，
+                # 配对栈残留 ( 与后续 } 不配对必红（#328 attempt-1 CI 实证）。
+                # 体不跳过的附带收益：体内数组字面量/嵌套带体函数照常入账。
+                i = j
+                prev_kind, prev_text = kind, t
+                continue
+            # 返回类型跳过：形参表后以 : 起头的返回类型到体的 { 为止（类型
+            # 参数 <...> 里的结构类型（Null<{ascentEm:Float}> 族——
+            # src/shim/DeviceFontMetrics.hx:55 实证）与直接结构类型
+            # （):{x:Int}）的 { 都不是体；先遇 ; 的是抽象声明（extern 接口
+            # 族），无体不计）。brace/angle 深度跟踪；箭头类型 A->B 的 >
+            # 不吃进 angle（prev 是 - 时跳过）
             angle = 0
             brace = 0
             pj = j - 1
@@ -350,6 +365,105 @@ def inject_source():
     return "\n".join(parts) + "\n"
 
 
+def pairing_suite():
+    """配对样例自检（#360）：无花括号 lambda 的体按表达式边界收口——原实现
+    找 { 的跳扫把体连同后续实参一路吞到语句级 ;，外层调用的闭 ) 被跳掉，
+    配对栈残留 ( 与后续 } 不配对，退 2 必红（#328 implement attempt-1 的
+    CI 红形；当时 lessons 记的 workaround 是 src/ 内 lambda 一律写花括号
+    体，扫描器修正后该约束解除）。样例三层：原红形转绿（实参位/语句位/
+    嵌套/数组字面量位/末参各形态）、计量面锁定（体内数组字面量、嵌套带体
+    函数必须照常入账——修配对不许顺手改测量面）、既有绿形不回归（花括号
+    workaround 形、返回类型带结构类型、extern 抽象声明）。
+    返回 (失败列表, 样例总数)。期望值逐条按扫描语义手推：funcs=(体行数,
+    函数名, 开行, 闭行)，arrays=(项数, 开行)；嵌套函数先闭先记（funcs 按
+    闭帧序 append）。样例形态全部先过 haxe --interp 编译探针再定稿——
+    守门的样例本身得是真实 Haxe（首批草稿里 `function(_) [1,2,3]` 的
+    「体为数组字面量」被探针证伪：Haxe 把 `[` 解析成空体后续，不是体）。"""
+    samples = [
+        ("issue 原红形：实参位无花括号 lambda，体后还有后续实参",
+         "class T {\n"
+         "    function outer() {\n"
+         "        foo(function(_) bar(), x);\n"
+         "    }\n"
+         "}\n",
+         [(3, "outer", 2, 4)], []),
+        ("语句位：多形参、体到 ; 终止，同函数后续语句照常解析",
+         "class T {\n"
+         "    function outer() {\n"
+         "        var cb = function(a:Int, b:Int) a + b;\n"
+         "        cb(1, 2);\n"
+         "    }\n"
+         "}\n",
+         [(4, "outer", 2, 5)], []),
+        ("嵌套：无花括号体里再套无花括号 lambda，各自边界正确",
+         "class T {\n"
+         "    function outer() {\n"
+         "        foo(function(_) bar(function(_) baz(), 1), x);\n"
+         "    }\n"
+         "}\n",
+         [(3, "outer", 2, 4)], []),
+        ("数组字面量位：第一个体到 , 终止、第二个到 ] 终止，项数照常计",
+         "class T {\n"
+         "    function outer() {\n"
+         "        var a = [function(_) one(), function(_) two()];\n"
+         "    }\n"
+         "}\n",
+         [(3, "outer", 2, 4)], [(2, 3)]),
+        ("嵌套带体函数照常入账：无花括号体里的 function() { … } 仍计行",
+         "class T {\n"
+         "    function outer() {\n"
+         "        foo(function(_) bar(function() { return 1; }), x);\n"
+         "    }\n"
+         "}\n",
+         [(1, "<匿名>", 3, 3), (3, "outer", 2, 4)], []),
+        ("体内调用实参里的数组字面量照常计项（修配对不许把测量面跳掉）",
+         "class T {\n"
+         "    function outer() {\n"
+         "        foo(function(_) bar([1, 2, 3]), x);\n"
+         "    }\n"
+         "}\n",
+         [(3, "outer", 2, 4)], [(3, 3)]),
+        ("末参位：体到外层调用的闭 ) 终止",
+         "class T {\n"
+         "    function outer() {\n"
+         "        arr.map(function(i) makeObj(i));\n"
+         "    }\n"
+         "}\n",
+         [(3, "outer", 2, 4)], []),
+        ("既有绿形不回归：花括号体 workaround 形仍计行",
+         "class T {\n"
+         "    function outer() {\n"
+         "        foo(function(_) { bar(); }, x);\n"
+         "    }\n"
+         "}\n",
+         [(1, "<匿名>", 3, 3), (3, "outer", 2, 4)], []),
+        ("既有绿形不回归：返回类型的结构类型 {…} 不误认成体",
+         "class T {\n"
+         "    function outer():{v:Int} {\n"
+         "        return {v:1};\n"
+         "    }\n"
+         "}\n",
+         [(3, "outer", 2, 4)], []),
+        ("既有绿形不回归：extern 接口抽象声明到 ; 不误计函数",
+         "interface I {\n"
+         "    function m(a:Int):Void;\n"
+         "}\n",
+         [], []),
+    ]
+    fails = []
+    for label, src, want_funcs, want_arrays in samples:
+        try:
+            funcs, arrays = measure_text(src)
+        except ParseFailure as e:
+            fails.append(f"{label}：解析失败退 2——{e}")
+            continue
+        if funcs != want_funcs:
+            fails.append(f"{label}：funcs 实测 {funcs} ≠ 期望 {want_funcs}")
+        if arrays != want_arrays:
+            fails.append(f"{label}：arrays 实测 {arrays} ≠ 期望 {want_arrays}")
+    return fails, len(samples)
+
+
 def judge_clean_tree():
     hits, errors, nfiles = scan_tree(SRC)
     if errors:
@@ -371,24 +485,34 @@ def judge_clean_tree():
 
 
 def self_check():
-    """不移動 src 的快速牙齿检查：内嵌样例直喂解析，两维都必须被抓。"""
+    """不移动 src 的快速牙齿检查：内嵌样例直喂解析——注入样例两维必须被抓，
+    配对样例（#360）必须全绿。"""
+    fails = []
     funcs, arrays = measure_text(inject_source())
     fn_hit = any(span > MAX_FUNCTION_LINES for span, _n, _l1, _l2 in funcs)
     ar_hit = any(items > MAX_ARRAY_ITEMS for items, _ln in arrays)
-    if fn_hit and ar_hit:
-        fn_span = max(s for s, _n, _l1, _l2 in funcs)
-        ar_items = max(it for it, _l in arrays)
-        print(f"scan_compile_scale: 自检绿——注入样例被抓（函数 {fn_span} 行 / "
-              f"数组 {ar_items} 项，两维命中）")
-        return 0
-    print("scan_compile_scale: 自检红——注入样例未被抓全"
-          f"（函数维命中={fn_hit}，数组维命中={ar_hit}）：门禁失牙", file=sys.stderr)
-    return 1
+    if not (fn_hit and ar_hit):
+        fails.append(f"注入样例未被抓全（函数维命中={fn_hit}，"
+                     f"数组维命中={ar_hit}）：门禁失牙")
+    pair_fails, pair_total = pairing_suite()
+    fails += pair_fails
+    if fails:
+        print("scan_compile_scale: 自检红——", file=sys.stderr)
+        for f in fails:
+            print(f"  {f}", file=sys.stderr)
+        return 1
+    fn_span = max(s for s, _n, _l1, _l2 in funcs)
+    ar_items = max(it for it, _l in arrays)
+    print(f"scan_compile_scale: 自检绿——注入样例被抓（函数 {fn_span} 行 / "
+          f"数组 {ar_items} 项，两维命中）＋ 配对样例 {pair_total} 组全过"
+          f"（#360 无花括号 lambda 表达式边界）")
+    return 0
 
 
 def ci_injection():
-    """净树判定 + 注入自检一次跑完（ci-gates.sh [4/5] 步）：临时件落 src/，
-    全树一次扫描同时证两面——命中恰为注入件两笔（门有牙齿且净树绿）。
+    """净树判定 + 注入/配对自检一次跑完（ci-gates.sh [4/5] 步）：临时件落
+    src/，全树一次扫描同时证两面——命中恰为注入件两笔（门有牙齿且净树
+    绿）；配对样例（#360）同进程直喂解析，扫描器解析面回退当场红。
     临时件 finally 兜底必删，残件在后续每次扫描里都是响亮红，藏不住。"""
     inject_path = os.path.join(SRC, INJECT_REL)
     # 旧残件（被 SIGKILL 的上轮）先清——它还在的话注入判定会数出双倍命中
@@ -427,9 +551,17 @@ def ci_injection():
         for h in inj_hits:
             print(f"  {h[0]}:{h[1]}  [{h[2]}] {h[4]}", file=sys.stderr)
         rc = 1
+    pair_fails, pair_total = pairing_suite()
+    if pair_fails:
+        print("scan_compile_scale: 配对样例红（#360 无花括号 lambda 表达式边界）"
+              "——扫描器解析面回退：", file=sys.stderr)
+        for f in pair_fails:
+            print(f"  {f}", file=sys.stderr)
+        rc = 1
     if rc == 0:
         print(f"scan_compile_scale: 净树绿（{nfiles - 1} 个 .hx 零命中）＋ 注入笔恰红"
-              f"（src/{INJECT_REL} 函数行数 + 数组项数两维各一笔，已删）")
+              f"（src/{INJECT_REL} 函数行数 + 数组项数两维各一笔，已删）"
+              f"＋ 配对样例 {pair_total} 组全过（#360）")
     return rc
 
 

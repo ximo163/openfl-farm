@@ -1324,6 +1324,18 @@ class TestMain {
 		// :251）仍是载体——甄别按父容器身份不按 modal 兄弟。对 implement
 		// attempt 1 的现行 PopUpShadowPadRuntime 即红（缺陷 1/2）
 		runner.addCase(new shim.PopUpShadowPadLifecycleTest());
+		// issue #354（write-tests 阶段，对 stub 失败）：[flaky 测试]
+		// MainDataTest.test_getKey2_sha1_of_server_time 墙钟竞态收口——
+		// 期望值对定点 1700000000 求 SHA1 而 get_serverTime 非零分支随
+		// floor(getTimer()/1000) 整秒漂移（CommonData.hx:163-167），setter
+		// 与 getter 跨秒边界即红（#328 run 首轮 sha1('1700000001') 实证）。
+		// serverTime 受控值注入面（tools.ServerTimePin：直写静态位钉
+		// _serverTime==0 纯分支——不触 getTimer，非零锚结构性带窗、公共
+		// setter ±1 守卫会静默吞 0 邻域赋值，选型登记见该类头）+ getKey2
+		// 确定性重造（SHA1("0") 锚 + 跨秒边界自证）；旧用例与 setup 锚点
+		// 从 MainDataTest 迁出（// changed for #354）。同族 FRequestTest
+		// 非零定点另单跟进
+		runner.addCase(new mc.model.MainDataGetKey2Test());
 		Report.create(runner);
 		runner.run();
 	}

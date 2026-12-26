@@ -15,7 +15,12 @@
   **lastRequest 四件先存**（LocalData 静态位）再装饰——farmTime
   （CommonData.serverTime）/farmKey（SHA1）/pastureKey/uIdx。应答闭包按
   errorType 分派 validateCode（MainCommand.showWin）/session 分支。
-  Dynamic 键读写全走 Reflect/As3 助手。
+  Dynamic 键读写全走 Reflect/As3 助手。装饰段定点断言的确定性（#409）：
+  FRequestTest 本体钉 0 纯分支（tools.ServerTimePin，#354，不再锚
+  1700000000）；非零定点重造在 test/mc/fBridge/
+  FRequestDecorationTimeTest.hx——受控钟 shim.ServerTimeClock（CommonData
+  计时器读取的注入面，见 data.md CommonData 条）pin 后 setter 落位与
+  getter 漂移项同钟源，边沿三相（999/1000/1001）+ 推进 n 整秒表驱动。
 - **RequestManager**：偷菜（STEAL）/进好友牧场（ENTER）错误熔断。
   actList/uinList 双表持久化在 SharedObject（LocalData.setObject），
   errNum 累到 errTotal（=3）且未在封禁中时 blocking=serverTime+
@@ -157,7 +162,11 @@ ModelEvent/事件常量——**测试只钉派发行为与数值公式，时序�
 ## 约定
 
 - mc.model 全员 setter 派发——写后必派对应事件常量，漏派=行为差。
-- 熔断/灰度的 serverTime 全部经 CommonData.serverTime（测试驱动同位）。
+- 熔断/灰度的 serverTime 全部经 CommonData.serverTime（测试驱动同位）；
+  CommonData 的计时器读取经 shim.ServerTimeClock（#409：未 pin 逐值直通
+  openfl.Lib.getTimer、生产行为零差，pin 后恒报受控毫秒）——单测里动
+  serverTime 的钟先想清楚走哪族注入面（0 锚 / 非零受控钟，见
+  FRequest 条与 data.md）。
 - 牧场窗件构造即崩的排查顺序：先看 LipiPanel/LipiContainer 的
   super.addChild 通道（#2024 自加），再看素材缺失 null。
 - 测试假素材：support/MaterialFakes 把 SuccessIcon/ErrorIcon 等 root 包

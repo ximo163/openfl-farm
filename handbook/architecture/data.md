@@ -9,6 +9,16 @@
   持久化（Session.as:171-178 setter 值变更写 cookie、:455-471 getter 为
   false 时回读）。
 - `Model` + `Consts`：全局键值仓，启动数据与跨模块状态都走这里。
+- `CommonData`（`src/common/CommonData.hx` ← happyfarm3_v_149
+  `common/CommonData.as`，牧场侧消费同名归并）：全局静态仓，getKey 等
+  Dynamic 函数位照译。**serverTime 是 ±1 同值守卫 setter + 漂移 getter**
+  （`_serverTime + floor(getTimer()/1000) - _clientTime`；`_serverTime
+  == 0` 早退支不读计时器，#245：量化两侧统一 floor）。两处计时器读取经
+  `shim.ServerTimeClock`（#409）：未 pin 逐值直通 openfl.Lib.getTimer、
+  生产行为零差，pin 后恒报受控毫秒——单测定点断言的确定性通道：0 锚
+  直写静态位（tools.ServerTimePin，#354），非零定点锚受控钟
+  （test/mc/fBridge/FRequestDecorationTimeTest，#409）。公共 setter 在
+  0 邻域被 ±1 守卫静默吞，测试注入别走 setter。
 - `GetCropID.idState/timeToMature`（`src/common/GetCropID.hx`，#8 review
   round 1 补齐；整类 772 loc 仍按闭包规则只翻本片用到的成员）：作物生长
   档的唯一运行时来源——FarmLand 导入时算 `_step`、growLoop 推进、

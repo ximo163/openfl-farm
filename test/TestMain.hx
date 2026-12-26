@@ -1360,6 +1360,25 @@ class TestMain {
 		// GATE_WILD）；FarmLandsView/FarmLandModel 汇聚点接线归
 		// implement，真机日志导出裁决归所有者侧（验收 2）
 		runner.addCase(new shim.LandPickAuditModelTest());
+		// issue #384（write-tests 阶段，对 throw stub 失败）：[真机性能]
+		// 静态图标永不复取——商店静态图（种子/道具图标、页签背景图）每次
+		// 打开商店都重新走网络，图标迟到、后端浪费流量；原版跑在浏览器、
+		// 重复取回由浏览器 HTTP 缓存层兜着，android/cpp（lime/curl）无此层，
+		// 本单在仓内补等价物（首取落本地、续开秒出）。被测 shim.IconCache
+		// 是纯缓存核（存储经注入面 IconCacheStorage 喂假件，不发网络、不碰
+		// 显示对象、不碰真文件系统）；契约测试钉 issue 完成标准 1 的六面：
+		// 命中（同会话+跨重启持久命中，内容逐字节一致＝完成标准 2 的可对比
+		// 钉）/未命中（首发处置+落盘懒+键＝URL sha1）/在途合并（一发网络
+		// 多方交付，登记序、每交付独立拷贝；失败交 null 清在途可重试）/
+		// 逐出（LRU、命中刷新使用序、使用序跨重启不漂、满容先逐再写）/
+		// 版本清（版本键换代即全清、首启不清）/广告族不缓存（服务器下发
+		// 旋转图恒 Bypass、连存储都不读，误路由 completeFetch 也不落盘），
+		// 另钉两个防御面（脱钩 completeFetch 静默忽略、容量 0 退化但定义
+		// 良好）。选型裁决登记在 IconCache 类头（sha1 键/前缀锚定/LRU/
+		// 拷贝交付/清单保序）；ExtLoader android/sys 接线（#if 门排除 eval）
+		// 与 files/icon-cache/ 文件实现归 implement，真机验收归所有者侧
+		//（issue 验收 3）
+		runner.addCase(new shim.IconCacheTest());
 		Report.create(runner);
 		runner.run();
 	}

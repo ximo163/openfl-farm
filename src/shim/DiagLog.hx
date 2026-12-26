@@ -156,14 +156,18 @@ class DiagLog {
 	public static final LEVEL_WARN:String = "WARN";
 	public static final LEVEL_ERROR:String = "ERROR";
 
-	// —— 类别词表（issue「记什么」表的六类：会话头/未捕获异常/网络/素材/
-	// 生命周期/trace）——
+	// —— 类别词表（issue #184「记什么」表的六类 + #382 手势审计一类：会话头/
+	// 未捕获异常/网络/素材/生命周期/trace/手势审计）——
 	public static final CAT_SESSION:String = "session";
 	public static final CAT_CRASH:String = "crash";
 	public static final CAT_NET:String = "net";
 	public static final CAT_ASSET:String = "asset";
 	public static final CAT_LIFECYCLE:String = "lifecycle";
 	public static final CAT_TRACE:String = "trace";
+	// issue #382：触屏手势审计打点（吞灭来源/CLICK 时刻 cursor/手势 down-up
+	// 观测）的行类别；判定核在 shim.TouchGestureAuditModel，接线归
+	// TouchInputRuntime。// issue #382（原版没有此层——平台胶水）。
+	public static final CAT_GESTURE:String = "gesture";
 
 	// —— 落盘契约常量（裁决登记见类头）——
 	/** 每次启动一个会话文件，保留最近 SESSIONS_KEPT 个（含当前会话）。 */
@@ -324,6 +328,18 @@ class DiagLog {
 	public static final HOOK_LOADERINFO:String = "loaderinfo";
 	/** lime ThreadPool/native 回调链冒出的异常（不经 Stage.__handleError 的路径——#274 真机闪退链的形态；具体钩子机制 implement 自决+登记）。 */
 	public static final HOOK_NATIVE:String = "native";
+
+	// ==================================================================
+	// 手势吞灭来源词表（// issue #382）。与 HOOK_ 词表同位同纪律：每条被吞/
+	// 被闸 CLICK 的日志行必带一个来源判词，打点侧不许手拼字符串——来源
+	// 判词是四候选裁决的主判据面，拼写漂移=判据失效。
+	// ==================================================================
+	/** 长按吞灭配对（#231 设计内行为：长按出过 Tip 的手势吞灭其配对 CLICK——候选 1，非 bug）。 */
+	public static final SWALLOW_LONG_PRESS:String = "long-press";
+	/** 武装残留吞灭（#382 候选 2/3：吞灭武装非本手势所置——按下绕过 onDown 清账的机器证据，正确代码里不可达、命中即坐实候选）。 */
+	public static final SWALLOW_ARMED_RESIDUE:String = "armed-residue";
+	/** 列表内容拖动闸吞灭（#324：拖动收尾吞灭配对 CLICK——旧包无此闸，新包同打）。 */
+	public static final SWALLOW_LIST_SCROLL:String = "list-scroll";
 
 	/**
 	 * 崩溃行消息组装（纯逻辑）：首行 `Uncaught exception (<挂点>): <错误文本>`，

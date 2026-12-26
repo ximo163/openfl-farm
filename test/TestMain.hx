@@ -522,6 +522,16 @@ class TestMain {
 		// ctor）、飘字 Float 派发、GameProxy me 真值表、MouseTip 定位
 		runner.addCase(new mc.view.farm.GetCropIDTest());
 		runner.addCase(new mc.fBridge.FRequestTest());
+		// issue #409（write-tests 阶段，对 throw stub 失败）：[flaky 测试]
+		// FRequestTest 墙钟耦合收口——装饰段非零定点断言（farmTime/
+		// pastureKey 锚 1700000000）对 get_serverTime 的 getTimer 漂移项
+		// 竞态（#396 判定；#354 同族但 0 纯分支锚钉不了非零定点数）。
+		// 确定性重造 FRequestDecorationTimeTest：计时器读取注入面
+		// shim.ServerTimeClock（受控钟钉住后 setter 落位与 getter 漂移同
+		// 钟源、窗恒为零，断言值仍钉具体数；受控钟改钉推进 n 整秒的边界
+		// 场景自证被测路径读的确实是受控钟、不再碰真实钟）；定点断言从
+		// FRequestTest 迁出、其 setup 改钉 0 纯分支（// changed for #409）
+		runner.addCase(new mc.fBridge.FRequestDecorationTimeTest());
 		runner.addCase(new mc.fBridge.RequestManagerTest());
 		runner.addCase(new mc.fBridge.FeartureManagerTest());
 		runner.addCase(new mc.model.MainDataTest());
@@ -1347,7 +1357,8 @@ class TestMain {
 		// setter ±1 守卫会静默吞 0 邻域赋值，选型登记见该类头）+ getKey2
 		// 确定性重造（SHA1("0") 锚 + 跨秒边界自证）；旧用例与 setup 锚点
 		// 从 MainDataTest 迁出（// changed for #354）。同族 FRequestTest
-		// 非零定点另单跟进
+		// 非零定点另单跟进——#409 已收口（mc.fBridge.
+		// FRequestDecorationTimeTest + shim.ServerTimeClock 受控钟注入面）
 		runner.addCase(new mc.model.MainDataGetKey2Test());
 		// issue #382（write-tests 阶段，对 throw stub 失败）：[真机收获手失灵]
 		// 触屏手势审计日志接线——吞灭来源/工具选中链/命中面四候选判据面。

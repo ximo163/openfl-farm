@@ -6,6 +6,7 @@ import common.LocalData;
 import mc.fBridge.FRequest;
 import mc.fBridge.RequestManager;
 import support.RecordingRequest;
+import tools.ServerTimePin;
 import utest.Assert;
 
 /**
@@ -29,12 +30,16 @@ import utest.Assert;
  * null 原位加写。getRequest :48-87（lastRequest 四件在 HTTPRequest 调用
  * 之前赋值 :57-60；"?" 非末尾且有 value 时 url 补 "&" :62-65）。
  *
- * serverTime 锚点漂移（CommonData.as:141-148——setter 记锚+clientTime、
- * getter 叠 floor(getTimer()/1000)-_clientTime 整数秒漂移）：测试 setup
- * 重锚 1700000000，锚点 floor 漂移极慢（数十秒内不变），断言
- * farmTime="1700000000" 采用 MainDataTest.test_getKey2 同款的定点钉法
- * （SHA1 期望值同锚点推算）；若同 suite 内漂移跨秒则转 implement 调整，
- * 属已知 eval 时间面耦合，与 #87 逻辑无关。
+ * changed for #409: 本文件不再锚 1700000000、不再断言 farmTime/pastureKey
+ * 定点值——非零锚下 get_serverTime 叠 floor(getTimer()/1000)-_clientTime
+ * 整秒漂移（CommonData.as:141-148 / src/common/CommonData.hx:163-167），
+ * 锚定（公共 setter）与读数（装饰段 getter）之间开着墙钟窗，跨整秒边界
+ * 即红（#396 判定的 flaky 残余，#354 同族但 0 纯分支锚钉不了非零定点数）。
+ * setup 改钉 0 纯分支（get_serverTime 的 _serverTime==0 早退支不触计时器，
+ * CommonData.hx:164-165），装饰段照跑（farmTime="0"、pastureKey=SHA1("0")，
+ * 值不再断言）；非零定点断言的确定性重造（受控钟注入 shim.ServerTimeClock，
+ * 断言值仍钉具体数 1700000000）在 FRequestDecorationTimeTest。本文件从此
+ * 不读真实时间。
  */
 @:access(com.minutes.net.HTTPRequest)
 @:access(mc.fBridge.RequestManager)
@@ -45,7 +50,16 @@ class FRequestTest {
 	public function new() {}
 
 	function setup() {
-		CommonData.serverTime = 1700000000;
+		// changed for #409: 非零重锚 1700000000 拆除——公共 setter 的 ±1
+		// 同值守卫（CommonData.as:128-131）让重复锚定静默 no-op、_clientTime
+		// 不再刷新，get_serverTime 漂移项＝锚定以来整秒数，批内首个锚定后
+		// 耗时跨 1 秒即红（#396 判定的 flaky 根因）。改钉 0 纯分支（直写
+		// 静态位——公共 setter 在 0 邻域同样被守卫吞，#354 lesson）：本文件
+		// 全部用例的 serverTime 读数恒 0、与真实钟无关，装饰段照跑
+		// （farmTime="0"、pastureKey=SHA1("0")——定点断言已迁出，见类头
+		// changed for #409 节）
+		ServerTimePin.save();
+		ServerTimePin.inject();
 		LocalData.lastRequestValue = null;
 		LocalData.lastRequestUrl = null;
 		LocalData.lastRequestHandle = null;
@@ -63,6 +77,9 @@ class FRequestTest {
 		if (rec != null) {
 			rec = null;
 		}
+		// changed for #409: 还原 setup 前保存的 serverTime 静态位——0 纯分支
+		// 注入不泄漏给后续套件
+		ServerTimePin.restore();
 	}
 
 	// 截获换入：用 Type.createEmptyInstance 跳过真身 ctor（单例守卫 +
@@ -122,12 +139,16 @@ class FRequestTest {
 	// —— 参数装饰四件（:126-146）：act=null（sendRequest 调用形态——
 	// AppHelper.sendRequest 不带 act，FRequestTest 直接复现）跳过熔断，
 	// 经装饰后发往 HTTPRequest。value 非 null → 原位加写 farmTime/farmKey/
-	// pastureKey 三件再补 uIdx（原键保留）；farmTime=String(int(serverTime))
-	// 锚点 1700000000 → "1700000000"。CommonData.getKey 是 Dynamic 函数位
-	// （src/common/CommonData.hx:42），用测试函数桩住以隔离外部依赖；
-	// pastureKey=MainData.getKey2()=SHA1(String(serverTime))——期望值用同库
-	// SHA1.hash 对同锚点推算（MainDataTest 同款先例）。uIdx=mainData.getHostId
-	// ——host null 时 ""（MainData.hx getHostId）
+	// pastureKey 三件再补 uIdx（原键保留）。CommonData.getKey 是 Dynamic
+	// 函数位（src/common/CommonData.hx:42），用测试函数桩住以隔离外部依赖
+	// （未赋值时 FRequest.as:146 调用即抛）。uIdx=mainData.getHostId——host
+	// null 时 ""（MainData.hx getHostId）。
+	// changed for #409: farmTime/pastureKey 定点断言（对非零锚 1700000000
+	// 求 String/SHA1）迁出本文件——非零锚下 get_serverTime 漂移项随真实钟
+	// 整秒走（CommonData.as:141-148），墙钟竞态 flaky；确定性重造（受控钟
+	// 注入 shim.ServerTimeClock，断言值仍钉具体数）在
+	// FRequestDecorationTimeTest。本用例 setup 已钉 0 纯分支，装饰段写入的
+	// farmTime/pastureKey 值为 "0"/SHA1("0")、不再断言
 	public function test_decoration_four_keys_inplace() {
 		// getKey 函数桩——CommonData.getKey 是 Dynamic 函数字段可赋值
 		var savedGetKey:Dynamic = CommonData.getKey;
@@ -141,11 +162,11 @@ class FRequestTest {
 			Assert.equals("http://x/?mod=cgi_harvest", rec.postedUrl);
 			// 原位加写：postedValue 与入参同对象、原键 op 保留
 			Assert.equals("harvest", Reflect.field(rec.postedValue, "op"));
-			Assert.equals("1700000000", Reflect.field(rec.postedValue, "farmTime"));
 			Assert.equals("TESTKEY", Reflect.field(rec.postedValue, "farmKey"));
-			// pastureKey = SHA1("1700000000")（MainData.as:344 String(serverTime)
-			// ——锚点值不带小数位，Std.string(1700000000.0)=="1700000000"）
-			Assert.equals(com.adobe.crypto.SHA1.hash("1700000000"), Reflect.field(rec.postedValue, "pastureKey"));
+			// farmTime/pastureKey 键照写（装饰段完整跑过），定点值断言见
+			// changed for #409 迁出注
+			Assert.isTrue(Reflect.hasField(rec.postedValue, "farmTime"));
+			Assert.isTrue(Reflect.hasField(rec.postedValue, "pastureKey"));
 			// uIdx=mainData.getHostId——host 未置 → ""（MainData.hx getHostId）
 			Assert.equals("", Reflect.field(rec.postedValue, "uIdx"));
 		} catch (e:Dynamic) {
@@ -156,7 +177,11 @@ class FRequestTest {
 	}
 
 	// —— 装饰的 null-value 分支（:138-144）：value 传 null → 新建仅三件
-	// （farmKey/farmTime/pastureKey），随后 uIdx 无条件补（:146）
+	// （farmKey/farmTime/pastureKey），随后 uIdx 无条件补（:146）。
+	// changed for #409: farmTime 定点断言（"1700000000"）迁出——非零锚墙钟
+	// 竞态（见 four_keys 用例 changed for #409 迁出注），重造在
+	// FRequestDecorationTimeTest；本用例钉 0 纯分支，farmKey/pastureKey 的
+	// 键位结构照旧断言
 	public function test_decoration_null_value_new_object() {
 		var savedGetKey:Dynamic = CommonData.getKey;
 		CommonData.getKey = function() return "K2";
@@ -166,8 +191,8 @@ class FRequestTest {
 
 			Assert.equals(1, rec.postCount);
 			Assert.notNull(rec.postedValue);
-			Assert.equals("1700000000", Reflect.field(rec.postedValue, "farmTime"));
 			Assert.equals("K2", Reflect.field(rec.postedValue, "farmKey"));
+			Assert.isTrue(Reflect.hasField(rec.postedValue, "farmTime"));
 			Assert.isTrue(Reflect.hasField(rec.postedValue, "pastureKey"));
 			Assert.isTrue(Reflect.hasField(rec.postedValue, "uIdx"));
 		} catch (e:Dynamic) {

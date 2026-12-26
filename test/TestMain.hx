@@ -995,15 +995,17 @@ class TestMain {
 		// 不回归）。真钩子本体经 @:privateAccess hookTrace + haxe.Log.trace
 		// 换装驱动（eval 实证 Probe2.hx），捕获缝 support/DiagLogCapture
 		runner.addCase(new shim.DiagLogTraceTest());
-		// issue #355（write-tests 阶段，对未修复实现失败）：assetLibraryFailed
-		// 打点的 Std.string(err) 自写面守护（src/shim/DiagLog.hx:624 裸调，
-		// 与 #303 hookTrace 同族敌意 toString 缺口）。钉：敌意 toString 夹具下
-		// 打点不逃异常、占位行 `<unstringable>`（#303 先例措辞）照常落盘、
-		// 敌意不毒化后续行；正常 err 五形态（字符串/int/null/Exception/良性
-		// toString）落行逐字节不变零回归（行格式锚 src/shim/DiagLog.hx:624
-		// 原样）。eval 观测面 = support/DiagLogCapture 捕获缝——WARN 行须按
-		// 捕获缝类头「特意不设 ioOn 闸」通道落槽（崩溃漏斗 #275 先例），
-		// 未修复实现 ioOn 闸早退捕获槽恒 0 行全红
+		// issue #355+#406（write-tests 阶段，对未修复实现失败）：assetLibraryFailed
+		// 打点的 Std.string(err) 自写面守护（#355，与 #303 hookTrace 同族敌意
+		// toString 缺口）+ err 文本过 sanitizeUrl 防御纵深第三路（#406——trace
+		// 转录行 #184 与 crashLines 首行 #275 同通道已脱敏，err 是唯一漏网面，
+		// #378 判定 PR #376 follow-up；#355 的「err 逐字节不变」是当单验收面
+		// 非仓不变式，#406 预答节原文）。钉：敌意 toString 夹具下打点不逃异常、
+		// 占位行 `<unstringable>` 照常落盘且与脱敏面正交、敌意不毒化后续行；
+		// 带凭据查询串 URL 形 err 落行为脱敏形（非白名单打码、mod/act/ownerId/
+		// cId 白名单保留——红因：未修复实现 errText 未过 sanitizeUrl）；正常 err
+		// （本地路径/无 `?` 五形态+空查询边界）逐字节不变零回归。eval 观测面 =
+		// support/DiagLogCapture 捕获缝（崩溃漏斗 #275 先例「特意不设 ioOn 闸」通道）
 		runner.addCase(new shim.DiagLogAssetTest());
 		// issue #185（write-tests 阶段，对 stub 失败）：启动失败/卡住不再黑屏
 		// ——shim 启动看门狗 + 「网络异常，请重试」层的纯逻辑面

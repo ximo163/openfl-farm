@@ -74,8 +74,16 @@ class DeviceFontMetrics {
 			// fontAscent=18540/fontDescent=4340
 			case "Arial": {ascentEm: 0.9052734375, descentEm: 0.2119140625};
 			// farmui_full_v_40/swf.xml:74337 fontAscent=17600/fontDescent=2880
-			//（与 SimSun 同值——同族字形档各嵌一份）
-			case "SimHei": {ascentEm: 0.859375, descentEm: 0.140625};
+			//（与 SimSun 同值——同族字形档各嵌一份）。「黑体」为 SimHei 的
+			// 本地化中文族名（同 swf.xml:35932 DefineFont3Tag fontID=20
+			// fontName="黑体\u0000"、:36248/:74582 DefineFontNameTag 两侧
+			// fontID 的字型名串都是「黑体」，运行时经 haxelib swf 3.4.0
+			// TagDefineFont2.hx:57-66 尾部 NUL 剥离读出无尾空字符的 "黑体"），
+			// 同值——「SimSun|宋体」双名先例（issue #327：fontID 20 无
+			// fontAscent 自身度量档，族名同谱系按 SimHei 行值登记，
+			// commonui_v_12/farmui1_v_42/farmui2_v_44/MailPromotionPlugin_v_3
+			// 同族引用）
+			case "SimHei" | "黑体": {ascentEm: 0.859375, descentEm: 0.140625};
 			// main3_v_221/swf.xml:92142（Master2_v_142 同源）
 			// fontAscent=18540/fontDescent=4340（与 Arial 同值）
 			case "embedFontA": {ascentEm: 0.9052734375, descentEm: 0.2119140625};

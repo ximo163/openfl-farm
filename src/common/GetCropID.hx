@@ -18,8 +18,9 @@ import shim.As3;
  *   getNameByIDType（:475-535）、getFishByID（:537-557）、
  *   specialGrow（:559-587）、idState
  *   （:589-664）、idToDogUrl（:666-701）、getFishUrl（:703-723）、
- *   idToBoardUrl（:739-772）。
- * 其余成员保持 stub 返回值（见各方法头）。
+ *   idToBoardUrl（:739-772）。cropTime（:725-737，issue #327 补全——
+ * 种子详情页「季作物/成熟时间」行的数据链，类头名单当时漏列行号）。
+ * #327 补全 cropTime 后原版 20 个静态成员全数在列，类内无 stub 剩余。
  */
 class GetCropID {
 	// GetCropID.as:10
@@ -676,8 +677,15 @@ class GetCropID {
 		return _loc11_;
 	}
 
-	// GetCropID.as:725-（签名照抄；stub 返回 ""）
+	// GetCropID.as:725-737（cropTime：id "0"/查无作物返回 ""，否则该行 cropGrow 原样）
 	public static function cropTime(param1:String):String {
-		return "";
+		if (param1 == "0") {
+			return "";
+		}
+		var _loc2_:Dynamic = getCropByID(param1);
+		if (_loc2_ == null) {
+			return "";
+		}
+		return Reflect.field(_loc2_, "cropGrow");
 	}
 }

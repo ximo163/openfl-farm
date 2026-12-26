@@ -40,7 +40,7 @@ package shim;
  *   多行 range，此系按「每行都是纯中文 → 每行都该是宋体度量」的近似方向
  *   选取）；空格/制表符是 Verdana 真实字形（有 advance、参与行盒），照常
  *   计入混排证据。
- * - 主字体自身覆盖 CJK 的（SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei——
+ * - 主字体自身覆盖 CJK 的（SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei/黑体——
  *   仓内 DefineFont3 嵌了汉字的族）不适用回退：纯中文也按主字体自己的
  *   度量（lineMetricsForFace 内判定，lineMetrics 不含此逻辑）。
  *
@@ -221,7 +221,7 @@ class DeviceFontLink {
 	/**
 	 * lineMetrics 的按名集成版：faceName 经 DeviceFontMetrics.flashMetrics
 	 * 查主字体度量（表外/null → null），主字体自身覆盖 CJK 的族
-	 * （SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei）直接返回主字体度量
+	 * （SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei/黑体）直接返回主字体度量
 	 * （不适用回退），其余按 lineMetrics 分类。text null/空 → null。
 	 */
 	public static function lineMetricsForFace(faceName:String, text:String):Null<{ascentEm:Float, descentEm:Float}> {
@@ -240,13 +240,16 @@ class DeviceFontLink {
 
 	/**
 	 * 主字体自身覆盖 CJK（仓内 DefineFont3 嵌了汉字的族）不适用回退的判定：
-	 * SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei（名单与度量表出处同族，
+	 * SimSun/宋体/微软雅黑/Microsoft YaHei/SimHei/黑体（名单与度量表出处同族，
 	 * 见类头）。GDI 字体链接只对主字体缺字形发生——这些族不缺汉字，纯中文
 	 * 也按主字体自己的行度量排版。
 	 */
 	private static function coversCjkNatively(faceName:String):Bool {
 		return switch (faceName) {
-			case "SimSun" | "宋体" | "微软雅黑" | "Microsoft YaHei" | "SimHei": true;
+			// 「黑体」为 SimHei 的中文族名（issue #327 补登，名单与度量表出处
+			// 同族：farmui_full_v_40/swf.xml:35932 DefineFont3 fontID=20 有
+			// glyphShapeTable 即嵌了汉字字形档）
+			case "SimSun" | "宋体" | "微软雅黑" | "Microsoft YaHei" | "SimHei" | "黑体": true;
 			default: false;
 		}
 	}

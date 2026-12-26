@@ -4882,3 +4882,37 @@
   .php）——判式只查「相对」（无 scheme/不以 / 开头），族命中已由
   上游闸滤过。防：仓内凡新增「URL 进 lime 网络栈」的消费点，先问
   到达形态是绝对还是相对；相对的补基走哪份拷贝要登记同形性。
+
+## 2026-12-26 · #327 implement（设备字体度量表普查：fontName 出现 ≠ 要登记，判别三件套 hasLayout/glyph 数/useOutlines）
+
+- **「swf 里出现的字体名」不等于「要进设备字体度量表」**：#327 普查
+  全仓 57 个 swf 的 fontName，最初按「有 fontAscent 出处就该登记」的
+  直觉会把 FZCuYuan-M03S/方正粗圆简体/Arial Black 等一串装饰字体也收进
+  `DeviceFontMetrics.flashMetrics`——那是错的。判别一个名是否设备字体
+  度量补偿的正当对象看三件套：
+  1. **`fontFlagsHasLayout`**：true 的（嵌入字体通例）度量经 swf 导出器
+     `DynamicTextSymbol`/`AnimateDynamicTextSymbol`（haxelib swf 3.4.0
+     :92-95，`#if !flash` 下 `(font.ascent/20)/1024` 写进 `format.__ascent`）
+     已直接落进文本格式——设备度量表对它们是死字母，不收。false 的
+     （「黑体」fontID 20）ascent=0 → `__ascent=0`、行高算错，才是要补偿的。
+  2. **glyphShapeTable 的 glyph 数**：几十~几百（embedFontA 653、FZCuYuan
+     194）是真嵌入轮廓字体，字形随 swf 走、两平台同按内嵌轮廓渲染，不走
+     设备字体系统；个位数（「黑体」5、SimHei 4）是占位/空格 glyph 档，
+     实质是设备引用。
+  3. **消费端 `useOutlines`**：true=用嵌入轮廓、false=用设备字体——cropName
+     char#569 是 false 坐实「黑体」走设备渲染。
+  真嵌入（glyph 多 + hasLayout true + useOutlines true）一条不占才收。
+  防：往度量表加名前先做这层分流，别按「仓内找得到出处」照单全收——
+  表纪律「不发明度量」的另一面是「出处对设备渲染无意义的也不收」。
+- **无 fontAscent 出处的纯设备引用（Times New Roman/Tahoma/_sans/微软雅黑
+  Bold/方正准圆等）保持表外是对的**：它们 `hasLayout="false"` 且字形档
+  空/占位，仓内无权威度量可推，按「不发明度量」不收——运行时回落替代
+  字体是原版自身的平台差异（Flash 时代这些机子上也没装对应字体），shim
+  不补偿。Times New Roman 已被 DeviceFontHeiTest 锚定 null。防：「表里
+  没有 X」不一定是漏登记——先问仓内有没有它的 fontAscent 出处，没有
+  就是按纪律不收，不是缺陷。
+- **swf 里 fontName 的尾部 `\u0000` 运行时不存在**：swf.xml 字面量是
+  `"黑体\u0000"`，但 haxelib swf 3.4.0 TagDefineFont2.hx:57-66 对 fontNameRaw
+  尾部 0 字节 len-- 剥离，`format.font` 端产物是无尾空字符的 `"黑体"`——
+  度量表按名匹配必须用剥离后的形态，带 \u0000 的键永远匹配不上（issue
+  任务书第 2 条「确认运行时字体名没有 swf 里的尾部空字符」的坐实）。

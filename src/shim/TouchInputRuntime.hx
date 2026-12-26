@@ -152,6 +152,32 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 期间不触发长按 Tip」不靠冻结、由判据同源于容差自然成立。模型侧
  * inContentDrag 观察面保留为单测契约与未来观察位（本节喂养照常下生产
  * 无消费者）。
+ *
+ * —— #382 手势审计接线（观测面，不改行为；判定核 shim.TouchGestureAuditModel）——
+ * issue 现象（所有者 2026-12-25 真机，旧包）：选收获手后点地块无反应。四候选
+ * 互斥、静态排查裁决不了，本节只做日志接线：把拦截链上的手势/CLICK 观测喂给
+ * 审计核、行经 drainLines→DiagLog 落盘（CAT_GESTURE + SWALLOW_* 词表在
+ * DiagLog），吞灭决定权一字不动（仍在本类 onTouchClick 的两核 consume——喂
+ * 审计的是回报，不是判定）。喂入面＝onTouchDown/onUp/onClick 的坐标+命中链、
+ * pump 泵出 SynthOver 时的 onTipFired 回报；move/tick 不喂（事件量裁决在模型
+ * 类头「事件量」节）。三个接线契约：
+ * (1) **onUp 结账必须在 pump 之后**：帧饿路径的长按（tick 没来得及跑、抬起才
+ *     满 500ms）其 SynthOver 由 m_model.onUp 的到点复检入队、pump 派发时才
+ *     回报 onTipFired——先结账会把 tip=1 丢成 tip=0，该手势的配对 CLICK 被
+ *     吞后在日志里误归 armed-residue（候选 1 的判据面破，真机日志直接误导
+ *     裁决）。down/move/tick 的 pump 无此约束（手势仍 open，回报落在账上）。
+ * (2) 命中链＝按下/CLICK 目标沿 parent 到根的逐层段（段构造 TouchGestureAudit
+ *     Model.chainSegment：instanceN 自动名换类名——工具栏按钮实例无手名，裸
+ *     记 name 会把候选 3 的判据段记成 instance17 不可辨识；手名照抄——候选 4
+ *     的 __FarmlandItem__<r>.<c>/__crop__ 段）。非显示目标（防御位）交空链，
+ *     模型渲染 unknown。
+ * (3) cursor 名农场读 farmView.cursorCtrl.name（CursorControl.hx:71，onTouch
+ *     ClickFlash 同通道）、农场通道未装载时读牧场 Cursor.name 静位兜底
+ *     （mc.view.main.cursor.Cursor.hx:21，初值空串→模型渲染 unknown）——本单
+ *     验收现象在农场工具链，牧场静态位只是未装载期的诚实空值不是第二判据面。
+ * 薄记面：eval 上 DiagLog 整体关停（ioOn=false），接线级测试构造本类零日志
+ * 副作用；行落盘走 DEBUG 级过 DiagLog.debug 的 debugEnabled 开关（diag-log.md
+ * 打点规则 4，吞灭/预警 WARN 不受开关管）。
  */
 class TouchInputRuntime {
 	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，推导见 TouchInput.hx
@@ -181,6 +207,11 @@ class TouchInputRuntime {
 	// TouchListScrollModelTest.hx 契约；接线级 test/shim/
 	// TouchListScrollWiringTest.hx——头注「#324 列表内容拖动接线」节）
 	private var m_listScroll:TouchListScrollModel;
+
+	// #382 手势审计的判定核（单测受测面，test/shim/
+	// TouchGestureAuditModelTest.hx 契约——四候选判据行在模型侧组装，本类
+	// 只喂观测与落盘，头注「#382 手势审计接线」节）
+	private var m_audit:TouchGestureAuditModel;
 
 	// #324 本次手势的滚动写入面（onDown 经 findScrollBase 解析宿主后读一次；
 	// 起始位/上界/页尺寸的快照取法见头注「#324 列表内容拖动接线」节）
@@ -234,6 +265,8 @@ class TouchInputRuntime {
 		// 注册值见 TouchInput.hx 头注）——与长按链移出容差同源，喂养照常下的
 		// 自洽性推导见头注「#324 长按链喂养裁决」节
 		m_listScroll = new TouchListScrollModel(TouchInput.TOLERANCE_PX);
+		// #382：手势审计核（无参构造——不持第二份阈值，长按时长由 m_model 独裁）
+		m_audit = new TouchGestureAuditModel();
 		m_scrollBar = null;
 		m_scrollStartPos = 0;
 		m_scrollMaxPos = 0;
@@ -280,6 +313,10 @@ class TouchInputRuntime {
 		m_lastX = param1.stageX;
 		m_lastY = param1.stageY;
 		m_model.onDown(param1.stageX, param1.stageY, param1.target, As3.getTimer());
+		// #382：审计喂入（与 m_model 同一份事件流的镜像 + 按下命中链；观测面
+		// 不改行为——吞灭判定仍在本类 onTouchClick 的两核 consume）
+		m_audit.onDown(param1.stageX, param1.stageY, hitChainOf(param1.target), As3.getTimer());
+		flushAuditLines();
 		// #324：列表拖动核喂 target（模型自解析宿主，onMove 才产增量）；
 		// 写入面同刻读起始位快照（宿主不可解析即空面，全程零写零吞）
 		m_listScroll.onDown(param1.stageX, param1.stageY, param1.target);
@@ -316,6 +353,12 @@ class TouchInputRuntime {
 		m_listScroll.onUp();
 		m_gestureActive = false;
 		pump();
+		// #382：审计的 up 结账必须在 pump 之后（头注「#382 手势审计接线」节
+		// 契约 (1)——帧饿路径的 SynthOver 由 m_model.onUp 到点复检入队、pump
+		// 派发时才回报 onTipFired，先结账会把 tip=1 丢成 tip=0、吞灭来源误归
+		// armed-residue）
+		m_audit.onUp(param1.stageX, param1.stageY, As3.getTimer());
+		flushAuditLines();
 	}
 
 	// CLICK：吞灭闸（长按配对的那一发点击在此消失，openfl 的 CLICK 紧跟
@@ -326,9 +369,13 @@ class TouchInputRuntime {
 		}
 		// #324：两判定核的吞灭闸并联——各武装各的一次性吞灭，同一次 CLICK 双
 		// 武装时一次消费两清（武装严格绑定本发，两核 onDown 清残留不受影响）
-		var swallow:Bool = m_model.consumeClickSuppression();
-		swallow = m_listScroll.consumeClickSuppression() || swallow;
-		if (swallow) {
+		var gestureSwallow:Bool = m_model.consumeClickSuppression();
+		var listSwallow:Bool = m_listScroll.consumeClickSuppression();
+		// #382：审计回报（观测面——两布尔是闸上的判定结果，吞灭仍由下方
+		// stopImmediatePropagation 执行，本类不改行为）
+		m_audit.onClick(auditCursorName(), hitChainOf(param1.target), gestureSwallow, listSwallow);
+		flushAuditLines();
+		if (gestureSwallow || listSwallow) {
 			param1.stopImmediatePropagation();
 		}
 	}
@@ -375,6 +422,50 @@ class TouchInputRuntime {
 		for (delta in deltas) {
 			var pos:Float = TouchListScrollModel.clampContentPosition(m_scrollStartPos, delta, m_scrollMaxPos, m_scrollPageSize);
 			m_scrollBar.scrollPosition = As3.intOf(pos);
+		}
+	}
+
+	// —— #382 手势审计接线（观测面，头注「#382 手势审计接线」节）——
+
+	// 命中链构造（契约 (2)）：目标沿 parent 到根的逐层段、根→叶序；段构造走
+	// TouchGestureAuditModel.chainSegment（instanceN 自动名换类名/手名照抄）。
+	// 非显示目标（防御位——模型 target 载荷在 wiring 侧才保证是显示对象）交
+	// 空链，模型渲染 unknown。cast 前必型检（无查盲转不裸做，beginListScroll
+	// Write 同款纪律）
+	private function hitChainOf(target:Dynamic):Array<String> {
+		var chain:Array<String> = [];
+		var node:DisplayObject = Std.isOfType(target, DisplayObject) ? (cast target : DisplayObject) : null;
+		while (node != null) {
+			var cls:Class<Dynamic> = Type.getClass(node);
+			chain.unshift(TouchGestureAuditModel.chainSegment(node.name, cls == null ? null : Type.getClassName(cls)));
+			node = node.parent;
+		}
+		return chain;
+	}
+
+	// CLICK 时刻的 cursor 名（契约 (3)）：农场 cursorCtrl.name 优先（本单验收
+	// 现象在农场工具链——收获手选没选上正是候选 3 的判据），农场通道未装载
+	// （boot 期/替身 rig）读牧场 Cursor.name 静位兜底、初值空串由模型渲染
+	// unknown——不是第二判据面，是未装载期的诚实空值
+	private function auditCursorName():String {
+		if (m_app != null && m_app.farmView != null && m_app.farmView.cursorCtrl != null) {
+			return m_app.farmView.cursorCtrl.name;
+		}
+		return PastureCursor.name;
+	}
+
+	// 审计行落盘：drainLines 逐条经 DiagLog 落 CAT_GESTURE。DEBUG 级过
+	// DiagLog.debug 的 debugEnabled 开关（diag-log.md 打点规则 4——常态观测点
+	// 受开关管），WARN/INFO 直落（吞灭/预警是本单裁决面，不受开关管）；eval 上
+	// DiagLog 整体关停，接线级测试零日志副作用。每喂必冲——缓冲不积压，会话
+	// 512K 上限的丢老保尾永远只面对在途的一两行
+	private function flushAuditLines():Void {
+		for (line in m_audit.drainLines()) {
+			if (line.level == DiagLog.LEVEL_DEBUG) {
+				DiagLog.debug(line.category, line.message);
+			} else {
+				DiagLog.log(line.level, line.category, line.message);
+			}
 		}
 	}
 
@@ -483,6 +574,10 @@ class TouchInputRuntime {
 		for (action in actions) {
 			switch (action) {
 				case SynthOver(target):
+					// #382：Tip 已出的回报（头注「#382 手势审计接线」节——「Tip
+					// 已出」是 m_model 的判定结果，审计核只记账不重算 500ms；先回报
+					// 再判派发面，替身/非显示目标派不出去不影响记账）
+					m_audit.onTipFired();
 					var hit:InteractiveObject = asInteractive(target);
 					if (hit == null) {
 						continue;

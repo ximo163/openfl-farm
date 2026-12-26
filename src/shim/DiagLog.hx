@@ -156,14 +156,24 @@ class DiagLog {
 	public static final LEVEL_WARN:String = "WARN";
 	public static final LEVEL_ERROR:String = "ERROR";
 
-	// —— 类别词表（issue「记什么」表的六类：会话头/未捕获异常/网络/素材/
-	// 生命周期/trace）——
+	// —— 类别词表（issue #184「记什么」表的六类 + #382 手势审计一类：会话头/
+	// 未捕获异常/网络/素材/生命周期/trace/手势审计）——
 	public static final CAT_SESSION:String = "session";
 	public static final CAT_CRASH:String = "crash";
 	public static final CAT_NET:String = "net";
 	public static final CAT_ASSET:String = "asset";
 	public static final CAT_LIFECYCLE:String = "lifecycle";
 	public static final CAT_TRACE:String = "trace";
+	// issue #382：触屏手势审计打点（吞灭来源/CLICK 时刻 cursor/手势 down-up
+	// 观测）的行类别；判定核在 shim.TouchGestureAuditModel，接线归
+	// TouchInputRuntime。// issue #382（原版没有此层——平台胶水）。
+	public static final CAT_GESTURE:String = "gesture";
+	// issue #383：入场收获提醒（LandPickIcon）审计打点（onDataInitialized
+	// 三门闸/showPickIcon 调用与放置结果/get-output 网络轮观测）的行类别；
+	// 判定核在 shim.LandPickAuditModel，接线归 implement 阶段在
+	// FarmLandsView/FarmLandModel 的汇聚点。// issue #383（原版没有此层
+	// ——平台胶水）。
+	public static final CAT_LANDPICK:String = "landpick";
 
 	// —— 落盘契约常量（裁决登记见类头）——
 	/** 每次启动一个会话文件，保留最近 SESSIONS_KEPT 个（含当前会话）。 */
@@ -324,6 +334,29 @@ class DiagLog {
 	public static final HOOK_LOADERINFO:String = "loaderinfo";
 	/** lime ThreadPool/native 回调链冒出的异常（不经 Stage.__handleError 的路径——#274 真机闪退链的形态；具体钩子机制 implement 自决+登记）。 */
 	public static final HOOK_NATIVE:String = "native";
+
+	// ==================================================================
+	// 手势吞灭来源词表（// issue #382）。与 HOOK_ 词表同位同纪律：每条被吞/
+	// 被闸 CLICK 的日志行必带一个来源判词，打点侧不许手拼字符串——来源
+	// 判词是四候选裁决的主判据面，拼写漂移=判据失效。
+	// ==================================================================
+	/** 长按吞灭配对（#231 设计内行为：长按出过 Tip 的手势吞灭其配对 CLICK——候选 1，非 bug）。 */
+	public static final SWALLOW_LONG_PRESS:String = "long-press";
+	/** 武装残留吞灭（#382 候选 2/3：吞灭武装非本手势所置——按下绕过 onDown 清账的机器证据，正确代码里不可达、命中即坐实候选）。 */
+	public static final SWALLOW_ARMED_RESIDUE:String = "armed-residue";
+	/** 列表内容拖动闸吞灭（#324：拖动收尾吞灭配对 CLICK——旧包无此闸，新包同打）。 */
+	public static final SWALLOW_LIST_SCROLL:String = "list-scroll";
+
+	// ==================================================================
+	// 入场三门闸吞闸判词词表（// issue #383）。与 SWALLOW_ 词表同位同纪律：
+	// entryGates 吞闸行的 gate= 判词是「收获提醒被门吃了」两候选（触屏
+	// hitTestPoint 错配 / 野外舞台）的主判据面，打点侧不许手拼字符串——
+	// 判定核 shim.LandPickAuditModel 消费，拼写漂移=判据失效。
+	// ==================================================================
+	/** hitTestPoint 闸吞灭（#383 首要嫌疑：PC 时代「鼠标悬工具层不弹提醒」设计，触屏上 mouseX/Y=最后一次触点、概率性落进 LAYER_TOOLS 命中区——FarmLandsView.hx:746-748）。 */
+	public static final GATE_HITTEST:String = "hitTest";
+	/** 野外舞台闸吞灭（FarmLandsView.hx:750 的 isInWildStage 同判——野外阶段不弹农场提醒，设计内但须留痕才能与 hitTest 闸区分）。 */
+	public static final GATE_WILD:String = "wild";
 
 	/**
 	 * 崩溃行消息组装（纯逻辑）：首行 `Uncaught exception (<挂点>): <错误文本>`，

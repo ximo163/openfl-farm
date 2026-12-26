@@ -1,4 +1,4 @@
-# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324，port 层有意偏差）
+# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382，port 层有意偏差）
 
 android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out 与 click 天然
 成对；android 上 lime 把触摸合成鼠标事件（`SDL_TOUCH_MOUSE_EVENTS`）后**按下
@@ -51,8 +51,9 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 | `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+600ms 固定窗，族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
 | `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
+| `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表） |
 | `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
-| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭 |
+| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归） |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
 
 **目标闸**：`install()` 体整段 `#if android`——html5/桌面编译进类但永不激活，
@@ -398,6 +399,53 @@ ScrollBase 公共字段通道，令牌宿主机械上永远零写入——排除
 只剩判定核的 scrollMode 闸，红点才归位；行表 rebuild 风暴面在 eval 替身
 不可现（宿主 ui 私有存储是空壳），机制链登记在模型测试 LINE 表注释。
 
+## #382 手势审计接线（收获手失灵四候选的日志判据面，观测不改行为）
+
+所有者真机反馈（2026-12-25，旧包）：选收获手后点地块无反应，多点几次/
+换位置/农场刷新/重新选工具才恢复。四个候选机制静态排查互斥不可裁决
+（候选 1 长按吞灭配对是 #231 设计内行为、候选 2 武装残留的正确代码里
+不可达、候选 3 工具按钮被吞、候选 4 命中面分叉路由门未过——完整判据
+链登记在 `TouchGestureAuditModel` 类头），本单只做日志接线、**不改任何
+行为**，四候选裁决靠装新包后的会话日志，修复归日志后的下一单。
+
+- **判定核** `TouchGestureAuditModel`（单测受测面，结构表新行）：喂
+  onDown/onUp/onClick（坐标+命中链）与 onTipFired 回报，产出三类行
+  ——手势行 `gesture down=(xi,yi) up=(xu,yu) dur=<ms>ms tip=<0|1>
+  chain=<链>`（Tip 手势 INFO、普通 DEBUG）、CLICK 行（未吞
+  `click cursor=<名> chain=<链>` DEBUG；被吞 `click swallowed
+  src=<来源[+来源]> cursor=<名> chain=<链>` WARN——吞灭行必带 cursor
+  与链，否则候选 2 与候选 3 同来源不同命中面不可区分）、残留预警行
+  `noPairedClick down=… up=… dur=<ms>ms chain=<链>` WARN（Tip 手势的
+  配对 CLICK 没来、下一发 fed 事件先到的延迟冲账——候选 2 的前提形态
+  直接留痕）。吞灭来源三判词在 DiagLog 词表（`SWALLOW_LONG_PRESS` /
+  `SWALLOW_ARMED_RESIDUE` / `SWALLOW_LIST_SCROLL`，双闸连接序＝手势
+  闸前、列表闸后）。事件量：每手势一行汇总 + 每 CLICK 一行（move/tick
+  不喂），~2 行/次点按。
+- **接线契约三条**（TouchInputRuntime 类头「#382 手势审计接线」节，
+  违反即判据失真）：
+  1. **onUp 结账在 `pump()` 之后**：帧饿路径（界面卡顿错过 frame 心跳）
+     的长按 SynthOver 由 `m_model.onUp` 的到点复检入队、`pump` 派发时
+     才回报 `onTipFired`——先把 audit.onUp 结了账会把 tip=1 丢成
+     tip=0、吞灭来源误归 armed-residue（正好误指候选 2）。
+  2. **命中链沿 parent 走到根**，段构造 `chainSegment`：instanceN 自动
+     名（openfl DisplayObject.hx:1151）换类名（工具栏按钮实例多无手名，
+     裸记 name 会成 instance17 不可辨识——候选 3 的判据段）；手名照抄
+     （`__FarmlandItem__<r>.<c>` / `__crop__`——候选 4 的路由门判据段，
+     FarmLandsView.hx:846-858 只认 __FarmlandItem__ 前缀）。
+  3. **cursor 名农场优先**：farm 半在场（`m_app.farmView.cursorCtrl`
+     非空）读农场通道 `farmView.cursorCtrl.name`，否则回落牧场静态
+     `Cursor.name`（两个核心各自的通道；替身 rig 无 farmView 落
+     unknown，防御位而非判据面）。
+- **吞灭闸零行为改动**：onTouchClick 把两个 `consumeClickSuppression()`
+  拆两布尔回报给 audit（两清纪律不变——都无条件消费），吞灭仍由原
+  `stopImmediatePropagation` 执行。
+- **落盘**：drainLines 逐条走 DiagLog——DEBUG 过 `DiagLog.debug` 的
+  debugEnabled 开关（常态观测点，diag-log.md 打点规则同款），WARN/INFO
+  直落。真机导出与会话口径见 `handbook/architecture/diag-log.md`（:18
+  的导出命令），读日志按 CAT_GESTURE 行对四候选判据裁决（判读口径见
+  diag-log.md「手势审计行」节）。新包日志里的 `src=list-scroll` 行是
+  #324 列表拖动收尾的设计内吞灭，判读四候选时不混入。
+
 ## 单测口径
 
 `test/shim/TouchGestureModelTest.hx`、`test/shim/TouchCursorFeedbackModelTest.hx`
@@ -410,6 +458,12 @@ ScrollBase 公共字段通道，令牌宿主机械上永远零写入——排除
 真实 FarmLayer/CursorLayer 走事件全链（见上「#321 接线缺陷」节），**#324
 同款例外**：`test/shim/TouchListScrollWiringTest.hx` 以空实例 TileList +
 真 VScrollBar 走「按下→move→抬起→CLICK」断言网格读回与吞灭（见上
-「#324 列表内容拖动」节），新接线改动须先过两测试再谈真机。
+「#324 列表内容拖动」节），新接线改动须先过两测试再谈真机。**#382 审计
+面**：`test/shim/TouchGestureAuditModelTest.hx` 钉判定核——四候选各一
+条手势序列表的日志行**逐字**期望 + 判据两两可区分 + 双闸连接序 +
+chainSegment 构造表 + 防御位（杂散 up/tip、延迟冲账）与 drainLines 拷贝
+语义；接线侧只落 DiagLog 不产单测受测面（观测面，无新行为），真机裁决
+路径归 issue #382 验收 3（装新包 → 复现 → diag-log.md:18 导出 → 四候选
+裁决）。
 给模型加行为先看测试文件头注的「归 implement 不进单测的面」清单——扩
 契约走新 issue 的 write-tests，不在本单测试里追加（test/** 只增不改）。

@@ -55,6 +55,15 @@ class Main extends FarmLite {
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();
+		// issue #329：时间轴白光滤镜强度补偿 + 弹窗阴影垫底（均 k=1/无目标
+		// 对象时恒等零干预，html5/桌面逐像素不变——接线裁决见两 shim 类头）。
+		// 接线顺序是正确性契约：TimelineGlowRuntime 必须在 CacheHiResRuntime
+		// 之前 install——两者 install 时各跑一趟即时 tick，且帧相位上
+		// TimelineGlow 用 priority -999 先于 CacheHiRes 的 -1000 派发；
+		// 族签名按 census 原值（blur 3）匹配，CacheHiRes 在 android 把 blur
+		// 缩放 ×k 后签名永不命中（TimelineGlowRuntime.install 注释实锤链）
+		shim.TimelineGlowRuntime.install(Lib.current.stage);
+		shim.PopUpShadowPadRuntime.install(Lib.current.stage);
 		// issue #328：位图缓存按设备分辨率生成（k=1 密度门恒等零干预，
 		// html5/桌面行为逐字节不变——接线裁决见 shim.CacheHiRes 类头）
 		shim.CacheHiResRuntime.install(Lib.current.stage);

@@ -1303,6 +1303,93 @@ class TestMain {
 		// stub 必红，implement 填账即转绿）+ 登记表 58 键负断言虚造即红
 		//（现状即绿护网）+ fixture 变正即报警的正向护网（不是永久免责书）
 		runner.addCase(new shim.DogFrameScriptCompensationTest());
+		// issue #329（write-tests 阶段，对 stub 失败）：[真机滤镜失真]
+		// 时间轴自带滤镜两症状的纯逻辑契约——TimelineFilters：data.json
+		// 滤镜编码 decode 表（Glow/DropShadow/Blur/ColorMatrix 四型 +
+		// fixed8 小数原样/负强度/blur 0 边界 + null/空/未知型回退）、
+		// 主界面常驻六库普查登记表（条目数 129/范围闸/白光 3/3/10 文字
+		// 族恰 7 条完整性/与代码路 GlowFilter(0xFFFFFF,1,3,3,7) 元组
+		// 不相交——「现有描边不变差」的机器面）；PopUpShadowPad：弹窗
+		// 阴影「同参数」对 Style.getShadowFilter 的单一来源守卫、openfl
+		// 偏移 Std.int 截断表、WindowBg 半透明底板事实（0xF8FDFF、
+		// 234/255）、over 合成四列表（有阴影垫底预测与 PC 取色
+		// 236,241,244 每通道 ≤5、无阴影判别式失败、手机取色吻合
+		// 无阴影计算=带病证据链）
+		runner.addCase(new shim.TimelineFiltersTest());
+		runner.addCase(new shim.PopUpShadowPadTest());
+		// issue #329（implement 阶段新增，test/ append-only）：TimelineGlowRuntime
+		// 的纯逻辑契约——expandFilters 展开表（族白光 strength 10 → 10 遍、
+		// 代码路 …,7 透传不相交、混合保序）、hasFamilyGlow 族识别、scanObject
+		// 幂性（重写一次后重扫不再写）与 ×N² 叠乘防线（recentSigs 记忆）
+		runner.addCase(new shim.TimelineGlowRuntimeTest());
+		// issue #329（implement 阶段新增，test/ append-only）：PopUpShadowPadRuntime
+		// 的纯逻辑契约——isShadowedPopUpAtK 行为特征识别（原值/×k 缩放值双元组
+		// 命中、时间轴阴影不误伤）、scanTree GPU 路插入/幂等/软件路零干预、
+		// 垫层几何跟随与 syncPad 重画判据
+		runner.addCase(new shim.PopUpShadowPadRuntimeTest());
+		// issue #329（write-tests 回炉，review-impl round 1 驳回补缺）：载体
+		// 生命周期与载体甄别契约——真 addPopUp/removePopUp 路径（removePopUp
+		// 只删 modal 与弹窗本体，垫层必须由扫描对账随载体离树移除，开关循环
+		// 不累积、关顶层只剪顶层垫）；值元组假阳性面零干预（ToolTip.hx:81 /
+		// FarmLandController.hx:324 同值元组不垫）；非 modal 弹窗（ComboBox.hx
+		// :251）仍是载体——甄别按父容器身份不按 modal 兄弟。对 implement
+		// attempt 1 的现行 PopUpShadowPadRuntime 即红（缺陷 1/2）
+		runner.addCase(new shim.PopUpShadowPadLifecycleTest());
+		// issue #354（write-tests 阶段，对 stub 失败）：[flaky 测试]
+		// MainDataTest.test_getKey2_sha1_of_server_time 墙钟竞态收口——
+		// 期望值对定点 1700000000 求 SHA1 而 get_serverTime 非零分支随
+		// floor(getTimer()/1000) 整秒漂移（CommonData.hx:163-167），setter
+		// 与 getter 跨秒边界即红（#328 run 首轮 sha1('1700000001') 实证）。
+		// serverTime 受控值注入面（tools.ServerTimePin：直写静态位钉
+		// _serverTime==0 纯分支——不触 getTimer，非零锚结构性带窗、公共
+		// setter ±1 守卫会静默吞 0 邻域赋值，选型登记见该类头）+ getKey2
+		// 确定性重造（SHA1("0") 锚 + 跨秒边界自证）；旧用例与 setup 锚点
+		// 从 MainDataTest 迁出（// changed for #354）。同族 FRequestTest
+		// 非零定点另单跟进
+		runner.addCase(new mc.model.MainDataGetKey2Test());
+		// issue #382（write-tests 阶段，对 throw stub 失败）：[真机收获手失灵]
+		// 触屏手势审计日志接线——吞灭来源/工具选中链/命中面四候选判据面。
+		// 被测 shim.TouchGestureAuditModel 是纯判定核（只产 {level,
+		// category, message} 行三元组，不落盘）；契约测试钉四候选各一个
+		// 手势序列的日志行两两可区分（C1 长按配对 long-press / C2、C3
+		// 武装残留 armed-residue+noPairedClick 预警 / C4 命中面分叉
+		// __crop__ 放行），C2/C3 同来源靠吞灭行的 cursor 名+命中链区分。
+		// 类别与来源词表登记在 DiagLog（CAT_GESTURE + SWALLOW_* 三词）；
+		// TouchInputRuntime 喂入/落盘接线归 implement，真机日志导出裁决
+		// 归所有者侧（验收 3）
+		runner.addCase(new shim.TouchGestureAuditModelTest());
+		// issue #383（write-tests 阶段，对 throw stub 失败）：[真机收获提醒
+		// 迟到] 入场 LandPickIcon 有时不显示/显示慢、刷新后才出——
+		// onDataInitialized 三门闸+get-output 网络轮审计日志接线。被测
+		// shim.LandPickAuditModel 是纯判定核（只产 {level, category,
+		// message} 行三元组，不落盘）；契约测试钉四态可区分（早退
+		// entryEarlyExit 数据先于瓦片 / 门吃了 entryGates swallowed
+		// gate=hitTest|wild 带当下触点坐标 / 数据晚到 getOutput req/rsp
+		// 行对照 count=0 mature>0 放置行 / 放置失败同形放置行无网络行），
+		// 三门各构造一种输入（items 空判/hitTest 触屏错配/wild 闸）。
+		// 类别与判词登记在 DiagLog（CAT_LANDPICK + GATE_HITTEST/
+		// GATE_WILD）；FarmLandsView/FarmLandModel 汇聚点接线归
+		// implement，真机日志导出裁决归所有者侧（验收 2）
+		runner.addCase(new shim.LandPickAuditModelTest());
+		// issue #384（write-tests 阶段，对 throw stub 失败）：[真机性能]
+		// 静态图标永不复取——商店静态图（种子/道具图标、页签背景图）每次
+		// 打开商店都重新走网络，图标迟到、后端浪费流量；原版跑在浏览器、
+		// 重复取回由浏览器 HTTP 缓存层兜着，android/cpp（lime/curl）无此层，
+		// 本单在仓内补等价物（首取落本地、续开秒出）。被测 shim.IconCache
+		// 是纯缓存核（存储经注入面 IconCacheStorage 喂假件，不发网络、不碰
+		// 显示对象、不碰真文件系统）；契约测试钉 issue 完成标准 1 的六面：
+		// 命中（同会话+跨重启持久命中，内容逐字节一致＝完成标准 2 的可对比
+		// 钉）/未命中（首发处置+落盘懒+键＝URL sha1）/在途合并（一发网络
+		// 多方交付，登记序、每交付独立拷贝；失败交 null 清在途可重试）/
+		// 逐出（LRU、命中刷新使用序、使用序跨重启不漂、满容先逐再写）/
+		// 版本清（版本键换代即全清、首启不清）/广告族不缓存（服务器下发
+		// 旋转图恒 Bypass、连存储都不读，误路由 completeFetch 也不落盘），
+		// 另钉两个防御面（脱钩 completeFetch 静默忽略、容量 0 退化但定义
+		// 良好）。选型裁决登记在 IconCache 类头（sha1 键/前缀锚定/LRU/
+		// 拷贝交付/清单保序）；ExtLoader android/sys 接线（#if 门排除 eval）
+		// 与 files/icon-cache/ 文件实现归 implement，真机验收归所有者侧
+		//（issue 验收 3）
+		runner.addCase(new shim.IconCacheTest());
 		Report.create(runner);
 		runner.run();
 	}

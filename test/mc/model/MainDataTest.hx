@@ -1,14 +1,21 @@
 package mc.model;
 
-import com.adobe.crypto.SHA1;
-import common.CommonData;
 import mc.model.MainData;
 import utest.Assert;
 
 /**
  * mc.model.MainData 纯逻辑（issue #87 write-tests，对 stub 失败）：
  * 等级/经验公式互逆、窝棚容量档位、分页 ceil、好友过滤与去重、hostFid/
- * currentFid 的 qzone 分支、getKey2 的 SHA1 时间戳。
+ * currentFid 的 qzone 分支。
+ *
+ * changed for #354: getKey2 的 SHA1 时间戳用例迁出本文件——期望值对定点
+ * 1700000000 求 SHA1，而 get_serverTime 非零分支随
+ * Math.floor(getTimer()/1000) 整秒漂移（src/common/CommonData.hx:163-167）
+ * ，setter 与 getter 调用跨整秒边界即红（#328 run 首轮实证
+ * sha1('1700000001')、二轮 failures:0 复绿），墙钟竞态 flaky 且传递性
+ * 违反「单测不读真实时间」纪律。确定性重造（受控值注入
+ * tools.ServerTimePin，纯分支零墙钟）在 test/mc/model/
+ * MainDataGetKey2Test.hx；本文件从此不读真实时间。
  *
  * 期望值出处：legacy/decompiled/Master2_v_142/scripts/mc/model/MainData.as
  * —— gradeToExp :401-404（100*n*(n+1)）；expToGrade :893-896
@@ -19,9 +26,8 @@ import utest.Assert;
  * 正则 `.*?value.*` i）、friendFilterByUin :549-552（uin 同型正则）；
  * filterFriendList :1333-1341（userName 过滤 + qzone 追加 uin 过滤、
  * uniq 去重）；uniq :1051-1066（按 uId 去重、保序）；hostFid :898-905
- * （Version.value=="qzone" → host.uin 否则 host.uId）；getKey2 :343-346
- * （SHA1(String(serverTime))）；me :1140-1149（currentUser/host 双非空
- * 且 uId 不同才 false）。
+ * （Version.value=="qzone" → host.uin 否则 host.uId）；me :1140-1149
+ * （currentUser/host 双非空且 uId 不同才 false）。
  *
  * Version.value 在测试环境恒 ""（src/mc/control/Version.hx:26-30 的
  * PORT-NOTE——INI version value 生产即空串）——hostFid/currentFid 的
@@ -39,7 +45,9 @@ class MainDataTest {
 		md.searchFriendValue = "";
 		md.host = null;
 		md.currentUser = null;
-		CommonData.serverTime = 1700000000;
+		// changed for #354: CommonData.serverTime = 1700000000 锚拆除——
+		// 唯一消费者 getKey2 用例已迁出（墙钟竞态，见类头 changed for
+		// #354 节），其余用例零 serverTime 读写
 	}
 
 	// gradeToExp（MainData.as:401-404——#19 已译真身，钉回归）：
@@ -87,14 +95,10 @@ class MainDataTest {
 		Assert.equals(0, md.getAnimalNum(0, "窝"));
 	}
 
-	// getKey2（:343-346）= SHA1(String(serverTime))；期望值用同库
-	// SHA1.hash 对同一锚点求值（SHA1 本身有独立测试钉 RFC 向量，
-	// test/com/adobe/crypto/SHA1Test.hx）
-	public function test_getKey2_sha1_of_server_time() {
-		CommonData.serverTime = 1700000000;
-		var expect = SHA1.hash("1700000000");
-		Assert.equals(expect, MainData.getKey2());
-	}
+	// changed for #354: test_getKey2_sha1_of_server_time 整体迁出——
+	// 定点期望 + 漂移 getter = 墙钟竞态 flaky（见类头 changed for #354 节）。
+	// 确定性重造见 MainDataGetKey2Test（tools.ServerTimePin 受控值注入
+	// + 两次调用跨秒边界不影响期望的自证）
 
 	// friendPageNum 恒 10（:1354-1357）
 	public function test_friendPageNum_is_10() {

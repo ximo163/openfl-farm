@@ -4644,6 +4644,11 @@
   `python3 tools/scan_compile_scale.py`——本扫描在「机械自检必跑」清单
   之外（CLAUDE.md 只点名 dyn_writes/cpp_typer/dyn_access），但 web-build
   门禁 [4/5] 步有它，本地漏跑到 CI 才红就是一轮往返。
+  （2026-12-26 #360 更新：**扫描器已修、约束解除**——无花括号 lambda 体改
+  按表达式边界收口，上述配对样例全形态转绿，全树测量面零变化；新代码写
+  单行 `function(_) bar()` 不再受限，2026-12-24 workaround 期已按本条改写成
+  花括号体的旧代码**不改**（顺手改超范围）。配对样例随 `--self-check` 与
+  CI [4/5] 步 `--ci-injection` 常驻，解析面回退当场红。）
 
 ## 2026-12-24 · #358（RenderGate/TimelineGate 转换面耐受：超时参数化 + T3 zip 闸同源）
 
@@ -4738,3 +4743,142 @@
   污染无关断言甚至崩在报告之后。绑定「首个数据齐备点」而不是「墙钟/
   帧」既还原原版时序（回调永远在 data 可用之后）又让单测可在
   setData 完成后同步断言。
+
+## 2026-12-25 · #329 implement（时间轴滤镜两症状：白光暗晕 + 弹窗透底）
+
+- **Haxe 模块 import 会把 enum 构造器带进短名作用域、遮蔽同名类**：
+  `import shim.TimelineFilters`（为拿模块子类型 enum TimelineFilter）
+  之后，裸写 `GlowFilter` 解析到 **enum 构造器**而不是
+  openfl.filters.GlowFilter 类——`Std.isOfType(f, GlowFilter)` 编译成
+  对 enum 构造器对象的 instanceof，**恒 false 且编译器零警告**
+  （enum 构造器在 js 里是普通对象，instanceof 语义上合法）。探针实锤
+  路径：手工复制同一函数体返回 true、调真身返回 false，同输入一真
+  一假才定位到编译产物里的 `js_Boot.__instanceof(f, shim_TimelineFilter
+  .GlowFilter)`。防：凡 import 了带 enum 的模块且 enum 构造器名与类
+  撞名，该文件一切类型判断/构造/cast 用**全限定类名**
+  （openfl.filters.GlowFilter），enum 构造器只在 `EnumType.Ctor` 全
+  限定形态出现；类头注释登记此坑（TimelineGlowRuntime.hx import 段
+  即范例）。
+- **k=1 容器内不可见的顺序雷：多 shim 同挂一相位时，顺序是正确性
+  契约要实锤不能靠猜**。TimelineGlowRuntime 与 CacheHiResRuntime 同
+  挂 EXIT_FRAME：族签名按 census 原值（blur 3）匹配，CacheHiRes 在
+  android 把 blur ×k——CacheHiRes 先跑则 TimelineGlow 永不着火，
+  症状 1 修复在真机整链死掉；而 html5/容器 k=1 时 CacheHiRes 恒等
+  零干预、顺序不可见，**全部本地验证（探针/单测/扫描门）全绿照藏
+  此雷**。防：（1）多 shim 相位耦合时写 OrderSim 式最小模拟（构造
+  滤镜 → 按两序各跑一遍 → 断言终态），把顺序差变成可证伪的实锤
+  而不是推理；（2）顺序契约会进 priority 数字（-999 先于 -1000）
+  与 install 序双重锚定，并在两处注释互指；（3）单测同时钉正序
+  复合正确与**反序即死的反向证据**（test_reverse_order_kills_
+  expansion）——反向用例是后来者改顺序时的报警器。
+- **lime 软件路 gaussianBlur 丢 strength（8.3.2 ImageDataUtil.hx:644
+  形参从不传给 StackBlur.blur :661）**：一切 strength>1 的时间轴
+  glow 在软件路被画成强度 1。引擎缺陷不能改 haxelib 时的 shim 侧
+  等效画法 = 把滤镜展开成 N=round(strength) 遍同参数副本叠进
+  filters 数组（alpha 多遍累乘 ≈ Flash strength 后处理）；N 扫描
+  验证取 round 不能少（strength 10：N=7 晕只到 225、N=10 才 255
+  实心）。注意**不能**改 strength 字段放大——GPU 路 BlurAlphaShader
+  只在最后模糊遍应用 strength，放大会把 alpha 早钳成实心色块。
+- **openfl 滤镜渲染两路的合成语义不同，修一路前必须两路都量**：
+  症状 2 阴影垫底在软件路（canvas）引擎本来就对（板心 237,241,243
+  ≈ PC），GPU 路 CombineShader `src + glow*(1-src.a)` 才把板下阴影
+  衰减到近零——最初设计「无条件插垫层」在软件路双重压暗
+  （232,236,238 偏暗违验收）。防：filter/合成类 shim 的介入闸门
+  按 `stage.context3D != null` 分路（openfl 只在 GL 系上下文建
+  Context3D，Stage.hx:1376-1389）；探针场景必须覆盖「软件路零
+  干预」 verdict（s2_swZeroIntervention）而不只是「GPU 路修了」。
+- **zip 构建期 mid-write 腐蚀**：openfl build 的库 zip 是逐个重写
+  的，扫 zip 内容（普查/审计）撞上构建窗口会读到半写文件
+  （python zipfile 报 "File is not a zip file" 但魔数 PK 正常——
+  中央目录在文件尾、尾部还没写）。防：资产普查类扫描等构建结束
+  再跑，或对 BadZipFile 按「写入中」跳过重试，别当数据损坏。
+
+## 2026-12-25 · #329 implement round 2（review-impl round 1 驳回回炉）
+
+- **shim 私插显示件的生命周期没人替你管——插入者必须自剪**：往显示树
+  里插兄弟件（弹窗垫层之类）时，原版清理链（removePopUp/removedEffectEnd/
+  ToolTipLayer 收尾）只删它认识的子件，shim 插的第三个兄弟**永远留在
+  层里**——每次关窗漏一块、逐次累积；而「现有测试全绿」照藏此病，因为
+  套件根本没建模「载体离树」这条路径。防：插入面（ensureX）必须配对账
+  剪除面（扫描里「上方邻居不再是载体/本代未见」即 removeChild），
+  生命周期测试要真开真关（addPopUp/removePopUp 真路径）走一遍——
+  契约测试要覆盖的不是插入的形状，是**移除的形状**。
+- **「行为特征识别」的假阳性面：同值元组可能不止一处挂点**：用
+  `filters == Style.getShadowFilter 同值` 当「进 PopUpLayer 的弹窗」
+  识别器，前提是「同值只此一处挂」——实际 rg 出**三处**
+  （PopUpLayer.hx:112 / ToolTip.hx:81 / FarmLandController.hx:324），
+  值匹配器无法区分，tooltip 底下被垫出黑方块 Artifact。防：落值特征
+  识别前先全 src rg 同 API 挂点核实唯一性；多处挂点时改**身份甄别**
+  （父容器 Std.isOfType(parent, PopUpLayer)——import 翻译类是
+  TouchInputRuntime 既有先例，别为洁癖留假阳性面）；也别用结构特征
+  代替身份——「modal 兄弟在场」两头判错（ComboBox.hx:251 非 modal
+  下拉仍是载体，PlaneWindow 反而带 modal 兄弟）。
+
+## 2026-12-25 · #354 implement（serverTime 受控注入：0 纯分支是定点断言的唯一无窗锚）
+
+- **定点哈希/定点等值断言对 serverTime 没有「宽余量」逃法——#91 的
+  「唯一正解是宽余量」只救区间/布尔断言**：#91 记的漂移钟（非零分支
+  `_serverTime + (floor(getTimer()/1000) - _clientTime)`，
+  CommonData.hx:163-167）上，「注入后立刻读」的任何非零锚都留着
+  墙钟窗——floor(getTimer()/1000) 项随真实时钟整秒走，跨秒即漂。
+  #91 的宽余量（±120 秒）对 `SHA1(String(serverTime))` 类定点哈希
+  （MainData.getKey2，MainData.as:343-346）救不了——期望值是单点，
+  无区间可放宽（#328 run 首轮 sha1('1700000001') 红、二轮复绿的
+  flaky 即此）。真正的无窗通道是 getter 的 `_serverTime == 0` 早退支
+  （CommonData.hx:164-165：直接 return 0，**根本不读 getTimer**）——
+  受控值锚 0 即彻底无窗。防：定点断言把 serverTime 钉 0（tools/
+  ServerTimePin 直写静态位），区间/布尔断言仍按 #91 宽余量——两族
+  各走各的，别用宽余量的结论反推「定点钉死不可能」。
+- **公共 setter 做不了注入面：±1 同值守卫静默吞 0 邻域赋值、setter
+  自带真表读**：`CommonData.serverTime = 0` 走 set_serverTime
+  （CommonData.hx:142-155）——`|旧-新| <= 1` 时 no-op（残留 0.5 时
+  赋值不落位、纯分支没钉上、墙钟窗**悄悄回归**不报错），落位时又写
+  `_clientTime = floor(getTimer()/1000)`（真表读）。防：测试注入直写
+  两个静态位（`@:access(common.CommonData)` + `CommonData._serverTime
+  /_clientTime`，HealthModelTest/CardsGameControllerTest 先例）；「跨秒
+  边界不再影响期望」的自证不 sleep 不读真钟——直写 `_clientTime -= n`
+  把漂移项等效推进 n 秒（tools/tools/ServerTimePin.hx 即此面，选型
+  登记在其类头；stub 归 tools/ 树的规矩见 #56 / test.hxml 注）。
+
+## 2026-12-26 · #384 implement（静态图标永续缓存：IconCache 核 + ExtLoader 接线）
+
+- **openfl 9.5.2 从不写 LoaderInfo.bytes——Flash 的「网络加载完成后
+  contentLoaderInfo.bytes 给原始字节」语义在 openfl 上根本不存在**：
+  Loader.hx 全文只赋 bytesLoaded/bytesTotal，BitmapDataLoader 内部的
+  URLLoader.data 不外露，COMPLETE 时手上只有已解码的 Bitmap——从位图
+  反推不出逐字节一致的原文（压缩格式有损往返）。要原始字节（落缓存/
+  校验哈希/转发字节流）必须走 URLLoader(BINARY) 旁路自取同一 URL，
+  再 loadBytes 展示——展示内容与网络取回逐字节一致由这条链钉住。
+  防：凡设计里出现「bytes＝contentLoaderInfo.bytes」，先在 openfl 源码
+  里 grep `bytes` 赋值点——Flash 语义默认不可得的清单上这一条级别
+  最高（write-tests 阶段的类头按 Flash 语义立约，实现期才发现取不到，
+  裁决改写链见 shim.IconCache 类头「implement 补记」节）。
+- **`Std.isOfType(x, ByteArray)` 在 cpp typer 直接红「Cannot use abstract
+  as value」**：openfl 的 ByteArray 是 `abstract ByteArray(ByteArrayData)`
+  ——abstract 不能当值进类型判定。判底层类
+  `Std.isOfType(x, openfl.utils.ByteArrayData)`（com/minutes/net/
+  HTTPRequest.hx:108、framework/net/protocol/Protocol.hx:82 仓内先例），
+  cast 目标保持 abstract 写字面（abstract 的 to-转换直通）。eval/html5
+  对此宽容（abstract 擦除早），cpp 扫描才抓——又一条「eval 绿≠静态
+  目标过」的实例，scan_cpp_typer 必跑。
+- **翻译仓里「图标每次重新走网络」的真受益面要先核实到达链，别按
+  issue 枚举面照单全收**：#384 枚举面给了种子/鱼苗/背景三族，落地
+  核实发现种子/鱼苗 swf 图标在本部署根本不经 ExtLoader——消费链是
+  MaterialProxy → RSLManager.requestClass → LocalSwfLoader，URL 对上
+  module 库后 Assets 本地化取根时间轴，**不发网络请求**（资产已按
+  legacy-assets.txt 入库）。真正每次进店 curl 的只有 vipseeds 四张
+  jpg/png（secondList 原文相对路径、非 swf 不入库）。族表仍按规格
+  宽登记三族（锚定匹配下永不命中的前缀只是死行），但「缓存了谁」
+  的验收叙事必须按到达面讲——不然真机验收会去找永远不存在的
+  CAT_NET 种子图标取图行。防：凡「某 URL 每次走网络」类 issue，
+  先把 URL 的消费链追到底（谁 new 的 Loader/URLLoader、经不经过
+  本地化映射），再定缓存面。
+- **lime/curl 只认绝对 URL，相对 URL 的缓存族必须补基再取**：
+  vipseeds 族的到达形态是相对路径（secondList 原文无 $url 前缀），
+  URLLoader 直交 curl 必失败。补基语义与 CGI 的 *.php 改写同一部署
+  事实（build.sh:40 source/core → www/home/qqfarm/core/——仓内第四份
+  拷贝：SwfUrlBase.CORE_BASE、AndroidBackend.CORE_PATH、
+  IconCacheRuntime.joinCore），但后缀门不同（图标是 .jpg/.png 不是
+  .php）——判式只查「相对」（无 scheme/不以 / 开头），族命中已由
+  上游闸滤过。防：仓内凡新增「URL 进 lime 网络栈」的消费点，先问
+  到达形态是绝对还是相对；相对的补基走哪份拷贝要登记同形性。

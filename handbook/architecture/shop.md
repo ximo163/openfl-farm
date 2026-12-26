@@ -14,8 +14,9 @@ LandTile 先例）；锚住后 html5 的 `ApplicationDomain.hasDefinition` 即�
 装配链走通。eval 仍无锚（表本身 `#if !eval`，别把锚弄进 eval），但
 #327 起验收测试 `BuySeedWindowContentTest` 引真身 BuySeedWindow，类经
 `_parent:ShopView → m_controller:ShopController` 类型闭包进 eval 类型
-表，getClass 在 eval 也解析成功——`ModuleShopTest` 已照 #37
-`ModuleWaterTest` 同款改钉「反射串解析到真身类」（见文末 #327 条）。
+表，getClass 在 eval 也解析成功——`ModuleShopTest` 的反射接入点已照
+#37 `ModuleWaterTest` 同款改钉「反射串解析到真身类」（旧用例 ID 保留
+只留壳语义，成功钉在新用例，见文末 #327 条）。
 `MSG_SHOW_SHOP`（可带
 `{tabIndex}`）开窗并按页签懒加载；`MSG_SHOW_BUY_DOG_FOOD`/
 `MSG_SHOW_BUY_SEED` 直开对应买入窗。
@@ -139,17 +140,26 @@ getMaterial 反射）——两者都已锚。
   CMD_BUY_FISHS||CMD_UNLOCK_SHOP_FISH、CMD_BUY_TOOLS||CMD_BUY_TOOLS_VIP
   各两分支派发同一事件，未知 cmdID 不派发），现已一致。
 - **[write-tests 轮改 approved 期望，#327]** approved 测试
-  `ModuleShopTest.test_…_reflection_null_branch` 的前提被本单验收测试
-  杀死（lessons #37「getClass 恒 null」条当年点名 shop 是下一个）：
-  `BuySeedWindowContentTest` 引真身 BuySeedWindow，类型闭包
-  （`_parent:ShopView → m_controller:ShopController`）把控制器类拖进
-  eval 类型表，getClass 变真——实测装配链（createInstance →
-  initialze → new ShopView）在 eval 跑通不崩，:41 的 isNull 由绿转红，
-  失败分支前提已死。三选一裁决**选 1「改钉反射成功分支」**（#37
-  `ModuleWaterTest` 同款形态——直接引用类型作编译锚，钉 ModuleShop.as:47
-  反射串 ↔ 真身类；装配链不留在单测跑，`new ShopView` 是显示树构造，
-  html5 真行为由 web-smoke 覆盖）。不选 2（删断言行）：壳语义保住但
-  反射接入点在 eval 失去唯一单测锚。不选 3（换姊妹模块钉失败分支）：
-  失败分支对 shop 已是死前提（类恒在 eval 类型表、html5 有 dceAnchor），
-  它在 `ModuleWarehouseTest:39-40`/`ModuleDecorateTest:39` 仍活着并被钉
-  （现绿），shop 侧该钉的是 #35 真身解析这个真行为。
+  `ModuleShopTest.test_shell_name_report_id_and_reflection_null_branch`
+  的前提被本单验收测试杀死（lessons #37「getClass 恒 null」条当年点名
+  shop 是下一个）：`BuySeedWindowContentTest` 引真身 BuySeedWindow，类型
+  闭包（`_parent:ShopView → m_controller:ShopController`）把控制器类拖进
+  eval 类型表，getClass 变真（0fa62ccb 实现未动一行、:41 的 isNull 即红
+  ——前提死亡铁证；实测装配链 createInstance → initialze → new ShopView
+  在 eval 跑通不崩，红的是断言不是崩溃）。三选一裁决**选 1「改钉反射
+  成功分支」**，按 write-tests 阶段规则落地为「旧 ID + 新用例」两半：
+  旧 ID 保留（junit 基线要求旧 ID 留在报告里且在 base 上照样绿——本单
+  attempt 1 曾整用例改名钉成功，verify 以「旧 ID 缺席报告」驳回），只摘
+  死断言（连同只为产出断言状态的 onModuleLoadSuccess 调用），壳语义
+  name/reportID 原样；成功分支另立新用例
+  `test_onModuleLoadSuccess_reflects_real_shop_controller`——直接引用
+  类型作编译锚（eval 上 dceAnchor 表 `#if !eval` 不进 eval，类靠断言
+  自身的类型引用进类型表，不依赖 BuySeedWindowContentTest 的存在），钉
+  ModuleShop.as:47 反射串 ↔ 真身类；装配链不留在单测跑（`new ShopView`
+  是显示树构造，html5 真行为由 web-smoke 覆盖）。不选 2（只删断言行、
+  不立新用例）：壳语义保住但反射接入点在 eval 失去唯一单测锚。不选 3
+  （换姊妹模块钉失败分支）：失败分支对 shop 已是死前提（类恒在 eval
+  类型表、html5 有 dceAnchor），它在 `ModuleWarehouseTest:39-40`/
+  `ModuleDecorateTest:39` 仍活着并被钉（现绿），shop 侧该钉的是 #35
+  真身解析这个真行为。null 控制器不崩面不受影响（onNetRequestStopped
+  在第三用例）。

@@ -1347,6 +1347,19 @@ class TestMain {
 		// TouchInputRuntime 喂入/落盘接线归 implement，真机日志导出裁决
 		// 归所有者侧（验收 3）
 		runner.addCase(new shim.TouchGestureAuditModelTest());
+		// issue #383（write-tests 阶段，对 throw stub 失败）：[真机收获提醒
+		// 迟到] 入场 LandPickIcon 有时不显示/显示慢、刷新后才出——
+		// onDataInitialized 三门闸+get-output 网络轮审计日志接线。被测
+		// shim.LandPickAuditModel 是纯判定核（只产 {level, category,
+		// message} 行三元组，不落盘）；契约测试钉四态可区分（早退
+		// entryEarlyExit 数据先于瓦片 / 门吃了 entryGates swallowed
+		// gate=hitTest|wild 带当下触点坐标 / 数据晚到 getOutput req/rsp
+		// 行对照 count=0 mature>0 放置行 / 放置失败同形放置行无网络行），
+		// 三门各构造一种输入（items 空判/hitTest 触屏错配/wild 闸）。
+		// 类别与判词登记在 DiagLog（CAT_LANDPICK + GATE_HITTEST/
+		// GATE_WILD）；FarmLandsView/FarmLandModel 汇聚点接线归
+		// implement，真机日志导出裁决归所有者侧（验收 2）
+		runner.addCase(new shim.LandPickAuditModelTest());
 		Report.create(runner);
 		runner.run();
 	}

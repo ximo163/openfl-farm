@@ -42,12 +42,14 @@ web-smoke FAIL）；eval 单测整体关停（ioOn=false，无 I/O 副作用）�
 [2026-12-06 04:06:25.068Z] [INFO] [lifecycle] checkStart bootData=ready mainXML=missing
 ```
 
-级别 `DEBUG/INFO/WARN/ERROR`，类别七枚（词表常量在 DiagLog，打点侧不许
+级别 `DEBUG/INFO/WARN/ERROR`，类别八枚（词表常量在 DiagLog，打点侧不许
 手拼字符串）：`session`（会话头）/`crash`（未捕获异常+全栈）/`net`（每个
 CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命中/miss/
 素材链）/`lifecycle`（启动阶段时间戳、模块懒加载、开窗名）/`gesture`
 （触屏手势审计——吞灭来源/CLICK 时刻 cursor/手势 down-up+时长+命中链，
-#382，见下「手势审计行」节）/`trace`（haxe.Log.trace 转录）。
+#382，见下「手势审计行」节）/`landpick`（入场收获提醒审计——
+onDataInitialized 三门闸/showPickIcon 放置结果/get-output 网络轮，#383，
+见下「收获提醒审计行」节）/`trace`（haxe.Log.trace 转录）。
 
 两类**看门狗 WARN**（补回调看不到的形态）：`net` 卡死——请求开始后 30s
 无任何收口（黑屏现场常见形态是「最后一个请求没有回音」，完成/错误回调都
@@ -84,6 +86,7 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 | 网络（CGI 出口） | `com/qzone/qfa/net/HttpRequest.hx` send/handleComplete/handleError/handleStatus（android 基址改写在 super.send 前，记到的已是最终 URL）；`com/qzone/qfa/managers/operation/HttpOperation.hx` send/handleComplete/handleError（GET 改写完 _urlReq.url 后记）；`framework/net/core/HttpOperationEx.hx` 超时双分支/handleComplete/httpStatus/ioerror（超时须在 clearAll 置空 _urlLoader **前**记）；`com/qzone/qfa/managers/LoadManager.hx` 文本/二进制分片 begin、三收口（httpstatusHandler 原是空函数，netStatus 挂它身上让失败行带 HTTP 码） |
 | 素材 | `com/qzone/corelib/net/RSLManager.hx` requestClass hit/miss（miss 的无 URL 静默早退分支也留痕）；`shim/SymbolClass.hx` assetPending（bind 异步入队）/assetAttach（attach 销项）/assetLibraryLoaded/assetLibraryFailed（原 trace 保留）；`common/view/MaterialProxy.hx` setContent 入口（**仓库果实链收口点**：set_data → FrameTimer.setTimeout → onTimeout → setContent → requestClass，链路停在哪一环从日志读出） |
 | 手势审计（#382） | `shim/TouchInputRuntime.hx` 拦截链四口喂 `shim/TouchGestureAuditModel`（判定核，单测钉死）→ drainLines 逐条 DiagLog（DEBUG 级过 debugEnabled 开关）；cursor 名/命中链在 wiring 侧构造（契约三条见 touch-input.md「#382 手势审计接线」节） |
+| 收获提醒审计（#383） | `module/mainScene/farmLand/FarmLandsView.hx` onDataInitialized 两静默早退口+三门闸快照、showPickIcon 入口+扫描放置两口；`FarmLandModel.hx` reGetOutput 每发/onReGetOutput 成功口——喂 `shim/LandPickAuditModel`（判定核，单测钉死；shared 单例+wire* 静态包装收在判定核类内，翻译类不加字段、每汇聚点一行打点）→ drainLines 逐条 DiagLog（DEBUG 过 debugEnabled 开关、WARN 直落） |
 
 计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
 `As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。
@@ -115,6 +118,44 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 CursorArrow＝工具没换上）+ 命中链段（工具栏按钮类名段）；候选 4＝
 CLICK 放行但链叶 `__crop__`（地块路由门只认 `__FarmlandItem__` 前缀，
 没过门）。
+
+## 收获提醒审计行（#383，入场 LandPickIcon 迟到的判据面）
+
+所有者真机反馈「入场成熟地块的可收获标记（LandPickIcon 星标）有时不显示/
+显示很慢，刷新后才出」（2026-12-25，旧包）。三个候选机制静态排查互斥
+不可裁决——hitTestPoint 闸触屏错配（首要嫌疑：PC 时代「鼠标悬工具层就
+别弹提醒」的设计，触屏上 mouseX/Y＝最后一次触点、概率性落进 LAYER_TOOLS
+命中区）/ m_items 空判早退（数据先于瓦片构建到达，静默 return 无补偿）/
+get-output 网络轮迟到（每块 `_step==5 && _output==0` 的成熟地一发，
+成熟地多时是一串）——本类别只做日志接线、不改行为，闸若被坐实其修复
+（触屏豁免/按指针来源分流）属交互偏差裁决、另立项。行格式钉死在
+`test/shim/LandPickAuditModelTest.hx`（类别 CAT_LANDPICK + 吞闸判词
+GATE_HITTEST/GATE_WILD 在 DiagLog，打点侧不手拼）：
+
+- `entryEarlyExit dataLands=<n|na> items=<n>` WARN——onDataInitialized
+  两静默早退口；dataLands>0 且 items=0 即候选 2 的机器证据（数据先于
+  瓦片到达）；
+- `entryGates pass|swallowed gate=<hitTest|wild> items=<n> hit=<0|1>
+  mouse=(<xi>,<yi>) wild=<0|1>`——过闸 DEBUG、吞闸 WARN；mouse 段是
+  候选 1 的证据本体（当下触点落进工具层命中区即吞——与「刷新后显示
+  （刷新按钮在右上、不中工具层）」的现象直接对读）；
+- `pickCall show=<0|1>` DEBUG——showPickIcon 入口（入场/飘字收尾/健康
+  模式切换/控制器各调用位都从这一口过，行不带调用位词）；
+- `pickPlaced count=<n> mature=<n> layer=<名|na>`——count=0 且
+  mature>0 WARN（提醒该在而不在），其余 DEBUG；mature 口径＝扫描自身
+  的 `_step==5 && 非健康模式` 分支计数（健康模式会话不出假 WARN——
+  判定核类头 implement 补录）；
+- `getOutput req|rsp land=<i> [dur=<ms>ms]` DEBUG——网络轮每发/每回
+  一行，dur＝与最近一发 req 的差（「迟到时长」单行读数）。
+
+四态判读：门吃了＝吞闸行在场且无 pickCall；早退了＝entryEarlyExit 行
+且门闸/调用/放置全缺席（缺席即证据）；数据晚到＝过闸 + count=0
+mature>0 WARN 放置行 + getOutput req/rsp 行在场；放置失败＝同形放置行
+但无任何网络行（同形不同因，区分全靠网络行在场与否）。判定核
+`shim/LandPickAuditModel` 纯逻辑、时钟由 wiring 喂 As3.getTimer（单测
+喂合成值），shared 单例 + wire* 包装收在判定核类内——翻译类不加字段
+（net 计时键同款先例），FarmLandsView/FarmLandModel 两类共用一本
+getOutput 配对账。真机复现与导出归所有者侧（采集命令同页首）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

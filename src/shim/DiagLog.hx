@@ -168,6 +168,12 @@ class DiagLog {
 	// 观测）的行类别；判定核在 shim.TouchGestureAuditModel，接线归
 	// TouchInputRuntime。// issue #382（原版没有此层——平台胶水）。
 	public static final CAT_GESTURE:String = "gesture";
+	// issue #383：入场收获提醒（LandPickIcon）审计打点（onDataInitialized
+	// 三门闸/showPickIcon 调用与放置结果/get-output 网络轮观测）的行类别；
+	// 判定核在 shim.LandPickAuditModel，接线归 implement 阶段在
+	// FarmLandsView/FarmLandModel 的汇聚点。// issue #383（原版没有此层
+	// ——平台胶水）。
+	public static final CAT_LANDPICK:String = "landpick";
 
 	// —— 落盘契约常量（裁决登记见类头）——
 	/** 每次启动一个会话文件，保留最近 SESSIONS_KEPT 个（含当前会话）。 */
@@ -340,6 +346,17 @@ class DiagLog {
 	public static final SWALLOW_ARMED_RESIDUE:String = "armed-residue";
 	/** 列表内容拖动闸吞灭（#324：拖动收尾吞灭配对 CLICK——旧包无此闸，新包同打）。 */
 	public static final SWALLOW_LIST_SCROLL:String = "list-scroll";
+
+	// ==================================================================
+	// 入场三门闸吞闸判词词表（// issue #383）。与 SWALLOW_ 词表同位同纪律：
+	// entryGates 吞闸行的 gate= 判词是「收获提醒被门吃了」两候选（触屏
+	// hitTestPoint 错配 / 野外舞台）的主判据面，打点侧不许手拼字符串——
+	// 判定核 shim.LandPickAuditModel 消费，拼写漂移=判据失效。
+	// ==================================================================
+	/** hitTestPoint 闸吞灭（#383 首要嫌疑：PC 时代「鼠标悬工具层不弹提醒」设计，触屏上 mouseX/Y=最后一次触点、概率性落进 LAYER_TOOLS 命中区——FarmLandsView.hx:746-748）。 */
+	public static final GATE_HITTEST:String = "hitTest";
+	/** 野外舞台闸吞灭（FarmLandsView.hx:750 的 isInWildStage 同判——野外阶段不弹农场提醒，设计内但须留痕才能与 hitTest 闸区分）。 */
+	public static final GATE_WILD:String = "wild";
 
 	/**
 	 * 崩溃行消息组装（纯逻辑）：首行 `Uncaught exception (<挂点>): <错误文本>`，

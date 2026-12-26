@@ -42,11 +42,12 @@ web-smoke FAIL）；eval 单测整体关停（ioOn=false，无 I/O 副作用）�
 [2026-12-06 04:06:25.068Z] [INFO] [lifecycle] checkStart bootData=ready mainXML=missing
 ```
 
-级别 `DEBUG/INFO/WARN/ERROR`，类别六枚（词表常量在 DiagLog，打点侧不许
+级别 `DEBUG/INFO/WARN/ERROR`，类别七枚（词表常量在 DiagLog，打点侧不许
 手拼字符串）：`session`（会话头）/`crash`（未捕获异常+全栈）/`net`（每个
 CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命中/miss/
-素材链）/`lifecycle`（启动阶段时间戳、模块懒加载、开窗名）/`trace`
-（haxe.Log.trace 转录）。
+素材链）/`lifecycle`（启动阶段时间戳、模块懒加载、开窗名）/`gesture`
+（触屏手势审计——吞灭来源/CLICK 时刻 cursor/手势 down-up+时长+命中链，
+#382，见下「手势审计行」节）/`trace`（haxe.Log.trace 转录）。
 
 两类**看门狗 WARN**（补回调看不到的形态）：`net` 卡死——请求开始后 30s
 无任何收口（黑屏现场常见形态是「最后一个请求没有回音」，完成/错误回调都
@@ -82,9 +83,38 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 | 模块懒加载/开窗 | `framework/base/Module.hx` onLoadModuleFile（模块名+URL）；`module/FarmApplication.hx` startup、openWindowByName |
 | 网络（CGI 出口） | `com/qzone/qfa/net/HttpRequest.hx` send/handleComplete/handleError/handleStatus（android 基址改写在 super.send 前，记到的已是最终 URL）；`com/qzone/qfa/managers/operation/HttpOperation.hx` send/handleComplete/handleError（GET 改写完 _urlReq.url 后记）；`framework/net/core/HttpOperationEx.hx` 超时双分支/handleComplete/httpStatus/ioerror（超时须在 clearAll 置空 _urlLoader **前**记）；`com/qzone/qfa/managers/LoadManager.hx` 文本/二进制分片 begin、三收口（httpstatusHandler 原是空函数，netStatus 挂它身上让失败行带 HTTP 码） |
 | 素材 | `com/qzone/corelib/net/RSLManager.hx` requestClass hit/miss（miss 的无 URL 静默早退分支也留痕）；`shim/SymbolClass.hx` assetPending（bind 异步入队）/assetAttach（attach 销项）/assetLibraryLoaded/assetLibraryFailed（原 trace 保留）；`common/view/MaterialProxy.hx` setContent 入口（**仓库果实链收口点**：set_data → FrameTimer.setTimeout → onTimeout → setContent → requestClass，链路停在哪一环从日志读出） |
+| 手势审计（#382） | `shim/TouchInputRuntime.hx` 拦截链四口喂 `shim/TouchGestureAuditModel`（判定核，单测钉死）→ drainLines 逐条 DiagLog（DEBUG 级过 debugEnabled 开关）；cursor 名/命中链在 wiring 侧构造（契约三条见 touch-input.md「#382 手势审计接线」节） |
 
 计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
 `As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。
+
+## 手势审计行（#382，收获手失灵四候选的判据面）
+
+所有者真机反馈「选收获手后点地块无反应，多点几次/换位置/刷新/重新选
+工具才恢复」——四个候选机制静态排查互斥不可裁决，本类别是**日志接线、
+不改行为**：四候选靠装新包后的会话日志判（采集走页首导出命令不变，
+崩溃旧档+复现新档一起带的 SOP 同样适用）。三类行（期望值逐字钉死在
+`test/shim/TouchGestureAuditModelTest.hx`；吞灭来源词表在 DiagLog
+`SWALLOW_*` 常量，打点侧不手拼）：
+
+- `gesture down=(xi,yi) up=(xu,yu) dur=<ms>ms tip=<0|1> chain=<链>`——
+  每手势一行汇总（move/tick 不打点），Tip 手势 INFO、普通 DEBUG；
+- `click cursor=<名> chain=<链>`（放行 DEBUG）/`click swallowed
+  src=<来源[+来源…]> cursor=<名> chain=<链>`（被吞 WARN）——每 CLICK
+  一行，cursor 名是四候选里工具选中链（候选 3）的判据段；
+- `noPairedClick down=… up=… dur=<ms>ms chain=<链>` WARN——Tip 手势的
+  配对 CLICK 没来（延迟冲账，等下一发事件），候选 2 的前提形态直接
+  留痕。
+
+吞灭来源三判词与四候选判读（完整判据链见 touch-input.md「#382 手势
+审计接线」节）：`long-press`＝#231 长按配对吞灭（设计内，候选 1 的
+判据＝dur 超阈 + tip=1 + 次行 src=long-press）；`armed-residue`＝吞灭
+武装残留（正确代码里不可达——onDown 清武装有单测钉死，日志出现即候选
+2/3 坐实）；`list-scroll`＝#324 列表拖动收尾吞灭（设计内，判读四候选
+时不混入）。候选 3 与候选 2 同来源，区分靠 CLICK 行的 cursor 名（仍是
+CursorArrow＝工具没换上）+ 命中链段（工具栏按钮类名段）；候选 4＝
+CLICK 放行但链叶 `__crop__`（地块路由门只认 `__FarmlandItem__` 前缀，
+没过门）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

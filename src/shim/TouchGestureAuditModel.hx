@@ -112,36 +112,136 @@ package shim;
  * handbook touch-input.md/diag-log.md 行更新（边实现边补归接线 commit）。
  * 真机验收路径见 issue #382 验收节（装新包 → 复现 → 按 handbook/
  * architecture/diag-log.md:18 导出 → 四候选裁决）。
+ *
+ * —— implement 补录（2026-12-26 落地；与上方契约逐条对齐的实现载体）——
+ * - 「CLICK 紧跟 Tip 手势的 up（中间无任何 fed 事件）」的结构标记＝onClick
+ *   入口时 pending 仍在账上——先取标记再消费记账，来源判不立第二份时钟。
+ *   pending 的清账口恰是「下一发 fed 事件」的全集（onDown/onUp 冲账、
+ *   onClick 消费），结构配对由此闭合。
+ * - 手势账/配对账用扁平字段（TouchGestureModel 同款纪律）；pending 记一笔
+ *   完整手势用匿名结构（noPairedClick 行四要素的载体，不造 typedef）。
+ * - chain 数组存引用不拷贝：wiring 每事件新建链、测试喂静态数组不改动，
+ *   拷贝是无消费方的成本（drainLines 的拷贝语义只对返回数组承诺）。
  */
 class TouchGestureAuditModel {
+	// —— 手势账（open：按下已入账未结；未完成手势的静默替换＝覆盖这组字段）——
+	private var open:Bool;
+
+	private var openX:Float;
+
+	private var openY:Float;
+
+	private var openMs:Int;
+
+	private var openTip:Bool;
+
+	private var openChain:Array<String>;
+
+	// —— 配对账（pending：Tip 手势已结、其配对 CLICK 未到；null＝无账）——
+	private var pending:{downX:Float, downY:Float, upX:Float, upY:Float, durMs:Int, chain:Array<String>};
+
+	private var lines:Array<{level:String, category:String, message:String}>;
+
 	/** 构造无参：无阈值注册面——长按时长/容差由 TouchGestureModel 独裁，本类不持第二份。 */
 	public function new():Void {
-		throw new openfl.errors.Error("not implemented");
+		this.open = false;
+		this.openX = 0;
+		this.openY = 0;
+		this.openMs = 0;
+		this.openTip = false;
+		this.openChain = null;
+		this.pending = null;
+		this.lines = [];
 	}
 
 	/** 按下：hitChain 根→叶，段构造见 chainSegment。 */
 	public function onDown(x:Float, y:Float, hitChain:Array<String>, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 延迟冲账口（fed 事件侧）：前一笔 Tip 手势的配对 CLICK 没来、新事件
+		// 先到 → noPairedClick（类头「防御位」节）
+		this.flushPending();
+		// 未完成手势静默替换（原生不可达防御位）：不出手势行
+		this.open = true;
+		this.openX = x;
+		this.openY = y;
+		this.openMs = timerMs;
+		this.openTip = false;
+		this.openChain = hitChain;
 	}
 
 	/** Tip 已出的回报（wiring 在泵出 SynthOver 时调——只记账，不重算 500ms）。 */
 	public function onTipFired():Void {
-		throw new openfl.errors.Error("not implemented");
+		if (!this.open) {
+			// 无 open 手势的杂散 tip 静默弃（类头防御位——不冲账：配对账由
+			// onDown/onUp/onClick 三口清，tip 不是冲账口）
+			return;
+		}
+		this.openTip = true;
 	}
 
 	/** 抬起：手势行在此结账；dur=timerMs 与按下 timerMs 的差值。 */
 	public function onUp(x:Float, y:Float, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (!this.open) {
+			// 杂散 up：有待冲账的 Tip 手势先冲 noPairedClick 再弃，不出手势行
+			// （类头防御位——wiring 在拦截链上会看到无配对 down 的 up）
+			this.flushPending();
+			return;
+		}
+		var durMs:Int = timerMs - this.openMs;
+		// 坐标 Std.int 截断（小数噪点无判据价值）；Tip 手势 INFO、普通手势 DEBUG
+		this.lines.push({
+			level: this.openTip ? DiagLog.LEVEL_INFO : DiagLog.LEVEL_DEBUG,
+			category: DiagLog.CAT_GESTURE,
+			message: "gesture down=(" + Std.int(this.openX) + "," + Std.int(this.openY)
+				+ ") up=(" + Std.int(x) + "," + Std.int(y) + ") dur=" + durMs + "ms tip="
+				+ (this.openTip ? 1 : 0) + " chain=" + renderChain(this.openChain)
+		});
+		// Tip 手势的配对 CLICK 记账：等下一发 fed 事件冲账/消费（延迟冲账，
+		// 类头登记缺口——会话尾最后一笔可能永不冲，手势行已留痕）
+		if (this.openTip) {
+			this.pending = {downX: this.openX, downY: this.openY, upX: x, upY: y, durMs: durMs, chain: this.openChain};
+		}
+		this.open = false;
 	}
 
 	/** CLICK 派发时刻：吞灭两布尔原样回报（吞灭决定权在 TouchInputRuntime 闸，本类只归类记账）。 */
 	public function onClick(cursorName:String, hitChain:Array<String>, gestureSwallowed:Bool, listSwallowed:Bool):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 「CLICK 紧跟 Tip 手势的 up（中间无任何 fed 事件）」的结构标记＝此刻
+		// pending 仍在账上（中间任何 fed 事件都会先清它）——先取标记再消费
+		var paired:Bool = this.pending != null;
+		// CLICK 吞灭与否都消费配对记账：未吞的消费是静默的（原生不可达——出过
+		// Tip 的手势其配对 CLICK 必被吞；防御性定死，避免一笔 pending 泄漏给
+		// 后续无关 CLICK 误归 long-press）
+		this.pending = null;
+		// 来源判（类头「吞灭来源判」节）：gestureSwallowed 且配对 → long-press；
+		// 否则 → armed-residue（正确代码不可达，命中即候选 2/3 坐实）。双闸
+		// 连接序＝手势闸在前、列表闸在后（裁决登记）
+		var sources:Array<String> = [];
+		if (gestureSwallowed) {
+			sources.push(paired ? DiagLog.SWALLOW_LONG_PRESS : DiagLog.SWALLOW_ARMED_RESIDUE);
+		}
+		if (listSwallowed) {
+			sources.push(DiagLog.SWALLOW_LIST_SCROLL);
+		}
+		// 吞灭行必带 cursor 与链——候选 2/3 同来源、区分全靠这两段（类头行格式节）
+		var message:String;
+		if (sources.length > 0) {
+			message = "click swallowed src=" + sources.join("+") + " cursor=" + renderCursor(cursorName)
+				+ " chain=" + renderChain(hitChain);
+		} else {
+			message = "click cursor=" + renderCursor(cursorName) + " chain=" + renderChain(hitChain);
+		}
+		this.lines.push({
+			level: sources.length > 0 ? DiagLog.LEVEL_WARN : DiagLog.LEVEL_DEBUG,
+			category: DiagLog.CAT_GESTURE,
+			message: message
+		});
 	}
 
-	/** 累积行按发生序取空：返回数组归调用方（拷贝语义，drainActions 同款）。 */
+	/** 累积行按发生序取空：返回数组归调用方（拷贝语义，drainActions 同款——交出现役缓冲、续写进新缓冲）。 */
 	public function drainLines():Array<{level:String, category:String, message:String}> {
-		throw new openfl.errors.Error("not implemented");
+		var delivered:Array<{level:String, category:String, message:String}> = this.lines;
+		this.lines = [];
+		return delivered;
 	}
 
 	/**
@@ -152,6 +252,60 @@ class TouchGestureAuditModel {
 	 * 判据面）。两者皆空 → unknown（writeSessionHeader 先例）。
 	 */
 	public static function chainSegment(name:String, typeName:String):String {
-		throw new openfl.errors.Error("not implemented");
+		// 自动名形态（"instance"+纯数字，含前导零的宽容面）→ 类名；手名照抄
+		var segment:String = (name != null && name != "" && isAutoInstanceName(name)) ? typeName : name;
+		if (segment == null || segment == "") {
+			segment = typeName;
+		}
+		return (segment == null || segment == "") ? "unknown" : segment;
+	}
+
+	// openfl DisplayObject 构造的自动名形态（DisplayObject.hx:1151
+	// "instance" + (++__instanceCount)）：instance 前缀 + 至少一位纯数字后缀；
+	// 无数字（"instance"）或非数字后缀（"instanceX"）不是自动名，按手名保留
+	private static function isAutoInstanceName(name:String):Bool {
+		if (!StringTools.startsWith(name, "instance")) {
+			return false;
+		}
+		var digits:String = name.substr("instance".length);
+		if (digits.length == 0) {
+			return false;
+		}
+		for (i in 0...digits.length) {
+			var code:Int = digits.charCodeAt(i);
+			if (code < "0".code || code > "9".code) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// noPairedClick 冲账（onDown/杂散 onUp 两口共用）：行四要素取自 pending 那笔
+	// 手势自身——杂散 up 的坐标不进日志（它不是这笔手势的一部分）
+	private function flushPending():Void {
+		if (this.pending == null) {
+			return;
+		}
+		var p:{downX:Float, downY:Float, upX:Float, upY:Float, durMs:Int, chain:Array<String>} = this.pending;
+		this.pending = null;
+		this.lines.push({
+			level: DiagLog.LEVEL_WARN,
+			category: DiagLog.CAT_GESTURE,
+			message: "noPairedClick down=(" + Std.int(p.downX) + "," + Std.int(p.downY)
+				+ ") up=(" + Std.int(p.upX) + "," + Std.int(p.upY) + ") dur=" + p.durMs
+				+ "ms chain=" + renderChain(p.chain)
+		});
+	}
+
+	// 链渲染：根→叶 join("/")；null/空链 unknown（cursor 名同渲染——类头行格式节）
+	private static function renderChain(chain:Array<String>):String {
+		if (chain == null || chain.length == 0) {
+			return "unknown";
+		}
+		return chain.join("/");
+	}
+
+	private static function renderCursor(name:String):String {
+		return (name == null || name == "") ? "unknown" : name;
 	}
 }

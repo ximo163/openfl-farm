@@ -35,16 +35,28 @@ package shim;
  * CommonData（生产代码）的计时器读取经此，必须存在于生产构建（Project.xml
  * 只 -cp src；受控值状态只能挂产品可见代码，tools/ 类不进生产构建）。
  * setter/getter 同钟源的 #245 约束自动保持：两处调用位共用本读点。
- * CommonData 的调用位改指本类属翻译类调用形态偏差，PORT-NOTE +
- * spec/deviations.json 登记随 implement 落（#245 在同一对行上改计时器
- * 量化并配 PORT-NOTE 的先例；该行族对测试确定性的敏感已有 lesson 在案）。
+ * CommonData 的调用位改指本类属翻译类调用形态偏差（未 pin 直通、生产
+ * 行为零差）：PORT-NOTE 随调用位改动落在 src/common/CommonData.hx 的
+ * import 行（#245 在同一对行上改计时器量化并配 PORT-NOTE 的先例）；
+ * deviations.json 登记型候选（本头注点名、事实照抄）走人维护路径的手工
+ * PR 代登（CLAUDE.md 2026-12-04 授权；该行族对测试确定性的敏感已有
+ * lesson 在案）。
  */
 class ServerTimeClock {
+	/** pin 态：false＝逐值直通真实计时器（生产行为零差）。 */
+	static var pinned:Bool = false;
+
+	/** 受控毫秒——pin 后 getTimer() 恒报此值。 */
+	static var pinnedMs:Int = 0;
+
 	/** 生产读点：CommonData set/get serverTime 的计时器读取（原直读
 	 * openfl.Lib.getTimer）。未 pin 时逐值直通真实计时器（行为零差）；
 	 * pin 后恒报受控毫秒、不触真实钟。 */
 	public static function getTimer():Int {
-		throw new openfl.errors.Error("not implemented");
+		if (!pinned) {
+			return openfl.Lib.getTimer();
+		}
+		return pinnedMs;
 	}
 
 	/** 钉受控毫秒（绝对值改钉、可重复调用）：此后 getTimer() 恒返回 ms。
@@ -52,12 +64,13 @@ class ServerTimeClock {
 	 * 边界」的场景（等效 #354 ServerTimePin.crossSecondBoundaries 的推进
 	 * 面，但推的是被测路径真读的那只钟）。 */
 	public static function pin(ms:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		pinned = true;
+		pinnedMs = ms;
 	}
 
 	/** 解除钉住：getTimer() 回到真实计时器直通——用例收尾卫生，受控态
 	 * 不泄漏给后续用例/套件。 */
 	public static function unpin():Void {
-		throw new openfl.errors.Error("not implemented");
+		pinned = false;
 	}
 }

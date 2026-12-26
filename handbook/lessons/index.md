@@ -4996,3 +4996,34 @@
   普查数字必须连口径一起交付，且工具化固化（
   `tools/scan_timeline_filters.py`，口径写在模块头注）；手写脚本各扫
   各的正是两数对不上号的根因。
+
+## 2026-12-26 · #409 implement（非零定点锚的确定性：给「读真实钟」的读取开注入面——0 纯分支救不了非零定点数）
+
+- **#354 的 0 纯分支锚与「断具体非零数」互斥，别把两族混用**：0 锚无窗
+  是因为 get_serverTime 的 `_serverTime == 0` 早退支根本不读计时器；
+  断言一旦钉具体非零数（farmTime=="1700000000"、pastureKey=SHA1(同)，
+  FRequest.as:145-147），锚就得非零、漂移项 floor(getTimer()/1000)
+  必然参与读数——锚定（公共 setter）与读数（装饰段 getter）之间的墙钟窗
+  是结构性的，重跑/缩窗都救不了；#91 的宽余量救区间/布尔断言、救不了
+  定点哈希（#328 首轮 sha1('1700000001') 红二轮绿即此）。正解是把
+  「读真实钟」的读取本身注入化（shim.ServerTimeClock）：未 pin 逐值直通
+  openfl.Lib.getTimer（生产行为零差、唯一可观察差异只在测试 pin 之后）、
+  pin 后 setter 落位 _clientTime 与 getter 漂移项同钟源、窗恒为零——
+  断言值照钉具体数，跨秒边界与断言无关，「单测不读真实时间」纪律由此
+  恢复（0 锚族走 tools.ServerTimePin #354、非零锚族走受控钟，两族各走
+  各的注入面）。
+- **「读数随受控钟推进」才是注入面真接线的守卫，「读数等于锚」不是**：
+  只填 ServerTimeClock 而不接 CommonData（空壳转发）时，边沿三相用例
+  （999/1000/1001）照旧概率绿——真实钟在用例执行内不跨秒；推进用例
+  （pin 改钉到锚+n 整秒，n∈{1,3,3600}）确定性红——真实钟在用例执行内
+  推进不了 n≥2 秒（实测 9 断言全红：读数停在锚，farmTime/pastureKey
+  跟着错）。凡「读真实钟的读取注入化」类改造，守卫面钉「读数随受控钟
+  精确推进」，别只钉等值——等值用例对空壳转发不设防。
+- **注入面归 src/shim 不是 tools/：生产读点的改造必须进生产构建**：
+  CommonData（翻译类）的计时器读取改经 ServerTimeClock，受控值状态只能
+  挂产品可见代码——Project.xml 只 -cp src，tools/ 类不进生产构建，受控态
+  挂 tools/ 会让生产读点直通、测试 pin 无效（#56 归树规矩的产品面变体）。
+  调用位保持原调用形态：`import shim.ServerTimeClock.getTimer` 顶替
+  `import openfl.Lib.getTimer`、调用行零改动——Loader→Assets「包一层
+  同名方法」先例同款；#245 在同两行上改计时器量化也是只配 PORT-NOTE，
+  本条的 deviations.json 登记型候选（头注点名）走人维护路径代登。

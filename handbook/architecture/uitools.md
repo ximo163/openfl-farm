@@ -194,6 +194,50 @@ swf 库换算 (x/20)/1024，逐名出处与交叉验证见
    #115 的 HelpGuideWiring 仍持自己的写死常量，本表是它的泛化参照、
    不替它接线（issue 边界）。
 
+**「黑体」增补与设备字体名普查（#327）**：商店种子名称文本框
+（ShopSeedForm 的 cropName 子件，farmui_full_v_40 char#569 DefineEditText
+fontId=20）字号 28px、框高 32px，用「黑体」——而表只登记拉丁名
+`"SimHei"`，运行时 `format.font` 是中文族名「黑体」（haxelib swf 3.4.0
+TagDefineFont2.hx:57-66 尾部 NUL 剥离后读出，无尾空字符），表外 null →
+行度量回落替代字体自身、行高超框，名称下半截被裁（issue 现象 1）。
+增补与 SimSun/「宋体」同型：`case "SimHei" | "黑体"` 同值（ascentEm
+0.859375/descentEm 0.140625）。**出处机制**（为什么这个名没有自有度量
+档却能按 SimHei 值登记）：fontID 20「黑体」`fontFlagsHasLayout="false"`
+——swf 导出器 `DynamicTextSymbol`/`AnimateDynamicTextSymbol`（haxelib swf
+3.4.0 :92-95）在 `#if !flash` 下把 `(font.ascent/20)/1024` 写进
+`format.__ascent`，无 layout 的字体 ascent=0 → `__ascent=0`、行高算错；
+fontID 149「SimHei」`hasLayout="true"` 有 17600/2880 度量档，「黑体」是
+SimHei 的本地化中文族名（同谱系，与 SimSun/「宋体」、Microsoft YaHei/
+「微软雅黑」同型别名），故按 SimHei 行值登记。fontID 20 字形档只 5 个
+glyph（占位/空格，非真嵌入——对照真嵌入 embedFontA 653 glyph）、cropName
+`useOutlines="false"` 即设备渲染路径，属设备字体度量补偿的正当对象。
+coversCjkNatively 名单同步加「黑体」（fontID 20 有 glyphShapeTable 即嵌
+汉字字形档，主字体自身覆盖 CJK 不适用回退）。
+
+**普查结论（issue 第 2 条「普查各 swf 用到的设备字体名，看还有没有别的
+漏登记」）**：对全仓 57 个 decompiled swf 的 swf.xml 逐 fontName 扫描
+（ DefineFont2/3 fontName + DefineEditText fontId 引用），判别是否入表
+的标准是「**运行时按设备字体消费且有仓内 fontAscent 出处可推**」：
+- **嵌入轮廓字体不收**：FZCuYuan-M03S/方正粗圆简体/微软雅黑嵌入档/
+  SimSun_12pt_st/Arial Black/FZZhunYuan-M02S/DFPHaiBaoW12-GB 等 DefineFont
+  带几十~几百真字形（glyphShapeTable 大 glyph 集）且消费端多为
+  `useOutlines="true"`——字形随 swf 走，Flash/openfl 两平台同按内嵌轮廓
+  渲染，**不走设备字体系统**，不需要设备度量。有 fontAscent 出处也不收：
+  它们的度量经导出器 `format.__ascent=(font.ascent/20)/1024` 已直接写进
+  文本格式（`hasLayout="true"` 的嵌入档），设备度量表对它们是死字母。
+- **纯设备引用但无 fontAscent 出处的不收**：Times New Roman/宋体(裸)/
+  Tahoma/_sans/Arial Bold/微软雅黑 Bold/隶书/方正准圆/方正祥隶/MS P 系等
+  DefineFont 无 glyphShapeTable 或只个位数占位 glyph、`hasLayout="false"`
+  无 ascent 档——仓内无权威出处，按「不发明度量」表纪律保持表外
+  （Times New Roman 已被 DeviceFontHeiTest 锚定 null）。这些名运行时回落
+  到替代字体是原版自身的平台差异，shim 不补偿。
+- **唯一漏登记即「黑体」**：是仅有的「按设备字体消费（useOutlines=false、
+  占位 glyph 档）+ 有同谱系 fontAscent 出处（SimHei 17600/2880）+ 产生
+  实际可见裁切」的名字。其余设备引用名（Verdana/SimSun/宋体/微软雅黑/
+  Microsoft YaHei/Arial/SimHei/embedFontA）此前已登记。「黑体」同族引用
+  在 commonui_v_12/farmui1_v_42/farmui2_v_44/MailPromotionPlugin_v_3（issue
+  点名），这些界面的「黑体」文本随本增补一起恢复正确行高。
+
 ### 字体链接层：纯中文按宋体行度量（`src/shim/DeviceFontLink.hx`，issue #290）
 
 **模型**：中文 Windows 的 Flash Player 渲染设备字体 Verdana 的文本时，

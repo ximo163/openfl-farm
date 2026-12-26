@@ -82,9 +82,19 @@ getMaterial 反射）——两者都已锚。
   onSendToURLTimeout）。
 - **`arguments.callee` 自摘除监听**：具名局部闭包自引用
   （ShopController.showBuySeedEx 的 onLoadedOnce）。
-- **`cropTime(id)` 是 stub 返回 ""**（GetCropID）：split 后越界下标必须
-  `As3.arrAt` + `As3.intSub`（null→NaN→0，等于 AS3 undefined 语义），
-  别裸读 `_loc4_[4]`。
+- **`cropTime(id)` 已补全**（#327，GetCropID.as:725-737 逐句——id "0"/
+  查无作物返回 ""，否则该行 `cropGrow` 原样；此前是 stub 恒 ""，种子
+  详情页缺「季作物/成熟时间」两行的根因）。`cropGrow` 是 `theApp.model.
+  getData("crops")` 配置条目的数据字段（`getCropByID` 反射读，`GetCropID.
+  as:267-287`）——dyn-access 门分流判「数据载荷读」，但 `cropGrow` 不是
+  openfl 存取器属性、本就不进扫描面（门只扫 DisplayObject/TextField
+  存取器名），零命中零登记。split 后越界下标仍须 `As3.arrAt` +
+  `As3.intSub`（null→NaN→0，等于 AS3 undefined 语义），别裸读 `_loc4_[4]`。
+  另两调用方核对：`BuyAdSeedWindow.hx:157`（广告种子窗同模板）、
+  `FarmLandModel.hx:425`（QQBrowser 闹钟链 `split(",")[4]` 取成熟周期
+  秒数，原版 FarmLandModel.as:487 逐字一致——cropTime 真值后 `_loc9_`
+  从 0 变真值，黄土地 `bitmap==2` 打 8 折取整 10 分钟边界的行为随真值
+  恢复，与原版一致）。
 - **原版的 null 解引用路径也是行为**：ShopController.onUnlockFishSuccess
   的水晶分支（`xml.crystal.info.(@id==…).@name`）与 UnlockFishWindow.
   onMaterialCrystalOver 的同一查询——E4X 按仓库先例（FarmLite/

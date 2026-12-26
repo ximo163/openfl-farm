@@ -25,6 +25,7 @@ import openfl.filters.ColorMatrixFilter;
 import openfl.geom.Point;
 import openfl.utils.Timer;
 import shim.As3;
+import shim.LandPickAuditModel;
 
 /**
  * module.mainScene.farmLand.FarmLandsView —— V3b 翻译（issue #8）。
@@ -419,6 +420,11 @@ class FarmLandsView extends Sprite {
 	public function showPickIcon(param1:Bool, param2:Bool = false):Void {
 		var _loc15_:Dynamic = null;
 		var _loc3_:Session = Session.getInstance();
+		// PORT-NOTE: 诊断打点，不改行为（// issue #383）——showPickIcon 入口
+		//（:751 入场 / :531 onHarvestData / :591 onShowPickIcon /
+		// FarmLandController 各调用位都从这一口过，行不带调用位词——裁决登记
+		// 见 LandPickAuditModel 类头）
+		LandPickAuditModel.wirePickIconCall(param1);
 		if (param1 == true) {
 			if (_loc3_.healthModeValid == true || _loc3_.currentFarmHealthModeValid == true) {
 				if (this.m_pickIcon != null) {
@@ -437,6 +443,10 @@ class FarmLandsView extends Sprite {
 		var _loc12_:FarmLand = null;
 		var _loc13_:Array<Dynamic> = [0, 3, 6, 9, 12, 15, 1, 4, 7, 10, 13, 16, 2, 5, 8, 11, 14, 17, 18, 19, 20, 21, 22, 23];
 		var _loc14_:Int = 0;
+		// PORT-NOTE: 诊断打点，不改行为（// issue #383）——扫描内成熟可候选
+		//（_step==5 且非健康模式）计数（原版无此变量），供放置行 mature 段
+		//（计数口径见 LandPickAuditModel 类头 implement 补录）
+		var auditMature:Int = 0;
 		while (_loc14_ < _loc13_.length) {
 			var _loc11d:Dynamic = this.m_items[_loc13_[_loc14_]];
 			_loc11_ = Std.isOfType(_loc11d, LandItemRender) ? cast _loc11d : null;
@@ -444,6 +454,9 @@ class FarmLandsView extends Sprite {
 			_loc12_ = this.m_controller.model.getLandData(_loc11_.index);
 			if (_loc12_ != null) {
 				if (_loc12_._step == 5 && !(_loc3_.healthModeValid == true || _loc3_.currentFarmHealthModeValid == true)) {
+					// PORT-NOTE: 诊断打点，不改行为（// issue #383）——成熟可
+					// 候选计数：增量落在原判分支体首行，判条件零复制
+					auditMature++;
 					_loc15_ = _loc12_._thief;
 					// AS3 Object.hasOwnProperty(uin) ≡ Reflect.hasField（thief 是 JSON 匿名对象）
 					if (_loc15_ != null && Reflect.hasField(_loc15_, _loc10_) == false) {
@@ -451,6 +464,13 @@ class FarmLandsView extends Sprite {
 							this.m_pickIcon.moveTo(_loc11_);
 							this.m_pickIcon.play();
 							_loc7_ = true;
+							// PORT-NOTE: 诊断打点，不改行为（// issue #383）——扫描
+							// 放置结果（count=1：m_pickIcon 已 moveTo+play；mature 为
+							// 前缀计数，类头登记）。层名喂 this 的名/类名——挂载父即
+							// 本视图实例（LandPickIcon 构造 :570，_parent 仅构造
+							// 赋值）；置于 setHandCursor/MSG_LAND_CAN_PICK 派发前，
+							// 行序先于监听器侧可能的重入打点
+							LandPickAuditModel.wirePickIconPlaced(1, auditMature, this.name, Type.getClassName(Type.getClass(this)));
 							if (_loc3_.m_welcomeMode == false) {
 								this.m_controller.setHandCursor();
 							}
@@ -474,6 +494,10 @@ class FarmLandsView extends Sprite {
 			}
 			_loc14_++;
 		}
+		// PORT-NOTE: 诊断打点，不改行为（// issue #383）——扫描放置结果
+		//（count=0：无成熟可摘地挂上，mature 为全量计数——count=0 且
+		// mature>0 即 WARN「该在而不在」，数据晚到/放置失败的判据段）
+		LandPickAuditModel.wirePickIconPlaced(0, auditMature, null, null);
 		if (this.m_pickIcon != null && _loc7_ == false) {
 			this.m_pickIcon.stop();
 		}
@@ -710,9 +734,17 @@ class FarmLandsView extends Sprite {
 		var _loc9_:Bool = false;
 		var _loc10_:String = null;
 		if (param1 == null || param1.data == null) {
+			// PORT-NOTE: 诊断打点，不改行为（// issue #383）——静默早退口一
+			//（:712 载荷空）：dataLands 恒 -1（载荷推不出地块数→渲染 na）、
+			// items 带当下瓦片数——与 :715 口靠这两段区分（判定核类头）
+			LandPickAuditModel.wireEntryEarlyExit(-1, this.m_items == null ? 0 : this.m_items.length);
 			return;
 		}
 		if (this.m_items == null || this.m_items.length == 0) {
+			// PORT-NOTE: 诊断打点，不改行为（// issue #383）——静默早退口二
+			//（:715 瓦片未建）：候选 2「数据先于瓦片到达」的机器证据行
+			//（dataLands>0 且 items=0）；载荷非数组时同 -1
+			LandPickAuditModel.wireEntryEarlyExit(Std.isOfType(param1.data, Array) ? (cast(param1.data, Array<Dynamic>)).length : -1, 0);
 			return;
 		}
 		var _loc2_:Bool = Session.getInstance().me;
@@ -747,6 +779,13 @@ class FarmLandsView extends Sprite {
 		if (_loc8_ != null && _loc8_.hitTestPoint(mouseX, mouseY) == true) {
 			_loc7_ = false;
 		}
+		// PORT-NOTE: 诊断打点，不改行为（// issue #383）——后两门快照一行：
+		// hitTest＝闸的原样回报（_loc7_==false 即命中，含 _loc8_ 为 null 的
+		// 未命中形，不二次调 hitTestPoint）、mouseX/Y＝当下触点（触屏＝最后
+		// 一次触点，候选 1 的判据值本体）、wild 照读（原代码 :750 的 && 在
+		// hitTest 吞闸时短路不读 isInWildStage，此处纯读补全快照——裁决登记
+		// 见判定核类头）
+		LandPickAuditModel.wireEntryGates(this.m_items.length, _loc7_ == false, mouseX, mouseY, Session.getInstance().isInWildStage);
 		if (_loc7_ == true && Session.getInstance().isInWildStage == false) {
 			this.showPickIcon(true);
 			_loc10_ = this.m_controller.module.app.farmView.cursorCtrl.name;

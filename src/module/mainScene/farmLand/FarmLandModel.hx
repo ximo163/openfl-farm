@@ -20,6 +20,7 @@ import openfl.events.TimerEvent;
 import openfl.utils.Timer;
 import report.EventRecorder;
 import shim.As3;
+import shim.LandPickAuditModel;
 import shim.QQOutlets;
 
 // module.mainScene.farmLand.FarmLandModel —— FarmLandModel.as 逐句对应。
@@ -101,6 +102,10 @@ class FarmLandModel extends EventDispatcher {
 		var _loc1_:Int = 0;
 		for (_loc2_ in (this.m_farmlandData:Array<Dynamic>)) {
 			if (_loc2_._step == 5 && _loc2_._output == 0) {
+				// PORT-NOTE: 诊断打点，不改行为（// issue #383）——get-output
+				// 网络轮每发一行（候选 3 判据：请求时刻 + 地块号；成熟地多时
+				// 是一串，行序即轮序）
+				LandPickAuditModel.wireGetOutputSent(_loc1_, As3.getTimer());
 				_loc3_ = this.buildCommonPostParams(Std.string(_loc1_));
 				NetHelper.sendRequest(CommandDefs.CMD_GET_OUTPUT, _loc3_, this.onReGetOutput, this.onReGetOutputFail);
 			}
@@ -1447,6 +1452,10 @@ class FarmLandModel extends EventDispatcher {
 				return;
 			}
 			_loc4_.copyFrom(Reflect.field(_loc2_, "status"));
+			// PORT-NOTE: 诊断打点，不改行为（// issue #383）——网络轮回包一行
+			//（dur＝与最近一发 req 的差——「迟到时长」单行读数）；置于
+			// EVENT_LAND_CHANGED 派发前，回包行先于监听器侧的重扫行
+			LandPickAuditModel.wireGetOutputResponse(_loc3_, As3.getTimer());
 			dispatchEvent(new CommonEvent(EVENT_LAND_CHANGED, {"index": _loc3_}));
 			EventRecorder.recordSueecssEvent("160880", null);
 		}

@@ -109,46 +109,188 @@ package shim;
  * feed 后即 drain 落 DiagLog）、mature 在扫描遍历里的计数实现、
  * handbook diag-log.md 行更新（边实现边补归接线 commit）、真机复现与
  * 日志导出裁决（issue 验收 2，所有者侧——本容器无真机）。
+ *
+ * —— implement 补录（2026-12-26 落地；与上方契约逐条对齐的实现载体）——
+ * - mature 计数＝原扫描 `_step==5 && 非健康模式` 分支
+ *   （FarmLandsView.hx:446）条件本身，增量落该分支体首行——判条件零
+ *   复制。类头简写「_step==5 地块数」的精确形：健康模式会话里成熟地全
+ *   被该合取挡在候选外，若照字面只数 _step==5，健康模式入场会出
+ *   count=0 mature>0 的假 WARN（该在而不在不成立）——与「无成熟地不
+ *   狼叫」同一条信号量纪律。thief/剩余量子判**不**并入计数（并入＝
+ *   重算拾取条件，违单一裁决面纪律）：好友农场已偷光/低于保底的成熟地
+ *   照计，此时 WARN 行的判读结合场景（本单验收现象在所有者自己的农场，
+ *   那些子判恒过——WARN 保持校准）。
+ * - getOutput 配对账 rsp 不销账：dur 恒取「最近一发 req」——reGetOutput
+ *   可重入（:1630 应答后再发一轮）时，在途旧包落在新 req 之后到达，
+ *   销账会把旧包的 rsp 打成 na；同块双回包原生一对一不可达，防御位只
+ *   保证不炸不误 na。
+ * - 接线面＝本类静态：shared 单例 + wire* 包装（feed 后即 drain 逐条落
+ *   DiagLog——DEBUG 过 debugEnabled 开关、WARN 直落，
+ *   TouchInputRuntime.flushAuditLines 同款）。FarmLandsView/FarmLandModel
+ *   汇聚点各一行 `LandPickAuditModel.wire*(…)` 调用、翻译类不加字段
+ *   （#184 net 计时键先例——状态收 shim 静位）；两类共用 shared 一本
+ *   账，getOutput 的 req/rsp 才配在同一位（FarmLandController.initialze
+ *   懒建 m_model/m_view 各一份，:860-871，单例构造成立）。
+ * - 放置层名双参：wiring 在 count=1 处喂 this.name +
+ *   Type.getClassName(Type.getClass(this))。挂载父即本视图实例
+ *   （LandPickIcon 构造 `_parent = param1` 仅构造赋值，moveTo/play 只
+ *   位移/重挂不改父——LandPickIcon.hx:29/:59），私有字段不越权读、值
+ *   恒同 this；openfl 自动名 instanceN 经 attachLayer 换类名。
  */
 class LandPickAuditModel {
+	// getOutput 网络轮配对账：landIndex → 最近一发 req 的 timerMs（同块重发
+	// 覆盖记账；rsp 不销账——类头 implement 补录）
+	private var pendingReqMs:Map<Int, Int>;
+
+	// 累积行缓冲：drainLines 交出现役缓冲、续写进新缓冲（拷贝语义）
+	private var lines:Array<{level:String, category:String, message:String}>;
+
 	/** 构造无参：无阈值注册面——门闸/拾取条件由翻译类独裁，本类不持第二份。 */
 	public function new():Void {
-		throw new openfl.errors.Error("not implemented");
+		this.pendingReqMs = new Map<Int, Int>();
+		this.lines = [];
 	}
 
 	/** onDataInitialized 静默早退（:712 载荷空 / :715 瓦片未建）——早退行在此结账。 */
 	public function onEntryEarlyExit(dataLands:Int, itemsCount:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.lines.push({
+			level: DiagLog.LEVEL_WARN,
+			category: DiagLog.CAT_LANDPICK,
+			message: "entryEarlyExit dataLands=" + (dataLands == -1 ? "na" : Std.string(dataLands)) + " items=" + itemsCount
+		});
 	}
 
 	/** 三门快照（items 门已过）：hitTest 吞则 wild 照记、wild 吞则 hitTest 恒 0、全过出 pass 行。 */
 	public function onEntryGates(itemsCount:Int, hitTest:Bool, mouseX:Float, mouseY:Float, wildStage:Bool):Void {
-		throw new openfl.errors.Error("not implemented");
+		var level:String;
+		var message:String;
+		if (hitTest) {
+			// 吞闸 WARN（吞灭即异常类，看门狗 WARN 同位）；坐标＝触屏错配的
+			// 证据本体（Std.int 截断，小数噪点无判据价值）
+			level = DiagLog.LEVEL_WARN;
+			message = "entryGates swallowed gate=" + DiagLog.GATE_HITTEST + " items=" + itemsCount + " hit=1 mouse=("
+				+ Std.int(mouseX) + "," + Std.int(mouseY) + ") wild=" + (wildStage ? 1 : 0);
+		} else if (wildStage) {
+			level = DiagLog.LEVEL_WARN;
+			message = "entryGates swallowed gate=" + DiagLog.GATE_WILD + " items=" + itemsCount + " hit=0 mouse=("
+				+ Std.int(mouseX) + "," + Std.int(mouseY) + ") wild=1";
+		} else {
+			level = DiagLog.LEVEL_DEBUG;
+			message = "entryGates pass items=" + itemsCount + " hit=0 mouse=("
+				+ Std.int(mouseX) + "," + Std.int(mouseY) + ") wild=0";
+		}
+		this.lines.push({level: level, category: DiagLog.CAT_LANDPICK, message: message});
 	}
 
 	/** showPickIcon 入口调用（show＝param1 原样）。 */
 	public function onPickIconCall(show:Bool):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.lines.push({
+			level: DiagLog.LEVEL_DEBUG,
+			category: DiagLog.CAT_LANDPICK,
+			message: "pickCall show=" + (show ? 1 : 0)
+		});
 	}
 
 	/** 扫描放置结果：count=0 时 mature 是全量（判据段）、count=1 时是前缀计数（无判据用途）。 */
 	public function onPickIconPlaced(count:Int, mature:Int, layerName:String, layerTypeName:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		// count=0 且 mature>0 → WARN（该在而不在——数据晚到/放置失败判据段）；
+		// count=0 无挂载，layer 恒 na（防御位：两参无论喂什么都不渲染层名）
+		this.lines.push({
+			level: (count == 0 && mature > 0) ? DiagLog.LEVEL_WARN : DiagLog.LEVEL_DEBUG,
+			category: DiagLog.CAT_LANDPICK,
+			message: "pickPlaced count=" + count + " mature=" + mature
+				+ " layer=" + (count == 0 ? "na" : attachLayer(layerName, layerTypeName))
+		});
 	}
 
 	/** reGetOutput 每块成熟地一发（timerMs＝合成时钟，只作 dur 配对记账）。 */
 	public function onGetOutputSent(landIndex:Int, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.pendingReqMs.set(landIndex, timerMs);
+		this.lines.push({
+			level: DiagLog.LEVEL_DEBUG,
+			category: DiagLog.CAT_LANDPICK,
+			message: "getOutput req land=" + landIndex
+		});
 	}
 
 	/** onReGetOutput 响应：dur＝与最近一发 req 的 timerMs 差，无配对渲染 na。 */
 	public function onGetOutputResponse(landIndex:Int, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// Null<Int> 收 Map 缺键的 null（cpp 上 null 不能当 Int——CLAUDE.md
+		// 静态目标纪律；缺键＝脱钩回包，渲染 na）
+		var reqMs:Null<Int> = this.pendingReqMs.get(landIndex);
+		this.lines.push({
+			level: DiagLog.LEVEL_DEBUG,
+			category: DiagLog.CAT_LANDPICK,
+			message: "getOutput rsp land=" + landIndex + " dur="
+				+ (reqMs == null ? "na" : (timerMs - reqMs) + "ms")
+		});
 	}
 
-	/** 累积行按发生序取空：返回数组归调用方（拷贝语义，TouchGestureAuditModel.drainLines 同款）。 */
+	/** 累积行按发生序取空：返回数组归调用方（拷贝语义，TouchGestureModel.drainActions 同款——交出现役缓冲、续写进新缓冲）。 */
 	public function drainLines():Array<{level:String, category:String, message:String}> {
-		throw new openfl.errors.Error("not implemented");
+		var delivered:Array<{level:String, category:String, message:String}> = this.lines;
+		this.lines = [];
+		return delivered;
+	}
+
+	// ==================================================================
+	// 接线面（wiring 用，类头 implement 补录；测试只碰上面的实例契约）：
+	// 共享单例 + 每 feed 即 drain 的静态包装。FarmLandsView/FarmLandModel
+	// 的汇聚点各一行 wire* 调用，翻译类不加字段（#184 net 计时键先例）。
+	// ==================================================================
+
+	/** 共享审计账：两类汇聚点同账，getOutput req/rsp 才能跨类配对（单例构造见补录）。 */
+	private static var shared:LandPickAuditModel = new LandPickAuditModel();
+
+	/** onDataInitialized 静默早退打点（:712/:715 两口共用）。 */
+	public static function wireEntryEarlyExit(dataLands:Int, itemsCount:Int):Void {
+		shared.onEntryEarlyExit(dataLands, itemsCount);
+		flushShared();
+	}
+
+	/** 三门快照打点（:745-750，items 门已过才走到）。 */
+	public static function wireEntryGates(itemsCount:Int, hitTest:Bool, mouseX:Float, mouseY:Float, wildStage:Bool):Void {
+		shared.onEntryGates(itemsCount, hitTest, mouseX, mouseY, wildStage);
+		flushShared();
+	}
+
+	/** showPickIcon 入口打点（全部调用位同口）。 */
+	public static function wirePickIconCall(show:Bool):Void {
+		shared.onPickIconCall(show);
+		flushShared();
+	}
+
+	/** 扫描放置结果打点（count=1 早退口与 count=0 扫完口两口共用）。 */
+	public static function wirePickIconPlaced(count:Int, mature:Int, layerName:String, layerTypeName:String):Void {
+		shared.onPickIconPlaced(count, mature, layerName, layerTypeName);
+		flushShared();
+	}
+
+	/** reGetOutput 每发打点（timerMs 由 wiring 喂 As3.getTimer()）。 */
+	public static function wireGetOutputSent(landIndex:Int, timerMs:Int):Void {
+		shared.onGetOutputSent(landIndex, timerMs);
+		flushShared();
+	}
+
+	/** onReGetOutput 成功口打点（timerMs 由 wiring 喂 As3.getTimer()）。 */
+	public static function wireGetOutputResponse(landIndex:Int, timerMs:Int):Void {
+		shared.onGetOutputResponse(landIndex, timerMs);
+		flushShared();
+	}
+
+	// 行落盘：drainLines 逐条经 DiagLog 落 CAT_LANDPICK。DEBUG 级过
+	// DiagLog.debug 的 debugEnabled 开关（diag-log.md 打点规则 4——常态观测
+	// 点受开关管），WARN 直落（吞闸/早退/缺位是本单裁决面，不受开关管）；
+	// eval 上 DiagLog 整体关停（ioOn=false），接线级测试零日志副作用
+	// （TouchInputRuntime.flushAuditLines 同款）
+	private static function flushShared():Void {
+		for (line in shared.drainLines()) {
+			if (line.level == DiagLog.LEVEL_DEBUG) {
+				DiagLog.debug(line.category, line.message);
+			} else {
+				DiagLog.log(line.level, line.category, line.message);
+			}
+		}
 	}
 
 	/**
@@ -160,6 +302,31 @@ class LandPickAuditModel {
 	 * 同源同款（instanceN 判据同一条），本类自持一份使契约自包含。
 	 */
 	public static function attachLayer(name:String, typeName:String):String {
-		throw new openfl.errors.Error("not implemented");
+		// 自动名形态（"instance"+纯数字，含前导零的宽容面）→ 类名；手名照抄
+		var segment:String = (name != null && name != "" && isAutoInstanceName(name)) ? typeName : name;
+		if (segment == null || segment == "") {
+			segment = typeName;
+		}
+		return (segment == null || segment == "") ? "unknown" : segment;
+	}
+
+	// openfl DisplayObject 构造的自动名形态（DisplayObject.hx:1151
+	// "instance" + (++__instanceCount)）：instance 前缀 + 至少一位纯数字后缀；
+	// 无数字（"instance"）或非数字后缀（"instanceX"）不是自动名，按手名保留
+	private static function isAutoInstanceName(name:String):Bool {
+		if (!StringTools.startsWith(name, "instance")) {
+			return false;
+		}
+		var digits:String = name.substr("instance".length);
+		if (digits.length == 0) {
+			return false;
+		}
+		for (i in 0...digits.length) {
+			var code:Int = digits.charCodeAt(i);
+			if (code < "0".code || code > "9".code) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

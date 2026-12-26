@@ -98,12 +98,12 @@ class MessageView extends BaseWindow {
 		return param1;
 	}
 
-	// MessageView.as:79-82
+	// MessageView.as:76-79
 	private function onHistoryItemOut(param1:ViewEvent):Void {
 		this.controller.hideTip();
 	}
 
-	// MessageView.as:84-87
+	// MessageView.as:81-84
 	private function onLogCleared(param1:CommonEvent):Void {
 		this.controller.model.reloadAll();
 	}
@@ -115,7 +115,7 @@ class MessageView extends BaseWindow {
 		return this._controller;
 	}
 
-	// MessageView.as:94-102
+	// MessageView.as:91-101
 	private function showLoading(param1:Bool):Void {
 		if (this._loading.visible == param1) {
 			return;
@@ -126,7 +126,7 @@ class MessageView extends BaseWindow {
 		this._vs.visible = !param1;
 	}
 
-	// MessageView.as:104-166
+	// MessageView.as:103-157
 	override private function init():Void {
 		this._head = new ProfileHead();
 		this._head.x = 0;
@@ -182,7 +182,7 @@ class MessageView extends BaseWindow {
 		this._navbar.addEventListener(Event.CHANGE, this.onTabSwitched);
 	}
 
-	// MessageView.as:168-241
+	// MessageView.as:159-238
 	private function onDataChanged(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
 			return;
@@ -231,7 +231,7 @@ class MessageView extends BaseWindow {
 		}
 	}
 
-	// MessageView.as:243-250
+	// MessageView.as:240-247
 	private function onDataLoading(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
 			return;
@@ -247,7 +247,7 @@ class MessageView extends BaseWindow {
 		return this.controller.model.me;
 	}
 
-	// MessageView.as:257-284
+	// MessageView.as:254-279
 	override private function onClose(param1:Event):Void {
 		this._head.showPhotoPic(false);
 		this.controller.model.reset();
@@ -265,7 +265,7 @@ class MessageView extends BaseWindow {
 		super.onClose(param1);
 	}
 
-	// MessageView.as:286-292
+	// MessageView.as:286-293
 	private function onDataError(param1:CommonEvent):Void {
 		this.showLoading(true);
 		if (param1 != null && param1.data != null) {
@@ -273,7 +273,7 @@ class MessageView extends BaseWindow {
 		}
 	}
 
-	// MessageView.as:294-313
+	// MessageView.as:295-317
 	public function switchPage(param1:Int, param2:Bool):Void {
 		if (this._navbar != null && this._vs != null) {
 			if (param1 >= 0 && param1 < 5) {
@@ -293,18 +293,18 @@ class MessageView extends BaseWindow {
 		this._systemMsgPage.visible = param2 ? true : false;
 	}
 
-	// MessageView.as:315-319
+	// MessageView.as:319-323
 	private function onTabSwitched(param1:Event):Void {
 		this._selected = this._navbar.selectedIndex;
 		this.controller.model.loadData(this._navbar.selectedIndex);
 	}
 
-	// MessageView.as:321-324
+	// MessageView.as:325-328
 	private function onHistoryItemOver(param1:ViewEvent):Void {
 		this.controller.showTip(Consts.TIP_NAME_PROFILE_HISTORY, param1.data);
 	}
 
-	// MessageView.as:326-341
+	// MessageView.as:330-347
 	override private function setData():Void {
 		this.graphics.clear();
 		if (this._messagePage != null) {
@@ -328,7 +328,7 @@ class MessageView extends BaseWindow {
 		}
 	}
 
-	// MessageView.as:343-348
+	// MessageView.as:349-355
 	private function onLinkClicked(param1:ViewEvent):Void {
 		// AS3 宽松 ==：Number 一侧按 Number("reload")=NaN 比较（恒 false）
 		if (As3.eqString(param1.data, "reload")) {

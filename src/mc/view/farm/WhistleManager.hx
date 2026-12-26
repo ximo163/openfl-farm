@@ -63,7 +63,7 @@ class WhistleManager extends EventDispatcher {
 	private var _animals:Array<Dynamic>;
 	private var _whistleData:Dynamic;
 
-	// WhistleManager.as:27-31
+	// WhistleManager.as:28-31
 	public function new(param1:IEventDispatcher = null) {
 		super(param1);
 	}

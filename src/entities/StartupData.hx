@@ -18,7 +18,7 @@ class StartupData {
 	public var _landStatus:Array<Dynamic>;
 	public var _dog:Dog;
 
-	// StartupData.as:34-45
+	// StartupData.as:30-42
 	public function new() {
 		_dog = null;
 		_task = null;

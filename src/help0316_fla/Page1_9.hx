@@ -30,7 +30,7 @@ class Page1_9 extends MovieClip {
 	// page1_9.as:10
 	public var nextButton:SimpleButton;
 
-	// page1_9.as:12-15。原版构造器 addFrameScript(0, frame1)——等价执行由
+	// page1_9.as:12-16。原版构造器 addFrameScript(0, frame1)——等价执行由
 	// 接线胶水显式调用
 	public function new() {
 		super();

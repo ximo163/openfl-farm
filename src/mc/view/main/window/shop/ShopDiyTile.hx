@@ -37,7 +37,7 @@ class ShopDiyTile extends Sprite {
 	private var tile:LipiTile2;
 	private var alertTxt3:TextField = new TextField();
 
-	// ShopDiyTile.as:26-71
+	// ShopDiyTile.as:29-64
 	public function new() {
 		var _loc1_:TextFormat = null;
 		super();
@@ -81,7 +81,7 @@ class ShopDiyTile extends Sprite {
 		return this.tile.dataList;
 	}
 
-	// ShopDiyTile.as:78-106（updateShopDiyTile——嵌套循环：tile 每个
+	// ShopDiyTile.as:71-101（updateShopDiyTile——嵌套循环：tile 每个
 	// ShopDiyItem 的 data.itemId 与 param1 各条 itemId 相等即
 	// updateHaveBuyIcon(true) 并 break。
 	// PORT-NOTE：`int(_loc4_.data["itemId"])` 是 AS3 int 强转 → As3.intOf；
@@ -133,7 +133,7 @@ class ShopDiyTile extends Sprite {
 		return param1;
 	}
 
-	// ShopDiyTile.as:119-124
+	// ShopDiyTile.as:114-119
 	private function linkClick(param1:ViewEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
 		_loc2_.data = param1.data;
@@ -150,7 +150,7 @@ class ShopDiyTile extends Sprite {
 		return param1;
 	}
 
-	// ShopDiyTile.as:133-139
+	// ShopDiyTile.as:127-134
 	private function tileChildClick(param1:ViewEvent):Void {
 		WindowClassLib.register("ShopDiyWindow", ShopDiyWindow);
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
@@ -159,7 +159,7 @@ class ShopDiyTile extends Sprite {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// ShopDiyTile.as:141-147（openMyDiyWindow——开 diy 窗 tabSelected:0，
+	// ShopDiyTile.as:136-144（openMyDiyWindow——开 diy 窗 tabSelected:0，
 	// 0ms 后关 shop；非 me 时 setUser()）
 	private function openMyDiyWindow(param1:MouseEvent):Void {
 		WControl.openForName("diy", {"tabSelected": 0});

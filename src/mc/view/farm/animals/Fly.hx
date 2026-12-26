@@ -25,14 +25,14 @@ class Fly extends Sprite {
 	private var _flyTimer:Timer = new Timer(10);
 	private var _movPoint:Point;
 
-	// Fly.as:30-34（ctor——取 FlyMC 素材挂身）
+	// Fly.as:25-30（ctor——取 FlyMC 素材挂身）
 	public function new() {
 		super();
 		this._flyMC = cast MaterialLib.getInstance().getMaterial("FlyMC");
 		addChild(this._flyMC);
 	}
 
-	// Fly.as:36-45（onTimer——步进累加、|目标x-x|<10 → ViewControl 派
+	// Fly.as:32-41（onTimer——步进累加、|目标x-x|<10 → ViewControl 派
 	// "updateFly" 裸事件 + distory 自毁）
 	public function onTimer(param1:TimerEvent = null):Void {
 		this.x += this._movx;
@@ -43,7 +43,7 @@ class Fly extends Sprite {
 		}
 	}
 
-	// Fly.as:47-66（flyTo——_movx/_movy = (目标-现位)/100 匀速切百步、
+	// Fly.as:43-61（flyTo——_movx/_movy = (目标-现位)/100 匀速切百步、
 	// x 方向翻转层件显隐（目标在右 → child0 隐 child1 显，反之）、
 	// Timer reset 挂监听 start）
 	public function flyTo(param1:Point):Void {
@@ -62,7 +62,7 @@ class Fly extends Sprite {
 		this._flyTimer.start();
 	}
 
-	// Fly.as:68-79（distory——visible=false + 出父 + 定时器清链；
+	// Fly.as:63-76（distory——visible=false + 出父 + 定时器清链；
 	// 原文拼写 distory 照抄）
 	public function distory():Void {
 		this.visible = false;

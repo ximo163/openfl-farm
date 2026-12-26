@@ -10,7 +10,7 @@ import openfl.display.Sprite;
 class AlignUtils {
 	public function new() {}
 
-	// AlignUtils.as:11-13
+	// AlignUtils.as:14-17
 	public static function align_LEFT_CENTER(param1:Sprite, param2:DisplayObject):Void {
 		param2.y = Std.int((param1.height - param2.height) * 0.5);
 	}

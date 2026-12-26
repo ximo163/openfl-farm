@@ -13,7 +13,7 @@ import openfl.display.DisplayObjectContainer;
  * adTileDirection，瓦片 147x140、gap 10x10，itemRenderer = AdvertisementItem。
  */
 class AdvertisementPage extends BasePage {
-	// AdvertisementPage.as:13-24
+	// AdvertisementPage.as:13-22
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		var _loc4_:Label = null;
 		super(param1, param2, param3);
@@ -24,7 +24,7 @@ class AdvertisementPage extends BasePage {
 		addChild(_loc4_);
 	}
 
-	// AdvertisementPage.as:26-46
+	// AdvertisementPage.as:24-41
 	override private function onCreateTile():Void {
 		if (this._tile != null) {
 			this._tile.paddingH = 17;

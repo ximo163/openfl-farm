@@ -23,7 +23,7 @@ class StaticTextTip {
 
 	public function new() {}
 
-	// StaticTextTip.as:18-24（getInstance——单例通道）
+	// StaticTextTip.as:19-26（getInstance——单例通道）
 	public static function getInstance():StaticTextTip {
 		if (instance == null) {
 			instance = new StaticTextTip();
@@ -31,14 +31,14 @@ class StaticTextTip {
 		return instance;
 	}
 
-	// StaticTextTip.as:44-58（showYellowTool——按道具名查黄钻免费提示，
+	// StaticTextTip.as:45-67（showYellowTool——按道具名查黄钻免费提示，
 	// ShopTinWindow.setData 的黄钻通道开关；返回 false 为常态——原逻辑
 	// 依赖 wild DataShell 配置，stub 恒 false 即「无黄钻提示」分支）
 	public function showYellowTool(param1:String):Bool {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// StaticTextTip.as:60-71（ShopGetYellow——取 vip_tip 文案）
+	// StaticTextTip.as:69-80（ShopGetYellow——取 vip_tip 文案）
 	public function ShopGetYellow(param1:String):String {
 		throw new openfl.errors.Error("not implemented");
 	}

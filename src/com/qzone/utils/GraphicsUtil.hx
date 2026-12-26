@@ -28,7 +28,7 @@ final class GraphicsUtil {
 		return cast(param1, Shape).graphics;
 	}
 
-	// GraphicsUtil.as:10-32（hLine：横线）
+	// GraphicsUtil.as:15-34（hLine：横线）
 	public static function hLine(param1:DisplayObject, param2:UInt = 0, param3:Float = 1, param4:Rectangle = null,
 			param5:Int = 0):Void {
 		var _loc6_:Dynamic = null;
@@ -46,7 +46,7 @@ final class GraphicsUtil {
 		}
 	}
 
-	// GraphicsUtil.as:34-59（draw：填充/描边矩形，遮罩用法在 FarmLandController）
+	// GraphicsUtil.as:36-64（draw：填充/描边矩形，遮罩用法在 FarmLandController）
 	public static function draw(param1:DisplayObject, param2:UInt = 0, param3:Float = 1, param4:Rectangle = null,
 			param5:Bool = false, param6:Bool = true):Void {
 		var _loc7_:Dynamic = null;

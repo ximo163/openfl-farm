@@ -50,7 +50,7 @@ class ShopTinTile extends Sprite {
 	private var dataLoading:DataLoading;
 	private var normalBtn:Button;
 
-	// ShopTinTile.as:41-65
+	// ShopTinTile.as:44-63
 	public function new() {
 		super();
 		this._filterType = "normal";
@@ -107,7 +107,7 @@ class ShopTinTile extends Sprite {
 		return param1;
 	}
 
-	// ShopTinTile.as:106-111（resetAll——resetSize 后回滚 scrollPosition
+	// ShopTinTile.as:94-99（resetAll——resetSize 后回滚 scrollPosition
 	// 到 shopVScroll 并清零）
 	private function resetAll():Void {
 		this.tile.resetSize();
@@ -115,7 +115,7 @@ class ShopTinTile extends Sprite {
 		CommonData.shopVScroll = 0;
 	}
 
-	// ShopTinTile.as:113-135（filterTypeClick——按 target.name 切
+	// ShopTinTile.as:101-126（filterTypeClick——按 target.name 切
 	// _filterType 并重路由对应缓存。
 	// PORT-NOTE：`param1.target as Button` 失配-null → isOfType 门）
 	private function filterTypeClick(param1:MouseEvent):Void {
@@ -139,7 +139,7 @@ class ShopTinTile extends Sprite {
 		}
 	}
 
-	// ShopTinTile.as:137-147（tileChildClick——tp==1 走活动物购买通道早退；
+	// ShopTinTile.as:128-140（tileChildClick——tp==1 走活动物购买通道早退；
 	// 否则注册并开 ShopTinWindow。
 	// PORT-NOTE：`param1.data["tp"] == 1` AS3 松等 → As3.floatOf）
 	private function tileChildClick(param1:ViewEvent):Void {
@@ -154,7 +154,7 @@ class ShopTinTile extends Sprite {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// ShopTinTile.as:149-163（groupSeeds——appid!=undefined&&==353 入
+	// ShopTinTile.as:142-158（groupSeeds——appid!=undefined&&==353 入
 	// _weaponCache，否则入 _normalCache。
 	// PORT-NOTE：`param1` 元素是 Dynamic 匿名对象——`.` 访问改 Reflect；
 	// `appid == 353` AS3 松等（353 数值/"353" 字符串双形态）→ As3.floatOf）
@@ -175,14 +175,14 @@ class ShopTinTile extends Sprite {
 		return this.tile.dataList;
 	}
 
-	// ShopTinTile.as:170-175
+	// ShopTinTile.as:165-170
 	private function linkClick(param1:ViewEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
 		_loc2_.data = param1.data;
 		dispatchEvent(_loc2_);
 	}
 
-	// ShopTinTile.as:177-224
+	// ShopTinTile.as:172-214
 	private function drawTabView():Void {
 		this.hBox = new HBox(482, 30);
 		this.hBox.verticalScrollPolicy = ScrollPolicy.OFF;

@@ -21,13 +21,13 @@ class DIYDecor {
 	public var _name:String;
 	public var _id:Int = 0; // AS3 int 默认值
 
-	// DIYDecor.as:31-35
+	// DIYDecor.as:32-37
 	public function new(param1:Dynamic) {
 		_isNew = -1;
 		importObject(param1);
 	}
 
-	// DIYDecor.as:37-58
+	// DIYDecor.as:39-59
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;
@@ -47,7 +47,7 @@ class DIYDecor {
 		}
 	}
 
-	// DIYDecor.as:60-79
+	// DIYDecor.as:61-78
 	public function importFromCache(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

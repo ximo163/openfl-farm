@@ -39,7 +39,7 @@ class CursorClassLib {
 		return Reflect.field(cusrsorLib, param1);
 	}
 
-	// CursorClassLib.as:35-40
+	// CursorClassLib.as:35-42
 	public static function register(param1:String, param2:Class<Dynamic>):Void {
 		if (cusrsorLib == null) {
 			cusrsorLib = {};

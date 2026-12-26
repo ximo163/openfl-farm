@@ -971,7 +971,7 @@ class DiyScene extends Sprite {
 		}
 	}
 
-	// DiyScene.as:1082-1273（reclaimPay——errorType 静默/超时/内容三分支 +
+	// DiyScene.as:1082-1269（reclaimPay——errorType 静默/超时/内容三分支 +
 	// 欠费文案（等级/金币双缺/单缺）+ ≥8 升级走 UpdataDen（元宝/金币双通
 	// 道 + 科研档文案 + pic 帧名 up_w/up_p + iscold）/ <8 扩建走
 	// UpgradeWindow（扩建第N级 + Language 模板）双窗链）

@@ -46,7 +46,7 @@ class WildCommand extends EventDispatcher {
 	private var wildData:WildData;
 	private var commURLnc:String;
 
-	// WildCommand.as:33-41（ctor——单例群直取：FRequest/MData.mainData/
+	// WildCommand.as:32-41（ctor——单例群直取：FRequest/MData.mainData/
 	// GetCropID 双 URL/Command.mainCommand/INI.data。原文无单例守卫）
 	public function new(param1:IEventDispatcher = null) {
 		super(param1);

@@ -35,7 +35,7 @@ class ServerServices {
 	private var m_defaultParser:ILogicParser;
 	private var m_cmdMap:Map<UInt, String>;
 
-	// ServerServices.as:23-196
+	// ServerServices.as:22-197
 	public function new() {
 		m_defaultParser = new CommonParser();
 		m_cmdMap = new Map<UInt, String>();
@@ -201,7 +201,7 @@ class ServerServices {
 		m_parsers.set(CommandDefs.CMD_GET_FISHES, new FishIndexParser());
 	}
 
-	// ServerServices.as:198-206
+	// ServerServices.as:199-207
 	public static function getInstance():ServerServices {
 		if (_instance != null) {
 			return _instance;
@@ -210,7 +210,7 @@ class ServerServices {
 		return _instance;
 	}
 
-	// ServerServices.as:208-224。PORT-NOTE: Dictionary 整表覆写 → Map.set
+	// ServerServices.as:209-224。PORT-NOTE: Dictionary 整表覆写 → Map.set
 	public function registerCmdMap(param1:Array<Dynamic>):Void {
 		var _loc2_:Int = 0;
 		var _loc4_:Dynamic = null;

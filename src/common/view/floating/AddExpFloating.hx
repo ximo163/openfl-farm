@@ -19,7 +19,7 @@ class AddExpFloating extends AddMoneyFloating {
 		this.floatName = Consts.FLOAT_TYPE_EXP;
 	}
 
-	// AddExpFloating.as:16-26（value 在 (2,100) 开区间且宿主精灵是
+	// AddExpFloating.as:16-25（value 在 (2,100) 开区间且宿主精灵是
 	// FAIRY_LADY/FAIRY_GOD 时追加加成后缀；`== 常量` 是 AS3 松等，itemId
 	// 数值/字符串双形态经 As3.floatOf）
 	override public function start(param1:Dynamic):Void {

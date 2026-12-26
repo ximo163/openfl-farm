@@ -11,7 +11,7 @@ class DebugEvent extends Event {
 	// DebugEvent.as:9
 	public var log:String;
 
-	// DebugEvent.as:11-15
+	// DebugEvent.as:12-16
 	public function new(param1:String, param2:String = "") {
 		super(param1, false, false);
 		this.log = param2;

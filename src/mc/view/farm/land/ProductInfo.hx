@@ -54,7 +54,7 @@ class ProductInfo extends Tip {
 	private var productData:ProductData;
 	private var pInfo:MovieClip;
 
-	// ProductInfo.as:38-44（ctor——取 MData 三单例）
+	// ProductInfo.as:36-42（ctor——取 MData 三单例）
 	public function new() {
 		super();
 		this.productData = MData.getInstance().productData;
@@ -62,7 +62,7 @@ class ProductInfo extends Tip {
 		this.mainData = MData.getInstance().mainData;
 	}
 
-	// ProductInfo.as:46-54（removeProductInfo——null 早退/在列摘除）
+	// ProductInfo.as:44-54（removeProductInfo——null 早退/在列摘除）
 	private function removeProductInfo():Void {
 		if (this.pInfo == null) {
 			return;

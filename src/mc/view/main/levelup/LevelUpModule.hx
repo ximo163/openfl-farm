@@ -29,7 +29,7 @@ class LevelUpModule {
 		MData.getInstance().mainData.addEventListener(MainData.USER_LEVEL_UP, this.__onLevelUp);
 	}
 
-	// LevelUpModule.as:19-31（__onLevelUp——preLevel/nowLevel int 化后
+	// LevelUpModule.as:19-30（__onLevelUp——preLevel/nowLevel int 化后
 	// while(nowLevel>preLevel) 逐级 new LevelUpWindow(nowLevel--,model)；
 	// `_loc5_` 原版建有引用未消费——弹窗自注册，照抄）
 	private function __onLevelUp(param1:ModelEvent):Void {

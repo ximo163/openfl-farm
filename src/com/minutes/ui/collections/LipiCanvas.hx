@@ -9,7 +9,7 @@ import com.minutes.ui.core.LipiContainer;
  */
 @:keep
 class LipiCanvas extends LipiContainer {
-	// LipiCanvas.as:7-10
+	// LipiCanvas.as:8-11
 	public function new() {
 		super();
 	}

@@ -8,12 +8,12 @@ class HttpConnectionPool {
 	// HttpConnectionPool.as:13
 	private var _freeList:Array<Dynamic>;
 
-	// HttpConnectionPool.as:15-18
+	// HttpConnectionPool.as:10-14
 	public function new() {
 		this._freeList = new Array();
 	}
 
-	// HttpConnectionPool.as:19-28
+	// HttpConnectionPool.as:16-24
 	public static function getInstance():HttpConnectionPool {
 		if (_instance != null) {
 			return _instance;
@@ -22,12 +22,12 @@ class HttpConnectionPool {
 		return _instance;
 	}
 
-	// HttpConnectionPool.as:30-33
+	// HttpConnectionPool.as:26-29
 	public function free(param1:HttpOperationEx):Void {
 		this._freeList.push(param1);
 	}
 
-	// HttpConnectionPool.as:35-44
+	// HttpConnectionPool.as:31-40
 	public function borrow():HttpOperationEx {
 		trace("http connection " + this._freeList.length);
 		if (this._freeList.length == 0) {

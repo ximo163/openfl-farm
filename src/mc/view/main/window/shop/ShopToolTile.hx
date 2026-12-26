@@ -24,7 +24,7 @@ class ShopToolTile extends Sprite {
 	private var dataLoading:DataLoading;
 	private var tile:LipiTile2;
 
-	// ShopToolTile.as:17-37
+	// ShopToolTile.as:18-33
 	public function new() {
 		super();
 		this.tile = new LipiTile2(ToolItem, 5, 90, 98, 23, 10);
@@ -62,7 +62,7 @@ class ShopToolTile extends Sprite {
 		return this.tile.dataList;
 	}
 
-	// ShopToolTile.as:55-62
+	// ShopToolTile.as:51-59
 	private function tileChildClick(param1:ViewEvent):Void {
 		var _loc2_:Dynamic = param1.data;
 		WindowClassLib.register("ShopToolWindow", ShopToolWindow);
@@ -81,7 +81,7 @@ class ShopToolTile extends Sprite {
 		return param1;
 	}
 
-	// ShopToolTile.as:70-75
+	// ShopToolTile.as:67-72
 	private function linkClick(param1:ViewEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
 		_loc2_.data = param1.data;

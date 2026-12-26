@@ -32,9 +32,9 @@ class House extends MovieClip {
 		addChild(this._houseMc);
 	}
 
-	// House.as:24-27（onMouseUp——原文函数体即空，照抄）
+	// House.as:24-26（onMouseUp——原文函数体即空，照抄）
 	private function onMouseUp(param1:MouseEvent):Void {}
 
-	// House.as:28-31（addAnimal——原文函数体即空，照抄）
+	// House.as:28-30（addAnimal——原文函数体即空，照抄）
 	public function addAnimal():Void {}
 }

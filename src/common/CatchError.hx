@@ -18,7 +18,7 @@ import openfl.display.LoaderInfo;
 class CatchError {
 	public function new() {}
 
-	// CatchError.as:14-31
+	// CatchError.as:14-32
 	public static function catchError(param1:Dynamic = null, param2:Loader = null, param3:LoaderInfo = null):Void {
 		if (param2 != null) {
 			if (!shim.As3.hasProp(param2, "uncaughtErrorEvents")) {

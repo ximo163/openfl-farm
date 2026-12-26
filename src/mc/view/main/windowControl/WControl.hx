@@ -15,21 +15,21 @@ import mc.view.common.BaseWindow;
 class WControl {
 	public function new() {}
 
-	// WControl.as:11-16
+	// WControl.as:15-20
 	public static function close(param1:BaseWindow):Void {
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.CLOSE);
 		_loc2_.window = param1;
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// WControl.as:18-23
+	// WControl.as:22-27
 	public static function open(param1:BaseWindow):Void {
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
 		_loc2_.window = param1;
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// WControl.as:25-31
+	// WControl.as:29-35
 	public static function closeForName(param1:String, param2:Dynamic = null):Void {
 		var _loc3_:WindowEvent = new WindowEvent(WindowEvent.CLOSE);
 		_loc3_.windowName = param1;
@@ -37,7 +37,7 @@ class WControl {
 		ViewControl.getInstance().dispatchEvent(_loc3_);
 	}
 
-	// WControl.as:33-39
+	// WControl.as:37-43
 	public static function openForName(param1:String, param2:Dynamic = null):Void {
 		var _loc3_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
 		_loc3_.windowName = param1;

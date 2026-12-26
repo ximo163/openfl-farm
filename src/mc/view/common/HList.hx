@@ -75,7 +75,7 @@ class HList extends SimpleCollection {
 		return param1;
 	}
 
-	// HList.as:64-83
+	// HList.as:65-83
 	public function rightMove(param1:Int):Bool {
 		if (this._childSprite.width < this.width) {
 			return false;
@@ -144,7 +144,7 @@ class HList extends SimpleCollection {
 		this.itemPosition = 0;
 	}
 
-	// HList.as:119-130
+	// HList.as:129-140
 	public function rightMove2(param1:Int = 1):Void {
 		var _loc3_:Float = Math.NaN;
 		var _loc2_:Float = this._childSprite.getChildAt(this.itemPosition).x;
@@ -156,7 +156,7 @@ class HList extends SimpleCollection {
 		}
 	}
 
-	// HList.as:132-169（align 三分支定位——`- 1` 常量见类头 PORT-NOTE。
+	// HList.as:142-172（align 三分支定位——`- 1` 常量见类头 PORT-NOTE。
 	// PORT-NOTE（_loc1_ 的 int 截断）：FFDec 标注 `_loc1_:int`——ABC
 	// 实证（DumpAbcMethod 读 Master2_v_142.swf）：center/right 分支的
 	// Number 表达式与循环累进在每次 OSetReg(1) 前都有 OToInt（convert_i
@@ -186,7 +186,7 @@ class HList extends SimpleCollection {
 		}
 	}
 
-	// HList.as:171-174/:182-198（height 覆写）
+	// HList.as:182-185/:182-198（height 覆写）
 	override private function get_height():Float {
 		return this._height;
 	}

@@ -27,7 +27,7 @@ class ViewControl extends EventDispatcher {
 		throw new Error("实例化单例类出错-ViewControl");
 	}
 
-	// ViewControl.as:22-29
+	// ViewControl.as:23-30
 	public static function getInstance():ViewControl {
 		if (instance == null) {
 			instance = new ViewControl();

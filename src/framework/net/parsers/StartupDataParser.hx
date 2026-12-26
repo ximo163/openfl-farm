@@ -18,12 +18,12 @@ class StartupDataParser implements ILogicParser {
 	// StartupDataParser.as:17
 	private var _result:ServiceResultVO;
 
-	// StartupDataParser.as:19-23
+	// StartupDataParser.as:18-22
 	public function new() {
 		_result = new ServiceResultVO();
 	}
 
-	// StartupDataParser.as:25-54
+	// StartupDataParser.as:24-53
 	public function parse(param1:Dynamic):ServiceResultVO {
 		var _loc2_:StartupData = null;
 		if (param1 == null) {
@@ -51,7 +51,7 @@ class StartupDataParser implements ILogicParser {
 		return _result;
 	}
 
-	// StartupDataParser.as:56-67
+	// StartupDataParser.as:55-67
 	private function parseFarmLandStatus(param1:Dynamic):Array<Dynamic> {
 		var _loc2_:Array<Dynamic> = new Array<Dynamic>();
 		_loc2_ = _loc2_.concat(param1);

@@ -62,7 +62,7 @@ class ShopWindow extends BaseWindow {
 		mode = true;
 	}
 
-	// ShopWindow.as:53-59
+	// ShopWindow.as:53-60
 	private function toolLinkClick(param1:ViewEvent):Void {
 		if (param1.data == "reload") {
 			Command.getInstance().mainCommand.getToolsInfo();
@@ -70,24 +70,24 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:61-64
+	// ShopWindow.as:62-65
 	private function shopDiyErr(param1:Event):Void {
 		this.diyTile.errText = this.mainData.shopDiyErr;
 	}
 
-	// ShopWindow.as:66-71
+	// ShopWindow.as:67-73
 	private function onGotUserItem(param1:Event):Void {
 		if (this.diyTile != null) {
 			this.diyTile.updateShopDiyTile(MData.getInstance().mainData.userItems);
 		}
 	}
 
-	// ShopWindow.as:73-76
+	// ShopWindow.as:75-78
 	private function showWindow(param1:Event):Void {
 		this.visible = true;
 	}
 
-	// ShopWindow.as:78-128（init——mainData/tinData 单例绑定 + 14 路事件
+	// ShopWindow.as:80-119（init——mainData/tinData 单例绑定 + 14 路事件
 	// 订阅（weak reference 第五参 true 照译）+ addTab + 首发 getSeedInfo +
 	// 链接文本（x255 y54，LINK→linkHandler）与 NewIcon（x180 y50，禁鼠标）
 	// 装配 + setData。
@@ -133,19 +133,19 @@ class ShopWindow extends BaseWindow {
 		this.setData();
 	}
 
-	// ShopWindow.as:130-133
+	// ShopWindow.as:121-124
 	private function hideWindow(param1:Event):Void {
 		this.visible = false;
 	}
 
-	// ShopWindow.as:135-139
+	// ShopWindow.as:126-130
 	override public function set_data(param1:Dynamic):Dynamic {
 		super.set_data(param1);
 		this.setData();
 		return param1;
 	}
 
-	// ShopWindow.as:141-147
+	// ShopWindow.as:132-139
 	private function onBuyDiySuccess(param1:CommonEvent):Void {
 		var _loc2_:Int = As3.intOf(param1.data);
 		if (this.diyTile != null) {
@@ -153,12 +153,12 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:149-152
+	// ShopWindow.as:141-144
 	private function shopToolErr(param1:Event):Void {
 		this.toolTile.errText = this.mainData.shopToolErr;
 	}
 
-	// ShopWindow.as:154-163（getStringWidth——LipiUtil.getTextLangth +
+	// ShopWindow.as:146-155（getStringWidth——LipiUtil.getTextLangth +
 	// param3*2，不足 param2(55)  floor 到 param2。纯逻辑钉面）
 	private function getStringWidth(param1:String, param2:Int = 55, param3:Int = 10):Float {
 		var _loc4_:Float = LipiUtil.getTextLangth(param1);
@@ -169,7 +169,7 @@ class ShopWindow extends BaseWindow {
 		return _loc4_;
 	}
 
-	// ShopWindow.as:165-171
+	// ShopWindow.as:157-164
 	private function tinLinkClick(param1:ViewEvent):Void {
 		if (param1.data == "reload") {
 			Command.getInstance().tinCommand.getTinsInfo();
@@ -177,7 +177,7 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:173-185
+	// ShopWindow.as:166-179
 	private function shopDiyLoading(param1:Event):Void {
 		if (this.mainData.shopDiyLoading == true) {
 			if (this.diyTile != null) {
@@ -188,20 +188,20 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:187-192
+	// ShopWindow.as:181-187
 	private function tinInfo(param1:Event):Void {
 		if (this.tinTile != null) {
 			this.tinTile.dataList = this.tinData.allTinItems;
 		}
 	}
 
-	// ShopWindow.as:194-198
+	// ShopWindow.as:189-193
 	private function diyInfo(param1:Event):Void {
 		this.diyTile.dataList = this.mainData.diyInfo;
 		Command.getInstance().mainCommand.getUserItems();
 	}
 
-	// ShopWindow.as:200-209（setData——data.tabSelected 存在且 tabNav 就绪时
+	// ShopWindow.as:195-205（setData——data.tabSelected 存在且 tabNav 就绪时
 	// 置 selectedIndex 并手动构造 UIEvent 走 tabSelect。
 	// PORT-NOTE：`Boolean(data.tabSelected)` AS3 真值 → As3.truthy；键经 Reflect）
 	private function setData():Void {
@@ -214,23 +214,23 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:211-214
+	// ShopWindow.as:207-210
 	private function toolInfo(param1:Event):Void {
 		this.toolTile.dataList = this.mainData.toolsInfo;
 	}
 
-	// ShopWindow.as:216-219（linkHandler——ExternalInterface.call window.open
+	// ShopWindow.as:212-215（linkHandler——ExternalInterface.call window.open
 	// → QQOutlets.call，qq-outlet 先例）
 	private function linkHandler(param1:TextEvent):Void {
 		QQOutlets.call("window.open", param1.text);
 	}
 
-	// ShopWindow.as:221-224
+	// ShopWindow.as:217-220
 	private function shopTinErr(param1:Event):Void {
 		this.tinTile.errText = this.tinData.shopTinInfoErr;
 	}
 
-	// ShopWindow.as:226-272（addTab——tabNav 皮肤/尺寸装配 + 四 tile 构造
+	// ShopWindow.as:222-266（addTab——tabNav 皮肤/尺寸装配 + 四 tile 构造
 	// 并 addItem（幼仔/食物/道具/装饰，宽度各经 getStringWidth，GlowFilter
 	// (8541973,1,2,2,3,1) 共用一件照译）；tile 已挂非空缓存直接喂 dataList）
 	private function addTab():Void {
@@ -275,7 +275,7 @@ class ShopWindow extends BaseWindow {
 		addChild(this.tabNav);
 	}
 
-	// ShopWindow.as:274-286
+	// ShopWindow.as:268-281
 	private function shopSeedLoading(param1:Event):Void {
 		if (this.mainData.shopSeedLoading == true) {
 			if (this.cropTile != null) {
@@ -286,12 +286,12 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:288-291
+	// ShopWindow.as:283-286
 	private function shopSeedErr(param1:Event):Void {
 		this.cropTile.errText = this.mainData.shopSeedErr;
 	}
 
-	// ShopWindow.as:293-320（tabSelect——0:getSeedInfo；1:OpenControl.open("tool")
+	// ShopWindow.as:288-320（tabSelect——0:getSeedInfo；1:OpenControl.open("tool")
 	// || true → getToolsInfo（||true 原版死代码照译）否则 getDiyInfo；
 	// 2:tinTile 非空 getTinsInfo 否则 getDiyInfo；3:getDiyInfo。
 	// PORT-NOTE：`param1.data == 0` 等 AS3 松等 → As3.floatOf）
@@ -315,7 +315,7 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:322-334
+	// ShopWindow.as:322-335
 	private function shopTinLoading(param1:Event):Void {
 		if (this.tinData.loadingData == true) {
 			if (this.tinTile != null) {
@@ -326,7 +326,7 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:336-342
+	// ShopWindow.as:337-344
 	private function diyLinkClick(param1:ViewEvent):Void {
 		if (param1.data == "reload") {
 			Command.getInstance().mainCommand.getDiyInfo();
@@ -334,7 +334,7 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:344-356
+	// ShopWindow.as:346-359
 	private function shopToolLoading(param1:Event):Void {
 		if (this.mainData.shopToolLoading == true) {
 			if (this.toolTile != null) {
@@ -345,7 +345,7 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:358-364
+	// ShopWindow.as:361-368
 	private function cropLinkClick(param1:ViewEvent):Void {
 		if (param1.data == "reload") {
 			Command.getInstance().mainCommand.getSeedInfo();
@@ -353,7 +353,7 @@ class ShopWindow extends BaseWindow {
 		}
 	}
 
-	// ShopWindow.as:366-415（seedInfo——按 mainData.seedType 四路过滤：
+	// ShopWindow.as:370-414（seedInfo——按 mainData.seedType 四路过滤：
 	// vipAnimal：hasOwnProperty("isvip") && isvip.toString()=="1"；
 	// limitSales：hasOwnProperty("cType")&&cType==6 && hasOwnProperty("deadline")
 	// &&deadline>0，末尾 sortOn("deadline", DESCENDING|NUMERIC)；

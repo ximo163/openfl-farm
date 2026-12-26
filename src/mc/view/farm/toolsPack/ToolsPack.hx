@@ -95,7 +95,7 @@ class ToolsPack extends SimpleCollection {
 		this.visible = false;
 	}
 
-	// ToolsPack.as:88-91（lButtonClick——原文空体照译）
+	// ToolsPack.as:88-90（lButtonClick——原文空体照译）
 	private function lButtonClick(param1:MouseEvent):Void {}
 
 	// ToolsPack.as:92-112（toolClick——Whistle 派 whistleClick；Camera
@@ -115,7 +115,7 @@ class ToolsPack extends SimpleCollection {
 		param1.stopPropagation();
 	}
 
-	// ToolsPack.as:114-117（rButtonClick——原文空体照译）
+	// ToolsPack.as:114-116（rButtonClick——原文空体照译）
 	private function rButtonClick(param1:MouseEvent):Void {}
 
 	// ToolsPack.as:118-122

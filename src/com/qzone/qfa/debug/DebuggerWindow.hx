@@ -18,14 +18,14 @@ class DebuggerWindow extends Sprite {
 	// DebuggerWindow.as:13
 	private var _textField:TextField;
 
-	// DebuggerWindow.as:15-20
+	// DebuggerWindow.as:17-22
 	public function new() {
 		super();
 		this.mouseEnabled = false;
 		this.addEventListener(Event.ADDED_TO_STAGE, this.handleAddToStage);
 	}
 
-	// DebuggerWindow.as:22-29
+	// DebuggerWindow.as:24-31
 	private function handleDebug(param1:DebugEvent):Void {
 		if (As3.truthy(this._textField) && As3.truthy(this.stage)) {
 			this._textField.appendText(param1.log + "\n");
@@ -33,7 +33,7 @@ class DebuggerWindow extends Sprite {
 		}
 	}
 
-	// DebuggerWindow.as:31-37
+	// DebuggerWindow.as:33-40
 	private override function set_visible(param1:Bool):Bool {
 		super.set_visible(param1);
 		if (this.visible) {
@@ -42,7 +42,7 @@ class DebuggerWindow extends Sprite {
 		return param1;
 	}
 
-	// DebuggerWindow.as:39-45
+	// DebuggerWindow.as:42-49
 	private function handleAddToStage(param1:Event):Void {
 		if (!this._initialized) {
 			this._initialized = true;
@@ -50,7 +50,7 @@ class DebuggerWindow extends Sprite {
 		}
 	}
 
-	// DebuggerWindow.as:47-72
+	// DebuggerWindow.as:51-78
 	private function keyHandler(param1:KeyboardEvent):Void {
 		trace(param1.keyCode);
 		if (param1.keyCode == 191 && param1.ctrlKey) {
@@ -73,7 +73,7 @@ class DebuggerWindow extends Sprite {
 		}
 	}
 
-	// DebuggerWindow.as:74-89
+	// DebuggerWindow.as:80-95
 	private function initSkin():Void {
 		this.graphics.clear();
 		this.graphics.beginFill(0, 0.6);

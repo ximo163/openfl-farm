@@ -32,7 +32,7 @@ class FarmOperateFloating extends FloatingBase {
 	private var textField:TextField;
 	private var _t:Float = 1000;
 
-	// FarmOperateFloating.as:29-47（ctor——TalkBoxMy1 素材挂身、
+	// FarmOperateFloating.as:24-44（ctor——TalkBoxMy1 素材挂身、
 	// x100 y100、textField wordWrap Verdana 12 8999699 宽 94 高 50
 	// x-64 y-58、`if(param1) _t=param1` 真值闸）
 	public function new(param1:Float = 0) {
@@ -68,7 +68,7 @@ class FarmOperateFloating extends FloatingBase {
 		return param1;
 	}
 
-	// FarmOperateFloating.as:53-61（start 覆写——timer null → Timer(100)
+	// FarmOperateFloating.as:51-60（start 覆写——timer null → Timer(100)
 	// 挂 onTimer+start+_sTime=getTimer()）
 	override public function start():Void {
 		if (this._timer == null) {
@@ -79,7 +79,7 @@ class FarmOperateFloating extends FloatingBase {
 		}
 	}
 
-	// FarmOperateFloating.as:70-78（onTimer——getTimer()-_sTime>_t →
+	// FarmOperateFloating.as:67-76（onTimer——getTimer()-_sTime>_t →
 	// 停表摘监听置 null+Float.close）
 	private function onTimer(param1:TimerEvent):Void {
 		if (As3.getTimer() - this._sTime > this._t) {

@@ -70,12 +70,12 @@ class LoaderEvent extends Event {
 	// LoaderEvent.as:71
 	public var queueCount:Int;
 
-	// LoaderEvent.as:75-78
+	// LoaderEvent.as:53-56
 	public function new(param1:String, param2:Bool = false, param3:Bool = false) {
 		super(param1, param2, param3);
 	}
 
-	// LoaderEvent.as:80-83
+	// LoaderEvent.as:58-61
 	override public function toString():String {
 		return formatToString("LoaderEvent", "type", "percentQueue", "percentItem", "item", "queueCount", "failCount",
 			"queueLength", "loader", "loadTime");

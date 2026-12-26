@@ -14,13 +14,13 @@ class WarehouseFish {
 	public var _type:Int = 0; // AS3 int 默认值
 	public var _id:Int = 0; // AS3 int 默认值
 
-	// WarehouseFish.as:17-21
+	// WarehouseFish.as:20-25
 	public function new(param1:Dynamic) {
 		_name = "";
 		importObject(param1);
 	}
 
-	// WarehouseFish.as:23-43
+	// WarehouseFish.as:27-40
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

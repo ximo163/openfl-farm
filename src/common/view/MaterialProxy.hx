@@ -254,7 +254,7 @@ class MaterialProxy extends Sprite {
 		this.itemLoading = null;
 	}
 
-	// MaterialProxy.as:291-294
+	// MaterialProxy.as:291-295
 	private function setExp(param1:Int):Void {
 		this.setChildObjectByMaterialName("ExpIcon");
 		this._loaded = true;

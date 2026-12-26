@@ -43,7 +43,7 @@ class ShopDiyItem extends LipiListChild {
 	private var _haveBuyIcon:Sprite;
 	private var goldIcon:MoneyIcon;
 
-	// ShopDiyItem.as:29-54
+	// ShopDiyItem.as:36-61
 	public function new() {
 		super();
 		this.buttonMode = true;
@@ -70,14 +70,14 @@ class ShopDiyItem extends LipiListChild {
 		addChild(_loc1_);
 	}
 
-	// ShopDiyItem.as:56-61
+	// ShopDiyItem.as:63-68
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
 		_loc2_.data = data;
 		dispatchEvent(_loc2_);
 	}
 
-	// ShopDiyItem.as:63-92（updateHaveBuyIcon——true 且未建：建渐变圆角矩形
+	// ShopDiyItem.as:70-106（updateHaveBuyIcon——true 且未建：建渐变圆角矩形
 	// 遮罩 + 「已购买」文本 y8；未上树则上树 y60。false 且已上树：拆并置 null）
 	public function updateHaveBuyIcon(param1:Bool):Void {
 		var _loc2_:TextField = null;
@@ -111,14 +111,14 @@ class ShopDiyItem extends LipiListChild {
 		}
 	}
 
-	// ShopDiyItem.as:94-99
+	// ShopDiyItem.as:108-113
 	private function onOut(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
 		_loc2_.tipType = "MouseTip";
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// ShopDiyItem.as:101-133（set data——空值守卫在 super.data 之前；
+	// ShopDiyItem.as:115-141（set data——空值守卫在 super.data 之前；
 	// price>0 加金币行；FBPrice>0&&YFBPrice>0 加元宝行（price>0 时先 <br>），
 	// 含 `(VIP价 "+YFBPrice+" )`。
 	// PORT-NOTE(data 覆写)：Haxe 覆写经 set_data 带返回值（LipiListChild.data
@@ -151,7 +151,7 @@ class ShopDiyItem extends LipiListChild {
 		return param1;
 	}
 
-	// ShopDiyItem.as:135-140（:147 双重自赋值是反编译伪影，值不变——照译单赋值）
+	// ShopDiyItem.as:143-149（:147 双重自赋值是反编译伪影，值不变——照译单赋值）
 	private function onOver(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
 		_loc2_.tipType = "MouseTip";

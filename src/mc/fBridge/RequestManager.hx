@@ -49,7 +49,7 @@ class RequestManager extends EventDispatcher {
 		this.localData = LocalData.getInstance();
 	}
 
-	// RequestManager.as:33-39
+	// RequestManager.as:33-40
 	public static function getInstance():RequestManager {
 		if (instance == null) {
 			instance = new RequestManager();

@@ -34,7 +34,7 @@ class PropertyText extends Sprite {
 	// PropertyText.as:13
 	private var _goldText:TextField;
 
-	// PropertyText.as:15-41
+	// PropertyText.as:15-38
 	public function new(param1:String = "gold") {
 		super();
 		var _loc2_:MoneyIcon = new MoneyIcon(param1);
@@ -80,7 +80,7 @@ class PropertyText extends Sprite {
 		return shim.As3.floatOf(this._goldText.text);
 	}
 
-	// PropertyText.as:49-55
+	// PropertyText.as:45-52
 	private function set_goldValue(param1:Float):Float {
 		if (param1 < 0) {
 			param1 = 0;

@@ -18,18 +18,18 @@ class ModuleTask extends Module {
 	// ModuleTask.as:8
 	private var m_welcomeSystem:WelcomeController;
 
-	// ModuleTask.as:10-14
+	// ModuleTask.as:14-18
 	public function new(param1:FarmApplication) {
 		super(param1);
 		this.m_welcomeSystem = null;
 	}
 
-	// ModuleTask.as:16-19
+	// ModuleTask.as:20-23
 	override private function get_name():String {
 		return Consts.MODULE_TASK;
 	}
 
-	// ModuleTask.as:21-30
+	// ModuleTask.as:25-34
 	override public function onNetRequestStopped():Void {
 		if (this.m_welcomeSystem != null) {
 			if (this.m_welcomeSystem.model != null) {
@@ -38,14 +38,14 @@ class ModuleTask extends Module {
 		}
 	}
 
-	// ModuleTask.as:32-38
+	// ModuleTask.as:36-41
 	override public function load(param1:BaseLayer):Void {
 		super.load(param1);
 		this.m_welcomeSystem = new WelcomeController(this);
 		this.m_welcomeSystem.initialze();
 	}
 
-	// ModuleTask.as:40-47
+	// ModuleTask.as:43-50
 	override public function unload():Void {
 		if (this.m_welcomeSystem != null) {
 			this.m_welcomeSystem.finalize();

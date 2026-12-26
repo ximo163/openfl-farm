@@ -21,7 +21,7 @@ class TweenEffect extends EventDispatcher {
 		super();
 	}
 
-	// TweenEffect.as:16-19（protected → private + @:allow(Move)：Haxe 没有
+	// TweenEffect.as:20-24（protected → private + @:allow(Move)：Haxe 没有
 	// protected，仅子类 Move 用）
 	@:allow(com.qzone.qui.effects.Move)
 	private static function setSnap(param1:DisplayObjectContainer, param2:DisplayObject, param3:DisplayObject):Void {
@@ -29,13 +29,13 @@ class TweenEffect extends EventDispatcher {
 		param2.visible = false;
 	}
 
-	// TweenEffect.as:21-24
+	// TweenEffect.as:26-29
 	@:allow(com.qzone.qui.effects.Move)
 	private static function setPosition(param1:DisplayObject, param2:DisplayObject):Void {
 		DisplayUtil.copyProperties(param1, param2, ["x", "y"]);
 	}
 
-	// TweenEffect.as:26-32（getSnap：目标矩形快照）
+	// TweenEffect.as:31-37（getSnap：目标矩形快照）
 	@:allow(com.qzone.qui.effects.Move)
 	private static function getSnap(param1:DisplayObjectContainer, param2:DisplayObject):BitmapData {
 		var _loc3_:Rectangle = param2.getRect(param1);

@@ -12,7 +12,7 @@ class OfflineData {
 	public var m_flowerNum:Int;
 	public var m_giftNum:Int;
 
-	// OfflineData.as:18-27
+	// OfflineData.as:16-24
 	public function new() {
 		this.m_infoNum = 0;
 		this.m_msgNum = 0;

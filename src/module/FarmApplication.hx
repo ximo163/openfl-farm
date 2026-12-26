@@ -506,7 +506,7 @@ class FarmApplication extends Application implements IMsgCenter {
 		}
 	}
 
-	// FarmApplication.as:556-563（IMsgCenter）
+	// FarmApplication.as:556-564（IMsgCenter）
 	public function addEventListener(param1:String, param2:Dynamic, param3:Bool = false, param4:Int = 0, param5:Bool = false):Void {
 		if (this.m_dispatcher != null) {
 			this.m_dispatcher.addEventListener(param1, param2, param3, param4, param5);

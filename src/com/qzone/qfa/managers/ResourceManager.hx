@@ -24,12 +24,12 @@ class ResourceManager {
 	// ResourceManager.as:21
 	public var loadManager:LoadManager;
 
-	// ResourceManager.as:23-26
+	// ResourceManager.as:24-28
 	public function new(param1:Enforcer) {
 		this._dataList = new Dictionary<String, Resource>(true);
 	}
 
-	// ResourceManager.as:28-31
+	// ResourceManager.as:30-33
 	public static function gi():ResourceManager {
 		return _instance = _instance != null ? _instance : new ResourceManager(new Enforcer());
 	}
@@ -41,7 +41,7 @@ class ResourceManager {
 		return gi();
 	}
 
-	// ResourceManager.as:38-131
+	// ResourceManager.as:40-132
 	public function getImageOrSwf(param1:String, param2:Dynamic = null, param3:Int = 0, param4:Int = 0,
 			param5:Bool = true, param6:Dynamic = null):Sprite {
 		var addImage:Dynamic = null;
@@ -115,7 +115,7 @@ class ResourceManager {
 		return img;
 	}
 
-	// ResourceManager.as:133-145。openfl 的 ApplicationDomain.getDefinition 本身
+	// ResourceManager.as:134-144。openfl 的 ApplicationDomain.getDefinition 本身
 	// 就是 Type.resolveClass（openfl/system/ApplicationDomain.hx:93-120），原样照翻
 	public function getClass(param1:String):Class<Dynamic> {
 		var _loc3_:ApplicationDomain = null;
@@ -126,12 +126,12 @@ class ResourceManager {
 		return null;
 	}
 
-	// ResourceManager.as:147-150
+	// ResourceManager.as:146-149
 	public function getResource(param1:String):Resource {
 		return this.findResource(param1);
 	}
 
-	// ResourceManager.as:152-175
+	// ResourceManager.as:151-174
 	private function fixWH(param1:BitmapData, param2:Float = 670, param3:Float = 800, param4:Bool = false):BitmapData {
 		var _loc5_:Int = param1.width;
 		var _loc6_:Int = param1.height;
@@ -153,7 +153,7 @@ class ResourceManager {
 		return _loc8_;
 	}
 
-	// ResourceManager.as:177-187
+	// ResourceManager.as:176-185
 	public function toString():String {
 		var _loc2_:String = null;
 		var _loc1_:String = "";
@@ -163,7 +163,7 @@ class ResourceManager {
 		return _loc1_;
 	}
 
-	// ResourceManager.as:189-201
+	// ResourceManager.as:187-195
 	public function addResource(param1:Resource):Bool {
 		// 原版 `Boolean(param1 && param1.url) && Boolean(param1.url.length > 4)`
 		if (param1 != null && As3.truthy(param1.url) && param1.url.length > 4 && this.findResource(param1.url) == null) {
@@ -173,7 +173,7 @@ class ResourceManager {
 		return false;
 	}
 
-	// ResourceManager.as:203-214。Resource 没有 destroy 方法（原版动态类上也没
+	// ResourceManager.as:197-207。Resource 没有 destroy 方法（原版动态类上也没
 	// 定义，调了会在 AS3 抛 ReferenceError）——用 Reflect 复刻动态调用，本 swf
 	// 的加载链路不触达这里
 	public function removeResource(param1:String):Bool {
@@ -186,7 +186,7 @@ class ResourceManager {
 		return false;
 	}
 
-	// ResourceManager.as:216-301
+	// ResourceManager.as:209-293
 	public function loadResource(param1:String, param2:Dynamic = null, param3:Dynamic = null, param4:Dynamic = null,
 			param5:String = null):Void {
 		var newResource:Resource;
@@ -249,7 +249,7 @@ class ResourceManager {
 		}
 	}
 
-	// ResourceManager.as:303-312
+	// ResourceManager.as:295-303
 	public function getClassInstance(param1:String):Dynamic {
 		var _loc2_:Class<Dynamic> = this.getClass(param1);
 		if (_loc2_ == null) {
@@ -258,14 +258,14 @@ class ResourceManager {
 		return Type.createInstance(_loc2_, []);
 	}
 
-	// ResourceManager.as:314-319
+	// ResourceManager.as:305-310
 	public function destroy():Void {
 		this.removeAll();
 		this._dataList = null;
 		_instance = null;
 	}
 
-	// ResourceManager.as:321-330。同 removeResource：destroy 是动态调用
+	// ResourceManager.as:312-320。同 removeResource：destroy 是动态调用
 	public function removeAll():Void {
 		var _loc1_:String = null;
 		for (_loc1_ in this._dataList) {
@@ -274,7 +274,7 @@ class ResourceManager {
 		}
 	}
 
-	// ResourceManager.as:332-335
+	// ResourceManager.as:322-325
 	private function findResource(param1:String):Resource {
 		return this._dataList.get(param1);
 	}

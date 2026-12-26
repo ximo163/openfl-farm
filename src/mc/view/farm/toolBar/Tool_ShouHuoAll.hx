@@ -11,7 +11,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_ShouHuoAll extends ToolBase {
-	// Tool_ShouHuoAll.as:10-15（ctor——"ShouHuoAllButton" 素材挂身）
+	// Tool_ShouHuoAll.as:9-14（ctor——"ShouHuoAllButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("ShouHuoAllButton");

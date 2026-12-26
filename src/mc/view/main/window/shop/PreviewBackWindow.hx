@@ -21,7 +21,7 @@ import openfl.events.MouseEvent;
  */
 @:keep
 class PreviewBackWindow extends AddButtonWindow {
-	// PreviewBackWindow.as:13-37
+	// PreviewBackWindow.as:15-34
 	public function new() {
 		var _loc1_:LipiButton = null;
 		super();
@@ -42,7 +42,7 @@ class PreviewBackWindow extends AddButtonWindow {
 		addChild(_loc1_);
 	}
 
-	// PreviewBackWindow.as:39-44（closeHandler——super 关窗后派 "showWindow"
+	// PreviewBackWindow.as:36-41（closeHandler——super 关窗后派 "showWindow"
 	// 事件并 mainCommand.preview(null)；派单链是纯逻辑钉面）
 	override private function closeHandler():Void {
 		super.closeHandler();
@@ -50,12 +50,12 @@ class PreviewBackWindow extends AddButtonWindow {
 		Command.getInstance().mainCommand.preview(null);
 	}
 
-	// PreviewBackWindow.as:46-49
+	// PreviewBackWindow.as:43-46
 	private function backShop():Void {
 		this.closeHandler();
 	}
 
-	// PreviewBackWindow.as:51-54
+	// PreviewBackWindow.as:48-51
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
 		this.closeHandler();
 	}

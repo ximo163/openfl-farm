@@ -227,7 +227,7 @@ class RollCollection extends Sprite {
 		return [_loc1_, _loc2_];
 	}
 
-	// RollCollection.as:211-242（onMouseMove——buttonDown && !useDrag
+	// RollCollection.as:211-240（onMouseMove——buttonDown && !useDrag
 	// 闸的拖拽钳制主链；松键/拖拽态摘监听）
 	private function onMouseMove(param1:MouseEvent):Void {
 		var _loc2_:Float = Math.NaN;

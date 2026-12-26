@@ -13,7 +13,7 @@ class ProfileData {
 	public var m_photoUrl:String;
 	public var m_gold:Float;
 
-	// ProfileData.as:20-30
+	// ProfileData.as:18-27
 	public function new() {
 		this.m_userName = "";
 		this.m_photoUrl = "";

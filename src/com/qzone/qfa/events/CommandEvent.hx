@@ -28,7 +28,7 @@ class CommandEvent extends Event {
 
 	public var result:Dynamic;
 
-	// CommandEvent.as:32-41。字段赋值全部在 super() 之前（原版如此，照抄）
+	// CommandEvent.as:28-37。字段赋值全部在 super() 之前（原版如此，照抄）
 	public function new(param1:String, param2:Class<Dynamic> = null, param3:Dynamic = null, param4:String = "",
 			param5:Dynamic = null, param6:Dynamic = null, param7:Dynamic = null, param8:Bool = false, param9:Bool = false) {
 		this.command = param2;

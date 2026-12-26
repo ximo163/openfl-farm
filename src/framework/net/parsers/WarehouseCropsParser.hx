@@ -13,7 +13,7 @@ class WarehouseCropsParser extends BaseArrayParser {
 		_class = WarehouseCrop;
 	}
 
-	// WarehouseCropsParser.as:16-42
+	// WarehouseCropsParser.as:16-39
 	override public function parse(param1:Dynamic):ServiceResultVO {
 		if (Reflect.field(param1, "crop") != null) {
 			super.parse(Reflect.field(param1, "crop"));

@@ -11,8 +11,12 @@
 一字不差）。`module.shop.ShopController` 编译期零引用——**必须**靠
 `SymbolClass.dceAnchor` 的 #35 段锚住（零引用类不进产物，@:keep 也救不了，
 LandTile 先例）；锚住后 html5 的 `ApplicationDomain.hasDefinition` 即真，
-装配链走通。eval 无锚（表本身 `#if !eval`）：`ModuleShopTest:41` 以
-getClass 恒 null 为前提，别把锚弄进 eval。`MSG_SHOW_SHOP`（可带
+装配链走通。eval 仍无锚（表本身 `#if !eval`，别把锚弄进 eval），但
+#327 起验收测试 `BuySeedWindowContentTest` 引真身 BuySeedWindow，类经
+`_parent:ShopView → m_controller:ShopController` 类型闭包进 eval 类型
+表，getClass 在 eval 也解析成功——`ModuleShopTest` 已照 #37
+`ModuleWaterTest` 同款改钉「反射串解析到真身类」（见文末 #327 条）。
+`MSG_SHOW_SHOP`（可带
 `{tabIndex}`）开窗并按页签懒加载；`MSG_SHOW_BUY_DOG_FOOD`/
 `MSG_SHOW_BUY_SEED` 直开对应买入窗。
 
@@ -134,3 +138,18 @@ getMaterial 反射）——两者都已锚。
   报告在 write-tests 轮把期望改为 2（ShopModel.as:905/:910 对
   CMD_BUY_FISHS||CMD_UNLOCK_SHOP_FISH、CMD_BUY_TOOLS||CMD_BUY_TOOLS_VIP
   各两分支派发同一事件，未知 cmdID 不派发），现已一致。
+- **[write-tests 轮改 approved 期望，#327]** approved 测试
+  `ModuleShopTest.test_…_reflection_null_branch` 的前提被本单验收测试
+  杀死（lessons #37「getClass 恒 null」条当年点名 shop 是下一个）：
+  `BuySeedWindowContentTest` 引真身 BuySeedWindow，类型闭包
+  （`_parent:ShopView → m_controller:ShopController`）把控制器类拖进
+  eval 类型表，getClass 变真——实测装配链（createInstance →
+  initialze → new ShopView）在 eval 跑通不崩，:41 的 isNull 由绿转红，
+  失败分支前提已死。三选一裁决**选 1「改钉反射成功分支」**（#37
+  `ModuleWaterTest` 同款形态——直接引用类型作编译锚，钉 ModuleShop.as:47
+  反射串 ↔ 真身类；装配链不留在单测跑，`new ShopView` 是显示树构造，
+  html5 真行为由 web-smoke 覆盖）。不选 2（删断言行）：壳语义保住但
+  反射接入点在 eval 失去唯一单测锚。不选 3（换姊妹模块钉失败分支）：
+  失败分支对 shop 已是死前提（类恒在 eval 类型表、html5 有 dceAnchor），
+  它在 `ModuleWarehouseTest:39-40`/`ModuleDecorateTest:39` 仍活着并被钉
+  （现绿），shop 侧该钉的是 #35 真身解析这个真行为。

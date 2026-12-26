@@ -5027,3 +5027,34 @@
   `import openfl.Lib.getTimer`、调用行零改动——Loader→Assets「包一层
   同名方法」先例同款；#245 在同两行上改计时器量化也是只配 PORT-NOTE，
   本条的 deviations.json 登记型候选（头注点名）走人维护路径代登。
+
+## 2026-12-26 · #410 implement（LandPickIcon 懒建失败 null 崩：原版「资产恒在」前提只在 Flash Player 成立）
+
+- **懒建链裸用的判据是 getMaterial null 分支可达性，不是调用点形态**：
+  `getMaterial(...) as MovieClip` 后不判空即写 mouseChildren
+  （LandPickIcon.as:50-51）、play() 首段 if 外裸用末两行（:40-41）——
+  Flash Player 里符号编译进主 swf 恒解析、null 分支不可达，原版自然无
+  防护；android 上资产库加载可失败（#274 升级窗同族 getMaterial-null
+  崩的真机先例），hxcpp null 字段访问进程闪退，eval/html5 只是可捕获
+  异常、单测拦不住静态目标。防：新模块/新活动翻译懒建链时核对结果 null
+  分支——要防护即登记型偏差候选（PR 正文备全文、合并后代登
+  spec/deviations.json），防护形状钉「只在原本会崩的路径生效、功能路径
+  语句序零变化」：判空早退或并入既有 if 合并扩面。
+- **「判空早退」要早到赋值之前，重试门语义才不被污染**：先
+  `this._canPickIcon = <null>` 再 return 与「从未懒建」在构造态起点等价，
+  但字段被写就是半态——moveTo 的 `if (_canPickIcon == null)` 重试门
+  （LandPickIcon.as:66-69）靠字段保持原值（null 或既有成功件）才能在
+  资产迟到后的下一次 showPickIcon 重试懒建。引入局部变量判空、过门再
+  赋值，失败路径一字段不写。
+- **eval 无库态是 getMaterial-null 的天然 stub，但锚定互斥要把成功
+  路径让给 CI**：@:native 回键的小写符号类（CanPickIcon.hx 形）eval 按
+  引用收模块——测试代码不引用时 resolveClass 回 null、getMaterial 回
+  null，失败路径零 stub 可测；任何测试一引用/锚定该类，整个编译单元
+  收进它、getMaterial 恒回真实例，失败断言全体空转。防：失败路径测试配
+  夹具前提 canary（断言 getMaterial 回 null，前提破了先红并指认拆锚，
+  LandPickIconTest 先例）；成功懒建+play 的功能路径归 CI
+  web-build/web-smoke 与画面门，别在 eval 硬锚。
+- **issue 点名几处就修几处，同链残余崩点登记 followup 不顺手修**：
+  moveTo 的 `alpha = 1`（LandPickIcon.as:70）是同链第三处裸用，两处
+  修复后仍可达（moveTo→play 入场链 FarmLandsView.hx 上 moveTo 先行）；
+  越点名范围修会夹带未验收的行为面，单独开 followup。

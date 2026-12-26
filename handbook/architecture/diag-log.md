@@ -153,7 +153,18 @@ GATE_HITTEST/GATE_WILD 在 DiagLog，打点侧不手拼）：
 四态判读：门吃了＝吞闸行在场且无 pickCall；早退了＝entryEarlyExit 行
 且门闸/调用/放置全缺席（缺席即证据）；数据晚到＝过闸 + count=0
 mature>0 WARN 放置行 + getOutput req/rsp 行在场；放置失败＝同形放置行
-但无任何网络行（同形不同因，区分全靠网络行在场与否）。判定核
+但无任何网络行（同形不同因，区分全靠网络行在场与否）。#410 落地后
+「放置失败」态仍伴 crash 行：null 防护（creatCanPickIcon 早退 +
+play() 判空）只移崩位——getMaterial-null 链的 hxcpp 崩从懒建
+mouseChildren 裸写（LandPickIcon.as:50-51）移到 moveTo 的 `alpha=1`
+（LandPickIcon.as:70；移植 LandPickIcon.hx:87，同链第三崩点、issue
+点名两处外、followup 已登记未落地）；入场链 moveTo 先于 play
+（FarmLandsView.hx:464-465），崩点在 moveTo 内、先于 count=1 放置行
+（:473），懒建早退后仍在这处崩、crash 行照写——#400 观测信号
+（count=0 且无网络行且伴 crash 行）不变，crash 行在场不排除该态
+（移位后的 crash 就是该态的当下真机形态）。moveTo followup 落地后
+该态才转静默无 crash——届时期望＝count=0 且无网络行且无 crash 行，
+判读亦不因缺 crash 行而排除该态。判定核
 `shim/LandPickAuditModel` 纯逻辑、时钟由 wiring 喂 As3.getTimer（单测
 喂合成值），shared 单例 + wire* 包装收在判定核类内——翻译类不加字段
 （net 计时键同款先例），FarmLandsView/FarmLandModel 两类共用一本

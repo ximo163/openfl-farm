@@ -4916,3 +4916,61 @@
   尾部 0 字节 len-- 剥离，`format.font` 端产物是无尾空字符的 `"黑体"`——
   度量表按名匹配必须用剥离后的形态，带 \u0000 的键永远匹配不上（issue
   任务书第 2 条「确认运行时字体名没有 swf 里的尾部空字符」的坐实）。
+
+## 2026-12-26 · #407 implement（转换 zip 写面原子化：temp+rename 不变式 + bin 预发布）
+
+- **「写中途被杀」的正确不变式是「最终面只被 rename 触碰」，不是「写完再
+  校验」**：#108 族的既有兜底（三关校验事后拦）只保证坏件被**发现**，不保证
+  它没在最终面暴露过——半文件躺在 `bin/lib` 的窗口内，任何并发的消费
+  （T3 消费、web-smoke、人手 bin 拷贝）都能读到它。修法是把不变式放进
+  写通道本身：obj 侧 `convert_one` 早就 part+rename（#304），bin 侧的裸写
+  面在 **lime 构建复制层**——`HTML5Platform.hx:468` 对每个资产
+  `AssetHelper.copyAssetIfNewer` → `hxp System.isNewer` 判 mtime →
+  `File.copy` 直写目标（swf 库的资产 sourcePath 是 `obj/libraries/<id>.zip`、
+  targetPath 是 `lib/<id>.zip`，swf Tools.hx:1097 钉死）。lime/hxp 只读不可
+  修（修复归上游），仓侧的根治形态是 **bin 预发布**：构建前把 lime 的判据
+  先算一遍、凡它会裸拷的由我们 temp+rename 落位并把 bin mtime 拨到严格新于
+  obj——lime 复查全跳、构建段对 zip 零写，孤儿化构建树碰不到最终面。
+  验收①的 SIGKILL 实测两形态（kill neko 本体 / kill 锁主孤儿化）最终面都
+  无半文件；`tools/microbuild.py --self-test` 的 bare 对照面证明夹具真能
+  造出半文件形态（牙齿证明）。
+- **mtime 判据的镜像必须在 neko 的截断层比**：实测 neko `FileSystem.stat`
+  把 mtime **截到整秒**（毫秒位恒 .000——utime 到 `…716.317`，neko 读回
+  `…716000`），而 hxp `isNewer` 的跳过条件是截断后**严格小于**（相等也拷，
+  System.hx:476 原文）。两个推论：① 预发布把 bin mtime 拨到 obj+**≥1s**
+  （拨 0.5s 可能同秒截断相等 → lime 照裸拷，白干）；② 镜像判据
+  `_lime_would_copy` 若只比浮点，「同秒内浮点更新」的件会说跳过而 lime 实
+  拷——漏一件裸写。防：所有跨 lime 的 mtime 判据按 `int(mtime)` 截断比；
+  本条的实验探针值得留着（haxe -neko 一行 trace getTime()）。
+- **swf 工具的输出路径必须 `.zip` 结尾，否则按**目录**处理（Tools.hx:658）**：
+  part 临时件名带 pid+随机段防孤儿互踩（pid 复用撞名：死孤儿与后来者互相
+  覆写），随机段必须放在 `.zip` **之前**——`<id>.part-<pid>-<rand>.zip` 合法、
+  `<id>.part-<pid>-<rand>` 会被当目录名在 obj 侧开目录。bin 侧无此约束，
+  反而故意**不带** `.zip` 后缀（`<id>.zip.prepub-<pid>-<rand>`）——任何
+  `*.zip` glob/消费面都取不到残骸。两处残骸清场分别扫 `.part-*.zip` 与
+  `_BIN_TMP_RE`（兼容 #407 前的 `.repair-<pid>` 老命名）。
+- **预 unlink 是自造缺件窗口**：ZipGate `repairZip` 原来转换前先
+  `unlinkSync(zipPath)`——旧件再腐蚀也是完整件，POSIX `rename(2)` 对已存在
+  目标是原子覆写，预先 unlink 只把「旧件→新件」的原子换面拉长成「删件→
+  缺件窗口→新件」，被杀时最终面留**缺件**。防：最终面上删文件前先问一句
+  「rename 能不能直接盖」——能就别删；目录残渣例外（rename 撞
+  ENOTEMPTY，先 rmSync 是必要的）。
+- **microbuild→neko 转换链的孤儿死于 capture 管道 EPIPE**：锁主被 SIGKILL
+  后其 neko 转换子进程孤儿化，但 `convert_one` 用 `capture_output=True`
+  ——管道读端随锁主关闭，孤儿在下一次 stdout 写入即死于 EPIPE，实测连
+  part 残骸都没留下（两次实验同形态）。这不是可靠机制（锁主死在两次
+  stdout 写之间孤儿就活到写完 part），只是纵深：真要「续跑」的孤儿是
+  **构建子进程**（main() 里 `haxelib run openfl build` 不 capture、stdout
+  继承终端/日志，无管道依赖）——那正是 #322 实证 133 件截断 zip 的家族，
+  也是预发布要接走 bin 写面的原因；obj 侧残余（扫描门自拉构建/CI 直接
+  build/--build-only 对陈旧 obj 的内嵌转换器裸写）是登记的暴露面。
+- **不拿锁的纯读形不能做写操作**：`--scan`/`--dry-run` 不入锁（#359 裁决），
+  但 part 清场原来排在它们早退**之前**——并发在跑的转换（持锁方）的活
+  part 会被不持锁的 --scan 当残骸删掉，白烧一轮转换。防：清场（任何写
+  操作）只放 mutating 形路径上，与转换天然互斥于锁。
+- **未经校验的写通道绝不能 mark_good**：预发布镜像纯 mtime 判据、不校验
+  内容（#407 裁决「rename 前不过校验，校验仍归三关」），因此它**不碰**
+  ValidateState——若把未校验的落位登进记忆簿，收尾三关的
+  `is_known_good` 短路会变成盲区。修复通道（repair）可以 mark_good，
+  因为它 rename 之后**过了** validate 才登。判据：记忆簿的每一笔都必须
+  溯源到一次真实的 validate 调用。

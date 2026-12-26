@@ -362,9 +362,12 @@ export async function repairZip(asset, zipPath, afterConvert = null) {
       // ENOTEMPTY 空转 4 轮。zip 路径上出现目录定义性就是残渣，直接清
       if (fs.existsSync(zipPath) && fs.statSync(zipPath).isDirectory()) {
         fs.rmSync(zipPath, { recursive: true });
-      } else {
-        fs.unlinkSync(zipPath);
       }
+      // 普通文件**故意不 unlink**（#407 写面原子化）：旧件再腐蚀也是完整
+      // 件，rename(2) 对已存在目标是原子覆写——预先 unlink 只会把「旧件
+      // →新件」的原子换面拉长成「删件→缺件窗口→新件」，被杀时最终面留
+      // 缺件而非旧腐蚀件（两者都过得了下轮闸门，但缺件窗口本可不产生）。
+      // 最终面从此只被 rename 触碰。
     } catch { /* 文件缺失同走转换，无碍 */ }
     const conv = await convertZip(asset, zipPath);
     if (!conv.ok) {

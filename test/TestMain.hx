@@ -1336,6 +1336,17 @@ class TestMain {
 		// 从 MainDataTest 迁出（// changed for #354）。同族 FRequestTest
 		// 非零定点另单跟进
 		runner.addCase(new mc.model.MainDataGetKey2Test());
+		// issue #382（write-tests 阶段，对 throw stub 失败）：[真机收获手失灵]
+		// 触屏手势审计日志接线——吞灭来源/工具选中链/命中面四候选判据面。
+		// 被测 shim.TouchGestureAuditModel 是纯判定核（只产 {level,
+		// category, message} 行三元组，不落盘）；契约测试钉四候选各一个
+		// 手势序列的日志行两两可区分（C1 长按配对 long-press / C2、C3
+		// 武装残留 armed-residue+noPairedClick 预警 / C4 命中面分叉
+		// __crop__ 放行），C2/C3 同来源靠吞灭行的 cursor 名+命中链区分。
+		// 类别与来源词表登记在 DiagLog（CAT_GESTURE + SWALLOW_* 三词）；
+		// TouchInputRuntime 喂入/落盘接线归 implement，真机日志导出裁决
+		// 归所有者侧（验收 3）
+		runner.addCase(new shim.TouchGestureAuditModelTest());
 		Report.create(runner);
 		runner.run();
 	}

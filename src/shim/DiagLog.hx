@@ -126,7 +126,13 @@ package shim;
  *   DEBUG 级，关掉等于砍掉验收点；量级由 512K 上限兜底。
  * - **trace 文本也过 sanitizeUrl**（防御纵深）：trace 行里带凭据查询串的
  *   URL 形文本（CmdHttpRequest 一类拼请求串的 trace）与网络行走同一脱敏
- *   通道；无 `?` 的句子零影响。
+ *   通道；无 `?` 的句子零影响。防御纵深共三路：trace 转录行（本条，#184）、
+ *   crashLines 首行错误串（#275，见 crashLines 函数头）、assetLibraryFailed
+ *   的 err 文本（#406——err 曾是唯一漏网面：lime/openfl 加载链 err 通常只
+ *   含本地路径、无 `?` 零影响，但 err 文本带凭据查询串的 URL 形时查询段
+ *   同款打码，白名单 mod/act/ownerId/cId 保留）。三路脱敏都在 stringify
+ *   成功后的纯文本加工，`<unstringable>`/`<unprintable error>` 占位面
+ *   （stringify 自爆路径）与脱敏面正交互不干扰。
  * - **仓库果实链打点选 MaterialProxy.setContent 入口**（issue 给的两个点
  *   择一）：比 FrameTimer.setTimeout 触发处少一跳（FrameTimer 是全场共用
  *   的热点路径，逐帧打点噪音大），且 setContent 入口能直接看到 type/id。
@@ -668,7 +674,17 @@ class DiagLog {
 		// （原始异常语义不动）。
 		var errText:String;
 		try {
-			errText = Std.string(err);
+			// #406：err 文本过 sanitizeUrl（防御纵深第三路——trace 转录行 #184
+			// 与 crashLines 首行 #275 同通道已脱敏，err 曾是唯一漏网面；#378
+			// 判定 PR #376 follow-up）。脱敏在 stringify 成功后的纯文本加工：
+			// sanitizeUrl 是全函数只吃 String（null/无 `?`/空查询逐字透传，
+			// src/shim/DiagLog.hx sanitizeUrl 契约），不引入新抛点，不稀释
+			// #355 的 `<unstringable>` 占位面——占位文案无 `?` 本就逐字透传，
+			// 且占位赋值在 catch 分支里根本不进本加工。lime/openfl 加载链 err
+			// 通常只含本地库路径（无 `?` 零影响），但 err 文本若带凭据查询串
+			// 的 URL 形即成漏网通道——与两通道同款规则：`?` 后非白名单键值
+			// 打码、白名单 mod/act/ownerId/cId 保留。
+			errText = sanitizeUrl(Std.string(err));
 		} catch (e:Dynamic) {
 			errText = "<unstringable>";
 		}

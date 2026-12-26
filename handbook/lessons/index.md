@@ -4974,3 +4974,25 @@
   `is_known_good` 短路会变成盲区。修复通道（repair）可以 mark_good，
   因为它 rename 之后**过了** validate 才登。判据：记忆簿的每一笔都必须
   溯源到一次真实的 validate 调用。
+
+## 2026-12-26 · #408 implement（时间轴滤镜全资产普查）
+
+- **openfl eval 目标的 ByteArray 装载恒空**：`ByteArray.fromBytes` 在
+  `--interp` 下产出的 ByteArray 读回全空（源 Bytes 首字节是 'C'，
+  ByteArray 首字节是无关数）——openfl 9.5.2 `ByteArray.__setData` 的
+  `#if eval` 分支在 `__length` 尚为 0 时 copy `min(bytes.length,
+  __length)`，上游自留 TODO 承认不对。防：字节级探针（swf/zip 原文
+  直读）一律 js 目标 + `node tools/run-openfl-node.js` 垫片（仓库既有
+  惯例，FontLinkTitleProbe/Issue329Probe 同款），别图 eval 快；eval
+  只留给不碰 ByteArray 的纯逻辑测试。
+- **microbuild 单件 300s 超时可被并发争用顶穿**：`-j 16` 下库 `1` 的
+  转换连续 4 轮 >300s 超时红，同一件 `-j 4 --timeout 1500` 下 22.6s
+  转完——超时红≠件坏，先降并发/加大 timeout 重试再怀疑 zip 本身。
+  lessons 早有「漂移随并发涨」的记录，这里给出的是顶穿实例；默认值
+  与 -j 的交互归所有者调（followup 已登记）。
+- **同数据集两轮手扫两个数，谜底是口径没写清**：196 库 11441 行 vs
+  194 库 11422 行都「对」——差集是导出器把 GradientGlow/Bevel 丢型成
+  `"filters": []`，宽口径（键在场）照数、严口径（有产出）不数。防：
+  普查数字必须连口径一起交付，且工具化固化（
+  `tools/scan_timeline_filters.py`，口径写在模块头注）；手写脚本各扫
+  各的正是两数对不上号的根因。

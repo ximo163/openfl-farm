@@ -67,12 +67,13 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# 与 tools/RenderGate.mjs 的 ZIP_CONVERT_MAX_ROUNDS 同值同义（4 轮是给导出器
-# 非确定性腐败的安全余量）。转换超时 300s：RenderGate 的 120s 按重资产 7s 给
-# ~17 倍，但那是门禁机上单个修复转换的口径——微批并行转换互相争 CPU 时单件
-# 实测 11s→36s 漂移（2026-12-23 容器实证，同 swf 空载/4 并行对比），120s
-# 余量被吃到 3 倍级，重资产并行场景会假超时。300s 仍远小于「真挂死」的代价
-# （超时进程按腐蚀轮重转，最多浪费 rounds×timeout）。
+# 与 tools/ZipGate.mjs 的 ZIP_CONVERT_MAX_ROUNDS 同值同义（4 轮是给导出器
+# 非确定性腐败的安全余量；#358 起机制本体与常量迁 ZipGate，RenderGate/TimelineGate
+# 同源复用）。转换超时 300s：ZipGate 缺省（ZIP_CONVERT_TIMEOUT_MS，#358 由 120s
+# 抬到 300s）同值同源——120s 是按重资产 7s 给 ~17 倍的门禁机单转口径，微批并行
+# 转换互相争 CPU 时单件实测 11s→36s 漂移（2026-12-23 容器实证，同 swf 空载/4
+# 并行对比），120s 余量被吃到 3 倍级，重资产并行场景会假超时。300s 仍远小于
+# 「真挂死」的代价（超时进程按腐蚀轮重转，最多浪费 rounds×timeout）。
 MAX_ROUNDS = 4
 CONVERT_TIMEOUT_SEC = 300
 

@@ -137,6 +137,22 @@
       "ported": "编译期符号壳使 getClass/hasDefinition 对已注册符号恒命中（壳类先在，内容后挂）；时序差由 SymbolClass.afterAttach 重放接线兜住（#274 修法，module/levelup 与 mc/view/main/levelup 两颗 LevelUpWindow 均已用）。残余暴露：壳 attach 前的一拍窗口里面板无子件——首开「面板空一拍」的 UX 差（原版无此帧）",
       "why": "issue #274 边界裁决：不动 SymbolClass 本体（改 getClass/hasDefinition 不把待绑壳当 definition 会影响全部 getMaterial 消费者）；afterAttach 把崩溃族收口后，残余从「硬崩」降级为「首开空一拍」体验差。若后续要还原原版 RSLLoad 等待分支语义，需单独立项（follow-up #287 登记句，Claude 代登本条目）",
       "date": "2026-12-22"
+    },
+    {
+      "id": "popup-shadowpad-hard-edge",
+      "module": "PopUpShadowPadRuntime（弹窗阴影垫，issue #329 症状 2）",
+      "original": "Flash 原版弹窗阴影为 blur 5/5 柔边（Style.getShadowFilter 的 DropShadowFilter 外圈软阴影）",
+      "ported": "垫层是单层实体黑矩形（alpha=shadowParams.alpha 0.6、(3,3) 偏移），刻意不叠滤镜：垫层挂滤镜会重入 openfl 缓存管线吞影问题；边缘为硬边而非柔边",
+      "why": "柔边逼近（多次同心描边）太贵且走样，挂滤镜重入缓存吞影；裁决（2026-12-25）：阴影垫核心验收价值在板下压暗（overOpaque 合成色 236,241,242 落 PC 基准 ±5 内），边缘锐度差异不进验收硬行（出处：src/shim/PopUpShadowPadRuntime.hx 类头「垫层画法」第 4 条）",
+      "date": "2026-12-26"
+    },
+    {
+      "id": "popup-shadowpad-double-shadow",
+      "module": "PopUpShadowPadRuntime（弹窗阴影垫，issue #329 症状 2）",
+      "original": "原版弹窗右下只有一圈引擎软阴影",
+      "ported": "窗口自身的引擎滤镜不摘（摘了要改翻译类/制造窗口闪变）：GPU 路窗外全强度软阴影仍在，垫层 (3,3) 硬边矩形与之叠加——右下比原版略浓（软阴影+硬边垫组合）；板下方向不受影响（引擎阴影被 (1−板alpha) 衰减近零，板下压暗由垫层独撑，即修复本意）",
+      "why": "摘滤镜需改翻译类且制造窗口闪变；双重叠加只会更浓不会消失，验收钉「右下侧有与原版相当的阴影」，浓出程度归真机验收对照片核对（出处：类头「垫层画法」第 5 条 round 1 补披露）",
+      "date": "2026-12-26"
     }
   ]
 }

@@ -4839,3 +4839,46 @@
   边界不再影响期望」的自证不 sleep 不读真钟——直写 `_clientTime -= n`
   把漂移项等效推进 n 秒（tools/tools/ServerTimePin.hx 即此面，选型
   登记在其类头；stub 归 tools/ 树的规矩见 #56 / test.hxml 注）。
+
+## 2026-12-26 · #384 implement（静态图标永续缓存：IconCache 核 + ExtLoader 接线）
+
+- **openfl 9.5.2 从不写 LoaderInfo.bytes——Flash 的「网络加载完成后
+  contentLoaderInfo.bytes 给原始字节」语义在 openfl 上根本不存在**：
+  Loader.hx 全文只赋 bytesLoaded/bytesTotal，BitmapDataLoader 内部的
+  URLLoader.data 不外露，COMPLETE 时手上只有已解码的 Bitmap——从位图
+  反推不出逐字节一致的原文（压缩格式有损往返）。要原始字节（落缓存/
+  校验哈希/转发字节流）必须走 URLLoader(BINARY) 旁路自取同一 URL，
+  再 loadBytes 展示——展示内容与网络取回逐字节一致由这条链钉住。
+  防：凡设计里出现「bytes＝contentLoaderInfo.bytes」，先在 openfl 源码
+  里 grep `bytes` 赋值点——Flash 语义默认不可得的清单上这一条级别
+  最高（write-tests 阶段的类头按 Flash 语义立约，实现期才发现取不到，
+  裁决改写链见 shim.IconCache 类头「implement 补记」节）。
+- **`Std.isOfType(x, ByteArray)` 在 cpp typer 直接红「Cannot use abstract
+  as value」**：openfl 的 ByteArray 是 `abstract ByteArray(ByteArrayData)`
+  ——abstract 不能当值进类型判定。判底层类
+  `Std.isOfType(x, openfl.utils.ByteArrayData)`（com/minutes/net/
+  HTTPRequest.hx:108、framework/net/protocol/Protocol.hx:82 仓内先例），
+  cast 目标保持 abstract 写字面（abstract 的 to-转换直通）。eval/html5
+  对此宽容（abstract 擦除早），cpp 扫描才抓——又一条「eval 绿≠静态
+  目标过」的实例，scan_cpp_typer 必跑。
+- **翻译仓里「图标每次重新走网络」的真受益面要先核实到达链，别按
+  issue 枚举面照单全收**：#384 枚举面给了种子/鱼苗/背景三族，落地
+  核实发现种子/鱼苗 swf 图标在本部署根本不经 ExtLoader——消费链是
+  MaterialProxy → RSLManager.requestClass → LocalSwfLoader，URL 对上
+  module 库后 Assets 本地化取根时间轴，**不发网络请求**（资产已按
+  legacy-assets.txt 入库）。真正每次进店 curl 的只有 vipseeds 四张
+  jpg/png（secondList 原文相对路径、非 swf 不入库）。族表仍按规格
+  宽登记三族（锚定匹配下永不命中的前缀只是死行），但「缓存了谁」
+  的验收叙事必须按到达面讲——不然真机验收会去找永远不存在的
+  CAT_NET 种子图标取图行。防：凡「某 URL 每次走网络」类 issue，
+  先把 URL 的消费链追到底（谁 new 的 Loader/URLLoader、经不经过
+  本地化映射），再定缓存面。
+- **lime/curl 只认绝对 URL，相对 URL 的缓存族必须补基再取**：
+  vipseeds 族的到达形态是相对路径（secondList 原文无 $url 前缀），
+  URLLoader 直交 curl 必失败。补基语义与 CGI 的 *.php 改写同一部署
+  事实（build.sh:40 source/core → www/home/qqfarm/core/——仓内第四份
+  拷贝：SwfUrlBase.CORE_BASE、AndroidBackend.CORE_PATH、
+  IconCacheRuntime.joinCore），但后缀门不同（图标是 .jpg/.png 不是
+  .php）——判式只查「相对」（无 scheme/不以 / 开头），族命中已由
+  上游闸滤过。防：仓内凡新增「URL 进 lime 网络栈」的消费点，先问
+  到达形态是绝对还是相对；相对的补基走哪份拷贝要登记同形性。

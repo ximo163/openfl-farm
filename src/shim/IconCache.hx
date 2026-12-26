@@ -1,5 +1,7 @@
 package shim;
 
+import com.adobe.serialization.json.JSON;
+import haxe.crypto.Sha1;
 import openfl.utils.ByteArray;
 
 /**
@@ -115,46 +117,201 @@ import openfl.utils.ByteArray;
  * 原生事件面即此形，裁决登记 #3）、真机验收（二次进店秒出 /
  * adb shell run-as … ls files/icon-cache/ 非空 / 飞行模式命中——issue
  * 验收 3，所有者侧，本容器无真机）。
+ *
+ * —— implement 补记（2026-12-26，实现落地时裁决）——
+ * 上文 Fetch 态「bytes＝contentLoaderInfo.bytes 原字节」在 openfl 上**取
+ * 不到**：那是 Flash 语义（网络加载完成后 LoaderInfo.bytes 给原始字节）；
+ * openfl 9.5.2 的加载链从不写 LoaderInfo.bytes（Loader.hx 全文只赋
+ * bytesLoaded/bytesTotal，BitmapDataLoader 内部的 URLLoader.data 不外
+ * 露），COMPLETE 时手上只有已解码的 Bitmap——从位图反推不出逐字节一致的
+ * 原文。接线因此改为：Fetch 态用 URLLoader(BINARY) 取字节（同一个 URL、
+ * 同一条网络路），取回后先 completeFetch 落缓存、再 loadBytes 展示——
+ * 展示内容与网络取回逐字节一致（issue 完成标准 2 的「内容逐字节同」由
+ * 此钉住），且与命中态同走一条 COMPLETE 链（loadBytes → contentLoaderInfo
+ * COMPLETE → __onLoaderCompleteHandler，ExtLoader 侧代码零分叉）。事件
+ * 面差异无观察者：调用点无人监听 PROGRESS/OPEN（裁决登记 #3 的静态排查
+ * 面 + 实现期复核 ShopSeedsPage/BuySeedWindow/AdvertisementItem/
+ * AlertWindow 四构造点均无 addEventListener）。失败重试语义照
+ * __onLoaderIOErrorHandler（_autoRetry 次内重取 URLLoader，耗尽后
+ * failFetch + 派发 IOErrorEvent）。取数行接 DiagLog.netBegin/netEnd
+ * （CAT_NET——issue 验收 4「首开有取图行、二开无」的佐证面），命中另
+ * 打 CAT_ASSET debug 行。存储/单例/族表在 IconCacheRuntime（sys-only），
+ * 接线四态处置在 ExtLoader.__iconCacheLoad——细节见两处头注。
  */
 class IconCache {
+	/** 存储注入面（真机 files/icon-cache/ 文件实现 / 单测内存假件）。 */
+	private var storage:IconCacheStorage;
+
+	/** 容量＝已落盘条目数上限（构造参数面——issue「容量等行为参数可调」）。 */
+	private var capacity:Int;
+
+	/** 清单版本键（换代＝全清的内容更新逃生口，构造参数面）。 */
+	private var versionKey:String;
+
+	/** 已登记永续族（登记序——cachedFamilies 按此回报）。 */
+	private var families:Array<{urlPrefix:String, reason:String}> = [];
+
+	/** 在途票：URL → 并入回调登记序（一发网络、多方交付）。 */
+	private var inFlight:Map<String, Array<Null<ByteArray>->Void>> = new Map();
+
+	/** 已落盘键的使用序（LRU：最久未用在首，逐出受害者＝shift；经清单跨重启不漂——裁决登记 #6）。 */
+	private var order:Array<String> = [];
+
 	/** 构造即对账清单版本（readManifest 缺失→全新启用 / 同版→按清单恢复索引 / 换代→storage.clear 全清——类头「方法面」）。 */
 	public function new(storage:IconCacheStorage, capacity:Int, versionKey:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.storage = storage;
+		this.capacity = capacity;
+		this.versionKey = versionKey;
+		var raw:Null<String> = storage.readManifest();
+		if (raw == null) {
+			// 全新启用：盘上没有旧账，无谓 clear
+			return;
+		}
+		var restored:Null<Array<String>> = restoreOrder(raw);
+		if (restored == null) {
+			// 换代（或清单不可解析）→ 立即全清（内容键与清单一并清）
+			storage.clear();
+			return;
+		}
+		this.order = restored;
 	}
 
 	/** 登记永续缓存族：urlPrefix 锚定匹配（StringTools.startsWith，裁决登记 #4）；reason＝该族敢永续的理由（cachedFamilies 回报）。 */
 	public function registerCachedFamily(urlPrefix:String, reason:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.families.push({urlPrefix: urlPrefix, reason: reason});
 	}
 
 	/** 族表判：任一已登记前缀锚定命中即 true；广告/活动图不属任何族即 false。 */
 	public function isCacheable(url:String):Bool {
-		throw new openfl.errors.Error("not implemented");
+		for (family in this.families) {
+			if (StringTools.startsWith(url, family.urlPrefix)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** 键＝URL 原文 sha1 十六进制（裁决登记 #1：不规范化，?domain= 查询串照原文入键）。 */
 	public function keyFor(url:String):String {
-		throw new openfl.errors.Error("not implemented");
+		return Sha1.encode(url);
 	}
 
 	/** 三闸序（策略→在途→存储）取四态处置；onJoinResolved 只在 Join 结算时被调（completeFetch 交拷贝/failFetch 交 null），其余三态永不回调。 */
 	public function beginLoad(url:String, onJoinResolved:Null<ByteArray>->Void):IconCachePlan {
-		throw new openfl.errors.Error("not implemented");
+		// 闸 1（策略）：非永续族缓存面零参与——连 storage 都不读
+		if (!this.isCacheable(url)) {
+			return IconCacheBypass;
+		}
+		// 闸 2（在途）：同 URL 已在飞——不发第二张网络票，登记序并入
+		var waiters:Null<Array<Null<ByteArray>->Void>> = this.inFlight.get(url);
+		if (waiters != null) {
+			waiters.push(onJoinResolved);
+			return IconCacheJoin;
+		}
+		// 闸 3（存储）：命中即拷贝交付（含使用序刷新）；miss＝首发处置
+		var key:String = this.keyFor(url);
+		var stored:Null<ByteArray> = this.storage.read(key);
+		if (stored != null) {
+			touchOrder(key);
+			return IconCacheHit(copyOf(stored));
+		}
+		this.inFlight.set(url, []);
+		return IconCacheFetch;
 	}
 
 	/** 首发取回成功结账：族内+在途才落盘；满容先逐 LRU（remove 在 write 前）再写，写后清单重落。脱钩调用静默忽略（防御位，类头）。 */
 	public function completeFetch(url:String, bytes:ByteArray):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 防御位 1：非永续族拒收（「广告族不缓存」钉在存储闸，不只钉在加载闸）
+		if (!this.isCacheable(url)) {
+			return;
+		}
+		// 防御位 2：无在途不落盘（beginLoad 是唯一入票口，脱钩 completeFetch＝接线错，静默忽略）
+		var waiters:Null<Array<Null<ByteArray>->Void>> = this.inFlight.get(url);
+		if (waiters == null) {
+			return;
+		}
+		this.inFlight.remove(url);
+		var key:String = this.keyFor(url);
+		// 防御位 3（容量闸）：满容先逐最久未用者再写新条目（remove 在 write 前）；
+		// capacity<=0＝什么都不落（退化但定义良好，类头「逐出」节）
+		if (this.capacity > 0) {
+			this.order.remove(key);
+			while (this.order.length >= this.capacity) {
+				var victim:String = this.order.shift();
+				this.storage.remove(victim);
+			}
+			this.order.push(key);
+			this.storage.write(key, copyOf(bytes));
+		}
+		this.storage.writeManifest(serializeOrder());
+		// 交付：登记序逐个调、每份独立拷贝（裁决登记 #5）
+		for (callback in waiters) {
+			callback(copyOf(bytes));
+		}
 	}
 
 	/** 取回失败：清在途、登记序回调 null、不落盘；下次 beginLoad 可重试。脱钩调用静默忽略。 */
 	public function failFetch(url:String):Void {
-		throw new openfl.errors.Error("not implemented");
+		var waiters:Null<Array<Null<ByteArray>->Void>> = this.inFlight.get(url);
+		if (waiters == null) {
+			return;
+		}
+		this.inFlight.remove(url);
+		for (callback in waiters) {
+			callback(null);
+		}
 	}
 
 	/** 族表回报（登记序）：真机排障面——一族一行讲清为什么敢永续缓存。 */
 	public function cachedFamilies():Array<{urlPrefix:String, reason:String}> {
-		throw new openfl.errors.Error("not implemented");
+		return this.families.copy();
+	}
+
+	// —— 内部：使用序与清单 ——
+
+	/** 刷新使用序（命中也是一次使用）：键挪到最新端 + 清单重落（重启不漂——裁决登记 #6）。 */
+	private function touchOrder(key:String):Void {
+		this.order.remove(key);
+		this.order.push(key);
+		this.storage.writeManifest(this.serializeOrder());
+	}
+
+	/** 清单序列化（内部格式，不进契约——类头「清单」节）：版本键 + 使用序数组。 */
+	private function serializeOrder():String {
+		return JSON.encode({v: this.versionKey, u: this.order});
+	}
+
+	/** 清单对账：同版→按清单恢复使用序；换代/不可解析→null（调用方据此全清）。 */
+	private function restoreOrder(raw:String):Null<Array<String>> {
+		var restored:Array<String> = [];
+		try {
+			var parsed:Dynamic = JSON.decode(raw);
+			var version:Dynamic = Reflect.field(parsed, "v");
+			if (!Std.isOfType(version, String) || version != this.versionKey) {
+				return null;
+			}
+			var keys:Dynamic = Reflect.field(parsed, "u");
+			if (!Std.isOfType(keys, Array)) {
+				return null;
+			}
+			for (entry in cast(keys, Array<Dynamic>)) {
+				if (Std.isOfType(entry, String)) {
+					restored.push(cast(entry, String));
+				}
+			}
+		} catch (err:Dynamic) {
+			// JSON.decode 对坏清单抛异常：与换代同路（不可信即全清）
+			return null;
+		}
+		return restored;
+	}
+
+	/** 独立拷贝（裁决登记 #5）：交付/落盘各持一份，调用方消费/位移不污染原体；position 归零（cpp ByteArray position 敏感）。 */
+	private static function copyOf(src:ByteArray):ByteArray {
+		var out:ByteArray = new ByteArray();
+		out.writeBytes(src, 0, src.length);
+		out.position = 0;
+		return out;
 	}
 }
 

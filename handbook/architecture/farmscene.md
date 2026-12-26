@@ -50,7 +50,13 @@ legacy 出处：`decompiled main3 module/mainScene/farmLand/`。
   类名 `publicCropPrefix+档` = Crop_1_0/Crop_1_6（Crop_1_6 的素材在
   Crop_1_4.swf 里，URL 折叠 6→4、符号名带未折叠档位））、`Byproduct`
   （草/虫摆件，`getInsectPosition` 决定坐标）、`LandPickIcon`（可摘手势
-  图标）、`LandTalkTip`（NPC 对话气泡）、`Wasteland`（荒地块）。
+  图标；#410——懒建失败 null 防护，登记型偏差（原版同形裸用：Flash
+  Player 资产恒在、null 分支不可达；android 库加载可失败，#274 族真机
+  崩先例）：creatCanPickIcon 判空早退不写 _canPickIcon（moveTo 的 null
+  重试门 LandPickIcon.as:66-69 保住「资产迟到后重试懒建」语义）、
+  play() 末两行并入首段 if，功能路径语句序零变化；moveTo 自身的
+  LandPickIcon.as:70 `alpha=1` 裸用是同链第三崩点，issue 点名两处外、
+  登记followup）、`LandTalkTip`（NPC 对话气泡）、`Wasteland`（荒地块）。
 
 ## background（`src/module/mainScene/background/`）
 

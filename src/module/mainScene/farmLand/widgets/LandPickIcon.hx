@@ -31,14 +31,21 @@ class LandPickIcon {
 	}
 
 	// LandPickIcon.as:29-38（play：回挂 + 起播 + 置显）
+	// PORT-NOTE(// issue #410)：原版末两行 play()/visible 在首段 if 外裸用
+	// （LandPickIcon.as:40-41 同形），_canPickIcon 从未建或懒建失败时 null 崩。
+	// 原版在 Flash Player 里资产恒加载成功、此路径不触发；android 上资产库
+	// 加载可失败（#274 升级窗同族 getMaterial-null 崩的真机先例），hxcpp 的
+	// null 访问直接闪退。防护＝末两行并入首段 if（合并扩面）：语句序在功能
+	// 路径上零变化，只在原版会崩的路径上生效。登记型偏差——原版同形、我们
+	// 加防护，候选全文见 issue #410 PR 说明（合并后代登 spec/deviations.json）。
 	public function play():Void {
 		if (this._canPickIcon != null) {
 			if (this._parent != null && this._parent.contains(this._canPickIcon) == false) {
 				this._parent.addChild(this._canPickIcon);
 			}
+			this._canPickIcon.play();
+			this._canPickIcon.visible = true;
 		}
-		this._canPickIcon.play();
-		this._canPickIcon.visible = true;
 	}
 
 	// LandPickIcon.as:40-52（creatCanPickIcon：懒建符号，起点即构造位）
@@ -46,7 +53,20 @@ class LandPickIcon {
 		if (this._parent == null) {
 			return;
 		}
-		this._canPickIcon = asMovieClip(Utils.getMaterial("canPickIcon"));
+		// PORT-NOTE(// issue #410)：原版 getMaterial as 后不判空即写
+		// mouseChildren（LandPickIcon.as:50-51 同形），getMaterial 回 null
+		// （资产加载失败）或 cast 失败时 null 崩——原版 Flash Player 此路径
+		// 不触发（#274 升级窗同族 getMaterial-null 崩的真机先例，android 上
+		// 资产库可加载失败）。防护＝判空早退且不写 _canPickIcon（不留半态）：
+		// moveTo 的 `== null` 重试门（LandPickIcon.as:66-69）在资产迟到后仍
+		// 可重试懒建；功能路径赋值与后续写序零变化。登记型偏差——原版同形、
+		// 我们加防护，候选全文见 issue #410 PR 说明（合并后代登
+		// spec/deviations.json）。
+		var icon:MovieClip = asMovieClip(Utils.getMaterial("canPickIcon"));
+		if (icon == null) {
+			return;
+		}
+		this._canPickIcon = icon;
 		this._canPickIcon.mouseChildren = false;
 		this._canPickIcon.mouseEnabled = false;
 		this._canPickIcon.stop();

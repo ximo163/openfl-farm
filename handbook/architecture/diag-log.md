@@ -64,7 +64,9 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 信息）。这样 farmKey/g_tk/gtoken/cookie/uinY/pastureKey 等所有凭据族
 （`framework/net/protocol/Protocol.hx`、`mc/fBridge/FRequest.hx`）统一被盖住。
 打点处**永远不要**把请求参数原样拼进消息；要带 URL 就走 `netMessage`/
-`sanitizeUrl`（trace 钩子转录的文本也过 sanitizeUrl，防御纵深）。新增
+`sanitizeUrl`（trace 钩子转录的文本也过 sanitizeUrl，防御纵深；纵深共
+三路——trace 转录行 #184、crashLines 首行错误串 #275、assetLibraryFailed
+的 err 文本 #406，err 是唯一漏网面补齐后三路齐）。新增
 白名单键=新增泄露面，必须过 issue 裁决，不许顺手加。
 
 ## 打点规则（给往后要加打点的人）
@@ -249,7 +251,7 @@ sys/android 的 `files/diag/session-*.log` 落盘通道**与此开关无关、�
 行为契约钉在 `test/shim/DiagLogTraceTest.hx`（fake-orig 三形态驱动真钩子
 + DiagLogCapture 捕获缝观测落行）。
 
-## assetLibraryFailed 打点的同款收口（#355）
+## assetLibraryFailed 打点的同款收口（#355，#406 补脱敏第三路）
 
 照 #303 守护边界补的第二面：库加载失败打点 `assetLibraryFailed` 里的
 `Std.string(err)`（err 来自 openfl/lime 加载链，风险低于任意游戏对象的
@@ -257,6 +259,14 @@ trace 面但同形）——try/catch 包住，失败记占位 `<unstringable>`�
 先例文案）+ 照常落行；落行通道另包一层 catch，自写面任何异常不许逃出
 打点入口。err 只读不写、无穿透通道，加载链对 err 自己的 throw 路径
 不吞（原始异常语义不动）。
+
+#406 在此链上补脱敏第三路：stringify 成功后的 errText 过 `sanitizeUrl`
+（与 trace 转录行 #184、crashLines 首行 #275 同通道——err 曾是唯一
+漏网面，#378 判定 PR #376 follow-up）。脱敏只在 stringify 成功后做
+纯文本加工，与 `<unstringable>` 占位面正交（占位文案无 `?` 本就逐字
+透传，且占位赋值根本不进加工链）：无 `?` 的 err（lime/openfl 加载链
+的典型本地路径形态）逐字节零回归，带凭据查询串 URL 形的 err 查询段
+非白名单键值打码。行为契约同钉在 `test/shim/DiagLogAssetTest.hx`。
 
 **该入口不设 ioOn 闸**（崩溃漏斗 reportCrash 同款裁决）：库加载失败
 WARN 行是真机黑屏现场的关键留痕，不该被 eval 的单测关停闸掉；eval 零

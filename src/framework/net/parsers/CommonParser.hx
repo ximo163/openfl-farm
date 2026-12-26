@@ -9,12 +9,12 @@ class CommonParser implements ILogicParser {
 	// CommonParser.as:10
 	private var _result:ServiceResultVO;
 
-	// CommonParser.as:12-16
+	// CommonParser.as:11-15
 	public function new() {
 		_result = new ServiceResultVO();
 	}
 
-	// CommonParser.as:18-22
+	// CommonParser.as:17-21
 	public function parse(param1:Dynamic):ServiceResultVO {
 		_result.m_extra = param1;
 		return _result;

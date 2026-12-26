@@ -76,7 +76,7 @@ class Animal extends Sprite {
 	private var _animalMC:Sprite;
 	private var _t:Float = 120;
 
-	// Animal.as:79-89（ctor——DataLoading 素材 null 闸 addChild +
+	// Animal.as:69-78（ctor——DataLoading 素材 null 闸 addChild +
 	// _noSkin=true）
 	public function new() {
 		super();
@@ -99,7 +99,7 @@ class Animal extends Sprite {
 		return param1;
 	}
 
-	// Animal.as:96-119（remove——递归清子件链：容器孙件清图形/停帧
+	// Animal.as:85-119（remove——递归清子件链：容器孙件清图形/停帧
 	// 递归，叶件 removeChildAt；末段从父摘除）
 	private function remove(param1:DisplayObjectContainer):Void {
 		var _loc2_:Dynamic = null;
@@ -194,7 +194,7 @@ class Animal extends Sprite {
 		this.remove(this);
 	}
 
-	// Animal.as:189-192/:204-207（begin/stopMovEvent——canMove 开关）
+	// Animal.as:204-207/:204-207（begin/stopMovEvent——canMove 开关）
 	public function beginMovEvent(param1:openfl.events.Event = null):Void {
 		this.canMove = true;
 	}
@@ -226,7 +226,7 @@ class Animal extends Sprite {
 		return param1;
 	}
 
-	// Animal.as:209-226（stopMC——递归停帧清链：子件是 MovieClip stop、
+	// Animal.as:209-241（stopMC——递归停帧清链：子件是 MovieClip stop、
 	// 容器递归，末段自身是 MovieClip 停）
 	private function stopMC(param1:DisplayObjectContainer):Void {
 		var _loc2_:Int = 0;
@@ -255,7 +255,7 @@ class Animal extends Sprite {
 		}
 	}
 
-	// Animal.as:233-240（doDelayMov——延迟游走回调：data 非 null 且
+	// Animal.as:248-258（doDelayMov——延迟游走回调：data 非 null 且
 	// status!=SHENGCHAN → feeding 清 false + mov()）
 	private function doDelayMov(param1:TimerEvent):Void {
 		if (As3.truthy(this.data) && Reflect.field(this.data, "status") != FarmData.ANIMAL_SHENGCHAN) {
@@ -266,7 +266,7 @@ class Animal extends Sprite {
 		}
 	}
 
-	// Animal.as:258-263（onDelayComplete——mov() 直通）
+	// Animal.as:260-263（onDelayComplete——mov() 直通）
 	private function onDelayComplete(param1:TimerEvent):Void {
 		this.mov();
 	}

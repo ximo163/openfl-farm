@@ -18,7 +18,7 @@ class AdSeedsPage extends BasePage {
 	// AdSeedsPage.as:12
 	private static final _tile_top:Int = 23;
 
-	// AdSeedsPage.as:14-25
+	// AdSeedsPage.as:16-25
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		var _loc4_:Label = null;
 		super(param1, param2, param3);
@@ -29,7 +29,7 @@ class AdSeedsPage extends BasePage {
 		addChild(_loc4_);
 	}
 
-	// AdSeedsPage.as:27-47
+	// AdSeedsPage.as:27-44
 	override private function onCreateTile():Void {
 		if (this._tile != null) {
 			this._tile.paddingH = 23;

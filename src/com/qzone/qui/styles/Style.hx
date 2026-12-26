@@ -165,7 +165,7 @@ class Style {
 		return textGlowFilter;
 	}
 
-	// Style.as:232-241
+	// Style.as:232-240
 	public static function getComboBoxFormat():TextFormat {
 		if (comboBoxFormat == null) {
 			comboBoxFormat = new TextFormat(Style.fontFace, Style.fontSize, Style.color, null, null, null, null, null,
@@ -175,7 +175,7 @@ class Style {
 		return comboBoxFormat;
 	}
 
-	// Style.as:243-249
+	// Style.as:242-249
 	public static function getNumericStepperFormat():TextFormat {
 		if (numericStepperFormat == null) {
 			numericStepperFormat = new TextFormat(Style.fontFace, Style.fontSize, Style.color, null, null, null, null,

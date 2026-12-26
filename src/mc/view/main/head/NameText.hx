@@ -39,24 +39,24 @@ class NameText extends Sprite {
 	private var vipDiamond:Sprite;
 	private var _vip:String = "";
 
-	// NameText.as:198-201
+	// NameText.as:31-34
 	public function new() {
 		super();
 	}
 
-	// NameText.as:203-208
+	// NameText.as:36-41
 	private function hideVipTip():Void {
 		var _loc1_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
 		_loc1_.tipType = "MouseTip";
 		ViewControl.getInstance().dispatchEvent(_loc1_);
 	}
 
-	// NameText.as:210-213
+	// NameText.as:43-46
 	private function _MOUSE_OUT(param1:MouseEvent):Void {
 		this.hideVipTip();
 	}
 
-	// NameText.as:215-222
+	// NameText.as:48-55
 	private function setVipPosition():Void {
 		if (this._vipBitmap != null && this._textField != null) {
 			this._vipBitmap.x = this._textField.width + 5;
@@ -71,7 +71,7 @@ class NameText extends Sprite {
 		return this._text;
 	}
 
-	// NameText.as:229-248（懒建文本框：GlowFilter(16777215,1,3,3,7)、
+	// NameText.as:62-81（懒建文本框：GlowFilter(16777215,1,3,3,7)、
 	// 不可选、autoSize LEFT、Verdana 12 3355443；<> 任一含 → formatString）
 	private function set_text(param1:String):String {
 		this._text = param1;
@@ -92,7 +92,7 @@ class NameText extends Sprite {
 		return param1;
 	}
 
-	// NameText.as:250-257
+	// NameText.as:83-90
 	private function dispatchData(param1:MouseEvent):Void {
 		if (param1.target.name == "vip") {
 			NavigateToURL.navigateToURL(new URLRequest("tools.php?mod=vip"));
@@ -100,7 +100,7 @@ class NameText extends Sprite {
 		}
 	}
 
-	// NameText.as:259-265
+	// NameText.as:92-98
 	private function _MOUSE_OVER(param1:MouseEvent):Void {
 		if (param1.target.name == "vip") {
 			this.showVipTip();
@@ -152,7 +152,7 @@ class NameText extends Sprite {
 		return this._vip;
 	}
 
-	// NameText.as:310-316
+	// NameText.as:143-149
 	private function showVipTip():Void {
 		var _loc1_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
 		_loc1_.tipType = "MouseTip";

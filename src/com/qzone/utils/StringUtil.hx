@@ -9,7 +9,7 @@ package com.qzone.utils;
 // 化做 HTML 转义）；openfl 本版本无 openfl.xml 包，htmlEscape/htmlUnescape
 // 用 StringTools 的同五字符转义/反转义等价（& < > " '）。
 class StringUtil {
-	// StringUtil.as:8-11
+	// StringUtil.as:10-13
 	public function new() {}
 
 	// StringUtil.as:15-25（模板 "{key}" 占位替换；AS3 for-in 遍历键 →

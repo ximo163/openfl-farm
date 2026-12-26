@@ -20,7 +20,7 @@ class NumberUtil {
 	public function new() {
 	}
 
-	// NumberUtil.as:21-24
+	// NumberUtil.as:25-28
 	public static function areEqual(param1:Float, param2:Float):Bool {
 		return _fABS(param1 - param2) < TOL;
 	}
@@ -39,12 +39,12 @@ class NumberUtil {
 		return __HALF_PI;
 	}
 
-	// NumberUtil.as:36-39
+	// NumberUtil.as:40-43
 	public static function toDegree(param1:Float):Float {
 		return param1 * TO_DEGREE;
 	}
 
-	// NumberUtil.as:41-48
+	// NumberUtil.as:45-52
 	public static function roundTo(param1:Float, param2:Float = 0):Float {
 		if (param2 == 0) {
 			param2 = 1;
@@ -59,7 +59,7 @@ class NumberUtil {
 		return __TWO_PI;
 	}
 
-	// NumberUtil.as:55-58
+	// NumberUtil.as:59-62
 	public static function isZero(param1:Float):Bool {
 		return _fABS(param1) < TOL;
 	}
@@ -71,7 +71,7 @@ class NumberUtil {
 		return __TO_RADIAN;
 	}
 
-	// NumberUtil.as:65-68
+	// NumberUtil.as:69-72
 	public static function constrain(param1:Float, param2:Float, param3:Float):Float {
 		return Math.max(Math.min(param1, param3), param2);
 	}
@@ -83,7 +83,7 @@ class NumberUtil {
 		return __PI;
 	}
 
-	// NumberUtil.as:75-78
+	// NumberUtil.as:79-82
 	public static function toRadian(param1:Float):Float {
 		return param1 * TO_RADIAN;
 	}

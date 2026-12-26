@@ -14,7 +14,7 @@ import openfl.text.TextFormat;
 class TextFormatUtil {
 	public function new() {}
 
-	// TextFormatUtil.as:11-21
+	// TextFormatUtil.as:15-22
 	public static function clone(param1:TextFormat):TextFormat {
 		var _loc2_:TextFormat = new TextFormat();
 		for (_loc3_ in Reflect.fields(param1)) {

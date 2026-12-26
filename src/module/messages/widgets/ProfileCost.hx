@@ -62,7 +62,7 @@ class ProfileCost extends Sprite {
 		return param1;
 	}
 
-	// ProfileCost.as:56-110
+	// ProfileCost.as:55-110
 	private function genMsg(param1:Dynamic):String {
 		var _loc16_:Int = 0;
 		var _loc2_:String = "";
@@ -111,7 +111,7 @@ class ProfileCost extends Sprite {
 		return "<b>" + _loc15_ + "</b>  " + _loc8_ + "<br>";
 	}
 
-	// ProfileCost.as:112-119
+	// ProfileCost.as:112-118
 	private function compareDate(param1:Date, param2:Date):Int {
 		param1 = new Date(param1.getFullYear(), param1.getMonth(), param1.getDate(), 0, 0, 0);
 		param2 = new Date(param2.getFullYear(), param2.getMonth(), param2.getDate(), 0, 0, 0);
@@ -121,7 +121,7 @@ class ProfileCost extends Sprite {
 		return Std.int(_loc3_ / 86400000);
 	}
 
-	// ProfileCost.as:121-128
+	// ProfileCost.as:120-127
 	private function twoData(param1:Int):String {
 		if (param1 < 10) {
 			return "0" + Std.string(param1);
@@ -129,7 +129,7 @@ class ProfileCost extends Sprite {
 		return Std.string(param1);
 	}
 
-	// ProfileCost.as:130-145
+	// ProfileCost.as:129-143
 	private function addText():Void {
 		var _loc1_:Label = new Label();
 		_loc1_.mouseChildren = true;

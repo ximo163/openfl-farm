@@ -92,7 +92,7 @@ class PackBar extends SimpleCollection {
 	private var _showTipsEndTime:String = "7/26/2012 23:59:5";
 	private var gotoButton:LipiButton;
 
-	// PackBar.as:83-161（ctor——底图/关闭钮/管理链接/HList/空文案/去商店钮/
+	// PackBar.as:81-159（ctor——底图/关闭钮/管理链接/HList/空文案/去商店钮/
 	// 载入圈/种子监听/tab 装配 + 首跑 setVisible）
 	public function new() {
 		super();
@@ -216,7 +216,7 @@ class PackBar extends SimpleCollection {
 		return 0;
 	}
 
-	// PackBar.as:205-228（selectNormal——切页归零/normal 过滤（好友场再过
+	// PackBar.as:205-231（selectNormal——切页归零/normal 过滤（好友场再过
 	// fillterData 三件锁）+ dataProvider 灌入 + 滚动位回填）
 	private function selectNormal(param1:Event = null):Void {
 		if (this._selectType != "normal") {
@@ -239,7 +239,7 @@ class PackBar extends SimpleCollection {
 		this.setButtonEnabled();
 	}
 
-	// PackBar.as:230-243（fillterDenShedData——type "12" 科研件锁提示原位
+	// PackBar.as:233-246（fillterDenShedData——type "12" 科研件锁提示原位
 	// 写回；while 真值迭代遇洞停步）
 	private function fillterDenShedData(param1:Array<Dynamic>):Array<Dynamic> {
 		var _loc2_:Float = 0;
@@ -253,7 +253,7 @@ class PackBar extends SimpleCollection {
 		return param1;
 	}
 
-	// PackBar.as:245-266（fillterData——好友牧场三件锁：7 只能自己用/
+	// PackBar.as:248-271（fillterData——好友牧场三件锁：7 只能自己用/
 	// 9 只能放入自己牧场/2 请在活动界面使用，原位写回）
 	private function fillterData(param1:Array<Dynamic>):Array<Dynamic> {
 		var _loc2_:Float = 0;
@@ -275,7 +275,7 @@ class PackBar extends SimpleCollection {
 		return param1;
 	}
 
-	// PackBar.as:268-287（fillterType——normal 保 type "4"/"9"；tool 保
+	// PackBar.as:273-292（fillterType——normal 保 type "4"/"9"；tool 保
 	// typeP==1 或 type "12"/"7"/"10"/"2"；while 真值迭代遇洞停步）
 	private function fillterType(param1:Array<Dynamic>, param2:String = "normal"):Array<Dynamic> {
 		var _loc5_:Dynamic = null;
@@ -298,16 +298,16 @@ class PackBar extends SimpleCollection {
 		return _loc3_;
 	}
 
-	// PackBar.as:289-294
+	// PackBar.as:294-298
 	private function childOut(param1:ViewEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// PackBar.as:296-298（setButtonEnabled——原文空体照译）
+	// PackBar.as:300-302（setButtonEnabled——原文空体照译）
 	private function setButtonEnabled():Void {}
 
-	// PackBar.as:300-309（nullTextClick——normal 页商店 tab1/tool 页 tab2）
+	// PackBar.as:304-314（nullTextClick——normal 页商店 tab1/tool 页 tab2）
 	private function nullTextClick(param1:Event):Void {
 		if (this._selectType == "normal") {
 			WControl.openForName("shop", {"tabSelected": 1});
@@ -316,12 +316,12 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:311-314
+	// PackBar.as:316-319
 	private function ScrollHandler(param1:ScrollEvent):Void {
 		this.scrollNum = As3.intOf(param1.position);
 	}
 
-	// PackBar.as:316-330（userSeedChange——bakData 深拷 + 按当前页签重选）
+	// PackBar.as:321-337（userSeedChange——bakData 深拷 + 按当前页签重选）
 	private function userSeedChange(param1:Event = null):Void {
 		if (this.farmData.userSeed != null) {
 			this.bakData = cast Utils.objectCopy(this.farmData.userSeed);
@@ -335,12 +335,12 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:332-335
+	// PackBar.as:339-342
 	private function rButtonClick(param1:MouseEvent):Void {
 		this.setButtonEnabled();
 	}
 
-	// PackBar.as:337-376（setVisible——载入中显转圈/有数据显列表/空显
+	// PackBar.as:344-377（setVisible——载入中显转圈/有数据显列表/空显
 	// 空文案+去商店钮 三面；hScrollBar 监听的摘除-重挂去幂等原文照抄）
 	private function setVisible():Void {
 		if (this.farmData.userSeedLoading == true) {
@@ -368,7 +368,7 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:378-384
+	// PackBar.as:379-386
 	private function stageClick(param1:MouseEvent):Void {
 		this.visible = false;
 		if (stage != null) {
@@ -376,7 +376,7 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:386-414（selectTool——切页归零/tool 过滤（好友场再过三件锁）
+	// PackBar.as:388-415（selectTool——切页归零/tool 过滤（好友场再过三件锁）
 	// + 科研件锁 + dataProvider 灌入 + 滚动位回填；m_mgrLabel 隐）
 	private function selectTool(param1:Event = null):Void {
 		if (this._selectType != "tool") {
@@ -400,7 +400,7 @@ class PackBar extends SimpleCollection {
 		this.setButtonEnabled();
 	}
 
-	// PackBar.as:416-423（linkClick——"reload" 重取种子 + 显转圈）
+	// PackBar.as:417-424（linkClick——"reload" 重取种子 + 显转圈）
 	private function linkClick(param1:ViewEvent):Void {
 		if (param1.data == "reload") {
 			Command.getInstance().farmCommand.getUserSeed(true);
@@ -408,7 +408,7 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:425-456（showCloseBtnTips——2012-07-26 截止的关闭引导气泡，
+	// PackBar.as:426-454（showCloseBtnTips——2012-07-26 截止的关闭引导气泡，
 	// 过期死支照译；3 秒后自摘的闭包取原文 _closeBtnTipsBg 即 this 字段）
 	private function showCloseBtnTips():Void {
 		var text:TextField = null;
@@ -436,13 +436,13 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:458-461
+	// PackBar.as:456-460
 	private function userSeedLoading(param1:Event):Void {
 		this.setVisible();
 		this.setButtonEnabled();
 	}
 
-	// PackBar.as:463-479（onAnimalChange——窝棚双满才 hideThis：den/shed
+	// PackBar.as:462-480（onAnimalChange——窝棚双满才 hideThis：den/shed
 	// 位取科研档，容量对 host animal1/animal2）
 	private function onAnimalChange(param1:Event):Void {
 		var _loc2_:Bool = false;
@@ -461,7 +461,7 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:481-521（onUseAnimalCub——按 cId 匹 tId 松等，--amount
+	// PackBar.as:482-519（onUseAnimalCub——按 cId 匹 tId 松等，--amount
 	// 到 0 splice 摘除 + dataProvider 重灌 + 滚动位回填；第二段轮 hlist
 	// 第 0 子件内瓦片，命中支 data 自赋值触发重绘）
 	private function onUseAnimalCub(param1:CommonEvent):Void {
@@ -497,7 +497,7 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:523-544（childClick——type "4" 且 tId "40" 开牧草窗挂
+	// PackBar.as:521-545（childClick——type "4" 且 tId "40" 开牧草窗挂
 	// selectMuCao；"4"/"7"/"9" 其余进 CursorTool；无 type 键静默）
 	private function childClick(param1:ViewEvent):Void {
 		var _loc2_:SelectWindow = null;
@@ -516,29 +516,29 @@ class PackBar extends SimpleCollection {
 		}
 	}
 
-	// PackBar.as:546-549
+	// PackBar.as:547-550
 	private function onClose(param1:MouseEvent):Void {
 		this.hideThis();
 	}
 
-	// PackBar.as:551-554
+	// PackBar.as:552-555
 	private function onOver(param1:MouseEvent):Void {
 		Cursor.useSystem(true);
 	}
 
-	// PackBar.as:556-561
+	// PackBar.as:557-562
 	private function onMgrLinkClicked(param1:Event):Void {
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
 		_loc2_.windowName = "sellCub";
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// PackBar.as:563-566
+	// PackBar.as:564-567
 	private function userSeedErr(param1:Event):Void {
 		this.dataLoading.errorText = this.farmData.userSeedErr;
 	}
 
-	// PackBar.as:568-575（visible setter——显则挂关闭引导气泡检查）
+	// PackBar.as:569-576（visible setter——显则挂关闭引导气泡检查）
 	private override function set_visible(param1:Bool):Bool {
 		if (param1) {
 			this.showCloseBtnTips();
@@ -547,7 +547,7 @@ class PackBar extends SimpleCollection {
 		return param1;
 	}
 
-	// PackBar.as:577-582（selectMuCao——addFood(param1) 单参直通，type 走
+	// PackBar.as:578-583（selectMuCao——addFood(param1) 单参直通，type 走
 	// 缺省 0；Number→Int 形参经 As3.intOf）
 	private function selectMuCao(param1:Float):Void {
 		var _loc2_:FarmCommand = null;
@@ -555,17 +555,17 @@ class PackBar extends SimpleCollection {
 		_loc2_.addFood(As3.intOf(param1));
 	}
 
-	// PackBar.as:584-587
+	// PackBar.as:585-588
 	private function onClick(param1:MouseEvent):Void {
 		param1.stopPropagation();
 	}
 
-	// PackBar.as:589-592（visible getter——原文覆写直通 super）
+	// PackBar.as:590-593（visible getter——原文覆写直通 super）
 	private override function get_visible():Bool {
 		return super.get_visible();
 	}
 
-	// PackBar.as:594-598
+	// PackBar.as:595-598
 	private function lButtonClick(param1:MouseEvent):Void {
 		this.setButtonEnabled();
 	}

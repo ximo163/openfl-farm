@@ -19,7 +19,7 @@ class ShopFish {
 	public var _lock_gold:Int = 0; // AS3 int 默认值
 	public var _id:Int = 0; // AS3 int 默认值
 
-	// ShopFish.as:25-31
+	// ShopFish.as:32-40
 	public function new(param1:Dynamic) {
 		_lock = -1;
 		_lock_gold = 0;
@@ -28,7 +28,7 @@ class ShopFish {
 		importObject(param1);
 	}
 
-	// ShopFish.as:33-44
+	// ShopFish.as:42-51
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

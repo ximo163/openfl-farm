@@ -17,7 +17,7 @@ import openfl.display.Sprite;
  */
 @:keep
 class Tool_Tools extends ToolBase {
-	// Tool_Tools.as:15-35（ctor——ToolsButton 挂身 + newIcon 角标
+	// Tool_Tools.as:14-30（ctor——ToolsButton 挂身 + newIcon 角标
 	// x28/y5/禁鼠标/命名/初始隐藏 + CURRENT_USER_CHANGE 弱监听）
 	public function new() {
 		var _loc2_:Sprite = null;
@@ -36,7 +36,7 @@ class Tool_Tools extends ToolBase {
 		_loc3_.addEventListener(MainData.CURRENT_USER_CHANGE, this.currentUserChange, false, 0, true);
 	}
 
-	// Tool_Tools.as:37-48（原版死尾——取 newIcon 判空后读 mainData 进
+	// Tool_Tools.as:32-40（原版死尾——取 newIcon 判空后读 mainData 进
 	// 局部无消费，逐句照抄）
 	private function currentUserChange(param1:ModelEvent):Void {
 		var _loc2_:DisplayObject = getChildByName("newIcon");

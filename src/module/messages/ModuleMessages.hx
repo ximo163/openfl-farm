@@ -20,7 +20,7 @@ class ModuleMessages extends Module {
 		this.m_msgSystem = null;
 	}
 
-	// ModuleMessages.as:20-22
+	// ModuleMessages.as:19-22
 	override private function get_name():String {
 		return Consts.MODULE_MESSAGES;
 	}
@@ -32,7 +32,7 @@ class ModuleMessages extends Module {
 		this.m_msgSystem.initialze();
 	}
 
-	// ModuleMessages.as:31-37
+	// ModuleMessages.as:31-38
 	override public function unload():Void {
 		if (this.m_msgSystem != null) {
 			this.m_msgSystem.finalize();

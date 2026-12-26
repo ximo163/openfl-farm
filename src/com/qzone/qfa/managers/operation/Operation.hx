@@ -21,12 +21,12 @@ class Operation extends EventDispatcher implements IOperation {
 	// Operation.as:20-22
 	public function send(param1:Dynamic = null):Void {}
 
-	// Operation.as:24-26
+	// Operation.as:24-27
 	private function set_url(param1:String):String {
 		_url = param1;
 		return param1;
 	}
 
-	// Operation.as:27-29
+	// Operation.as:29-31
 	public function close():Void {}
 }

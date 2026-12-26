@@ -77,7 +77,7 @@ class Session {
 		return "";
 	}
 
-	// Session.as:144-167（好友 uId→条目 索引，Cookies 里没有就保持 null；
+	// Session.as:144-169（好友 uId→条目 索引，Cookies 里没有就保持 null；
 	// ProfileLog 每条消息调一次，建过即早退）
 	public function initFriendMap():Void {
 		var _loc2_:Int = 0;

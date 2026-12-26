@@ -152,7 +152,7 @@ class LocalData {
 
 	public static var instance:LocalData;
 
-	// LocalData.as:112-118
+	// LocalData.as:112-119
 	public static function getInstance(param1:String = "FarmWorld"):LocalData {
 		if (instance == null) {
 			instance = new LocalData(param1);
@@ -206,7 +206,7 @@ class LocalData {
 		return false;
 	}
 
-	// LocalData.as:194-216（time==0 → 当前毫秒；存储 time 是过期界——
+	// LocalData.as:194-229（time==0 → 当前毫秒；存储 time 是过期界——
 	// dif = 存储 time - time >= 0 未过期才取值；无 time 键的老数据直通。
 	// 整个方法体在 try/catch 内——原文如此）
 	public function getObject(param1:String, param2:Float = 0):Dynamic {

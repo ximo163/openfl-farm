@@ -15,12 +15,12 @@ class DecorateItem {
 	public var _id:Int = 0; // AS3 int 默认值
 	public var _exp:Int = 0; // AS3 int 默认值
 
-	// DecorateItem.as:25-29
+	// DecorateItem.as:26-30
 	public function new(param1:Dynamic) {
 		importObject(param1);
 	}
 
-	// DecorateItem.as:31-50
+	// DecorateItem.as:32-47
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

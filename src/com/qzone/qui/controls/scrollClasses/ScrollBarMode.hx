@@ -8,6 +8,6 @@ class ScrollBarMode {
 	public static final LINE:String = "line";
 	public static final PIXEL:String = "pixel";
 
-	// ScrollBarMode.as:9-12
+	// ScrollBarMode.as:10-13
 	public function new() {}
 }

@@ -44,7 +44,7 @@ class MainTimeline extends MovieClip {
 	// MainTimeline.as:20
 	public var page4:MovieClip;
 
-	// MainTimeline.as:22-25。原版构造器 addFrameScript(0, frame1)——openfl
+	// MainTimeline.as:22-26。原版构造器 addFrameScript(0, frame1)——openfl
 	// 侧翻译实例不经库时间轴驱动（登记在无 Timeline 的实例上静默丢弃），
 	// frame1 的等价执行由接线胶水显式调用
 	public function new() {
@@ -97,7 +97,7 @@ class MainTimeline extends MovieClip {
 		}
 	}
 
-	// MainTimeline.as:73-75。原版帧脚本从未接线（frame1 :45 只把 closeButton1
+	// MainTimeline.as:73-76。原版帧脚本从未接线（frame1 :45 只把 closeButton1
 	// 藏起来，关闭入口只在 page5 的 closeButton2），照译不删；与 page5_1 的
 	// bubbles=true 对照，这里的 closeEvent 不带 bubbles 实参（默认 false）
 	public function closeButtonClick(param1:MouseEvent):Void {

@@ -75,7 +75,7 @@ class BuyFishWindow extends BaseWindow {
 	// BuyFishWindow.as:32（Number）
 	private var _userMoney:Float;
 
-	// BuyFishWindow.as:34-44
+	// BuyFishWindow.as:57-66
 	public function new(param1:ShopView) {
 		super(Std.isOfType(param1.controller.module.app, IMsgCenter) ? cast(param1.controller.module.app, IMsgCenter) : null);
 		width = 400;
@@ -86,7 +86,7 @@ class BuyFishWindow extends BaseWindow {
 		this._parent = param1;
 	}
 
-	// BuyFishWindow.as:46-57
+	// BuyFishWindow.as:68-81
 	private function onOK(param1:MouseEvent):Void {
 		var _loc2_:ShopFish = null;
 		if (this._confirmButton.enabled == true) {
@@ -100,13 +100,13 @@ class BuyFishWindow extends BaseWindow {
 		}
 	}
 
-	// BuyFishWindow.as:59-63
+	// BuyFishWindow.as:83-87
 	override private function setSize():Void {
 		super.setSize();
 		panelTitle.x = AlignUtil.middle(_width, panelTitle.width);
 	}
 
-	// BuyFishWindow.as:65-137
+	// BuyFishWindow.as:89-182
 	override private function setData():Void {
 		if (this.isInit == false) {
 			return;
@@ -184,7 +184,7 @@ class BuyFishWindow extends BaseWindow {
 		GameGuide.instance().autoHide(5);
 	}
 
-	// BuyFishWindow.as:139-147
+	// BuyFishWindow.as:184-192
 	private function onNavigateToURL(param1:TextEvent):Void {
 		var _loc2_:String = param1.text;
 		if (_loc2_ == "" || QQOutlets.available == false) {
@@ -193,7 +193,7 @@ class BuyFishWindow extends BaseWindow {
 		QQOutlets.call("window.open", _loc2_);
 	}
 
-	// BuyFishWindow.as:149-166
+	// BuyFishWindow.as:194-213
 	private function onNumChanged(param1:Event):Void {
 		var _loc2_:ShopFish = Std.isOfType(this.data, ShopFish) ? cast(this.data, ShopFish) : null;
 		if (_loc2_ == null) {
@@ -210,7 +210,7 @@ class BuyFishWindow extends BaseWindow {
 		this._cropPrice.text = Std.string(_loc3_);
 	}
 
-	// BuyFishWindow.as:168-185
+	// BuyFishWindow.as:215-230
 	private function buildContent():String {
 		var _loc1_:String = "";
 		var _loc2_:ShopFish = Std.isOfType(this.data, ShopFish) ? cast(this.data, ShopFish) : null;
@@ -228,18 +228,18 @@ class BuyFishWindow extends BaseWindow {
 		return _loc1_ + "<br>特殊用途：观赏<br>";
 	}
 
-	// BuyFishWindow.as:187-191
+	// BuyFishWindow.as:232-236
 	override private function close():Void {
 		super.close();
 		GameGuide.instance().hide();
 	}
 
-	// BuyFishWindow.as:193-196（原版 `super.onClose(param1)` 直落父类）
+	// BuyFishWindow.as:238-241（原版 `super.onClose(param1)` 直落父类）
 	private function onCancel(param1:MouseEvent):Void {
 		super.onClose(param1);
 	}
 
-	// BuyFishWindow.as:198-285
+	// BuyFishWindow.as:243-316
 	override private function addedToLayer():Void {
 		super.addedToLayer();
 		this._material = new MaterialProxyBig();

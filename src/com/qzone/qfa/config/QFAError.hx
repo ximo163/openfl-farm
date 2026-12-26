@@ -37,7 +37,7 @@ class QFAError extends Error {
 	// StringMap 语义即可（对象键不会出现）
 	private static var _err_map:Dictionary<Dynamic, Dynamic> = new Dictionary<Dynamic, Dynamic>();
 
-	// QFAError.as:31-38
+	// QFAError.as:28-36
 	public function new(param1:Dynamic = 0) {
 		var _loc2_:String = "";
 		if (As3.truthy(_err_map.get(param1))) {
@@ -46,7 +46,7 @@ class QFAError extends Error {
 		super(_loc2_, param1);
 	}
 
-	// QFAError.as:40-46
+	// QFAError.as:38-45
 	public function importConfig(param1:Dynamic):Void {
 		var _loc2_:String = null;
 		for (_loc2_ in Reflect.fields(param1)) {

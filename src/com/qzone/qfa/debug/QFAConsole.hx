@@ -20,7 +20,7 @@ class QFAConsole {
 	// QFAConsole.as:23
 	private static var _stage:DisplayObjectContainer;
 
-	// QFAConsole.as:25-33。`param2 || SimpleConsoleWindow`：Class 值只在 null 时
+	// QFAConsole.as:19-28。`param2 || SimpleConsoleWindow`：Class 值只在 null 时
 	// 为假，落到判空即可
 	public function new(param1:DisplayObjectContainer, param2:Class<Dynamic> = null) {
 		consoleWindowClass = param2 != null ? param2 : SimpleConsoleWindow;
@@ -30,7 +30,7 @@ class QFAConsole {
 		}
 	}
 
-	// QFAConsole.as:35-38
+	// QFAConsole.as:30-33
 	public static function getAllLogs():Array<Dynamic> {
 		return _logs;
 	}
@@ -50,7 +50,7 @@ class QFAConsole {
 		return param1;
 	}
 
-	// QFAConsole.as:49-66
+	// QFAConsole.as:44-61
 	public static function log(param1:Dynamic, param2:Int = 0):Void {
 		_logs = _logs == null ? [] : _logs;
 		var _loc3_:DebugLog = new DebugLog(Std.string(param1), param2);
@@ -65,7 +65,7 @@ class QFAConsole {
 		trace(_loc3_.toStringWithoutFormat());
 	}
 
-	// QFAConsole.as:68-70
+	// QFAConsole.as:68-75
 	public static function clear():Void {
 		_logs = [];
 		if (As3.truthy(consoleWindow) && !consoleWindow.isHidden) {
@@ -73,7 +73,7 @@ class QFAConsole {
 		}
 	}
 
-	// QFAConsole.as:72-110
+	// QFAConsole.as:77-115
 	private static function handleKeyUp(param1:KeyboardEvent):Void {
 		var _loc3_:Array<Dynamic> = null;
 		if (param1.keyCode == 191 && param1.ctrlKey) {
@@ -104,7 +104,7 @@ class QFAConsole {
 		consoleWindow.dataProvider = _loc3_;
 	}
 
-	// QFAConsole.as:112-128
+	// QFAConsole.as:117-133
 	public static function getLogsByType(param1:Int):Array<Dynamic> {
 		var _loc3_:DebugLog = null;
 		var _loc2_:Int = _logs.length;
@@ -120,7 +120,7 @@ class QFAConsole {
 		return _loc4_;
 	}
 
-	// QFAConsole.as:130-139
+	// QFAConsole.as:135-144
 	public static function hide():Void {
 		if (consoleWindow != null) {
 			if (!consoleWindow.isHidden) {
@@ -129,7 +129,7 @@ class QFAConsole {
 		}
 	}
 
-	// QFAConsole.as:141-154
+	// QFAConsole.as:146-157
 	public static function show():Void {
 		if (consoleWindow == null) {
 			consoleWindow = cast(Type.createInstance(consoleWindowClass, []), IConsoleWindow);

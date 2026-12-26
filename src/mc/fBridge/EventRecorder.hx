@@ -97,7 +97,7 @@ class EventRecorder {
 
 	public function new() {}
 
-	// EventRecorder.as:276-294（签名逐字；体空见类头注——param4 原文
+	// EventRecorder.as:314-331（签名逐字；体空见类头注——param4 原文
 	// 默认 null 照抄）
 	public static function recordErrorEvent(param1:String, param2:Float, param3:Int, param4:String = null):Void {}
 

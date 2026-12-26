@@ -19,7 +19,7 @@ class CommonEvent extends Event {
 		this.result = param3;
 	}
 
-	// CommonEvent.as:19-37（result set / data set+get）
+	// CommonEvent.as:29-32（result set / data set+get）
 	private function get_data():Dynamic {
 		return this.data;
 	}

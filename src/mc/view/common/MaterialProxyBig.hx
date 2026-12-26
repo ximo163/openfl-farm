@@ -20,7 +20,7 @@ class MaterialProxyBig extends Sprite {
 		addChild(this.materialProxy);
 	}
 
-	// MaterialProxyBig.as:17-26
+	// MaterialProxyBig.as:17-20
 	public function setContent(param1:String, param2:Int, param3:Bool = true):Void {
 		this.materialProxy.setContent(param1, param2, param3);
 	}

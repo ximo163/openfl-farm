@@ -37,7 +37,7 @@ class MoneyIcon extends Sprite {
 		return this._type;
 	}
 
-	// MoneyIcon.as:56-60（只有 X 态接受补挂；其余静默忽略）
+	// MoneyIcon.as:55-61（只有 X 态接受补挂；其余静默忽略）
 	private function set_type(param1:String):String {
 		if (this._type == X) {
 			this.setIconType(param1);

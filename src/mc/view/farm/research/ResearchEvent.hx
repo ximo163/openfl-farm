@@ -57,7 +57,7 @@ class ResearchEvent extends Event {
 	// ResearchEvent.as:28（私有位）
 	private var _data:Dynamic;
 
-	// ResearchEvent.as:30-33
+	// ResearchEvent.as:36-39
 	public function new(param1:String, param2:Bool = false, param3:Bool = false) {
 		super(param1, param2, param3);
 	}

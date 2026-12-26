@@ -35,7 +35,7 @@ class BaseWindow extends LipiPanel {
 	private var _isInit:Bool = false;
 	private var _windowName:String = "";
 
-	// BaseWindow.as:26-31（super 传 Rectangle(50,50,100,25) 作九宫格参数——
+	// BaseWindow.as:25-30（super 传 Rectangle(50,50,100,25) 作九宫格参数——
 	// LipiPanel ctor 形参原样透传；CLOSE 事件收口 + tabChildren=false）
 	public function new() {
 		super(new Rectangle(50, 50, 100, 25));

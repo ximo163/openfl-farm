@@ -58,7 +58,7 @@ class Hunter extends Sprite {
 	private var _x:Float = 1.5;
 	private var actions:Int = 0;
 
-	// Hunter.as:60-66（ctor——buttonMode/mouseChildren 关 + MData +
+	// Hunter.as:58-66（ctor——buttonMode/mouseChildren 关 + MData +
 	// animalStop/animalMov 监听）
 	public function new() {
 		super();
@@ -92,7 +92,7 @@ class Hunter extends Sprite {
 		}
 	}
 
-	// Hunter.as:91-112（openFn——猎人食物店窗：INI hunter.food JSON
+	// Hunter.as:91-110（openFn——猎人食物店窗：INI hunter.food JSON
 	// 解出 id/d/t/e/n/l/p/qd/y/o/lt/tips 十二键重排 → ShopTinWindow
 	// data + WControl.open；E4X 手译见类头 PORT-NOTE）
 	private function openFn():Void {
@@ -136,7 +136,7 @@ class Hunter extends Sprite {
 		return "";
 	}
 
-	// Hunter.as:114-119（hunterMov——canMove=true + skin 在 → work()）
+	// Hunter.as:112-119（hunterMov——canMove=true + skin 在 → work()）
 	private function hunterMov(param1:Event):Void {
 		this.canMove = true;
 		if (As3.truthy(this._skin)) {
@@ -288,19 +288,19 @@ class Hunter extends Sprite {
 		this.remove(this);
 	}
 
-	// Hunter.as:267-272（hunterStop——canMove=false+stop()）
+	// Hunter.as:267-271（hunterStop——canMove=false+stop()）
 	private function hunterStop(param1:Event):Void {
 		this.canMove = false;
 		this.stop();
 	}
 
-	// Hunter.as:274-278（hideMP——work()+mpData 清 null）
+	// Hunter.as:273-277（hideMP——work()+mpData 清 null）
 	private function hideMP():Void {
 		this.work();
 		this.mainData.mpData = null;
 	}
 
-	// Hunter.as:280-295（onClick——me 闸：canWork → HunterFoodWindow
+	// Hunter.as:279-295（onClick——me 闸：canWork → HunterFoodWindow
 	// confirmFn=openFn WControl.open，否则直 openFn()）
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:HunterFoodWindow = null;
@@ -360,7 +360,7 @@ class Hunter extends Sprite {
 		return null;
 	}
 
-	// Hunter.as:339-371（remove——递归清子件链，与 Animal.remove 同文
+	// Hunter.as:339-370（remove——递归清子件链，与 Animal.remove 同文
 	// 照抄）
 	private function remove(param1:DisplayObjectContainer):Void {
 		var _loc2_:Dynamic = null;
@@ -388,7 +388,7 @@ class Hunter extends Sprite {
 		}
 	}
 
-	// Hunter.as:373-405（onTimer——游走心跳：_hunMove → x+=_x y+=_y、
+	// Hunter.as:372-403（onTimer——游走心跳：_hunMove → x+=_x y+=_y、
 	// `int(random*30)==0` → changeState()，越界压回矩形四边各随
 	// changeState()——x/y 是坐标直写（openfl 真属性）非 _x/_y 步进）
 	private function onTimer(param1:TimerEvent):Void {

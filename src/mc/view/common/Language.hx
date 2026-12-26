@@ -42,7 +42,7 @@ class Language {
 	// Language.as:28
 	private static var _currentLang:String = "";
 
-	// Language.as:30-32
+	// Language.as:29-32
 	public function new() {}
 
 	// Language.as:34-47（replaceText：模板 = L[param1]；对 param2 每个键先把

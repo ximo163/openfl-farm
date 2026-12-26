@@ -15,7 +15,7 @@ class WildMaterialLoaderProxy extends MaterialLoaderProxy {
 		super();
 	}
 
-	// WildMaterialLoaderProxy.as:51-72（setContent——super 后按 type 分派
+	// WildMaterialLoaderProxy.as:41-60（setContent——super 后按 type 分派
 	// 野兽素材加载；牧场商店武器（appid==353）图标通道）
 	override public function setContent(param1:String, param2:Int, param3:Dynamic = null, param4:Bool = false, param5:Bool = false,
 			param6:Bool = false, param7:Bool = false):Void {

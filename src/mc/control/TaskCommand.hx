@@ -31,7 +31,7 @@ class TaskCommand extends EventDispatcher {
 		this.fr.postRequest("cgi_up_task", {"act": 1}, this.taskAccept);
 	}
 
-	// TaskCommand.as:27-58
+	// TaskCommand.as:27-56
 	private function taskAccept(param1:Dynamic):Void {
 		if (Reflect.field(param1, "ecode") == 0) {
 			// 原文 `!param1.task`——Dynamic 上的 AS3 真值语义，走 truthy

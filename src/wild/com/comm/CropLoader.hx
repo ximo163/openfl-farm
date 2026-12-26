@@ -51,14 +51,14 @@ class CropLoader extends EventDispatcher {
 		super();
 	}
 
-	// CropLoader.as:33-38（IO 错误记 "error" 进队列项 + 继续下一项，原文
+	// CropLoader.as:33-37（IO 错误记 "error" 进队列项 + 继续下一项，原文
 	// 全文——本地化后缺库经 LocalSwfLoader 的 onError 派发到同一监听，类头）
 	private function onIOError(param1:IOErrorEvent):Void {
 		Reflect.setField(this._contents, this._loader.contentLoaderInfo.url, "error");
 		this.loadNext();
 	}
 
-	// CropLoader.as:40-42（原文空体照录）
+	// CropLoader.as:39-41（原文空体照录）
 	private function onHttpStatus(param1:HTTPStatusEvent):Void {}
 
 	// CropLoader.as:43-61
@@ -79,7 +79,7 @@ class CropLoader extends EventDispatcher {
 		As3.setTimeout(this.loadNext, 50);
 	}
 
-	// CropLoader.as:63-79（先派 COMPLETE 再拆监听、close() try 吞、loader
+	// CropLoader.as:63-78（先派 COMPLETE 再拆监听、close() try 吞、loader
 	// 置 null——原文顺序逐字）
 	private function comp():Void {
 		dispatchEvent(new Event(Event.COMPLETE));
@@ -105,7 +105,7 @@ class CropLoader extends EventDispatcher {
 		return param1;
 	}
 
-	// CropLoader.as:90-101（material 两分支键型不对称原文 quirk 照录，
+	// CropLoader.as:90-102（material 两分支键型不对称原文 quirk 照录，
 	// 类头 PORT-NOTE）
 	private function onComp(param1:Event):Void {
 		if (this._material) {
@@ -117,7 +117,7 @@ class CropLoader extends EventDispatcher {
 		this.loadNext();
 	}
 
-	// CropLoader.as:103-114（`_loc1_` shift 出的空串/null 跳过加载——
+	// CropLoader.as:104-119（`_loc1_` shift 出的空串/null 跳过加载——
 	// 原文 if(_loc1_) 真值门：空串 falsy 即跳，且**不递归** loadNext
 	// （队列项被消费后无加载、无 comp——原文死态 quirk 照录）；urlArray
 	// 空才 comp）
@@ -140,6 +140,6 @@ class CropLoader extends EventDispatcher {
 		return this._contents;
 	}
 
-	// CropLoader.as:121-126（原文空体照录）
+	// CropLoader.as:126-128（原文空体照录）
 	private function onProgress(param1:ProgressEvent):Void {}
 }

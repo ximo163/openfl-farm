@@ -27,7 +27,7 @@ class RequestEvent extends Event {
 		return _data;
 	}
 
-	// RequestEvent.as:27-31
+	// RequestEvent.as:25-28
 	private function set_data(param1:Dynamic):Dynamic {
 		_data = param1;
 		return param1;

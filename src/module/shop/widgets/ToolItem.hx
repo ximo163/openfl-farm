@@ -17,7 +17,7 @@ class ToolItem extends BaseTileItem {
 	// ToolItem.as:9
 	private var _priceText:TextField;
 
-	// ToolItem.as:11-34
+	// ToolItem.as:16-40
 	public function new() {
 		super();
 		createBackground("ItemBg");
@@ -40,7 +40,7 @@ class ToolItem extends BaseTileItem {
 		addChild(_loc1_);
 	}
 
-	// ToolItem.as:36-83
+	// ToolItem.as:42-87
 	override private function set_data(param1:Dynamic):Dynamic {
 		var _loc3_:Label = null;
 		if (param1 == null || param1 == this._item) {

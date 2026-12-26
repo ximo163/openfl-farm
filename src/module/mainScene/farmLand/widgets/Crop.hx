@@ -33,7 +33,7 @@ class Crop extends Sprite {
 	private var _cropName:String;
 	private var _cropLoadingTimer:Int;
 
-	// Crop.as:31-46
+	// Crop.as:39-53
 	public function new(param1:Int, param2:String, param3:String, param4:Int = -1) {
 		super();
 		this._cropId = param1;
@@ -49,7 +49,7 @@ class Crop extends Sprite {
 		addEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage, false, 0, true);
 	}
 
-	// Crop.as:48-59（加载动画兜底：素材 300ms 没回来放 FarmLoading）
+	// Crop.as:55-66（加载动画兜底：素材 300ms 没回来放 FarmLoading）
 	private function showLoadingAnimation():Void {
 		if (this._cropLoading == null) {
 			this._cropLoading = new FarmLoading();
@@ -61,7 +61,7 @@ class Crop extends Sprite {
 		}
 	}
 
-	// Crop.as:61-72
+	// Crop.as:68-80
 	private function removeCurrentCrop():Void {
 		if (this._currentCrop != null && contains(this._currentCrop)) {
 			removeChild(this._currentCrop);
@@ -74,7 +74,7 @@ class Crop extends Sprite {
 		}
 	}
 
-	// Crop.as:74-124（setState：阶段类名解析，公共枯苗档走 publicCropPrefix）
+	// Crop.as:82-129（setState：阶段类名解析，公共枯苗档走 publicCropPrefix）
 	private function setState():Void {
 		var _loc1_:String = null;
 		this._cropUrl = GetCropID.getCropUrl(this._cropId, this._step);
@@ -141,7 +141,7 @@ class Crop extends Sprite {
 		return param1;
 	}
 
-	// Crop.as:135-146
+	// Crop.as:141-154
 	private function stopLoadingAnimation():Void {
 		if (this._cropLoadingTimer != 0) {
 			As3.clearTimeout(this._cropLoadingTimer);
@@ -161,20 +161,20 @@ class Crop extends Sprite {
 		return this._loaded;
 	}
 
-	// Crop.as:153-158
+	// Crop.as:161-165
 	private function onAddedToStage(param1:Event):Void {
 		removeEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage);
 		addEventListener(Event.REMOVED_FROM_STAGE, this.onRemovedFromStage, false, 0, true);
 	}
 
-	// Crop.as:160-165
+	// Crop.as:167-172
 	private function onRemovedFromStage(param1:Event):Void {
 		removeEventListener(Event.REMOVED_FROM_STAGE, this.onRemovedFromStage);
 		this.stopLoadingAnimation();
 		this.removeCurrentCrop();
 	}
 
-	// Crop.as:167-214（onCropLoaded：阶段类实例化，step1/2/3 帧位选段）
+	// Crop.as:174-242（onCropLoaded：阶段类实例化，step1/2/3 帧位选段）
 	private function onCropLoaded(param1:Dynamic):Void {
 		var _loc2_:Class<Dynamic> = null;
 		var _loc3_:String = null;

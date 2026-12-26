@@ -203,7 +203,7 @@ class Master2 extends Sprite {
 		NUmbericStepperSkin.DecSkin = MaterialLib.getInstance().getClass("LeftButton");
 	}
 
-	// Master2.as:174-229（gameStart——双闸（dataComp+addComp）齐才总装
+	// Master2.as:174-218（gameStart——双闸（dataComp+addComp）齐才总装
 	// 配：cards/activity XML 装载、Pasture 入树、十层依序、游标、
 	// WELCOME/LEVEL_REWARD/HOUSE_DATA_CHANGE/get_money_ok 四监听、
 	// 双闸复位、stage MOUSE_LEAVE/ROLL_OVER、SellCubTip 可回收幼仔提示
@@ -251,7 +251,7 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:231-240
+	// Master2.as:220-229
 	private function loadCardXML():Void {
 		var _loc1_:URLLoader = new URLLoader();
 		_loc1_.addEventListener(Event.COMPLETE, this.completeHandler2);
@@ -263,7 +263,7 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:242-254
+	// Master2.as:231-242
 	private function onAddedToStage(param1:Event):Void {
 		removeEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage);
 		this.executeRun();
@@ -276,26 +276,26 @@ class Master2 extends Sprite {
 		CommonData.root = this;
 	}
 
-	// Master2.as:256-260
+	// Master2.as:244-248
 	private function addNewIconTip():Void {
 		var _loc1_:NewIconTipLayer = new NewIconTipLayer();
 		addChild(_loc1_);
 	}
 
-	// Master2.as:262-265（`currentUser.me`——好友态时当前用户对象的 me
+	// Master2.as:250-253（`currentUser.me`——好友态时当前用户对象的 me
 	// 键读：truthy → 串门不带 leftInfo）
 	private function __onQuickShoot(param1:Event):Void {
 		Command.getInstance().toolCommand.quickShoot(this.moduleContent.rollCollection, this._head,
 			As3.truthy(Reflect.field(MData.getInstance().mainData.currentUser, "me")) ? null : this.leftInfo);
 	}
 
-	// Master2.as:267-271
+	// Master2.as:255-259
 	private function addFriend():Void {
 		var _loc1_:FriendLayer = new FriendLayer();
 		addChild(_loc1_);
 	}
 
-	// Master2.as:273-279
+	// Master2.as:261-267
 	private function addHead():Void {
 		this._head = new HeadBar();
 		this._head.width = stage.stageWidth;
@@ -303,7 +303,7 @@ class Master2 extends Sprite {
 		addChild(this._head);
 	}
 
-	// Master2.as:281-298（onHouseDataLoaded——plan.swf 升级浮层：七键
+	// Master2.as:269-283（onHouseDataLoaded——plan.swf 升级浮层：七键
 	// 文本链（olv1/olv2/nlv1/nlv2/om/nm/bm）+ plan 键宽度居中；时间轴
 	// 具名子件 → As3.childOf 分流。`MovieClip(_loc2_)` 强转 + null 上
 	// 方法调用必崩的原形逐字）
@@ -322,7 +322,7 @@ class Master2 extends Sprite {
 		cast(_loc2_, MovieClip).x = Math.floor((stage.stageWidth - cast(As3.childOf(_loc2_, "plan"), openfl.display.DisplayObject).width) / 2);
 	}
 
-	// Master2.as:300-309（loadAnimalXML——私有方法原文无调用点的死代码
+	// Master2.as:285-294（loadAnimalXML——私有方法原文无调用点的死代码
 	// （animals 合并走 executeRun 的 XML 判断支），逐字保留）
 	private function loadAnimalXML():Void {
 		var _loc1_:URLLoader = new URLLoader();
@@ -334,13 +334,13 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:311-315
+	// Master2.as:296-300
 	private function runCompHandler(param1:Event):Void {
 		this.dataComp = true;
 		this.gameStart();
 	}
 
-	// Master2.as:317-331（houseDataChange——窝棚升级浮层装载链：plan.swf
+	// Master2.as:302-316（houseDataChange——窝棚升级浮层装载链：plan.swf
 	// COMPLETE 监听 + ROLL_OVER/ROLL_OUT 同挂 onLoaderMouseOver（原文
 	// ROLL_OUT 挂错处理器的 quirks 逐字）；`_loc2_` 声明即 null、判
 	// null 后赋 INI data 是恒真死支逐字）
@@ -358,14 +358,14 @@ class Master2 extends Sprite {
 		this._ld.y = 10;
 	}
 
-	// Master2.as:333-339
+	// Master2.as:318-324
 	private function runError(param1:Event):Void {
 		if (this.initLoading != null) {
 			this.initLoading.errorText = MData.getInstance().mainData.runError;
 		}
 	}
 
-	// Master2.as:341-345
+	// Master2.as:326-330
 	private function addTipLayer():Void {
 		var _loc1_:TipLayer = new TipLayer();
 		addChild(_loc1_);
@@ -377,7 +377,7 @@ class Master2 extends Sprite {
 		addChild(_loc1_);
 	}
 
-	// Master2.as:353-358（loadActivityXML——ActivityController 反射建例
+	// Master2.as:338-343（loadActivityXML——ActivityController 反射建例
 	// （切割链，见类头）：类缺位整支不进（切割语义）；
 	// data.activity_list[0] → 首个 activity_list 子元素；
 	// parameters.appImgPrefix 动态键读）
@@ -390,23 +390,23 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:360-363
+	// Master2.as:345-348
 	private function addTopLayer():Void {
 		addChild(new UserChanging());
 	}
 
-	// Master2.as:365-368
+	// Master2.as:350-353
 	private function addTask():Void {
 		addChild(new TaskLayer());
 	}
 
-	// Master2.as:370-374
+	// Master2.as:355-359
 	private function addFloatingLayer():Void {
 		var _loc1_:FloatingLayer = new FloatingLayer();
 		addChild(_loc1_);
 	}
 
-	// Master2.as:376-389（toggleQaulity——原文拼写（Quality 缺 i）照抄；
+	// Master2.as:361-376（toggleQaulity——原文拼写（Quality 缺 i）照抄；
 	// `stage.quality == "LOW"` 大写比对在 AS3/openfl 恒假（枚举值是小写
 	// "low"）——恒走 else 支降回 LOW 并换「正常模式」文案的原文 quirks
 	// 逐字；ContextMenuItem 无 openfl 等价类，target.caption 按 Dynamic
@@ -429,7 +429,7 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:391-402（completeHandler——animals XML 并入 INI data 后
+	// Master2.as:378-386（completeHandler——animals XML 并入 INI data 后
 	// 跑主命令 + expressUser/onquickshoot 双监听；trace 双参在 Haxe 并
 	// 成单参拼接——原文输出形态「animals 合并后节点数： N」保持）
 	private function completeHandler(param1:Event):Void {
@@ -441,7 +441,7 @@ class Master2 extends Sprite {
 		ViewControl.getInstance().addEventListener("onquickshoot", this.__onQuickShoot);
 	}
 
-	// Master2.as:404-415（levelReward——GiftWindow 反射建例（切割链，
+	// Master2.as:388-398（levelReward——GiftWindow 反射建例（切割链，
 	// 见类头）：类缺位时窗不开（切割语义）；giftData 字段写走
 	// Reflect.setField（切割实例的 Dynamic 写分流））
 	private function levelReward(param1:Event):Void {
@@ -456,7 +456,7 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:417-431（executeRun——三监听 + animals 节点数 trace；
+	// Master2.as:400-412（executeRun——三监听 + animals 节点数 trace；
 	// `length()` 真值判（非 0 即真）→ count != 0；有 animals 节点则原
 	// 地 expressUser/onquickshoot 双监听 + 跑主命令，无则等
 	// completeHandler 的 XML 合并支）
@@ -472,19 +472,19 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:433-436
+	// Master2.as:414-417
 	private function setCursor():Void {
 		Cursor.useSystem();
 	}
 
-	// Master2.as:438-441（onLoaderMouseOut——私有方法原文无调用点的死
+	// Master2.as:419-422（onLoaderMouseOut——私有方法原文无调用点的死
 	// 代码（ROLL_OUT 挂的是 onLoaderMouseOver，见 houseDataChange），
 	// 逐字保留）
 	private function onLoaderMouseOut(param1:MouseEvent):Void {
 		Cursor.useSystem(false);
 	}
 
-	// Master2.as:443-456（gc——connect 两次 MoonSpirit 的 Flash Player
+	// Master2.as:424-435（gc——connect 两次 MoonSpirit 的 Flash Player
 	// 强制 GC hack → shim.LocalConnection 空操作（见类头/shim 类头））
 	private function gc(param1:TimerEvent):Void {
 		var e:TimerEvent = param1;
@@ -494,12 +494,12 @@ class Master2 extends Sprite {
 		} catch (error:Dynamic) {}
 	}
 
-	// Master2.as:458-461
+	// Master2.as:437-440
 	private function onMouseLeave(param1:Event):Void {
 		Cursor.useSystem(true);
 	}
 
-	// Master2.as:463-475（welcome——welcome==true 支：HelpWindow 入树 +
+	// Master2.as:442-453（welcome——welcome==true 支：HelpWindow 入树 +
 	// 500ms 后系统光标、WELCOME 监听自摘除、ROLL_OVER 挂
 	// onhelpMouseRoll）
 	private function welcome(param1:Event = null):Void {
@@ -513,29 +513,29 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:477-480
+	// Master2.as:455-458
 	private function onLoaderMouseOver(param1:MouseEvent):Void {
 		Cursor.useSystem();
 	}
 
-	// Master2.as:482-485
+	// Master2.as:460-463
 	private function ioErrorHandler(param1:IOErrorEvent):Void {
 		MData.getInstance().mainData.runError = "登录超时，请重新登录。";
 	}
 
-	// Master2.as:487-493
+	// Master2.as:465-470
 	private function setRequestUrl():Void {
 		FRequest.getInstance().httpUrl = INI.getInstance().getPostUrl();
 		MainData.commonUrlFarm = GetCropID.getCommonUrlFarm();
 		MainData.commonUrlNc = GetCropID.getCommonUrlNc();
 	}
 
-	// Master2.as:495-498
+	// Master2.as:472-475
 	private function addLevelUpModule():Void {
 		new LevelUpModule();
 	}
 
-	// Master2.as:500-516（sessionTimeout——showLoginWindow 恒 false
+	// Master2.as:477-494（sessionTimeout——showLoginWindow 恒 false
 	// （QQOutlets 无宿主，见 JSProxy 注）→ 恒走 AlertWindow 支；
 	// data.version.@loginurl E4X 属性读 → 手译助手）
 	private function sessionTimeout(param1:Event):Void {
@@ -555,7 +555,7 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:518-524
+	// Master2.as:496-503
 	private function addWindowLayer():Void {
 		var _loc1_:WindowLayer = new WindowLayer();
 		ViewControl.getInstance().windowsLayer = _loc1_;
@@ -564,7 +564,7 @@ class Master2 extends Sprite {
 		addChild(PopUpManager.getInstance());
 	}
 
-	// Master2.as:526-532
+	// Master2.as:505-512
 	private function expressUserChange(param1:Event):Void {
 		if (LocalData.useExpressUser) {
 			Command.getInstance().mainCommand.setUser(LocalData.expressUser);
@@ -572,12 +572,12 @@ class Master2 extends Sprite {
 		}
 	}
 
-	// Master2.as:534-537
+	// Master2.as:514-517
 	private function registerWindow():Void {
 		WindowClassLib.register("AlertWindow", AlertWindow);
 	}
 
-	// Master2.as:539-550（findLoginFrom——QQOutlets.call 恒 null（无宿主）
+	// Master2.as:519-530（findLoginFrom——QQOutlets.call 恒 null（无宿主）
 	// → null 早退；非空支的 %26from%3DlevelUpShare 串判 + 上报逐字）
 	private function findLoginFrom():Void {
 		var _loc1_:String = QQOutlets.call("top.window.location.href.toString");

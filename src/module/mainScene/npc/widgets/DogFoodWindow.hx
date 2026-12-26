@@ -30,7 +30,7 @@ class DogFoodWindow extends AddButtonWindow {
 	// DogFoodWindow.as:23（剩余时长文本，setData 写 htmlText）
 	private var m_leftime:TextField;
 
-	// DogFoodWindow.as:25-33（`app as IMsgCenter` 单调进局部过类型门
+	// DogFoodWindow.as:25-34（`app as IMsgCenter` 单调进局部过类型门
 	//（lessons #18），失配落 null）
 	public function new(param1:NPCView) {
 		var _locm_:Dynamic = param1.controller.module.app;
@@ -148,7 +148,7 @@ class DogFoodWindow extends AddButtonWindow {
 		super.init();
 	}
 
-	// DogFoodWindow.as:120-149（setData：m_leftime 未建早退；hours 门内
+	// DogFoodWindow.as:120-146（setData：m_leftime 未建早退；hours 门内
 	// parseInt 天数 %24 小时 + <24 文案分岔，门外 htmlText 落 ""）
 	override private function setData():Void {
 		var _loc3_:Int = 0;

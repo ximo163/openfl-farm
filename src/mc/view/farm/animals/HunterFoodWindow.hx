@@ -33,7 +33,7 @@ class HunterFoodWindow extends BaseWindow {
 	private var materialProxy:MaterialProxyBig;
 	private var confirmButton:LipiButton;
 
-	// HunterFoodWindow.as:32-41（ctor——宽 380 高 280 titleIMG
+	// HunterFoodWindow.as:29-37（ctor——宽 380 高 280 titleIMG
 	// BuyTinItemTitle windowName "ShopTinWindow" 模态）
 	public function new() {
 		super();
@@ -44,7 +44,7 @@ class HunterFoodWindow extends BaseWindow {
 		mode = true;
 	}
 
-	// HunterFoodWindow.as:43-58（setData——剩余工资 t/3600 天/小时分段
+	// HunterFoodWindow.as:39-52（setData——剩余工资 t/3600 天/小时分段
 	// html + "记得及时给<name>发工资，<br>不然他会消极怠工的哦！" 文案
 	// 逐字 + Tool_5_101 素材 x46 y80）
 	private function setData():Void {
@@ -62,7 +62,7 @@ class HunterFoodWindow extends BaseWindow {
 		_loc5_.y = 80;
 	}
 
-	// HunterFoodWindow.as:60-102（init 覆写——MaterialProxyBig x10 y50 +
+	// HunterFoodWindow.as:54-93（init 覆写——MaterialProxyBig x10 y50 +
 	// titleText TextFormat(null,14,8999699,false) autoSize CENTER x100
 	// y70 width 280 multiline + confirmButton ButtonOrange 80×25
 	// x width/2-w-10 y height-44 label "购买工资卡" + cancel ButtonBlue
@@ -107,32 +107,32 @@ class HunterFoodWindow extends BaseWindow {
 		this.setData();
 	}
 
-	// HunterFoodWindow.as:104-108（data 覆写——super 写入 + setData()）
+	// HunterFoodWindow.as:95-99（data 覆写——super 写入 + setData()）
 	override public function set_data(param1:Dynamic):Dynamic {
 		super.set_data(param1);
 		this.setData();
 		return param1;
 	}
 
-	// HunterFoodWindow.as:110-114（confirmWindowClick——confirmFn() +
+	// HunterFoodWindow.as:101-105（confirmWindowClick——confirmFn() +
 	// closeMe）
 	private function confirmWindowClick(param1:MouseEvent):Void {
 		this.confirmFn();
 		this.closeMe();
 	}
 
-	// HunterFoodWindow.as:116-119（keyEnter 覆写——confirmWindowClick
+	// HunterFoodWindow.as:107-110（keyEnter 覆写——confirmWindowClick
 	// (null) 直通）
 	override public function keyEnter():Void {
 		this.confirmWindowClick(null);
 	}
 
-	// HunterFoodWindow.as:121-124（cancelButtonClick——closeMe 直通）
+	// HunterFoodWindow.as:112-115（cancelButtonClick——closeMe 直通）
 	private function cancelButtonClick(param1:MouseEvent):Void {
 		this.closeMe();
 	}
 
-	// HunterFoodWindow.as:126-130（closeMe——WindowEvent.CLOSE window=
+	// HunterFoodWindow.as:117-122（closeMe——WindowEvent.CLOSE window=
 	// this 经 ViewControl 派发）
 	private function closeMe():Void {
 		var _loc1_:WindowEvent = new WindowEvent(WindowEvent.CLOSE);

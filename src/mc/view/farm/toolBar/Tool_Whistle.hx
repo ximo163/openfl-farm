@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Whistle extends ToolBase {
-	// Tool_Whistle.as:10-15（ctor——"WhistleButton" 素材挂身）
+	// Tool_Whistle.as:9-14（ctor——"WhistleButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("WhistleButton");

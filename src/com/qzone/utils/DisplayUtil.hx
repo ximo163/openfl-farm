@@ -38,7 +38,7 @@ class DisplayUtil {
 		}
 	}
 
-	// DisplayUtil.as:43-45
+	// DisplayUtil.as:43-46
 	public static function copyXYWH(param1:DisplayObject, param2:DisplayObject):Void {
 		copyProperties(param1, param2, ["x", "y", "width", "height"]);
 	}
@@ -54,19 +54,19 @@ class DisplayUtil {
 		return null;
 	}
 
-	// DisplayUtil.as:61-66
+	// DisplayUtil.as:61-65
 	public static function removeChildByName(param1:DisplayObjectContainer, param2:String):DisplayObject {
 		var _loc3_:DisplayObject = param1.getChildByName(param2);
 		return DisplayUtil.removeChild(param1, _loc3_);
 	}
 
-	// DisplayUtil.as:68-73
+	// DisplayUtil.as:67-71
 	public static function removeChildAt(param1:DisplayObjectContainer, param2:Int):DisplayObject {
 		var _loc3_:DisplayObject = param1.getChildAt(param2);
 		return DisplayUtil.removeChild(param1, _loc3_);
 	}
 
-	// DisplayUtil.as:75-83（disableMouse：形参 InteractiveObject，正文仍按
+	// DisplayUtil.as:73-83（disableMouse：形参 InteractiveObject，正文仍按
 	// is 双查——TextField 只关 mouseEnabled 不进容器分支）
 	public static function disableMouse(param1:InteractiveObject):Void {
 		if (Std.isOfType(param1, InteractiveObject)) {

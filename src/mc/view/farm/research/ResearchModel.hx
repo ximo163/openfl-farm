@@ -423,7 +423,7 @@ class ResearchModel extends EventDispatcher {
 		dispatchEvent(_loc2_);
 	}
 
-	// ResearchModel.as:386-396（strategyHandler——首开策略应答：
+	// ResearchModel.as:385-396（strategyHandler——首开策略应答：
 	// bit_flag 真 → openFirstWindow+recordSueecss，假 → recordError）
 	private function strategyHandler(param1:Dynamic):Void {
 		if (As3.truthy(Reflect.field(param1, "bit_flag"))) {

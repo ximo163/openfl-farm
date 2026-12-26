@@ -23,9 +23,9 @@ final class Cursor_Donate extends BaseCursor {
 		this.cacheAsBitmap = true;
 	}
 
-	// Cursor_Donate.as:20-23（空体重写——原文即空体）
+	// Cursor_Donate.as:20-22（空体重写——原文即空体）
 	override public function down():Void {}
 
-	// Cursor_Donate.as:25-28（空体重写——原文即空体）
+	// Cursor_Donate.as:24-26（空体重写——原文即空体）
 	override public function up():Void {}
 }

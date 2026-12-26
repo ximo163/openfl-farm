@@ -20,7 +20,7 @@ import shim.As3;
  *   （:589-664）、idToDogUrl（:666-701）、getFishUrl（:703-723）、
  *   idToBoardUrl（:739-772）。cropTime（:725-737，issue #327 补全——
  * 种子详情页「季作物/成熟时间」行的数据链，类头名单当时漏列行号）。
- * 其余成员保持 stub 返回值（见各方法头）。
+ * #327 补全 cropTime 后原版 20 个静态成员全数在列，类内无 stub 剩余。
  */
 class GetCropID {
 	// GetCropID.as:10

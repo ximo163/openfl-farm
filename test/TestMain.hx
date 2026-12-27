@@ -1412,8 +1412,10 @@ class TestMain {
 		// 「eval 无库 → getMaterial("canPickIcon") 回 null」驱动，前提是
 		// CanPickIcon 不被任何测试代码锚进编译单元（eval 按引用收模块，
 		// 探针实证——锚定即互斥，故成功懒建路径归 CI 门禁不在此测）；
-		// moveTo :67 的第三处裸用在两处修复后仍崩，归 followup 不在本单
-		// 验收面。登记型偏差候选进 PR 正文。
+		// moveTo 的第三处裸用（#427 修复前 :87，AS3 锚 LandPickIcon.as:70）
+		// 在 #410 两处修复后仍崩——#410 时归 followup，#427 起同类的
+		// moveTo 组用例收口（write-tests 阶段新增，修复前红）。
+		// 登记型偏差候选进 PR 正文。
 		runner.addCase(new module.mainScene.farmLand.widgets.LandPickIconTest());
 		Report.create(runner);
 		runner.run();

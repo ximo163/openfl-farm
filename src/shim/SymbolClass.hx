@@ -187,8 +187,12 @@ class SymbolClass {
 				// getClass("module.shop.ShopController") 反射构造（编译期零引
 				// 用）；锚住后 html5 的 ApplicationDomain.hasDefinition 即真，
 				// 装配链走通。ShopView/ShopModel/widgets 经本类可达，不入表。
-				// eval 无锚（本表 #if !eval）：单测以 getClass 恒 null 为前提
-				// （ModuleShopTest:41），锚不能把这个前提翻掉。
+				// eval 无锚（本表 #if !eval，锚机制不动）：旧注「单测以 getClass
+				// 恒 null 为前提（ModuleShopTest:41）」已被 #327 类型闭包翻掉
+				//（非锚之功）——BuySeedWindowContentTest 引真身 BuySeedWindow，
+				// 类经 _parent:ShopView → m_controller:ShopController 进 eval
+				// 类型表，getClass 在 eval 也解析成功；ModuleShopTest 已改钉
+				// 成功分支（反射串 ↔ 真身类，#37 ModuleWaterTest 同款）。
 				module.shop.ShopController,
 				// #36 warehouse 片：仓库窗口表单板/卖出锁图标/绿色按钮皮肤/
 				// 背包页签/背包关闭钮/鲜花卡片版式与列表条目两皮肤（全反射构

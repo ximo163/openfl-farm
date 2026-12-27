@@ -84,6 +84,20 @@ class LandPickIcon {
 		if (this._canPickIcon == null) {
 			this.creatCanPickIcon();
 		}
+		// PORT-NOTE(// issue #427)：原版在懒建重试门之后不判空即写 alpha
+		// （LandPickIcon.as:70 同形），懒建失败/从未建时 _canPickIcon 为
+		// null、alpha 裸写 null 崩——同链第三处（#410 已收 creatCanPickIcon/
+		// play() 两处，但入场链 moveTo 先于 play（FarmLandsView.hx:464-465），
+		// 真机资产加载失败时先崩在这，那两处防护轮不到）。原版 Flash Player
+		// 里资产恒加载成功、此路径不触发；android 上资产库可加载失败
+		// （#274 升级窗同族 getMaterial-null 崩的真机先例），hxcpp 的 null
+		// 访问直接闪退。防护＝重试门后判空早退：语句序在功能路径上零变化，
+		// 只在原版会崩的路径上生效；重试门保留，资产迟到后每次 moveTo 仍
+		// 会重试懒建（LandPickIcon.as:66-69）。登记型偏差——原版同形、我们
+		// 加防护，候选全文见 issue #427 PR 说明（合并后代登 spec/deviations.json）。
+		if (this._canPickIcon == null) {
+			return;
+		}
 		this._canPickIcon.alpha = 1;
 		TweenLite.to(this._canPickIcon, 0.25, {
 			"x": _loc2_.x,

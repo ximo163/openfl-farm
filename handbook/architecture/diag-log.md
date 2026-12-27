@@ -153,18 +153,20 @@ GATE_HITTEST/GATE_WILD 在 DiagLog，打点侧不手拼）：
 四态判读：门吃了＝吞闸行在场且无 pickCall；早退了＝entryEarlyExit 行
 且门闸/调用/放置全缺席（缺席即证据）；数据晚到＝过闸 + count=0
 mature>0 WARN 放置行 + getOutput req/rsp 行在场；放置失败＝同形放置行
-但无任何网络行（同形不同因，区分全靠网络行在场与否）。#410 落地后
-「放置失败」态仍伴 crash 行：null 防护（creatCanPickIcon 早退 +
-play() 判空）只移崩位——getMaterial-null 链的 hxcpp 崩从懒建
-mouseChildren 裸写（LandPickIcon.as:50-51）移到 moveTo 的 `alpha=1`
-（LandPickIcon.as:70；移植 LandPickIcon.hx:87，同链第三崩点、issue
-点名两处外、followup 已登记未落地）；入场链 moveTo 先于 play
-（FarmLandsView.hx:464-465），崩点在 moveTo 内、先于 count=1 放置行
-（:473），懒建早退后仍在这处崩、crash 行照写——#400 观测信号
-（count=0 且无网络行且伴 crash 行）不变，crash 行在场不排除该态
-（移位后的 crash 就是该态的当下真机形态）。moveTo followup 落地后
-该态才转静默无 crash——届时期望＝count=0 且无网络行且无 crash 行，
-判读亦不因缺 crash 行而排除该态。判定核
+但无任何网络行（同形不同因，区分全靠网络行在场与否）。「放置失败」态
+静默无 crash 行：LandPickIcon 懒建失败链三处 null 崩点已全收防护——
+#410 收 creatCanPickIcon 懒建早退 + play() 判空两处、#427 收 moveTo
+`alpha=1` 判空一处（原版三处裸用 LandPickIcon.as:50-51/:40-41/:70
+同形，Flash Player 资产恒加载成功、null 分支不可达，android 资产库
+可加载失败）——getMaterial-null 会话不再 hxcpp 崩、星标只是不出现。
+期望＝count=0 且无网络行且无 crash 行，判读不因缺 crash 行而排除
+该态；crash 行在场即另一崩溃面、按崩溃钩子面另行判读（#427 前旧包
+该态仍伴 crash 行——#400 的「count=0 且无网络行且伴 crash 行」观测
+形态属于旧包）。盲区披露（#427 起）：count=1 放置行是「moveTo+play
+已调」口径（FarmLandsView 扫描分支 :473 的 wire 无条件传 1），防护后
+懒建失败的入场扫描也走完这条线——count=1 且无 crash 不等于星标
+可见，资产失败面在放置行上与成功面同形（判定核只记调用不记视觉，
+视觉差异归画面门兜底）。判定核
 `shim/LandPickAuditModel` 纯逻辑、时钟由 wiring 喂 As3.getTimer（单测
 喂合成值），shared 单例 + wire* 包装收在判定核类内——翻译类不加字段
 （net 计时键同款先例），FarmLandsView/FarmLandModel 两类共用一本

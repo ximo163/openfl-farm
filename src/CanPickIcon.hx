@@ -12,9 +12,16 @@ import shim.SymbolClass;
 // 被引用的孤儿」存在——即永远进不了产物、反射恒 null。等价物：类名改大写
 // CanPickIcon，@:native 把 js 运行时注册键改回原符号名 canPickIcon（probe
 // 证实 $hxClasses["canPickIcon"] 命中、resolveClass("canPickIcon") 可取），
-// 反射调用点（字符串 "canPickIcon"）一字不动。eval/cpp 的 resolveClass 不看
-// @:native 键：eval 单测不解析显示符号（handbook 惯例）、cpp/android 门只
-// 编译不跑场景，均不受影响。
+// 反射调用点（字符串 "canPickIcon"）一字不动。eval 的 resolveClass 同样看
+// @:native 键——解析成败只取决于类进没进编译单元（eval 按引用收模块）：
+// 无引用 → 不在类型表 → getMaterial 回 null；一经引用（静态锚数组）后
+// resolveClass("canPickIcon") 命中、getMaterial 回真实例（2026-12-26 探针
+// 实证：无引用 null/锚后真例，LandPickIconTest 类头「eval 驱动面」）。
+// #326 RedUpWindowInitTest 的命中分支即依赖此行为（RedUpBanner 锚进编译
+// 表后 resolveClass("redUpBanner") 命中）；旧注「eval 单测不解析显示
+// 符号」被上探针推翻——套件惯例只是不锚符号 shim，canPickIcon 的无引用
+// 前提由 LandPickIconTest 夹具 canary 钉住（锚定即互斥）。cpp 无探针：
+// android CI/hxcpp typer 门只编译不跑场景，反射路不经验，行为不作断言。
 @:native("canPickIcon")
 @:keep
 class CanPickIcon extends MovieClip {

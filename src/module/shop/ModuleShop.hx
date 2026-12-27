@@ -53,9 +53,15 @@ class ModuleShop extends Module {
 		var _loc1_:Class<Dynamic> = Utils.getClass("module.shop.ShopController");
 		if (_loc1_ != null) {
 			// PORT-NOTE: 原版经 Loader 装载 shop_v_7.swf 后该类定义进
-			// ApplicationDomain；openfl 不执行外部 swf 的 AS3，getClass 恒
-			// null → 分支不进、_shopCtrl 保持 null——反射失败即移植终态
-			//（无发明兜底），「功能 swf 翻译」批次的接入点
+			// ApplicationDomain；移植版不执行外部 swf 的 AS3，控制器换成
+			// #35 翻译的真身类——html5 靠 SymbolClass.dceAnchor 的 #35 段
+			// 锚住（零引用类不进产物），eval 无锚（表 #if !eval）但 #327
+			// 起验收测试类型闭包把类带进 eval 类型表（BuySeedWindowContentTest
+			// 引真身 BuySeedWindow → _parent:ShopView → m_controller，
+			// ModuleShopTest 成功用例直接引用类型）：两目标 getClass 均
+			// 解析成功、分支必进、装配链走通，null 分支已是死前提（仍活
+			// 的失败分支钉在姊妹模块 ModuleWarehouseTest/ModuleDecorateTest）。
+			// 原版同形的 null 判断照译保留，无发明兜底。
 			this._shopCtrl = Type.createInstance(_loc1_, []);
 			this._shopCtrl.module = this;
 			this._shopCtrl.initialze();

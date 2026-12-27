@@ -142,8 +142,12 @@ CRC 错/data.json 内容畸形（空槽 JSON `7,,132` 等）；同资产串行�
    三关是纯增的校验维度——已用旧实现对照实证 4 资产哈希全等）。
 2. **重转换收敛** `repairZip`：判腐蚀 → 删产物 → standalone 重转
    （`neko <haxelib swf>/run.n process <swf> <zip> <dummy>`，#249 实证
-   同一路；产物先落 `*.convtmp-*` 再原子 rename——坏输出绝不在正式路径
-   驻留）→ 复检。至多 4 轮（`ZIP_CONVERT_MAX_ROUNDS`，166/166 一轮收敛
+   同一路；产物先落 `*.convtmp-*` **目录**（#428 对齐 #407 bin 面约定：
+   目录形态不带 .zip 后缀，`bin/lib/*.zip` 扁平 glob 取不到残骸；swf
+   工具对非 .zip 输出按目录处理 Tools.hx:658——这里借它当机制，zip 落
+   内件后 rename）再原子 rename——坏输出绝不在正式路径驻留；
+   `node tools/ZipGate.mjs --self-test` 钉命名/清残两形态/真转换）→
+   复检。至多 4 轮（`ZIP_CONVERT_MAX_ROUNDS`，166/166 一轮收敛
    的安全余量）；4 轮仍腐蚀**响亮红**：错误行 `zip 腐蚀不收敛：zip 腐蚀
    修复 4 轮不收敛——第 4 轮：…（逐轮：…）` 点名资产/轮次/最后一轮错误
    形态，绝不静默跳过（跳过＝基线缺行，比红更糟）。修复并发池

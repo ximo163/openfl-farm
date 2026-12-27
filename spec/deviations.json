@@ -153,6 +153,14 @@
       "ported": "窗口自身的引擎滤镜不摘（摘了要改翻译类/制造窗口闪变）：GPU 路窗外全强度软阴影仍在，垫层 (3,3) 硬边矩形与之叠加——右下比原版略浓（软阴影+硬边垫组合）；板下方向不受影响（引擎阴影被 (1−板alpha) 衰减近零，板下压暗由垫层独撑，即修复本意）",
       "why": "摘滤镜需改翻译类且制造窗口闪变；双重叠加只会更浓不会消失，验收钉「右下侧有与原版相当的阴影」，浓出程度归真机验收对照片核对（出处：类头「垫层画法」第 5 条 round 1 补披露）",
       "date": "2026-12-26"
+    },
+    {
+      "id": "servertimeclock-injection",
+      "module": "common（CommonData 计时器读取）+ shim.ServerTimeClock（issue #409）",
+      "original": "CommonData 的 set_serverTime/get_serverTime 直读 openfl.Lib.getTimer（legacy CommonData.as:126-134 / :141-148）",
+      "ported": "两处计时器调用位（CommonData.hx set_serverTime / get_serverTime）改读 shim.ServerTimeClock.getTimer——未 pin 时逐值直通 openfl.Lib.getTimer，生产行为零差、唯一可观察差异只在测试 pin 之后；调用行保持原调用形态（PORT-NOTE 落 import 行，#245 同位先例）",
+      "why": "非零定点锚的确定性（#354 同族残余）：计时器读数随真实钟整秒走，锚定与读数之间的窗跨秒边界即红；注入面让被测路径不再碰真实钟。受控值状态挂产品可见代码（#56 规矩，tools/ 类不进生产构建）。出处：src/shim/ServerTimeClock.hx 类头「deviations.json 登记型候选」节，事实照抄",
+      "date": "2026-12-27"
     }
   ]
 }

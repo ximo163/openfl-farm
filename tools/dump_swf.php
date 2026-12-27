@@ -8,8 +8,10 @@
 // sprite 里，只有 root 扫描会漏。
 // 用法：php tools/dump_swf.php <file.swf> [file2.swf ...]
 //
-// 为什么不用 swf 库的解析器：它 import format.abc（容器里没有 format haxelib，
-// CLAUDE.md 禁止加依赖），而这里只需要走一遍标签流。
+// 为什么不用 swf 库的解析器：它 import format.abc，而这里只需要走一遍标签流。
+// 零依赖是设计选择而非环境所迫——CLAUDE.md 环境边界已授权 format 3.7.0 供
+// tools/ 下一次性工具使用（tools/tools/FrameScriptAudit.hx 帧脚本清查器即用之）；
+// 标签流速查用 php 零依赖版照样够，且 php-cli 在容器里开箱即有。
 
 function die_usage() { fwrite(STDERR, "usage: php dump_swf.php <file.swf> [...]\n"); exit(1); }
 

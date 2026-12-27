@@ -191,16 +191,17 @@ census() 范围钉在**主界面常驻六库**（129 行：farmui2_v_58 ×42、
 lite_ui_v_0 ×24、farmui_full_v_40/farmui1_v_42 各 ×20、water_ui_v_0
 ×15、commonui_v_12 ×8；116 glow + 14 shadow，有一行同时两型）。
 
-**全资产普查**（implement 阶段 2026-12-25 对 microbuild 校验修复后
-的全量 4656 转换 zip 逐扫 data.json，结构 = `symbols[].frames[]
-.objects[].filters`）：**194 库 11422 行**（冻结文档里 write-tests
-晨扫数 196 库 11441 行为同数据集的独立扫描——差 2 库 19 行系扫描
-口径微差，两数同量级、共识结论不变）。实例分布：glow 8442 / blur
+**全资产普查**（#408 已机器化交付，完整清单见
+[timeline-filters-census.md](timeline-filters-census.md)——196 库逐行
+表、两口径对账、全局分布与重跑方法都在那页，工具
+`tools/scan_timeline_filters.py`）：宽口径 **196 库 11441 行**、严口径
+**194 库 11422 行**。此前两轮手扫各报一数、差 2 库 19 行的谜底是
+口径差——Crop_1043_3（1× GradientGlow）与 h_4（18× Bevel）的原版
+滤镜被 haxelib swf 导出器丢型成 `"filters": []`，宽口径（filters 键
+在场）照数、严口径（有解码产出）不数。实例分布：glow 8442 / blur
 2759 / colormatrix 287 / shadow 49。glow 强度分布大头：s=1 五千余、
 s=3 ×1782、s=10 ×58。行数大库：plane_v_0 ×2305、a1593_1 ×898、
-a1119/1120/1121_1 各 ×498（活动/作物库主导）。strength≥10 滤镜
-全资产面 96 例：最大族 shadow E2B28B/1/1/s10 ×25（作物库投影）、
-glow 709C32/5/5/s10 ×15 与 62892C/5/5/s10 ×7（绿色装饰光）。
+a1119/1120/1121_1 各 ×498（活动/作物库主导）。
 
 关键裁决事实（全资产面）：
 
@@ -208,12 +209,14 @@ glow 709C32/5/5/s10 ×15 与 62892C/5/5/s10 ×7（绿色装饰光）。
   （FarmInfoPlus healthText/growText/stepText、MCFishTip growText/
   stepText、Animalnfo info、ProductInfo info）。症状 1 族不存在于
   六库之外——census 范围裁决被全量数据后验证实，无漏网成员。
-- strength≥10 的滤镜在全资产面共 96 例（glow 71 + shadow 25）：
+- strength≥10 的滤镜在全资产面共 **90 枚（glow 61 + shadow 29）**：
   最大族是 shadow E2B28B/1/1/s10 ×25（作物库投影，阴影型不受本
   shim 管——症状 2 只涉代码路 Style 阴影）与 glow 709C32/5/5/s10
-  ×15、62892C/5/5/s10 ×7（绿色装饰光，作物/活动库）。这些与症状
-  1 同根（strength 丢失）但**不在 issue 症状内、无真机带病证据**，
-  本 shim 不介入——介入面收窄理由见下。
+  ×15、62892C/5/5/s10 ×7（绿色装饰光，作物/活动库）。本节旧文的
+  「96 例（glow 71 + shadow 25）」是 implement 阶段手扫的合计错数
+  ——#408 机器化复扫后废弃（族级点名全部复现，错只在合计）。这些
+  与症状 1 同根（strength 丢失）但**不在 issue 症状内、无真机带病
+  证据**，本 shim 不介入——介入面收窄理由见下。
 
 六库内分布（census 表值）：
 

@@ -65,9 +65,19 @@ import utest.Assert;
  *
  * 不进本门的面：sys 真落盘/html5 console 镜像（归既有 #184 通道）；
  * pendingAssets 摘表簿记（ioOn 闸下 eval 无入表源，非本单钉板面）；
- * SymbolClass 接线（既有 #184 接线，非本单改动）；err 文本的 sanitizeUrl
- * 脱敏面（现行实现不过脱敏，issue #355 零回归逐字节钉死现状——与 trace/
- * crash 两通道的防御纵深不一致处另行登记，不进本单范围）。
+ * SymbolClass 接线（既有 #184 接线，非本单改动）。
+ *
+ * // changed for #406：err 文本过 sanitizeUrl（防御纵深补第三路——trace
+ * 转录行 #184 与 crashLines 首行 #275 同通道已脱敏，assetLibraryFailed
+ * 的 err 是唯一漏网面，#378 判定 PR #376 follow-up）。issue #355 的
+ * 「err 逐字节不变」是当单零回归验收面而非仓不变式（issue #406 预答节
+ * 原文）——本单刻意变更该面：err 文本带凭据查询串 URL 形时查询段非白
+ * 名单键值打码（白名单 mod/act/ownerId/cId 保留、无 `?` 的 err 文本零
+ * 影响），行格式其余部分（前缀/库名/括号/级别/类别/占位文案）逐字不动。
+ * test_normal_err_byte_exact_table 的逐字节断言按 write-tests 阶段规则
+ * 摘除（它钉的是本单刻意改变的旧行为——带凭据 URL 形 err 原样落盘），
+ * 移除后该用例在 base 上照旧全绿；新行为的逐字节钉死在
+ * test_err_text_sanitize_url_* 三个新方法（未修复实现红因见其注释）。
  */
 class DiagLogAssetTest {
 	public function new() {}
@@ -134,46 +144,48 @@ class DiagLogAssetTest {
 	}
 
 	// ------------------------------------------------------------------
-	// 零回归面（issue 完成标准 2）：正常 err 的打点行为逐字节不变。
-	// 行格式出处 src/shim/DiagLog.hx:624 现行实现原样：
-	// "SymbolClass library load failed " + libraryId + " (" + Std.string(err) + ")"
+	// 零回归面（issue #355 完成标准 2）：正常 err 打点的路由/行数/不抛
+	// 异常不变。行格式出处 src/shim/DiagLog.hx:661-682：
+	// "SymbolClass library load failed " + libraryId + " (" + errText + ")"
 	// ------------------------------------------------------------------
 
-	// 表驱动：err 形态 × 落行字节。Std.string 渲染为 eval 运行时行为，
-	// write-tests 容器 Probe.hx 逐枚实证（容器钉版）。libraryId 用
-	// libraries.xml 真实库名——加载链 err 的现场形态
+	// 表驱动：err 形态 × 落行路由。Std.string 渲染为 eval 运行时行为，
+	// #355 write-tests 容器 Probe.hx 逐枚实证（容器钉版）。libraryId 用
+	// libraries.xml 真实库名——加载链 err 的现场形态。
+	// changed for #406：原表的逐字节 message 断言摘除——它钉的旧行为
+	// （err 文本不过脱敏原样落盘）正是本单刻意改变的面（#406 预答节：
+	// #355 逐字节条款是当单验收面非仓不变式）。五形态的逐字节零回归由
+	// 新用例 test_err_text_sanitize_url_passthrough_byte_exact 重钉
+	// （无 `?` 形态 sanitizeUrl 零影响）；本表保留的五形断言（不抛/恰一行/
+	// WARN/asset）不涉 err 文本内容，修复前后同绿——expected 字段随之摘除，
+	// err 内容正确性的对打面全归新用例。
 	public function test_normal_err_byte_exact_table() {
-		var cases:Array<{name:String, id:String, err:Dynamic, expected:String}> = [
+		var cases:Array<{name:String, id:String, err:Dynamic}> = [
 			{
 				// Probe.hx 实证：Std.string("out of memory")="out of memory"；
 				// lime/openfl 加载链错误文本的常见形态（Future onError 的
 				// 字符串错误）
-				name: "string", id: "water_v_5", err: "out of memory",
-				expected: "SymbolClass library load failed water_v_5 (out of memory)"
+				name: "string", id: "water_v_5", err: "out of memory"
 			},
 			{
 				// Probe.hx 实证：Std.string(404)="404"
-				name: "int", id: "pool_v_13", err: 404,
-				expected: "SymbolClass library load failed pool_v_13 (404)"
+				name: "int", id: "pool_v_13", err: 404
 			},
 			{
 				// Probe.hx 实证：Std.string(null)="null"——err 缺位（onError
 				// 拿不到错误对象的退化形）也照常落行，不许当敌意处理
-				name: "null", id: "shop_v_7", err: null,
-				expected: "SymbolClass library load failed shop_v_7 (null)"
+				name: "null", id: "shop_v_7", err: null
 			},
 			{
 				// Probe.hx 实证：Std.string(new haxe.Exception("loadLibrary failed"))
 				// ="loadLibrary failed"（Exception.toString 只出 message）——
 				// 错误对象照转录，不触发占位（占位只留给自爆者）
-				name: "exception", id: "farmui_full_v_40", err: new haxe.Exception("loadLibrary failed"),
-				expected: "SymbolClass library load failed farmui_full_v_40 (loadLibrary failed)"
+				name: "exception", id: "farmui_full_v_40", err: new haxe.Exception("loadLibrary failed")
 			},
 			{
 				// Probe.hx 实证：良性自定义 toString 生效（"custom-err-str"）——
 				// 占位只留给 toString 自爆者，良性 toString 逐字节照转
-				name: "custom-toString", id: "Crop_1_0", err: new DiagLogAssetCustomErr(),
-				expected: "SymbolClass library load failed Crop_1_0 (custom-err-str)"
+				name: "custom-toString", id: "Crop_1_0", err: new DiagLogAssetCustomErr()
 			}
 		];
 		for (c in cases) {
@@ -191,9 +203,159 @@ class DiagLogAssetTest {
 			if (got.length == 1) {
 				Assert.equals(DiagLog.LEVEL_WARN, got[0].level, '正常 err ${c.name} 级别 WARN 不变');
 				Assert.equals(DiagLog.CAT_ASSET, got[0].category, '正常 err ${c.name} 类别 asset 不变');
-				Assert.equals(c.expected, got[0].message,
-					'正常 err ${c.name} 逐字节不变（issue 完成标准 2 零回归——格式库名括号渲染一字不动）');
 			}
+		}
+	}
+
+	// ------------------------------------------------------------------
+	// #406 脱敏面（防御纵深第三路）：err 文本过 sanitizeUrl——trace 转录行
+	// （#184）与 crashLines 首行（#275）同通道已脱敏，err 是唯一漏网面
+	// （#378 判定，PR #376 follow-up）。lime/openfl 加载链 err 通常只含
+	// 本地库路径（泄露面远低于网络行），但 err 文本若带凭据查询串的 URL
+	// 形即成漏网通道——脱敏规则与两通道同款：`?` 后查询段非白名单键值
+	// 打码、白名单 mod/act/ownerId/cId 值保留、无 `?` 零影响。
+	// 未修复实现的红因：errText 未过 sanitizeUrl（src/shim/DiagLog.hx:671
+	// 现行实现），带凭据用例落行为原文（farmKey=abc123 原值落盘）——
+	// 打码用例全红；透传用例（无 `?`）在修复前后同绿（它们钉的是
+	// 「脱敏不伤无查询文本」的零回归面）。
+	// ------------------------------------------------------------------
+
+	// issue #406 验收一：带凭据查询串 URL 形的 err 落行为脱敏形。err 形态
+	// 模拟「加载失败 err 文本内嵌请求 URL」（lime/openfl Future onError
+	// 错误文本拼 URL 的形态——`?` 出现在 err 中段，sanitizeUrl 只对 `?`
+	// 后段做 sanitizeParams，前缀文本逐字保留）
+	public function test_err_text_credential_url_sanitized() {
+		var cases:Array<{name:String, id:String, err:Dynamic, expected:String}> = [
+			{
+				// issue #406：判词形态 err（加载失败 + 带凭据 URL）——farmKey
+				// 原值落盘即泄露（脱敏是 #184 硬要求，asset 行不能成为漏网通道）；
+				// 白名单 mod/act 值保留，URL 路径与 err 前后文本逐字不动
+				name: "url-mid-text", id: "water_v_5",
+				err: "Cannot load http://192.168.1.5:8080/home/qqfarm/core/mync.php?mod=user&act=run&farmKey=abc123",
+				expected: "SymbolClass library load failed water_v_5 (Cannot load http://192.168.1.5:8080/home/qqfarm/core/mync.php?mod=user&act=run&farmKey=***)"
+			},
+			{
+				// issue #406：凭据族键名一律打码（g_tk 令牌——legacy/deploy/
+				// QFarmFlash/source/core/source/script/js/qzfl_for_qzone.js:377
+				// 的令牌键，#184 点名必打码族）
+				name: "g_tk", id: "pool_v_13",
+				err: "load failed x.php?mod=user&g_tk=1437193622",
+				expected: "SymbolClass library load failed pool_v_13 (load failed x.php?mod=user&g_tk=***)"
+			},
+			{
+				// 相对 URL 形（库路径不带 scheme/host——sanitizeUrl 不挑食，
+				// `?` 后段同规则打码）；ownerId/cId 白名单值保留
+				name: "relative-url-whitelist", id: "shop_v_7",
+				err: "module/shop_v_7.swf?ownerId=4&cId=7&pastureKey=zzz",
+				expected: "SymbolClass library load failed shop_v_7 (module/shop_v_7.swf?ownerId=4&cId=7&pastureKey=***)"
+			}
+		];
+		for (c in cases) {
+			var mark = DiagLogCapture.mark();
+			var escaped:Dynamic = null;
+			try {
+				DiagLog.assetLibraryFailed(c.id, c.err);
+			} catch (e:Dynamic) {
+				escaped = e;
+			}
+			var got = DiagLogCapture.since(mark);
+			Assert.isTrue(escaped == null,
+				'带凭据 err ${c.name} 打点不抛（脱敏只在 stringify 后纯文本加工，守护面不变），实捕 ' + Std.string(escaped));
+			Assert.equals(1, got.length, '带凭据 err ${c.name} 恰落一行');
+			if (got.length == 1) {
+				Assert.equals(DiagLog.LEVEL_WARN, got[0].level, '带凭据 err ${c.name} 级别 WARN 不变');
+				Assert.equals(DiagLog.CAT_ASSET, got[0].category, '带凭据 err ${c.name} 类别 asset 不变');
+				Assert.equals(c.expected, got[0].message,
+					'带凭据 err ${c.name} 落行为脱敏形（issue #406——err 过 sanitizeUrl，凭据键值打码、白名单保留、其余逐字不动）');
+			}
+		}
+	}
+
+	// issue #406 验收二（零回归重钉）：正常 err——lime/openfl 加载链的典型
+	// 形态只含本地库路径/错误短句，无 `?`——逐字节不变（issue #355 完成
+	// 标准 2 的原意图由本用例承接：sanitizeUrl 对无查询串文本零影响，
+	// src/shim/DiagLog.hx:250-259 契约）。五行格式与 #355 表同五形态，
+	// 期望值即 #355 原表原值（无 `?` → 脱敏前后逐字同一）
+	public function test_err_text_sanitize_url_passthrough_byte_exact() {
+		var cases:Array<{name:String, id:String, err:Dynamic, expected:String}> = [
+			{
+				// #355 Probe.hx 实证：Std.string("out of memory")="out of memory"
+				name: "string", id: "water_v_5", err: "out of memory",
+				expected: "SymbolClass library load failed water_v_5 (out of memory)"
+			},
+			{
+				// #355 Probe.hx 实证：Std.string(404)="404"
+				name: "int", id: "pool_v_13", err: 404,
+				expected: "SymbolClass library load failed pool_v_13 (404)"
+			},
+			{
+				// #355 Probe.hx 实证：Std.string(null)="null"
+				name: "null", id: "shop_v_7", err: null,
+				expected: "SymbolClass library load failed shop_v_7 (null)"
+			},
+			{
+				// #355 Probe.hx 实证：Exception.toString 只出 message
+				name: "exception", id: "farmui_full_v_40", err: new haxe.Exception("loadLibrary failed"),
+				expected: "SymbolClass library load failed farmui_full_v_40 (loadLibrary failed)"
+			},
+			{
+				// #355 Probe.hx 实证：良性自定义 toString 生效
+				name: "custom-toString", id: "Crop_1_0", err: new DiagLogAssetCustomErr(),
+				expected: "SymbolClass library load failed Crop_1_0 (custom-err-str)"
+			},
+			{
+				// 本地库路径形态（lime/openfl 加载链 err 的典型现场——issue
+				// #406 原文「通常只含本地库路径」）：无 `?` 逐字透传，路径里的
+				// 斜杠/点/下划线不触发任何加工
+				name: "local-path", id: "water_v_5",
+				err: "Error #2032: Stream Error. URL: assets/legacy/water_v_5.swf",
+				expected: "SymbolClass library load failed water_v_5 (Error #2032: Stream Error. URL: assets/legacy/water_v_5.swf)"
+			},
+			{
+				// 空查询串边界：`?` 后空段——sanitizeUrl 对空查询整串透传
+				// （src/shim/DiagLog.hx:250-259 契约「空查询整串透传」逐字同形）
+				name: "empty-query", id: "pool_v_13",
+				err: "load failed x.php?",
+				expected: "SymbolClass library load failed pool_v_13 (load failed x.php?)"
+			}
+		];
+		for (c in cases) {
+			var mark = DiagLogCapture.mark();
+			var escaped:Dynamic = null;
+			try {
+				DiagLog.assetLibraryFailed(c.id, c.err);
+			} catch (e:Dynamic) {
+				escaped = e;
+			}
+			var got = DiagLogCapture.since(mark);
+			Assert.isTrue(escaped == null,
+				'透传 err ${c.name} 打点不抛，实捕 ' + Std.string(escaped));
+			Assert.equals(1, got.length, '透传 err ${c.name} 恰落一行');
+			if (got.length == 1) {
+				Assert.equals(c.expected, got[0].message,
+					'透传 err ${c.name} 逐字节不变（issue #406 验收「正常本地路径 err 逐字节不变」——#355 零回归意图由本用例承接）');
+			}
+		}
+	}
+
+	// issue #406 组合面：占位面与脱敏面正交——toString 自爆的敌意 err 连
+	// stringify 都过不去，sanitizeUrl 摸不到它（占位 `<unstringable>` 一字
+	// 不变）；占位行不因引入脱敏而漂移。本用例修复前后同绿（#355 已钉占位
+	// 文案，#406 不动它），钉的是「加固不许碰占位面」的防回归
+	public function test_placeholder_orthogonal_to_sanitize() {
+		var mark = DiagLogCapture.mark();
+		var escaped:Dynamic = null;
+		try {
+			DiagLog.assetLibraryFailed("water_v_5", new DiagLogAssetHostileErr());
+		} catch (e:Dynamic) {
+			escaped = e;
+		}
+		var got = DiagLogCapture.since(mark);
+		Assert.isTrue(escaped == null, "敌意 err 不抛（占位面不随 #406 漂移），实捕 " + Std.string(escaped));
+		Assert.equals(1, got.length, "占位行照常落一行");
+		if (got.length == 1) {
+			Assert.equals("SymbolClass library load failed water_v_5 (<unstringable>)", got[0].message,
+				"占位文案 `<unstringable>` 一字不变——敌意 err 连 stringify 都过不去，sanitizeUrl 加工面与它正交（#303/#355 先例措辞不动）");
 		}
 	}
 }

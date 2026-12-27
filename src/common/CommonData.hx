@@ -4,11 +4,16 @@ import com.qzone.corelib.net.RSLLoader;
 import com.qzone.corelib.net.RSLManager;
 import common.misc.Cookies;
 import openfl.system.ApplicationDomain;
-import openfl.Lib.getTimer; // PORT-NOTE: 原版 flash.utils.getTimer 的一一映射是
-// openfl.Lib.getTimer（issue #245 修正：setter/getter 的计时器必须与测试/真实
-// 客户端同源——eval 上 openfl.Lib.getTimer 是纪元毫秒 Int32 回绕值、与
-// shim.As3.getTimer 的「进程启动毫秒」根本不同域，混用让直钉 _clientTime 的
-// 测试永远漂离锚点；js/cpp 上两者同域非负，改写无行为差）
+import shim.ServerTimeClock.getTimer; // PORT-NOTE: 原版 flash.utils.getTimer 的读取经
+// shim.ServerTimeClock 注入面（issue #409）：未 pin 时逐值直通
+// openfl.Lib.getTimer——issue #245 修正选定的同源计时器（eval 上
+// openfl.Lib.getTimer 是纪元毫秒 Int32 回绕值、与 shim.As3.getTimer 的
+// 「进程启动毫秒」根本不同域，混用让直钉 _clientTime 的测试永远漂离锚点；
+// js/cpp 上两者同域非负，改写无行为差）——生产行为零差，唯一可观察差异
+// 只在测试 pin 之后；调用位保持原调用形态 getTimer()。#396 判定的
+// FRequestTest 墙钟竞态（非零锚下 setter 落位与 getter 漂移项之间的窗
+// 跨整秒即红）由此收口：pin 后两读同钟源、窗恒为零（定点断言的确定性
+// 重造见 test/mc/fBridge/FRequestDecorationTimeTest）。
 
 // CommonData.as 逐句对应。
 class CommonData {

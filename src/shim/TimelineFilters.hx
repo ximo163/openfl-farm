@@ -140,7 +140,9 @@ class TimelineFilters {
 	 * 去 .swf）、symbolId=源符号 char id（data.json symbols[].id）、
 	 * symbol=SymbolClass 绑定名（无名为 ""）、child=帧对象实例名
 	 * （无名为 ""）、filters=该帧对象的滤镜逐条 decodeFilter（保序
-	 * 保长）。不排序——按 data.json 符号表序与帧对象序产出。
+	 * 保长）。表序是人工按族分组的呈现序（#408 全资产普查核实：与
+	 * data.json 符号表序不一致，farmui1 表序 357,289,… vs 数据序
+	 * 181,179,…）——对账按值多重集合，别按行序 diff。
 	 */
 	public static function census():Array<{
 		library:String,

@@ -3,6 +3,9 @@ package tools;
 import format.abc.Data.ABCData;
 import format.abc.Data.OpCode;
 import format.abc.Reader as AbcReader;
+import format.as1.Data.Action;
+import format.as1.Data.PushItem;
+import format.as1.Reader as As1Reader;
 import format.swf.Reader as SwfReader;
 import format.swf.Data.SWFTag;
 import format.tools.Inflate;
@@ -28,10 +31,22 @@ import tools.FrameScriptSurvey.FrameScriptOp;
  * Reader 主路 + a6291_1 的长度走查 fallback（PlaceObject3 className 在
  * Reader.hx:961 抛 Eof）；SymbolClass(76) 的 cid 0 = 主时间轴文档类绑定。
  *
- * 只扫根级 ABC——素材 swf 的 DoABC 全在根级（sprite 层 DoAction/DoABC 全
- * 清单实测无，见 tools/tools/TimelineExtract.hx 头注），多枚 DoABC 全收
- * （Flash 执行全部 ABC 的帧脚本；#56 只认最后一枚是「openfl 运行侧看得到
- * 什么」的镜像，清查要的是「原版有什么」）。
+ * 只扫根级 ABC——素材 swf 的 DoABC 全在根级（见 tools/tools/
+ * TimelineExtract.hx 头注的清单实测），多枚 DoABC 全收（Flash 执行全部 ABC
+ * 的帧脚本；#56 只认最后一枚是「openfl 运行侧看得到什么」的镜像，清查要的
+ * 是「原版有什么」）。
+ *
+ * #404 第二面：帧级 AS2 动作 tag DoAction(12)/DoInitAction(59)——#353 狗族
+ * 清查时这层盲区靠人工 raw 走查覆盖（handbook frame-scripts 页 #353 节），
+ * 本面工具化后未来族清查免人工。root 与 DefineSprite(39) 嵌套时间轴都收
+ * （AS2 帧动作按 SWF 结构写在所在层自己的标签流里，只扫根级会把嵌套
+ * 时间轴的帧动作重新变成盲区）；DoAction 按所在层的 ShowFrame 计数标
+ * 1 基帧号、DoInitAction 标 sprite cid。tag 体经 format.as1.Reader 解成
+ * 动作概要（常量池 push 项解析成串），与 DoABC 面同形：逐资产条数 +
+ * 内容概要 + 汇总。as1 Reader 对 AFunction/AFunction2/ATry/AWith 只读头
+ * 不跳嵌套体（format/as1/Reader.hx 读 codeLength 后不 seek）——命中即
+ * 标注「人工 raw 走查」，不冒充解码；format 主路读不动的件 raw 走查
+ * fallback 同面同收（readRawWalk 递归下 DefineSprite）。
  */
 class FrameScriptAudit {
 	/** 清单行 → legacy/deploy/QFarmFlash/ 下的绝对路径（目录条目展开成
@@ -69,6 +84,11 @@ class FrameScriptAudit {
 		var totalMeaningful:Int = 0;
 		var meaningfulAssets:Array<String> = [];
 		var anomalies:Array<String> = [];
+		// #404 帧级动作面（DoAction 12 / DoInitAction 59）
+		var totalDoAction:Int = 0;
+		var totalDoInit:Int = 0;
+		var faAssets:Array<String> = [];
+		var faOnlyAssets:Int = 0; // 无 ABC 而带帧级动作（旧 DoABC 面会整件跳过）的件数
 
 		for (path in files) {
 			var bytes = File.getBytes(path);
@@ -79,12 +99,21 @@ class FrameScriptAudit {
 				tags = readRawWalk(bytes); // a6291_1 同款 fallback
 			}
 			var rel = path.substr("legacy/deploy/QFarmFlash/".length);
+			var faDoAction = countKind(tags.frameActions, "DoAction");
+			var faDoInit = countKind(tags.frameActions, "DoInitAction");
+			var faHit = faDoAction + faDoInit > 0;
 			if (tags.abcs.length == 0) {
 				assetsWithoutAbc++;
-				continue;
+				// 旧面（DoABC）对无 ABC 件整件跳过；帧级动作面把带动作的这类
+				// 件收进来（AS2 素材可以没有 ABC）——两个面都空才跳
+				if (!faHit) {
+					continue;
+				}
+				faOnlyAssets++;
 			}
 			Sys.println('');
-			Sys.println('== $rel（DoABC ×${tags.abcs.length}${tags.via == "raw" ? "，raw 走查" : ""}）');
+			var abcPart = tags.abcs.length > 0 ? 'DoABC ×${tags.abcs.length}' : '无 ABC';
+			Sys.println('== $rel（$abcPart；帧级动作 DoAction ×$faDoAction / DoInitAction ×$faDoInit${tags.via == "raw" ? "，raw 走查" : ""}）');
 			var assetHasMeaningful = false;
 			for (abc in tags.abcs) {
 				// className → SymbolClass 绑定 cid（cid 0 = 主轴文档类）
@@ -154,6 +183,16 @@ class FrameScriptAudit {
 					}
 				}
 			}
+			if (faHit) {
+				faAssets.push(rel);
+				totalDoAction += faDoAction;
+				totalDoInit += faDoInit;
+				// 帧级动作内容块排在 DoABC 面类块之后（旧面的行序不动，报告
+				// 可直接对拍）
+				for (t in tags.frameActions) {
+					printFrameAction(t);
+				}
+			}
 			if (assetHasMeaningful) {
 				meaningfulAssets.push(rel);
 			}
@@ -164,6 +203,9 @@ class FrameScriptAudit {
 		Sys.println('清单 swf ${files.length} 个：无 ABC（纯素材）$assetsWithoutAbc 个，其余 ${files.length - assetsWithoutAbc} 个含根级 DoABC');
 		Sys.println('addFrameScript 登记共 $totalBindings 条：空体 $totalEmpty / 实义 $totalMeaningful');
 		Sys.println('实义分布：' + meaningfulAssets.join("、"));
+		// 无 ABC 而带帧级动作的备注（双引号内 $ 不插值，先拼进变量）
+		var faOnlyNote = faOnlyAssets > 0 ? '（其中 $faOnlyAssets 件无 ABC，旧 DoABC 面会整件跳过）' : '';
+		Sys.println('帧级动作 DoAction ×$totalDoAction / DoInitAction ×$totalDoInit：命中 ${faAssets.length}/${files.length} 资产${faAssets.length > 0 ? "——" + faAssets.join("、") : "——全清单零命中"}$faOnlyNote');
 		if (anomalies.length > 0) {
 			Sys.println('异常（登记与体不配套，人工核对）：');
 			for (a in anomalies) {
@@ -176,7 +218,7 @@ class FrameScriptAudit {
 
 	static function readWithFormatLib(bytes:Bytes):ParsedSwf {
 		var swf = new SwfReader(new BytesInput(bytes)).read();
-		var out:ParsedSwf = {abcs: [], bindings: new Map(), via: "format"};
+		var out:ParsedSwf = {abcs: [], bindings: new Map(), frameActions: [], via: "format"};
 		for (tag in swf.tags) {
 			switch (tag) {
 				// DoABC(82) 与 RawABC(72) 都收（原版全部 ABC 都可能带帧脚本）
@@ -189,11 +231,35 @@ class FrameScriptAudit {
 				default:
 			}
 		}
+		collectFrameActions(swf.tags, "root", out.frameActions);
 		return out;
 	}
 
-	/** a6291_1 的 fallback：只解 SymbolClass/DoABC(82/72)，其余按长度跳过
-	 *  （能活过 Reader 读不动的坏 PlaceObject3 的原因，TimelineExtract 同款）。 */
+	/** #404 帧级动作面：本层标签流收 DoAction(12)/DoInitAction(59)；DoAction
+	 *  按 ShowFrame 计数标 1 基帧号（tag 出现在第 k 个 ShowFrame 之前 = 帧
+	 *  k）；DefineSprite(39) 体内递归同收——AS2 帧动作写在所在层自己的标签
+	 *  流里，只扫根级会漏嵌套时间轴。 */
+	static function collectFrameActions(tags:Array<SWFTag>, at:String, out:Array<FrameActionTag>):Void {
+		var frame = 1;
+		for (tag in tags) {
+			switch (tag) {
+				case TShowFrame:
+					frame++;
+				case TDoActions(data):
+					out.push({kind: "DoAction", at: at, frame: frame, sprite: null, data: data});
+				case TDoInitActions(id, data):
+					out.push({kind: "DoInitAction", at: at, frame: 0, sprite: id, data: data});
+				case TClip(id, _, sub):
+					collectFrameActions(sub, 'sprite#$id', out);
+				default:
+			}
+		}
+	}
+
+	/** a6291_1 的 fallback：只解 SymbolClass/DoABC(82/72)/帧级动作(12/59)，
+	 *  其余按长度跳过（能活过 Reader 读不动的坏 PlaceObject3 的原因，
+	 *  TimelineExtract 同款）。DefineSprite(39) 体内递归同走（帧级动作面收
+	 *  嵌套时间轴）；ShowFrame 计数推进供帧级动作标帧号。 */
 	static function readRawWalk(bytes:Bytes):ParsedSwf {
 		var b = bytes;
 		if (b.get(0) == 'C'.code && b.get(1) == 'W'.code && b.get(2) == 'S'.code) {
@@ -209,8 +275,14 @@ class FrameScriptAudit {
 		var nbits = b.get(p) >> 3;
 		p += 1 + Math.ceil(nbits / 2);
 		p += 4;
-		var out:ParsedSwf = {abcs: [], bindings: new Map(), via: "raw"};
-		while (p < b.length - 1) {
+		var out:ParsedSwf = {abcs: [], bindings: new Map(), frameActions: [], via: "raw"};
+		rawWalk(b, p, b.length, "root", out);
+		return out;
+	}
+
+	static function rawWalk(b:Bytes, p:Int, end:Int, at:String, out:ParsedSwf):Void {
+		var frame = 1;
+		while (p < end - 1) {
 			var h = readU16(b, p);
 			var code = h >> 6;
 			var len = h & 63;
@@ -220,8 +292,10 @@ class FrameScriptAudit {
 				p += 4;
 			}
 			if (code == 0) break;
-			if (p + len > b.length) break; // 烂尾防御
+			if (p + len > end) break; // 烂尾防御
 			switch (code) {
+				case 1: // ShowFrame：帧号推进（帧级动作定位用）
+					frame++;
 				case 76: // SymbolClass
 					var n = readU16(b, p);
 					var q = p + 2;
@@ -240,11 +314,20 @@ class FrameScriptAudit {
 					}
 				case 72: // RawABC：整段是 ABC 体
 					out.abcs.push(b.sub(p, len));
+				case 12: // DoAction：整段是 AS2 动作体
+					out.frameActions.push({kind: "DoAction", at: at, frame: frame, sprite: null, data: b.sub(p, len)});
+				case 59: // DoInitAction：u16 sprite cid + 动作体
+					if (len >= 2) {
+						out.frameActions.push({kind: "DoInitAction", at: at, frame: 0, sprite: readU16(b, p), data: b.sub(p + 2, len - 2)});
+					}
+				case 39: // DefineSprite：u16 cid + u16 帧数 + 同构标签流
+					if (len >= 4) {
+						rawWalk(b, p + 4, p + len, 'sprite#${readU16(b, p)}', out);
+					}
 				default:
 			}
 			p += len;
 		}
-		return out;
 	}
 
 	// ---- ABC → 镜像 op 流 ----
@@ -378,6 +461,107 @@ class FrameScriptAudit {
 		return cid == 0 ? "（SymbolClass cid 0 = 主时间轴文档类）" : '（SymbolClass → char#$cid）';
 	}
 
+	// ---- #404 帧级动作面：DoAction(12)/DoInitAction(59) 内容概要 ----
+
+	static function countKind(list:Array<FrameActionTag>, kind:String):Int {
+		var n = 0;
+		for (t in list) {
+			if (t.kind == kind) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	/** 与 DoABC 面同形：tag 定位行 + 动作流行，空体/实义分流；解不动的显式
+	 *  标注人工走查（体十六进制兜底），不静默当空。 */
+	static function printFrameAction(t:FrameActionTag):Void {
+		var loc = t.kind == "DoInitAction" ? '${t.at}→sprite#${t.sprite}' : '${t.at} frame${t.frame}';
+		Sys.println('   [${t.kind} $loc]');
+		if (t.data.length == 0) {
+			Sys.println('      空体（tag 体 0 字节）');
+			return;
+		}
+		var actions:Array<Action>;
+		try {
+			actions = new As1Reader(new BytesInput(t.data)).read();
+		} catch (e:Dynamic) {
+			Sys.println('      as1 解不动：$e——人工 raw 走查（体 ${t.data.length} 字节：${hexHead(t.data, 32)}）');
+			return;
+		}
+		if (actions.length == 0) {
+			Sys.println('      空体（仅 End）');
+			return;
+		}
+		var nested = hasNestedCode(actions) ? "——含嵌套代码体，as1 Reader 只读头不跳体，此 op 流不可尽信，人工 raw 走查" : "";
+		Sys.println('      实义（${actions.length} op）$nested');
+		Sys.println('        ' + renderAs1(actions).join(" "));
+	}
+
+	/** format.as1.Action → 概要名。常量池引用（push 项 8/9 型是池下标，
+	 *  format.as1 落在 PStack/PStack2）解析成串；AFunction/AFunction2 只报
+	 *  codeLength——体不展开（Reader 不跳体，展开必错位）；其余保持枚举名
+	 *  （操作数带在 Std.string 里）。 */
+	static function renderAs1(actions:Array<Action>):Array<String> {
+		var pool:Array<String> = [];
+		var parts:Array<String> = [];
+		for (a in actions) {
+			var s:String;
+			switch (a) {
+				case AStringPool(strs):
+					pool = strs;
+					s = 'AStringPool(${strs.length} 串)';
+				case APush(items):
+					s = 'APush[' + [for (i in items) pushStr(i, pool)].join(",") + ']';
+				case AFunction(infos):
+					s = 'AFunction(${infos.name == "" ? "<匿名>" : infos.name},codeLength=${infos.codeLength}——嵌套体不展开，人工 raw 走查)';
+				case AFunction2(infos):
+					s = 'AFunction2(${infos.name == "" ? "<匿名>" : infos.name},codeLength=${infos.codeLength}——嵌套体不展开，人工 raw 走查)';
+				case AUnknown(id, _):
+					s = 'AUnknown(0x${StringTools.hex(id, 2)})——非标 action，人工 raw 走查';
+				default:
+					s = Std.string(a);
+			}
+			parts.push(s);
+		}
+		return parts;
+	}
+
+	/** push 项概要。 */
+	static function pushStr(p:PushItem, pool:Array<String>):String {
+		return switch (p) {
+			case PString(s): '"$s"';
+			case PFloat(f) | PDouble(f): '$f';
+			case PInt(i): '$i';
+			case PBool(b): '$b';
+			case PNull: 'null';
+			case PUndefined: 'undefined';
+			case PReg(r): 'reg:$r';
+			case PStack(n) | PStack2(n):
+				// push 项 8/9 型是常量池下标（format.as1 映射为 PStack/PStack2）
+				n >= 0 && n < pool.length ? '"${pool[n]}"' : 'stack:$n';
+		}
+	}
+
+	/** as1 Reader 对 AFunction/AFunction2/ATry/AWith 只读头不跳嵌套体
+	 *  （format/as1/Reader.hx 读 codeLength 后不 seek）——这些之后的 op 流
+	 *  可能错位，命中即在报告里点名人工走查，不冒充解码。 */
+	static function hasNestedCode(actions:Array<Action>):Bool {
+		for (a in actions) {
+			switch (a) {
+				case AFunction(_) | AFunction2(_) | ATry(_) | AWith(_):
+					return true;
+				default:
+			}
+		}
+		return false;
+	}
+
+	static function hexHead(data:Bytes, max:Int):String {
+		var n = data.length < max ? data.length : max;
+		return data.sub(0, n).toHex() + (data.length > max ? '…' : '');
+	}
+
 	// ---- 走查的底层字节读取（小端，TimelineExtract 同款） ----
 
 	static inline function readU16(b:Bytes, p:Int):Int {
@@ -414,5 +598,23 @@ typedef ParsedSwf = {
 	abcs:Array<Bytes>,
 	/** SymbolClass(76) className → cid（cid 0 = 主时间轴文档类绑定） */
 	bindings:Map<String, Int>,
+	/** #404 帧级动作 tag：DoAction(12)/DoInitAction(59)，root 与 DefineSprite
+	 *  嵌套时间轴都收（见类头注） */
+	frameActions:Array<FrameActionTag>,
 	via:String
+};
+
+/** 一枚帧级动作 tag。DoAction 的 frame = 所在层标签流的 1 基帧号（ShowFrame
+ *  计数推进）；DoInitAction 无帧语义，sprite = 头部 u16 sprite cid。 */
+typedef FrameActionTag = {
+	/** "DoAction" | "DoInitAction" */
+	kind:String,
+	/** 所在层："root" | "sprite#<cid>" */
+	at:String,
+	/** DoAction：1 基帧号；DoInitAction：0（无帧语义） */
+	frame:Int,
+	/** DoInitAction：sprite cid；DoAction：null */
+	sprite:Null<Int>,
+	/** AS2 动作体（DoInitAction 已剥掉头部 2 字节 cid） */
+	data:Bytes
 };

@@ -4932,3 +4932,144 @@
   锚类=本类 + .as 逐段大小写不敏感解析 + 同名函数唯一命中才动，多根
   不一致/跨类/单号一律进差集不动，重跑幂等全「本就对」）；review 对照
   反编译原文抽查时若锚指的行不对，先怀疑锚号而不是原文。
+## 2026-12-26 · #407 implement（转换 zip 写面原子化：temp+rename 不变式 + bin 预发布）
+
+- **「写中途被杀」的正确不变式是「最终面只被 rename 触碰」，不是「写完再
+  校验」**：#108 族的既有兜底（三关校验事后拦）只保证坏件被**发现**，不保证
+  它没在最终面暴露过——半文件躺在 `bin/lib` 的窗口内，任何并发的消费
+  （T3 消费、web-smoke、人手 bin 拷贝）都能读到它。修法是把不变式放进
+  写通道本身：obj 侧 `convert_one` 早就 part+rename（#304），bin 侧的裸写
+  面在 **lime 构建复制层**——`HTML5Platform.hx:468` 对每个资产
+  `AssetHelper.copyAssetIfNewer` → `hxp System.isNewer` 判 mtime →
+  `File.copy` 直写目标（swf 库的资产 sourcePath 是 `obj/libraries/<id>.zip`、
+  targetPath 是 `lib/<id>.zip`，swf Tools.hx:1097 钉死）。lime/hxp 只读不可
+  修（修复归上游），仓侧的根治形态是 **bin 预发布**：构建前把 lime 的判据
+  先算一遍、凡它会裸拷的由我们 temp+rename 落位并把 bin mtime 拨到严格新于
+  obj——lime 复查全跳、构建段对 zip 零写，孤儿化构建树碰不到最终面。
+  验收①的 SIGKILL 实测两形态（kill neko 本体 / kill 锁主孤儿化）最终面都
+  无半文件；`tools/microbuild.py --self-test` 的 bare 对照面证明夹具真能
+  造出半文件形态（牙齿证明）。
+- **mtime 判据的镜像必须在 neko 的截断层比**：实测 neko `FileSystem.stat`
+  把 mtime **截到整秒**（毫秒位恒 .000——utime 到 `…716.317`，neko 读回
+  `…716000`），而 hxp `isNewer` 的跳过条件是截断后**严格小于**（相等也拷，
+  System.hx:476 原文）。两个推论：① 预发布把 bin mtime 拨到 obj+**≥1s**
+  （拨 0.5s 可能同秒截断相等 → lime 照裸拷，白干）；② 镜像判据
+  `_lime_would_copy` 若只比浮点，「同秒内浮点更新」的件会说跳过而 lime 实
+  拷——漏一件裸写。防：所有跨 lime 的 mtime 判据按 `int(mtime)` 截断比；
+  本条的实验探针值得留着（haxe -neko 一行 trace getTime()）。
+- **swf 工具的输出路径必须 `.zip` 结尾，否则按**目录**处理（Tools.hx:658）**：
+  part 临时件名带 pid+随机段防孤儿互踩（pid 复用撞名：死孤儿与后来者互相
+  覆写），随机段必须放在 `.zip` **之前**——`<id>.part-<pid>-<rand>.zip` 合法、
+  `<id>.part-<pid>-<rand>` 会被当目录名在 obj 侧开目录。bin 侧无此约束，
+  反而故意**不带** `.zip` 后缀（`<id>.zip.prepub-<pid>-<rand>`）——任何
+  `*.zip` glob/消费面都取不到残骸。两处残骸清场分别扫 `.part-*.zip` 与
+  `_BIN_TMP_RE`（兼容 #407 前的 `.repair-<pid>` 老命名）。
+- **预 unlink 是自造缺件窗口**：ZipGate `repairZip` 原来转换前先
+  `unlinkSync(zipPath)`——旧件再腐蚀也是完整件，POSIX `rename(2)` 对已存在
+  目标是原子覆写，预先 unlink 只把「旧件→新件」的原子换面拉长成「删件→
+  缺件窗口→新件」，被杀时最终面留**缺件**。防：最终面上删文件前先问一句
+  「rename 能不能直接盖」——能就别删；目录残渣例外（rename 撞
+  ENOTEMPTY，先 rmSync 是必要的）。
+- **microbuild→neko 转换链的孤儿死于 capture 管道 EPIPE**：锁主被 SIGKILL
+  后其 neko 转换子进程孤儿化，但 `convert_one` 用 `capture_output=True`
+  ——管道读端随锁主关闭，孤儿在下一次 stdout 写入即死于 EPIPE，实测连
+  part 残骸都没留下（两次实验同形态）。这不是可靠机制（锁主死在两次
+  stdout 写之间孤儿就活到写完 part），只是纵深：真要「续跑」的孤儿是
+  **构建子进程**（main() 里 `haxelib run openfl build` 不 capture、stdout
+  继承终端/日志，无管道依赖）——那正是 #322 实证 133 件截断 zip 的家族，
+  也是预发布要接走 bin 写面的原因；obj 侧残余（扫描门自拉构建/CI 直接
+  build/--build-only 对陈旧 obj 的内嵌转换器裸写）是登记的暴露面。
+- **不拿锁的纯读形不能做写操作**：`--scan`/`--dry-run` 不入锁（#359 裁决），
+  但 part 清场原来排在它们早退**之前**——并发在跑的转换（持锁方）的活
+  part 会被不持锁的 --scan 当残骸删掉，白烧一轮转换。防：清场（任何写
+  操作）只放 mutating 形路径上，与转换天然互斥于锁。
+- **未经校验的写通道绝不能 mark_good**：预发布镜像纯 mtime 判据、不校验
+  内容（#407 裁决「rename 前不过校验，校验仍归三关」），因此它**不碰**
+  ValidateState——若把未校验的落位登进记忆簿，收尾三关的
+  `is_known_good` 短路会变成盲区。修复通道（repair）可以 mark_good，
+  因为它 rename 之后**过了** validate 才登。判据：记忆簿的每一笔都必须
+  溯源到一次真实的 validate 调用。
+
+## 2026-12-26 · #408 implement（时间轴滤镜全资产普查）
+
+- **openfl eval 目标的 ByteArray 装载恒空**：`ByteArray.fromBytes` 在
+  `--interp` 下产出的 ByteArray 读回全空（源 Bytes 首字节是 'C'，
+  ByteArray 首字节是无关数）——openfl 9.5.2 `ByteArray.__setData` 的
+  `#if eval` 分支在 `__length` 尚为 0 时 copy `min(bytes.length,
+  __length)`，上游自留 TODO 承认不对。防：字节级探针（swf/zip 原文
+  直读）一律 js 目标 + `node tools/run-openfl-node.js` 垫片（仓库既有
+  惯例，FontLinkTitleProbe/Issue329Probe 同款），别图 eval 快；eval
+  只留给不碰 ByteArray 的纯逻辑测试。
+- **microbuild 单件 300s 超时可被并发争用顶穿**：`-j 16` 下库 `1` 的
+  转换连续 4 轮 >300s 超时红，同一件 `-j 4 --timeout 1500` 下 22.6s
+  转完——超时红≠件坏，先降并发/加大 timeout 重试再怀疑 zip 本身。
+  lessons 早有「漂移随并发涨」的记录，这里给出的是顶穿实例；默认值
+  与 -j 的交互归所有者调（followup 已登记）。
+- **同数据集两轮手扫两个数，谜底是口径没写清**：196 库 11441 行 vs
+  194 库 11422 行都「对」——差集是导出器把 GradientGlow/Bevel 丢型成
+  `"filters": []`，宽口径（键在场）照数、严口径（有产出）不数。防：
+  普查数字必须连口径一起交付，且工具化固化（
+  `tools/scan_timeline_filters.py`，口径写在模块头注）；手写脚本各扫
+  各的正是两数对不上号的根因。
+
+## 2026-12-26 · #409 implement（非零定点锚的确定性：给「读真实钟」的读取开注入面——0 纯分支救不了非零定点数）
+
+- **#354 的 0 纯分支锚与「断具体非零数」互斥，别把两族混用**：0 锚无窗
+  是因为 get_serverTime 的 `_serverTime == 0` 早退支根本不读计时器；
+  断言一旦钉具体非零数（farmTime=="1700000000"、pastureKey=SHA1(同)，
+  FRequest.as:145-147），锚就得非零、漂移项 floor(getTimer()/1000)
+  必然参与读数——锚定（公共 setter）与读数（装饰段 getter）之间的墙钟窗
+  是结构性的，重跑/缩窗都救不了；#91 的宽余量救区间/布尔断言、救不了
+  定点哈希（#328 首轮 sha1('1700000001') 红二轮绿即此）。正解是把
+  「读真实钟」的读取本身注入化（shim.ServerTimeClock）：未 pin 逐值直通
+  openfl.Lib.getTimer（生产行为零差、唯一可观察差异只在测试 pin 之后）、
+  pin 后 setter 落位 _clientTime 与 getter 漂移项同钟源、窗恒为零——
+  断言值照钉具体数，跨秒边界与断言无关，「单测不读真实时间」纪律由此
+  恢复（0 锚族走 tools.ServerTimePin #354、非零锚族走受控钟，两族各走
+  各的注入面）。
+- **「读数随受控钟推进」才是注入面真接线的守卫，「读数等于锚」不是**：
+  只填 ServerTimeClock 而不接 CommonData（空壳转发）时，边沿三相用例
+  （999/1000/1001）照旧概率绿——真实钟在用例执行内不跨秒；推进用例
+  （pin 改钉到锚+n 整秒，n∈{1,3,3600}）确定性红——真实钟在用例执行内
+  推进不了 n≥2 秒（实测 9 断言全红：读数停在锚，farmTime/pastureKey
+  跟着错）。凡「读真实钟的读取注入化」类改造，守卫面钉「读数随受控钟
+  精确推进」，别只钉等值——等值用例对空壳转发不设防。
+- **注入面归 src/shim 不是 tools/：生产读点的改造必须进生产构建**：
+  CommonData（翻译类）的计时器读取改经 ServerTimeClock，受控值状态只能
+  挂产品可见代码——Project.xml 只 -cp src，tools/ 类不进生产构建，受控态
+  挂 tools/ 会让生产读点直通、测试 pin 无效（#56 归树规矩的产品面变体）。
+  调用位保持原调用形态：`import shim.ServerTimeClock.getTimer` 顶替
+  `import openfl.Lib.getTimer`、调用行零改动——Loader→Assets「包一层
+  同名方法」先例同款；#245 在同两行上改计时器量化也是只配 PORT-NOTE，
+  本条的 deviations.json 登记型候选（头注点名）走人维护路径代登。
+
+## 2026-12-26 · #410 implement（LandPickIcon 懒建失败 null 崩：原版「资产恒在」前提只在 Flash Player 成立）
+
+- **懒建链裸用的判据是 getMaterial null 分支可达性，不是调用点形态**：
+  `getMaterial(...) as MovieClip` 后不判空即写 mouseChildren
+  （LandPickIcon.as:50-51）、play() 首段 if 外裸用末两行（:40-41）——
+  Flash Player 里符号编译进主 swf 恒解析、null 分支不可达，原版自然无
+  防护；android 上资产库加载可失败（#274 升级窗同族 getMaterial-null
+  崩的真机先例），hxcpp null 字段访问进程闪退，eval/html5 只是可捕获
+  异常、单测拦不住静态目标。防：新模块/新活动翻译懒建链时核对结果 null
+  分支——要防护即登记型偏差候选（PR 正文备全文、合并后代登
+  spec/deviations.json），防护形状钉「只在原本会崩的路径生效、功能路径
+  语句序零变化」：判空早退或并入既有 if 合并扩面。
+- **「判空早退」要早到赋值之前，重试门语义才不被污染**：先
+  `this._canPickIcon = <null>` 再 return 与「从未懒建」在构造态起点等价，
+  但字段被写就是半态——moveTo 的 `if (_canPickIcon == null)` 重试门
+  （LandPickIcon.as:66-69）靠字段保持原值（null 或既有成功件）才能在
+  资产迟到后的下一次 showPickIcon 重试懒建。引入局部变量判空、过门再
+  赋值，失败路径一字段不写。
+- **eval 无库态是 getMaterial-null 的天然 stub，但锚定互斥要把成功
+  路径让给 CI**：@:native 回键的小写符号类（CanPickIcon.hx 形）eval 按
+  引用收模块——测试代码不引用时 resolveClass 回 null、getMaterial 回
+  null，失败路径零 stub 可测；任何测试一引用/锚定该类，整个编译单元
+  收进它、getMaterial 恒回真实例，失败断言全体空转。防：失败路径测试配
+  夹具前提 canary（断言 getMaterial 回 null，前提破了先红并指认拆锚，
+  LandPickIconTest 先例）；成功懒建+play 的功能路径归 CI
+  web-build/web-smoke 与画面门，别在 eval 硬锚。
+- **issue 点名几处就修几处，同链残余崩点登记 followup 不顺手修**：
+  moveTo 的 `alpha = 1`（LandPickIcon.as:70）是同链第三处裸用，两处
+  修复后仍可达（moveTo→play 入场链 FarmLandsView.hx 上 moveTo 先行）；
+  越点名范围修会夹带未验收的行为面，单独开 followup。

@@ -75,7 +75,16 @@ Timeline 已挂上之后（`addFrameScript` 在无 Timeline 的实例上静默�
   要「原版有什么」，#56 只认最后一枚是「openfl 运行侧看得到什么」），
   逐类解构造器与 frameN 方法体，按 空体/实义 分流打印 op 流；SymbolClass
   的 cid 0 = 主时间轴文档类；format Reader 读不动的走 a6291_1 同款长度
-  走查 fallback。
+  走查 fallback。**#404（2026-12-26）起第二面同器：帧级 AS2 动作 tag
+  DoAction(12)/DoInitAction(59)**——root 与 DefineSprite 嵌套时间轴都收
+  （AS2 帧动作写在所在层自己的标签流里，只扫根级会把嵌套时间轴重新变成
+  盲区）；DoAction 按所在层 ShowFrame 计数标 1 基帧号、DoInitAction 标
+  sprite cid；tag 体经 format.as1.Reader 解成动作概要（常量池 push 项
+  解析成串）逐资产报条数+内容，与 DoABC 面同形（空体/实义分流 + 汇总
+  命中面）；format.as1 对 AFunction/AFunction2/ATry/AWith 只读头不跳
+  嵌套体——报告点名「人工 raw 走查」，不冒充解码；raw 走查 fallback 路
+  递归 DefineSprite 同面同收。#353 人工 raw 走查的盲区工序（见下节）由此
+  工具化收口：未来族清查跑本工具即覆盖此面。
 
 ## #249 牧场素材族：登记先行收口（2026-12-16）
 
@@ -141,8 +150,14 @@ PR 正文零「帧脚本」字样（issue #353【现状】；swf_code_audit 关�
   58 件全读通（fixture method 字段同记录），不存在需要「免疫」的
   Reader 故障；清查叙述里不得写未发生过的核验情节（review-impl
   驳回点 A 更正：原文此处曾虚构一处 format/swf 库并不存在的 Reader
-  报错）。「查过、无」的结论必须把 AS2 时代帧动作 tag 一并走查，
-  否则清查面不完整（未来任何族的清空结论照办）。
+  报错）。「查过、无」的结论必须把 AS2 时代帧动作 tag 一并走查，否则
+  清查面不完整——**该盲区 #404（2026-12-26）起已收进 FrameScriptAudit
+  工具面**（DoAction(12)/DoInitAction(59) root+DefineSprite 嵌套两路
+  同收，见「清查器」节）：未来任何族的清空结论跑工具即覆盖此面，人工
+  raw 走查不再是必要工序。本节的人工走查是工具化之前（2026-12-24）的
+  存量证据，保留原样；#404 已用工具面复跑狗族 58 件核对一致（DoABC ×1、
+  登记 0、ShowFrame 与 fixture rootShowFrames 同数、DoAction/DoInitAction
+  逐件零命中）。
 - **结论账** `src/shim/DogFrameScriptSurveyNotes.hx`：58 键（反射键
   FDog<num>/Dog<num>）逐件 verdict——产品树登记账（Issue68TriageNotes
   先例），红测门逐件钉非空 + 计数面与 fixture 一致 + 多帧狗五件

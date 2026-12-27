@@ -42,8 +42,12 @@ owner/token/time）。
     超宽限按残骸回收。
   * 已知边界（登记）：锁主进程被 SIGKILL 而其构建子进程（lime 内嵌
     转换器族）孤儿化续跑时，锁按陈腐回收、孤儿写不在保护面内——
-    该形落在 #108「死进程遗留写」族，靠 microbuild 收尾三关校验的
-    事后收敛兜底，pid 锁的防护边界如实记在这里。
+    该形落在 #108「死进程遗留写」族。#407 起写面本身原子化：obj/libraries
+    与 bin/lib 的 zip 落盘全走「临时件 → rename」（microbuild 转换 part、
+    bin 预发布/修复、ZipGate converttmp），孤儿化构建树再也产不出半文件
+    （缺 obj 时 lime 内嵌转换器的裸转、CI 直接 build 等残余面见 microbuild
+    头注台账），质量兜底仍是 microbuild 收尾三关校验的事后收敛。pid 锁
+    的防护边界如实记在这里。
 
 用法：
   python3 tools/buildmutex.py acquire [--pid N] [--owner STR] [--timeout SEC]

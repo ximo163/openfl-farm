@@ -20,19 +20,19 @@ class ModuleFriends extends Module {
 		super(param1);
 	}
 
-	// ModuleFriends.as:20-23
+	// ModuleFriends.as:18-21
 	override private function get_name():String {
 		return Consts.MODULE_FRIENDS;
 	}
 
-	// ModuleFriends.as:25-31
+	// ModuleFriends.as:23-28
 	override public function load(param1:BaseLayer):Void {
 		super.load(param1);
 		this.m_firendsCtrl = new FriendsController(this);
 		this.m_firendsCtrl.initialze();
 	}
 
-	// ModuleFriends.as:33-40
+	// ModuleFriends.as:30-37
 	override public function unload():Void {
 		if(this.m_firendsCtrl != null) {
 			this.m_firendsCtrl.finalize();

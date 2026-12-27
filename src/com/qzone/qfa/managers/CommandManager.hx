@@ -14,17 +14,17 @@ class CommandManager {
 	// 必须是对象类型才落 ObjectMap（write-tests 容器内实测）
 	private var _listeners:Dictionary<Command, Dynamic>;
 
-	// CommandManager.as:20-24
+	// CommandManager.as:14-18
 	public function new(param1:Enforcer) {
 		this._listeners = new Dictionary();
 	}
 
-	// CommandManager.as:26-29
+	// CommandManager.as:20-23
 	public static function getInstance():CommandManager {
 		return _instance = _instance != null ? _instance : new CommandManager(new Enforcer());
 	}
 
-	// CommandManager.as:31-60
+	// CommandManager.as:25-54
 	public function run(param1:Dynamic, param2:Dynamic = null, param3:Dynamic = null, param4:Dynamic = null,
 			param5:Int = 0):Void {
 		var _loc6_:Command = null;
@@ -50,7 +50,7 @@ class CommandManager {
 		_loc6_.execute();
 	}
 
-	// CommandManager.as:62-81。removeEventListener(COMPLETE, error) 是原版笔误
+	// CommandManager.as:56-75。removeEventListener(COMPLETE, error) 是原版笔误
 	// （错卸 COMPLETE 监听），照抄
 	private function handleCommandEvents(param1:CommandEvent):Void {
 		var _loc2_:Command = cast(param1.target, Command);

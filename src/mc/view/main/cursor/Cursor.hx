@@ -65,7 +65,7 @@ class Cursor {
 		}, 80);
 	}
 
-	// Cursor.as:67-80（`cursorArgument["type"] == "7"` 是 Dynamic 松等——
+	// Cursor.as:67-87（`cursorArgument["type"] == "7"` 是 Dynamic 松等——
 	// 数值 7 也命中，走 As3.eqString，lessons #8 条）
 	public static function setCursor(param1:String, param2:Dynamic = null):Void {
 		if (name != "") {

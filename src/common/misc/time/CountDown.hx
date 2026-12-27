@@ -12,12 +12,12 @@ class CountDown {
 	// CountDown.as:7
 	private var m_counter:Int;
 
-	// CountDown.as:9-13
+	// CountDown.as:8-12
 	public function new(param1:UInt) {
 		this.reset(param1);
 	}
 
-	// CountDown.as:15-23（isReady：自减计数，归零侧即就绪）
+	// CountDown.as:14-22（isReady：自减计数，归零侧即就绪）
 	public function isReady():Bool {
 		--this.m_counter;
 		if (this.m_counter <= 0) {
@@ -26,12 +26,12 @@ class CountDown {
 		return false;
 	}
 
-	// CountDown.as:25-27
+	// CountDown.as:24-27
 	public function toString():String {
 		return "count down left : " + this.m_counter;
 	}
 
-	// CountDown.as:29-37（reset：0 是非法节拍）
+	// CountDown.as:29-36（reset：0 是非法节拍）
 	public function reset(param1:UInt):Void {
 		if (param1 == 0) {
 			throw new ArgumentError("Invalid argument for a counter.");

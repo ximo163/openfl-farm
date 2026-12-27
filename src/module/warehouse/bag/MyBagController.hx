@@ -31,7 +31,7 @@ class MyBagController extends Controller {
 	// MyBagController.as:14
 	private var _openLater:Bool;
 
-	// MyBagController.as:16-20
+	// MyBagController.as:18-22
 	public function new() {
 		super(null);
 		this._openLater = false;
@@ -44,7 +44,7 @@ class MyBagController extends Controller {
 		return Std.isOfType(this.m_view, MyBagView) ? cast(this.m_view, MyBagView) : null;
 	}
 
-	// MyBagController.as:27-36
+	// MyBagController.as:29-38
 	private function showFishGuide():Void {
 		var _loc1_:GameGuide = GameGuide.instance();
 		if (_loc1_.currentStep == GameGuide.WATER_BAG_ICON_FISH) {
@@ -54,7 +54,7 @@ class MyBagController extends Controller {
 		}
 	}
 
-	// MyBagController.as:38-64
+	// MyBagController.as:40-71
 	private function onShowMyPack(param1:CommonEvent):Void {
 		if (param1.data != null && As3.truthy(Reflect.field(param1.data, "close"))) {
 			if (this.m_view != null) {
@@ -78,7 +78,7 @@ class MyBagController extends Controller {
 		}
 	}
 
-	// MyBagController.as:66-78
+	// MyBagController.as:73-86
 	private function onBagDirty(param1:Event):Void {
 		if (this.model != null) {
 			this.model.dirty = true;
@@ -93,7 +93,7 @@ class MyBagController extends Controller {
 		}
 	}
 
-	// MyBagController.as:80-89
+	// MyBagController.as:88-100
 	private function onDataLoaded(param1:CommonEvent):Void {
 		if (this._openLater == true) {
 			this.view.show(true);
@@ -104,7 +104,7 @@ class MyBagController extends Controller {
 		this._openLater = false;
 	}
 
-	// MyBagController.as:91-102
+	// MyBagController.as:102-114
 	override public function initialze():Void {
 		super.initialze();
 		if (this.m_module.container == null) {
@@ -116,7 +116,7 @@ class MyBagController extends Controller {
 		this.registerListeners();
 	}
 
-	// MyBagController.as:104-113
+	// MyBagController.as:116-127
 	private function onBuyItemSuccess(param1:CommonEvent):Void {
 		if (As3.truthy(param1) && As3.truthy(param1.data)) {
 			this._buyType = Reflect.field(param1.data, "type");
@@ -126,14 +126,14 @@ class MyBagController extends Controller {
 		this.onBagDirty(param1);
 	}
 
-	// MyBagController.as:115-120
+	// MyBagController.as:129-135
 	private function onPoolOrLandIsFull(param1:Event):Void {
 		if (As3.truthy(this.m_view)) {
 			this.m_view.onPoolOrLandIsFull(param1);
 		}
 	}
 
-	// MyBagController.as:122-147
+	// MyBagController.as:137-164
 	private function onBagRemoved(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
 			return;
@@ -166,12 +166,12 @@ class MyBagController extends Controller {
 		return null;
 	}
 
-	// MyBagController.as:158-161
+	// MyBagController.as:175-178
 	private function onBagAdded(param1:CommonEvent):Void {
 		this.onBagDirty(param1);
 	}
 
-	// MyBagController.as:163-177。MyBagModel.EVENT_INITIALZED 原文 private
+	// MyBagController.as:180-193。MyBagModel.EVENT_INITIALZED 原文 private
 	// → @:access 跨类读（FriendsController 先例）
 	@:access(module.warehouse.bag.MyBagModel)
 	private function registerListeners():Void {
@@ -187,7 +187,7 @@ class MyBagController extends Controller {
 		this.m_module.app.addEventListener(Consts.CLOSE_MY_BAG, this.onPoolOrLandIsFull, false, 0, true);
 	}
 
-	// MyBagController.as:179-182
+	// MyBagController.as:195-198
 	override public function finalize():Void {
 		super.finalize();
 	}

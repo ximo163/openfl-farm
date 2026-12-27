@@ -65,7 +65,7 @@ class ShopSeedTile extends Sprite {
 	private var dataLoading:DataLoading;
 	private var tileLoc:Float;
 
-	// ShopSeedTile.as:55-175
+	// ShopSeedTile.as:63-162
 	public function new() {
 		var _loc1_:HBox = null;
 		super();
@@ -166,7 +166,7 @@ class ShopSeedTile extends Sprite {
 		this.checkAnimal();
 	}
 
-	// ShopSeedTile.as:177-231（setPositionByLevel——按等级定位滚动。
+	// ShopSeedTile.as:164-215（setPositionByLevel——按等级定位滚动。
 	// PORT-NOTE：`this.tile.dataList[i].cLevel` 数组元素动态键读 → Reflect；
 	// `this.tile.getPosition(i)[1]` 返回 [x,y] 数组——下标 1 取 y；
 	// `host["exp"]` 数值化 → As3.floatOf；定时闭包捕获 position/contentHeight/
@@ -217,7 +217,7 @@ class ShopSeedTile extends Sprite {
 		});
 	}
 
-	// ShopSeedTile.as:233-260（addVipText——VIP 黄钻提示条装配。
+	// ShopSeedTile.as:217-245（addVipText——VIP 黄钻提示条装配。
 	// PORT-NOTE(E4X)：`INI.data.vipAnimal[0].yellowText.vip[0/1].@content`
 	// ——vipAnimal 首元素下 yellowText/vip 序列按黄钻档位取 content 属性；
 	// 手译经 Xml 逐层 elementsNamed 首元素；`host["yellowstatus"] >= 1`
@@ -294,7 +294,7 @@ class ShopSeedTile extends Sprite {
 		return el == null ? null : el.get("content");
 	}
 
-	// ShopSeedTile.as:262-265
+	// ShopSeedTile.as:247-250
 	private function vipBtnHandler(param1:MouseEvent):Void {
 		NavigateToURL.navigateToURL(new URLRequest("tools.php?mod=vip"), "_blank");
 	}
@@ -325,7 +325,7 @@ class ShopSeedTile extends Sprite {
 		return param1;
 	}
 
-	// ShopSeedTile.as:282-290（PORT-NOTE：`param1.target as Button` 失配
+	// ShopSeedTile.as:270-278（PORT-NOTE：`param1.target as Button` 失配
 	// -null → isOfType 门）
 	private function filterTypeClick(param1:MouseEvent):Void {
 		var _tgt:Dynamic = param1.target;
@@ -336,7 +336,7 @@ class ShopSeedTile extends Sprite {
 		}
 	}
 
-	// ShopSeedTile.as:292-354（vipAnimalHandler——vipAnimal：_needsAotoPosition
+	// ShopSeedTile.as:280-342（vipAnimalHandler——vipAnimal：_needsAotoPosition
 	// false、建/显 _vipMc、LoadManager 拉 VIP 素材（host.yellowstatus>=1 拉
 	// vipUser.png 否则 normalUser.png，vipIcon null 加拉 VipIcon.png）；
 	// limitSales：tile.y=tileLoc、height=300、colAmount=3、itemWidth=154、
@@ -393,7 +393,7 @@ class ShopSeedTile extends Sprite {
 		}
 	}
 
-	// ShopSeedTile.as:356-363
+	// ShopSeedTile.as:344-351
 	private function tileChildClick(param1:ViewEvent):Void {
 		WindowClassLib.register("ShopSeedWindow", ShopSeedWindow);
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
@@ -402,7 +402,7 @@ class ShopSeedTile extends Sprite {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// ShopSeedTile.as:365-407（completeHandler——COMPLETE 按 url 后缀分派
+	// ShopSeedTile.as:353-395（completeHandler——COMPLETE 按 url 后缀分派
 	// 位图；QUEUE_COMPLETE 调 tile 参数 + addVipText + getSeedInfo。
 	// PORT-NOTE：`param1.item.data as Bitmap` 失配-null → isOfType 门；
 	// `addEventListener(...,false,0,true)` 的 useWeakReference 第五参
@@ -454,7 +454,7 @@ class ShopSeedTile extends Sprite {
 		return this.tile.dataList;
 	}
 
-	// ShopSeedTile.as:420-444（checkAnimal——窝位 getAnimalNum(house1,"窝")
+	// ShopSeedTile.as:408-432（checkAnimal——窝位 getAnimalNum(house1,"窝")
 	// 减 animal1、棚位 getAnimalNum(house2,"棚") 减 animal2，按四位组合写
 	// 温馨提示四文案。
 	// PORT-NOTE：`Number(...)` 强转与 `host["animal1"]` 减法——AS3 数值化
@@ -489,7 +489,7 @@ class ShopSeedTile extends Sprite {
 		}
 	}
 
-	// ShopSeedTile.as:446-451
+	// ShopSeedTile.as:434-439
 	private function linkClick(param1:ViewEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.LINK_CLICK);
 		_loc2_.data = param1.data;

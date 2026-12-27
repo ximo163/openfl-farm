@@ -72,7 +72,7 @@ class ProfileHead extends Sprite {
 		this.createView();
 	}
 
-	// ProfileHead.as:55-159
+	// ProfileHead.as:57-178
 	private function createView():Void {
 		var _loc1_:Sprite = null;
 		var _loc3_:TextField = null;
@@ -195,13 +195,13 @@ class ProfileHead extends Sprite {
 		addChild(this.assets3Text);
 	}
 
-	// ProfileHead.as:161-165
+	// ProfileHead.as:180-184
 	private function onLoaded(param1:Event):Void {
 		this._photoLoader.width = 100;
 		this._photoLoader.height = 100;
 	}
 
-	// ProfileHead.as:167-186
+	// ProfileHead.as:186-208
 	public function showPhotoPic(param1:Bool):Void {
 		if (this._photoHolder == null || this._photoLoader == null) {
 			return;
@@ -219,10 +219,10 @@ class ProfileHead extends Sprite {
 		}
 	}
 
-	// ProfileHead.as:188-190
+	// ProfileHead.as:210-212
 	private function onLoadError(param1:IOErrorEvent):Void {}
 
-	// ProfileHead.as:192-196
+	// ProfileHead.as:214-218
 	private function onClick(param1:MouseEvent):Void {
 		QzoneJSAPI.openWindow(this._homePage);
 		UserActionRecorder.recordAction(UserActionRecorder.HF_HOMELINK_CLICKED);

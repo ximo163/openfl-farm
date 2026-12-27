@@ -231,11 +231,11 @@ class Language {
 			"赠送QQ农场道具": "赠送QQ农场道具",
 	}};
 
-	// Language.as:41-45
+	// Language.as:233-236
 	public function new() {
 	}
 
-	// Language.as:47-68
+	// Language.as:238-255
 	public static function replaceText(param1:String, param2:Dynamic):String {
 		var _loc4_:String = null;
 		var _loc5_:EReg = null;

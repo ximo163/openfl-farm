@@ -70,7 +70,7 @@ final class PoolFish {
 		this._nextStepTime = this._plantTime + _loc2_[_loc1_];
 	}
 
-	// PoolFish.as:62-93
+	// PoolFish.as:62-94
 	public function importObject(param1:Dynamic):Void {
 		var _loc3_:Int = 0;
 		if (param1 == null) {

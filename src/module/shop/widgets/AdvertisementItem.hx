@@ -20,7 +20,7 @@ class AdvertisementItem extends BaseTileItem {
 	// AdvertisementItem.as:11
 	private var _gotoBtn:Button;
 
-	// AdvertisementItem.as:13-20
+	// AdvertisementItem.as:17-23
 	public function new() {
 		super();
 		createBackground("ItemBg", 147, 140);
@@ -28,7 +28,7 @@ class AdvertisementItem extends BaseTileItem {
 		this._material.y = 90 - this._material.height;
 	}
 
-	// AdvertisementItem.as:22-44
+	// AdvertisementItem.as:25-53
 	override private function set_data(param1:Dynamic):Dynamic {
 		var _loc2_:AdItem = null;
 		if (param1 == null || param1 == this._item) {

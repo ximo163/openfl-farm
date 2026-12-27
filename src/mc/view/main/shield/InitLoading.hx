@@ -52,7 +52,7 @@ class InitLoading extends Sprite {
 		return param1;
 	}
 
-	// InitLoading.as:40-53
+	// InitLoading.as:41-53
 	private function linkClick(param1:TextEvent):Void {
 		if (param1.text == "reload") {
 			this._textField.text = "数据初始化中...";

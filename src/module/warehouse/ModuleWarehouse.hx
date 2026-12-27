@@ -30,7 +30,7 @@ class ModuleWarehouse extends Module {
 	// ModuleWarehouse.as:23-25（空覆写：不调 super.load，_loaded 保持 false）
 	override public function load(param1:BaseLayer):Void {}
 
-	// ModuleWarehouse.as:27-38（unload 不调 super：_loaded 不复位）
+	// ModuleWarehouse.as:27-39（unload 不调 super：_loaded 不复位）
 	override public function unload():Void {
 		if (this._myBagCtrl != null) {
 			this._myBagCtrl.finalize();
@@ -42,7 +42,7 @@ class ModuleWarehouse extends Module {
 		}
 	}
 
-	// ModuleWarehouse.as:40-57
+	// ModuleWarehouse.as:41-57
 	override private function onModuleLoadSuccess():Void {
 		var _loc1_:Class<Dynamic> = Utils.getClass("module.warehouse.bag.MyBagController");
 		if (_loc1_ != null) {

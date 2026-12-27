@@ -147,7 +147,7 @@ class AlertWindow extends BaseWindow {
 		}
 	}
 
-	// AlertWindow.as:139-229（type 四分 + 文本驱动的窗口高度重算）
+	// AlertWindow.as:139-179（type 四分 + 文本驱动的窗口高度重算）
 	private function setData():Void {
 		if (this.successIcon != null && this.errorIcon != null && data != null) {
 			if (As3.hasProp(data, "type") && Reflect.field(data, "type") == "success") {

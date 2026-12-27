@@ -30,7 +30,7 @@ class HttpOperation extends Operation implements IOperation {
 	private var _urlReq:URLRequest;
 	private var _format:String;
 
-	// HttpOperation.as:26-36
+	// HttpOperation.as:29-36
 	public function new(param1:String = "", param2:Dynamic = null) {
 		super();
 		_method = As3.truthy(param2) && Reflect.field(param2, "method") != null ? Reflect.field(param2, "method") : POST_METHOD;
@@ -55,7 +55,7 @@ class HttpOperation extends Operation implements IOperation {
 		dispatchEvent(new RequestEvent(RequestEvent.RESULT, _urlLoader.data));
 	}
 
-	// HttpOperation.as:55-113
+	// HttpOperation.as:55-115
 	public override function send(param1:Dynamic = null):Void {
 		var _loc2_:Dynamic = null;
 		var _loc3_:URLVariables = null;
@@ -112,7 +112,7 @@ class HttpOperation extends Operation implements IOperation {
 		return _method;
 	}
 
-	// HttpOperation.as:122-140
+	// HttpOperation.as:122-134
 	public function open():Void {
 		if (_urlLoader != null) {
 			close();
@@ -125,18 +125,18 @@ class HttpOperation extends Operation implements IOperation {
 		_urlLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, handleError);
 	}
 
-	// HttpOperation.as:142-144（override get url 只调 super）
+	// HttpOperation.as:136-139（override get url 只调 super）
 	private override function get_url():String {
 		return super.get_url();
 	}
 
-	// HttpOperation.as:141-144
+	// HttpOperation.as:117-120
 	private function set_method(param1:String):String {
 		_method = param1;
 		return param1;
 	}
 
-	// HttpOperation.as:161-167（indexOf("") 恒为 0，分支永不进，照译）
+	// HttpOperation.as:146-153（indexOf("") 恒为 0，分支永不进，照译）
 	private override function set_url(param1:String):String {
 		if (param1.indexOf("") == -1) {
 			param1 = "" + param1;
@@ -145,7 +145,7 @@ class HttpOperation extends Operation implements IOperation {
 		return param1;
 	}
 
-	// HttpOperation.as:154-167
+	// HttpOperation.as:155-165
 	public override function close():Void {
 		if (_urlLoader != null) {
 			_urlLoader.removeEventListener(IOErrorEvent.IO_ERROR, handleError);

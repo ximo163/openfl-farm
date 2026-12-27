@@ -19,13 +19,13 @@ class DiyPage extends BasePage {
 	// DiyPage.as:11
 	private var _top:Int = 22;
 
-	// DiyPage.as:13-18
+	// DiyPage.as:18-22
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		super(param1, param2, param3);
 		this.addText();
 	}
 
-	// DiyPage.as:20-28
+	// DiyPage.as:24-32
 	private function addline():Sprite {
 		var _loc1_:Sprite = new Sprite();
 		_loc1_.graphics.beginFill(16777215, 1);
@@ -35,7 +35,7 @@ class DiyPage extends BasePage {
 		return _loc1_;
 	}
 
-	// DiyPage.as:30-56
+	// DiyPage.as:34-57
 	private function initTitle():Void {
 		var _loc1_:TextField = null;
 		var _loc3_:TextField = null;
@@ -60,7 +60,7 @@ class DiyPage extends BasePage {
 		_loc5_.y = this._top + 20;
 	}
 
-	// DiyPage.as:58-72
+	// DiyPage.as:59-73
 	override private function onCreateTile():Void {
 		if (this._tile != null) {
 			this._tile.tileWidth = 105;
@@ -75,7 +75,7 @@ class DiyPage extends BasePage {
 		}
 	}
 
-	// DiyPage.as:74-82
+	// DiyPage.as:75-84
 	private function addChildTitle(param1:String):TextField {
 		var _loc2_:TextField = new TextField();
 		_loc2_.text = param1;
@@ -86,7 +86,7 @@ class DiyPage extends BasePage {
 		return _loc2_;
 	}
 
-	// DiyPage.as:84-93
+	// DiyPage.as:86-94
 	private function addText():Void {
 		var _loc1_:Label = new Label(Reflect.field(Language.L, "diyTileDirection"));
 		_loc1_.width = 500 - 4;

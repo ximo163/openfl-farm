@@ -40,7 +40,7 @@ class MaterialProxy extends Sprite {
 	private var childObjcet:DisplayObject;
 	private var _w:Int = 60;
 
-	// MaterialProxy.as:31-34
+	// MaterialProxy.as:30-34
 	public function new() {
 		super();
 		this._w = this._h = 61;
@@ -219,7 +219,7 @@ class MaterialProxy extends Sprite {
 		addChild(this.childObjcet);
 	}
 
-	// MaterialProxy.as:228-258（同 type+id+enable 跳过——currentType/
+	// MaterialProxy.as:228-280（同 type+id+enable 跳过——currentType/
 	// currentId 在分派后更新，跳过语义依赖滞后值）
 	public function setContent(param1:String, param2:Int, param3:Bool = true):Void {
 		if (this.currentType == param1 && this.currentId == param2 && param3 == this._enable) {

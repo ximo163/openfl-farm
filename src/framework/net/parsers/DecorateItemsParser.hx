@@ -29,7 +29,7 @@ class DecorateItemsParser implements ILogicParser {
 		_buyedDiy = [];
 	}
 
-	// DecorateItemsParser.as:30-73
+	// DecorateItemsParser.as:30-70
 	public function parse(param1:Dynamic):ServiceResultVO {
 		if (param1 == null) {
 			return null;

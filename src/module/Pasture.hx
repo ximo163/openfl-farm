@@ -121,7 +121,7 @@ class Pasture extends Sprite {
 		this.toolBar.alpha = 0.5;
 	}
 
-	// Pasture.as:115-185（init 逐字——场景六件 + 双 RollCollection 尺寸/
+	// Pasture.as:115-182（init 逐字——场景六件 + 双 RollCollection 尺寸/
 	// left/top/reRoll/入树序、ToolBar 440x52 底部居中 + 四自定义事件监听、
 	// updateView 闭包挂 LocalData、CURRENT_USER_CHANGE 弱监听、
 	// updateFilter 六零 GlowFilter、EvtAPI 进野/回场双监听、BeastAPI
@@ -194,7 +194,7 @@ class Pasture extends Sprite {
 		BeastAPI.getInstance().beastPackContainer = this.toolBar;
 	}
 
-	// Pasture.as:187-191（whistleClickHandler——私有方法原文无直接调用点，
+	// Pasture.as:184-188（whistleClickHandler——私有方法原文无直接调用点，
 	// 经 ToolsPack 的 whistleClick 事件监听转达（toolsClickHandler 内挂），
 	// 逐字保留）
 	private function whistleClickHandler(param1:Event):Void {
@@ -202,7 +202,7 @@ class Pasture extends Sprite {
 		WControl.open(_loc2_);
 	}
 
-	// Pasture.as:193-204
+	// Pasture.as:190-202
 	private function toolsClickHandler(param1:Event):Void {
 		if (!As3.truthy(this.toolsPack)) {
 			this.toolsPack = new ToolsPack();
@@ -215,7 +215,7 @@ class Pasture extends Sprite {
 		this.openPack(this.toolsPack);
 	}
 
-	// Pasture.as:206-214
+	// Pasture.as:204-214
 	private function createPackBar():Void {
 		if (this.packBar == null) {
 			this.packBar = new PackBar();
@@ -226,7 +226,7 @@ class Pasture extends Sprite {
 		this.packs.push(this.packBar);
 	}
 
-	// Pasture.as:216-246（itemsChange——DIY 三路 URL 推算：键 1 无 lv 门、
+	// Pasture.as:216-245（itemsChange——DIY 三路 URL 推算：键 1 无 lv 门、
 	// 键 2/3 带 lv!=0 门；_loc6_/_loc7_ 声明后未用是原文死量逐字；
 	// hasOwnProperty → As3.hasProp）
 	private function itemsChange(param1:ModelEvent):Void {
@@ -255,18 +255,18 @@ class Pasture extends Sprite {
 		}
 	}
 
-	// Pasture.as:248-252
+	// Pasture.as:247-251
 	private function onAddedToStage(param1:Event):Void {
 		removeEventListener(Event.ADDED_TO_STAGE, this.onAddedToStage);
 		this.init();
 	}
 
-	// Pasture.as:254-257
+	// Pasture.as:253-256
 	private function onHideBeast(param1:Event):Void {
 		BeastAPI.getInstance().hideBeastPack();
 	}
 
-	// Pasture.as:259-273（denshedResearchShou——收获层挂：isDen false 摆
+	// Pasture.as:258-273（denshedResearchShou——收获层挂：isDen false 摆
 	// (200,280)、否则 (648,280)；`param1.data["animals"]` 键读）
 	private function denshedResearchShou(param1:ResearchEvent):Void {
 		var _loc2_:ResearchShouH = new ResearchShouH(Reflect.field(param1.data, "animals"));
@@ -281,7 +281,7 @@ class Pasture extends Sprite {
 		this.rollCollection.addChild(_loc2_);
 	}
 
-	// Pasture.as:275-302（openFirstUpdateTip——Arrow 素材引导箭头：
+	// Pasture.as:275-299（openFirstUpdateTip——Arrow 素材引导箭头：
 	// reclaimType==3 窝支 tipMc.x 负宽自偏+bg.scaleX -1 镜像+x580，
 	// 否则棚支 scaleX 1+x450——文本/坐标/镜像逐字；挂后 10s tenSec
 	// 派发自摘）
@@ -307,7 +307,7 @@ class Pasture extends Sprite {
 		As3.setTimeout(this.tenSec, 10000);
 	}
 
-	// Pasture.as:304-307
+	// Pasture.as:301-304
 	private function changeCursor():Void {
 		Cursor.setAPICurosr("Cursor_Wild_Arrow", null, "CursorWildArrow");
 	}
@@ -321,7 +321,7 @@ class Pasture extends Sprite {
 		}
 	}
 
-	// Pasture.as:318-328
+	// Pasture.as:316-327
 	private function currentUserChange(param1:Event):Void {
 		if (As3.truthy(this.toolsPack)) {
 			this.toolsPack.changeBarVisible();
@@ -332,22 +332,22 @@ class Pasture extends Sprite {
 		this.toolBar.showMe = MData.getInstance().mainData.me;
 	}
 
-	// Pasture.as:330-333
+	// Pasture.as:329-332
 	private function removeAni(param1:Event):Void {
 		this.aniScene.removeAni();
 	}
 
-	// Pasture.as:335-338
+	// Pasture.as:334-337
 	private function onBeast(param1:Event):Void {
 		BeastAPI.getInstance().showBeastPack();
 	}
 
-	// Pasture.as:340-343（ToolBarRollOver——原文大写开头的方法名照抄）
+	// Pasture.as:339-342（ToolBarRollOver——原文大写开头的方法名照抄）
 	private function ToolBarRollOver(param1:MouseEvent):Void {
 		this.plands.stopAnimalMouseMove();
 	}
 
-	// Pasture.as:345-353（showWildStage——进野：野场 0.5s 滑入 x0、场景
+	// Pasture.as:344-352（showWildStage——进野：野场 0.5s 滑入 x0、场景
 	// 0.5s 滑出 x=stageWidth（onComplete 换野光标）、工具栏藏）
 	private function showWildStage(param1:Event):Void {
 		TweenLite.to(this.wildAnimalStage, 0.5, {x: 0});
@@ -358,12 +358,12 @@ class Pasture extends Sprite {
 		this.toolBar.visible = false;
 	}
 
-	// Pasture.as:355-358
+	// Pasture.as:354-357
 	private function hidepack(param1:Event):Void {
 		this.openPack(null);
 	}
 
-	// Pasture.as:360-367
+	// Pasture.as:359-367
 	private function removeFirstUpdateTip(param1:Event):Void {
 		var _loc2_:MovieClip = cast(Std.isOfType(this.rollCollection.getChildByName("__Arrow__"), MovieClip) ? this.rollCollection.getChildByName("__Arrow__") : null, MovieClip);
 		if (As3.truthy(_loc2_)) {
@@ -372,7 +372,7 @@ class Pasture extends Sprite {
 		}
 	}
 
-	// Pasture.as:369-379（packClickHandler——懒建背包条、visible 翻转、
+	// Pasture.as:369-381（packClickHandler——懒建背包条、visible 翻转、
 	// 翻开时拉种子数据、排他开合）
 	private function packClickHandler(param1:Event):Void {
 		if (this.packBar == null) {
@@ -385,7 +385,7 @@ class Pasture extends Sprite {
 		this.openPack(this.packBar);
 	}
 
-	// Pasture.as:381-388（showFarmStage——回场：野场滑出 -stageWidth、
+	// Pasture.as:383-389（showFarmStage——回场：野场滑出 -stageWidth、
 	// 场景滑回 x0、工具栏显、状态重算）
 	private function showFarmStage(param1:Event):Void {
 		TweenLite.to(this.wildAnimalStage, 0.5, {x: -stage.stageWidth});
@@ -394,7 +394,7 @@ class Pasture extends Sprite {
 		Command.getInstance().mainCommand.checkStatus();
 	}
 
-	// Pasture.as:390-393
+	// Pasture.as:391-394
 	private function addAni(param1:Event):Void {
 		this.aniScene.addAni();
 	}

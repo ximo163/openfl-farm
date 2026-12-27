@@ -25,7 +25,7 @@ class DebugLog {
 	// DebugLog.as:23
 	public var time:String;
 
-	// DebugLog.as:25-37
+	// DebugLog.as:20-31
 	public function new(param1:String, param2:Int = 0, param3:String = "") {
 		var _loc4_:Date = null;
 		this.type = param2;
@@ -39,12 +39,12 @@ class DebugLog {
 		}
 	}
 
-	// DebugLog.as:39-42
+	// DebugLog.as:33-36
 	public function toStringWithoutFormat():String {
 		return this.time + " : \n" + this.msg;
 	}
 
-	// DebugLog.as:44-47。AS3 的 /\</g 是全局替换，Haxe 的 StringTools.replace
+	// DebugLog.as:38-41。AS3 的 /\</g 是全局替换，Haxe 的 StringTools.replace
 	// 即全局替换，语义一致
 	public function toString():String {
 		return "<p class=\'t\'>" + this.time + ":</p><p class=\'m\'>"

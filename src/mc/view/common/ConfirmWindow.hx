@@ -43,7 +43,7 @@ class ConfirmWindow extends BaseWindow {
 	private var _confirmEnable:Bool = true;
 	private var _confirmFn:Dynamic;
 
-	// ConfirmWindow.as:34-54
+	// ConfirmWindow.as:33-54
 	public function new(param1:Float = 360) {
 		super();
 		this.width = param1;
@@ -86,7 +86,7 @@ class ConfirmWindow extends BaseWindow {
 		return param1;
 	}
 
-	// ConfirmWindow.as:71-123
+	// ConfirmWindow.as:71-112
 	override public function init(param1:openfl.geom.Rectangle = null):Void {
 		var _matIcon:Dynamic = MaterialLib.getInstance().getMaterial("ConfirmIcon");
 		var _loc1_:Sprite = Std.isOfType(_matIcon, Sprite) ? cast(_matIcon, Sprite) : null;
@@ -130,7 +130,7 @@ class ConfirmWindow extends BaseWindow {
 		this.setData();
 	}
 
-	// ConfirmWindow.as:66-70（width 覆写联动 alertText.width）
+	// ConfirmWindow.as:114-121（width 覆写联动 alertText.width）
 	override private function set_width(param1:Float):Float {
 		super.set_width(param1);
 		if (this.alertText != null) {
@@ -146,7 +146,7 @@ class ConfirmWindow extends BaseWindow {
 		return param1;
 	}
 
-	// ConfirmWindow.as:129-135
+	// ConfirmWindow.as:129-136
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
 		if (this.confirmButton.enable == true) {
 			WControl.close(this);
@@ -162,7 +162,7 @@ class ConfirmWindow extends BaseWindow {
 		return param1;
 	}
 
-	// ConfirmWindow.as:143-149
+	// ConfirmWindow.as:143-150
 	public function cancelButtonClick(param1:MouseEvent):Void {
 		WControl.close(this);
 		if (this.cancelFn != null) {
@@ -182,7 +182,7 @@ class ConfirmWindow extends BaseWindow {
 		return this._confirmFn;
 	}
 
-	// ConfirmWindow.as:170-203
+	// ConfirmWindow.as:167-195
 	private function setData():Void {
 		if (this.confirmButton != null && this.alertText != null && data != null) {
 			if (As3.hasProp(data, "text")) {
@@ -207,14 +207,14 @@ class ConfirmWindow extends BaseWindow {
 		}
 	}
 
-	// ConfirmWindow.as:205-211
+	// ConfirmWindow.as:197-203
 	private function onLinkClicked(param1:TextEvent):Void {
 		if (Reflect.field(data, "url") != null && Reflect.field(data, "url") != "") {
 			QQOutlets.call("window.open", Reflect.field(data, "url"));
 		}
 	}
 
-	// ConfirmWindow.as:213-216
+	// ConfirmWindow.as:205-208
 	override public function keyEnter():Void {
 		this.confirmButtonClick();
 	}

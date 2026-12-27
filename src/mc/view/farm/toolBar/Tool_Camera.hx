@@ -12,7 +12,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Camera extends ToolBase {
-	// Tool_Camera.as:10-15（ctor——"CameraButton" 素材挂身）
+	// Tool_Camera.as:9-14（ctor——"CameraButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("CameraButton");

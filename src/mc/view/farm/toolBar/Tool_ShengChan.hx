@@ -11,7 +11,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_ShengChan extends ToolBase {
-	// Tool_ShengChan.as:10-15（ctor——"ShengChanButton" 素材挂身）
+	// Tool_ShengChan.as:9-14（ctor——"ShengChanButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("ShengChanButton");

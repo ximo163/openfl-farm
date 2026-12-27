@@ -36,7 +36,7 @@ class BackgroundController extends Controller {
 		this.m_openWarehouse = false;
 	}
 
-	// BackgroundController.as:30-37
+	// BackgroundController.as:30-38
 	private function onGameDataReloaded(param1:CommonEvent):Void {
 		this.onStartupData(param1);
 		if (this.m_openWarehouse == true) {
@@ -113,7 +113,7 @@ class BackgroundController extends Controller {
 		}
 	}
 
-	// BackgroundController.as:107-109
+	// BackgroundController.as:107-110
 	private function onOpenWarehouseAfterBack(param1:Event):Void {
 		this.m_openWarehouse = true;
 	}
@@ -136,7 +136,7 @@ class BackgroundController extends Controller {
 		module.app.farmView.winCtrl.open(this.m_previewWindow);
 	}
 
-	// BackgroundController.as:131-138
+	// BackgroundController.as:131-139
 	private function onCurrentUserChanged(param1:CommonEvent):Void {
 		this.view.updatePastureBoard();
 		var _loc2d:Dynamic = param1.data;

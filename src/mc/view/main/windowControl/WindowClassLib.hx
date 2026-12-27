@@ -25,7 +25,7 @@ class WindowClassLib {
 		return Reflect.field(_lib, param1);
 	}
 
-	// WindowClassLib.as:22-25
+	// WindowClassLib.as:22-29
 	public static function register(param1:String, param2:Class<Dynamic>):Void {
 		if (_lib == null) {
 			_lib = {};

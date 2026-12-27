@@ -173,7 +173,7 @@ class LandItemRender extends Sprite {
 		return this._cropID;
 	}
 
-	// LandItemRender.as:183-199（set waste：荒地态切换——清底图虫草作物、
+	// LandItemRender.as:183-201（set waste：荒地态切换——清底图虫草作物、
 	// 挂荒地板；摘收则只收荒地板）
 	private function set_waste(param1:Bool):Bool {
 		this._waste = param1;

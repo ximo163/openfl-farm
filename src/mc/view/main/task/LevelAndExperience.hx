@@ -21,7 +21,7 @@ import openfl.display.Sprite;
  */
 @:keep
 class LevelAndExperience extends Task {
-	// LevelAndExperience.as:9-28（ctor 是全部行为面——基窗 setter 族在
+	// LevelAndExperience.as:9-27（ctor 是全部行为面——基窗 setter 族在
 	// ctor 即消费：width/height 覆写、operationAction/operationButtonLabel/
 	// addCancelButton 三句预置、素材入缓存）
 	public function new() {

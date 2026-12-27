@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Arrow extends ToolBase {
-	// Tool_Arrow.as:10-15（ctor——"Cursor" 素材挂身）
+	// Tool_Arrow.as:9-14（ctor——"Cursor" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("Cursor");

@@ -44,13 +44,13 @@ class NewIconTipLayer extends Sprite {
 	// NewIconTipLayer.as:48
 	private var tipDic:Dictionary<Dynamic, Dynamic>;
 
-	// NewIconTipLayer.as:50-54
+	// NewIconTipLayer.as:24-28
 	public function new() {
 		super();
 		NewIconTipModel.gi().addEventListener("NewIconTip", this.newIconTip);
 	}
 
-	// NewIconTipLayer.as:56-76（tipType 分流：`new NewActivityTip()` 的
+	// NewIconTipLayer.as:30-50（tipType 分流：`new NewActivityTip()` 的
 	// 类引用实例化 → Type.createInstance；newPoint 真值门内落位+挂树，
 	// 门外不挂（靠 __tick 的 parent 判定补挂））
 	public function newIconTip(param1:ViewEvent):Void {
@@ -71,14 +71,14 @@ class NewIconTipLayer extends Sprite {
 		this.registTip(_loc3_, Reflect.field(_loc2_, "tartget"));
 	}
 
-	// NewIconTipLayer.as:78-83
+	// NewIconTipLayer.as:52-57
 	private function updatePosion(param1:MovieClip, param2:DisplayObject):Void {
 		var _loc3_:Point = param2.localToGlobal(new Point(param2.width / 2, param2.height));
 		param1.x = _loc3_.x;
 		param1.y = _loc3_.y;
 	}
 
-	// NewIconTipLayer.as:85-107（tipDic 懒建；target 真值分流 Timer
+	// NewIconTipLayer.as:59-81（tipDic 懒建；target 真值分流 Timer
 	// 参数——有跟随目标 1000x6+tick 重定位，否则 5000x1 一次性）
 	private function registTip(param1:MovieClip, param2:DisplayObject):Void {
 		var _loc3_:Timer = null;
@@ -99,7 +99,7 @@ class NewIconTipLayer extends Sprite {
 		_loc3_.start();
 	}
 
-	// NewIconTipLayer.as:109-120（`as Timer`/`as MovieClip` → isOfType 门
+	// NewIconTipLayer.as:83-94（`as Timer`/`as MovieClip` → isOfType 门
 	// + cast；置 null 再 delete 两行冗余照抄——delete → remove）
 	private function __removeTip(param1:TimerEvent):Void {
 		var _loc2_:Timer = cast(Std.isOfType(param1.target, Timer) ? param1.target : null, Timer);
@@ -113,7 +113,7 @@ class NewIconTipLayer extends Sprite {
 		this.tipDic.remove(_loc2_);
 	}
 
-	// NewIconTipLayer.as:122-133
+	// NewIconTipLayer.as:96-107
 	private function __tick(param1:TimerEvent):Void {
 		var _loc2_:Timer = cast(Std.isOfType(param1.target, Timer) ? param1.target : null, Timer);
 		var entry:Dynamic = this.tipDic[_loc2_];

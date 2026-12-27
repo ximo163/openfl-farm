@@ -11,7 +11,7 @@ class BaseArrayParser implements ILogicParser {
 	private var _class:Class<Dynamic>;
 	private var _result:Array<Dynamic>;
 
-	// BaseArrayParser.as:18-26
+	// BaseArrayParser.as:15-24
 	public function new() {
 		_class = null;
 		_vo = new ServiceResultVO();
@@ -21,7 +21,7 @@ class BaseArrayParser implements ILogicParser {
 		_result = null;
 	}
 
-	// BaseArrayParser.as:28-56
+	// BaseArrayParser.as:26-60
 	public function parse(param1:Dynamic):ServiceResultVO {
 		if (param1 == null) {
 			return null;

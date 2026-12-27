@@ -21,7 +21,7 @@ class ClickReportManager {
 	public function new() {
 	}
 
-	// ClickReportManager.as:26-64。`_loc4_ ||= {}`：null 时建空对象；
+	// ClickReportManager.as:24-62。`_loc4_ ||= {}`：null 时建空对象；
 	// `CT_DOMAIN || "-"` 恒取非空的 CT_DOMAIN，照抄成条件式保持形状
 	public static function reportPv(param1:Int = 20):Void {
 		var _loc2_:String = null;
@@ -72,7 +72,7 @@ class ClickReportManager {
 		}
 	}
 
-	// ClickReportManager.as:66-79
+	// ClickReportManager.as:64-75
 	public static function reportClick(param1:String, param2:Int = 20):Void {
 		var _loc3_:String = null;
 		if (checkRan(param2)) {
@@ -84,7 +84,7 @@ class ClickReportManager {
 		}
 	}
 
-	// ClickReportManager.as:81-84
+	// ClickReportManager.as:77-80
 	private static function checkRan(param1:Int = 20):Bool {
 		return Std.int(Math.random() * param1) == 0;
 	}

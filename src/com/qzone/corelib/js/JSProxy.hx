@@ -135,7 +135,7 @@ class JSProxy {
 		}
 	}
 
-	// JSProxy.as:80-89 + :48（isAppInstall：available 时 addCallBack(
+	// JSProxy.as:80-91 + :48（isAppInstall：available 时 addCallBack(
 	// "setAppInstalled",param2) 注册、ExternalInterface.call(IS_APP_INSTALL
 	// ="SwfAppLib.method.isAppInstalled",param1) 查宿主内应用安装态；
 	// **不可用分支同步回调 param2(param1,false)**——原文 else 支逐字）。

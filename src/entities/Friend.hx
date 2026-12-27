@@ -37,7 +37,7 @@ class Friend {
 		this.importObject(param1);
 	}
 
-	// Friend.as:45-70
+	// Friend.as:49-74
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;
@@ -64,7 +64,7 @@ class Friend {
 		}
 	}
 
-	// Friend.as:72-88
+	// Friend.as:76-90
 	public function exportObject():Dynamic {
 		return {
 			"uId": this._uId,
@@ -80,7 +80,7 @@ class Friend {
 		};
 	}
 
-	// Friend.as:90-108。缓存值来自 SharedObject 里存下的好友行（Cookie 值侧，
+	// Friend.as:92-112。缓存值来自 SharedObject 里存下的好友行（Cookie 值侧，
 	// 匿名对象形态），经 Reflect.field 直拷；键都是实体真字段。
 	// _pastureExp 原版不拷、保持未设值（不初始化照抄）。
 	public function importFromCache(param1:Dynamic):Void {
@@ -113,7 +113,7 @@ class Friend {
 		return this._uId;
 	}
 
-	// Friend.as:118-131（host 行拷进好友实体；_userId 原版赋两遍，照抄）
+	// Friend.as:123-145（host 行拷进好友实体；_userId 原版赋两遍，照抄）
 	public function importFromPlayer(param1:Player):Void {
 		if (param1 == null) {
 			return;

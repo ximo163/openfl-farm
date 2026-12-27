@@ -60,7 +60,7 @@ class HtmlTextWindow extends AddButtonWindow {
 		super.closeHandler();
 	}
 
-	// HtmlTextWindow.as:53-90
+	// HtmlTextWindow.as:53-93
 	override public function init(param1:openfl.geom.Rectangle = null):Void {
 		this._txt.selectable = false;
 		this._txt.mouseWheelEnabled = false;

@@ -16,7 +16,7 @@ class DiyData {
 	// DiyData.as:10-13
 	public function new() {}
 
-	// DiyData.as:15-23
+	// DiyData.as:15-22
 	public static function getInstance():DiyData {
 		if (instance == null) {
 			instance = new DiyData();

@@ -15,7 +15,7 @@ class Command extends EventDispatcher implements ICommand {
 	// Command.as:15
 	private var _body:Dynamic;
 
-	// Command.as:17-21
+	// Command.as:13-17
 	public function new() {
 		super();
 		this.init();
@@ -24,7 +24,7 @@ class Command extends EventDispatcher implements ICommand {
 	// Command.as:23-26,42-45
 	public var body(get, set):Dynamic;
 
-	// Command.as:28-40
+	// Command.as:24-37
 	private function error(param1:Dynamic = null):Void {
 		this._running = false;
 		var _loc2_:CommandEvent = new CommandEvent(CommandEvent.ERROR);
@@ -46,7 +46,7 @@ class Command extends EventDispatcher implements ICommand {
 		return param1;
 	}
 
-	// Command.as:47-59
+	// Command.as:44-57
 	private function finish(param1:Dynamic = null):Void {
 		this._running = false;
 		var _loc2_:CommandEvent = new CommandEvent(CommandEvent.COMPLETE);
@@ -59,17 +59,17 @@ class Command extends EventDispatcher implements ICommand {
 		dispatchEvent(_loc2_);
 	}
 
-	// Command.as:61-62
+	// Command.as:59-61
 	public function init():Void {
 	}
 
-	// Command.as:64-68
+	// Command.as:63-67
 	public function execute(param1:Dynamic = null):Void {
 		this._running = true;
 		this.finish();
 	}
 
-	// Command.as:70-73
+	// Command.as:69-72
 	public function destroy():Void {
 		this._running = false;
 	}

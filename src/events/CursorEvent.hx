@@ -12,7 +12,7 @@ class CursorEvent extends Event {
 	private var _cursorName:String = "";
 	private var _cursorArgument:String = "";
 
-	// CursorEvent.as:17-20
+	// CursorEvent.as:16-19
 	public function new(param1:String, param2:Bool = false, param3:Bool = false) {
 		super(param1, param2, param3);
 	}

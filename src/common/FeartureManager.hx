@@ -11,7 +11,7 @@ import shim.As3;
 class FeartureManager {
 	public function new() {}
 
-	// FeartureManager.as:11-16
+	// FeartureManager.as:13-18
 	// PORT-NOTE: Haxe 的 % 优先级高于 /（AS3 同级左结合），`x/100%10`
 	// 会解析成 x/(100%10) 即 x/0，必须显式括号（同 FarmLite.openByFlashVar
 	// 的坑；修正前恒 0 → 恒「关」）
@@ -21,7 +21,7 @@ class FeartureManager {
 		return _loc2_ == 0;
 	}
 
-	// FeartureManager.as:18-30
+	// FeartureManager.as:20-30
 	public static function stealOtherMod():Dynamic {
 		var _loc1_:String = Settings.getInstance().getStringAttribute("steal");
 		var _loc2_:String = Settings.getInstance().getStringAttribute("steal_mod");
@@ -32,7 +32,7 @@ class FeartureManager {
 		return false;
 	}
 
-	// FeartureManager.as:32-44
+	// FeartureManager.as:32-42
 	public static function stealMod():Dynamic {
 		var _loc1_:String = Settings.getInstance().getStringAttribute("steal");
 		var _loc2_:String = Settings.getInstance().getStringAttribute("steal_mod");
@@ -43,7 +43,7 @@ class FeartureManager {
 		return false;
 	}
 
-	// FeartureManager.as:46-66
+	// FeartureManager.as:44-65
 	private static function checkRange(param1:Int, param2:String, param3:Int):Bool {
 		var _loc4_:Array<Dynamic> = null;
 		var _loc5_:Array<Dynamic> = null;
@@ -63,7 +63,7 @@ class FeartureManager {
 		return false;
 	}
 
-	// FeartureManager.as:68-83
+	// FeartureManager.as:67-86
 	public static function friendListMod():Dynamic {
 		var _loc1_:Settings = Settings.getInstance();
 		var _loc2_:String = _loc1_.getStringAttribute("friend_list");

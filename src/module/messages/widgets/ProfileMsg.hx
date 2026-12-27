@@ -67,7 +67,7 @@ class ProfileMsg extends Sprite {
 		this.createView();
 	}
 
-	// ProfileMsg.as:50-130
+	// ProfileMsg.as:52-117
 	private function createView():Void {
 		this.chatLipiList = new TextArea();
 		this.chatLipiList.addEventListener(TextEvent.LINK, this.onReply);
@@ -134,7 +134,7 @@ class ProfileMsg extends Sprite {
 		addChild(this.replyLabel);
 	}
 
-	// ProfileMsg.as:132-140
+	// ProfileMsg.as:119-127
 	private function delChat(param1:TextEvent):Void {
 		var _loc2_:Dynamic = {
 			"title": Reflect.field(Language.L, "清空记录"),
@@ -144,12 +144,12 @@ class ProfileMsg extends Sprite {
 		this._parent.controller.openWindow(Consts.WINDOW_NAME_CONFIRM, _loc2_);
 	}
 
-	// ProfileMsg.as:142-145
+	// ProfileMsg.as:129-132
 	private function delLogConfirm():Void {
 		this._parent.controller.model.clearChat();
 	}
 
-	// ProfileMsg.as:147-153
+	// ProfileMsg.as:134-141
 	public function hideReply():Void {
 		if (this.replyLabel != null) {
 			this.replyLabel.visible = false;
@@ -157,7 +157,7 @@ class ProfileMsg extends Sprite {
 		this._sendToId = "0";
 	}
 
-	// ProfileMsg.as:155-163
+	// ProfileMsg.as:143-151
 	private function onReply(param1:TextEvent):Void {
 		var _loc2_:Array<Dynamic> = param1.text.split(",");
 		this.replyLabel.text = Reflect.field(Language.L, "回复") + _loc2_[1] + ": ";
@@ -167,7 +167,7 @@ class ProfileMsg extends Sprite {
 		stage.focus = this.chatInput;
 	}
 
-	// ProfileMsg.as:165-171
+	// ProfileMsg.as:153-159
 	public function reset():Void {
 		if (this.chatInput != null) {
 			this.chatInput.text = "";
@@ -191,7 +191,7 @@ class ProfileMsg extends Sprite {
 		return param1;
 	}
 
-	// ProfileMsg.as:185-257
+	// ProfileMsg.as:173-254
 	private function genMsg(param1:Dynamic):String {
 		var _loc16_:Int = 0;
 		var _loc2_:String = "";
@@ -260,7 +260,7 @@ class ProfileMsg extends Sprite {
 		return "<b>" + _loc15_ + "</b>  " + _loc8_ + "  " + _loc4_ + "<br>";
 	}
 
-	// ProfileMsg.as:259-266
+	// ProfileMsg.as:256-263
 	private function twoData(param1:Int):String {
 		if (param1 < 10) {
 			return "0" + Std.string(param1);
@@ -268,7 +268,7 @@ class ProfileMsg extends Sprite {
 		return Std.string(param1);
 	}
 
-	// ProfileMsg.as:268-297
+	// ProfileMsg.as:265-298
 	private function sendMsg(param1:Event = null):Void {
 		if (StringUtil.trim(this.chatInput.text) == "") {
 			this.chatInput.text = "";
@@ -297,7 +297,7 @@ class ProfileMsg extends Sprite {
 		this._sendToId = "0";
 	}
 
-	// ProfileMsg.as:299-306
+	// ProfileMsg.as:300-307
 	private function onChatInputKeyDown(param1:KeyboardEvent):Void {
 		param1.stopPropagation();
 		if (param1.keyCode == 13) {
@@ -305,7 +305,7 @@ class ProfileMsg extends Sprite {
 		}
 	}
 
-	// ProfileMsg.as:308-313
+	// ProfileMsg.as:309-315
 	private function compareNow(param1:Date):Int {
 		param1 = new Date(param1.getFullYear(), param1.getMonth(), param1.getDate(), 0, 0, 0);
 		var _loc2_:Date = Date.now();

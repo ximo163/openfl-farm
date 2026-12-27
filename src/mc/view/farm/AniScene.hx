@@ -99,7 +99,7 @@ class AniScene extends Sprite {
 		this.startUpgrage();
 	}
 
-	// AniScene.as:100-105（removeAni——直接走收尾）
+	// AniScene.as:100-103（removeAni——直接走收尾）
 	public function removeAni():Void {
 		this.onAniComplete();
 	}

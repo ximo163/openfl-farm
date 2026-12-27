@@ -19,7 +19,7 @@ class Move extends TweenEffect {
 		super();
 	}
 
-	// Move.as:14-53（In：位图快照淡出下坠，落定回调）
+	// Move.as:19-48（In：位图快照淡出下坠，落定回调）
 	public static function In(param1:DisplayObjectContainer, param2:DisplayObject, param3:Dynamic, param4:Array<Dynamic> = null):Dynamic {
 		var parent:DisplayObjectContainer = param1;
 		var target:DisplayObject = param2;
@@ -48,7 +48,7 @@ class Move extends TweenEffect {
 		return tweener;
 	}
 
-	// Move.as:55-82（Out：快照淡出上浮——parent 改取 target.parent）
+	// Move.as:50-80（Out：快照淡出上浮——parent 改取 target.parent）
 	public static function Out(param1:DisplayObjectContainer, param2:DisplayObject, param3:Dynamic, param4:Array<Dynamic> = null):Dynamic {
 		var parent:DisplayObjectContainer = param1;
 		var target:DisplayObject = param2;

@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Flapper extends ToolBase {
-	// Tool_Flapper.as:10-15（ctor——"FlapperButton" 素材挂身）
+	// Tool_Flapper.as:9-14（ctor——"FlapperButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("FlapperButton");

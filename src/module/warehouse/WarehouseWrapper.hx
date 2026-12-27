@@ -12,7 +12,7 @@ import openfl.display.Sprite;
  * 不复刻。
  */
 class WarehouseWrapper extends Sprite {
-	// WarehouseWrapper.as:12-15
+	// WarehouseWrapper.as:9-12
 	public function new() {
 		super();
 	}

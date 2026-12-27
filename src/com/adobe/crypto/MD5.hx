@@ -15,44 +15,44 @@ class MD5 {
 
 	public function new() {}
 
-	// MD5.as:24-27
+	// MD5.as:16-19
 	private static function ff(param1:Int, param2:Int, param3:Int, param4:Int, param5:Int, param6:Int, param7:Int):Int {
 		return transform(f, param1, param2, param3, param4, param5, param6, param7);
 	}
 
-	// MD5.as:29-32。PORT-NOTE: Haxe 的 & 与 | 同优先级左结合（AS3 是
+	// MD5.as:21-24。PORT-NOTE: Haxe 的 & 与 | 同优先级左结合（AS3 是
 	// & > ^ > |），混合位运算显式括号保 AS3 分组
 	private static function f(param1:Int, param2:Int, param3:Int):Int {
 		return (param1 & param2) | (~param1 & param3);
 	}
 
-	// MD5.as:34-37
+	// MD5.as:26-29
 	private static function g(param1:Int, param2:Int, param3:Int):Int {
 		return (param1 & param3) | (param2 & ~param3);
 	}
 
-	// MD5.as:39-42
+	// MD5.as:31-34
 	private static function h(param1:Int, param2:Int, param3:Int):Int {
 		return param1 ^ param2 ^ param3;
 	}
 
-	// MD5.as:44-47
+	// MD5.as:36-39
 	private static function i(param1:Int, param2:Int, param3:Int):Int {
 		return param2 ^ (param1 | ~param3);
 	}
 
-	// MD5.as:49-53。Function → 具名函数类型
+	// MD5.as:41-45。Function → 具名函数类型
 	private static function transform(param1:Int->Int->Int->Int, param2:Int, param3:Int, param4:Int, param5:Int, param6:Int, param7:Int, param8:Int):Int {
 		var _loc9_:Int = param2 + Std.int(param1(param3, param4, param5)) + param6 + param8;
 		return IntUtil.rol(_loc9_, param7) + param3;
 	}
 
-	// MD5.as:55-58
+	// MD5.as:47-50
 	private static function hh(param1:Int, param2:Int, param3:Int, param4:Int, param5:Int, param6:Int, param7:Int):Int {
 		return transform(h, param1, param2, param3, param4, param5, param6, param7);
 	}
 
-	// MD5.as:60-64
+	// MD5.as:52-57
 	public static function hash(param1:String):String {
 		var _loc2_:ByteArray = new ByteArray();
 		_loc2_.writeUTFBytes(param1);
@@ -101,7 +101,7 @@ class MD5 {
 		return _loc2_;
 	}
 
-	// MD5.as:80-197
+	// MD5.as:75-171
 	public static function hashBinary(param1:ByteArray):String {
 		var _loc6_:Int = 0;
 		var _loc7_:Int = 0;
@@ -198,17 +198,17 @@ class MD5 {
 		return IntUtil.toHex(_loc2_) + IntUtil.toHex(_loc3_) + IntUtil.toHex(_loc4_) + IntUtil.toHex(_loc5_);
 	}
 
-	// MD5.as:199-202
+	// MD5.as:173-176
 	private static function gg(param1:Int, param2:Int, param3:Int, param4:Int, param5:Int, param6:Int, param7:Int):Int {
 		return transform(g, param1, param2, param3, param4, param5, param6, param7);
 	}
 
-	// MD5.as:204-207
+	// MD5.as:178-181
 	private static function ii(param1:Int, param2:Int, param3:Int, param4:Int, param5:Int, param6:Int, param7:Int):Int {
 		return transform(i, param1, param2, param3, param4, param5, param6, param7);
 	}
 
-	// MD5.as:209-212
+	// MD5.as:183-186
 	public static function hashBytes(param1:ByteArray):String {
 		return hashBinary(param1);
 	}

@@ -18,7 +18,7 @@ class LandTalkTip {
 	private var m_parent:Sprite;
 	private var m_timeout:UInt;
 
-	// LandTalkTip.as:16-21
+	// LandTalkTip.as:18-24
 	public function new(param1:Sprite) {
 		this.m_parent = param1;
 		this.m_mcTalk = null;
@@ -35,7 +35,7 @@ class LandTalkTip {
 		return false;
 	}
 
-	// LandTalkTip.as:33-60（startTalk：气泡入格，反向缩放抵消地块 SCALE，
+	// LandTalkTip.as:35-64（startTalk：气泡入格，反向缩放抵消地块 SCALE，
 	// 5 秒后自动收）
 	public function startTalk(param1:String, param2:Point, param3:Float = 1):Void {
 		if (this.m_parent == null) {
@@ -77,7 +77,7 @@ class LandTalkTip {
 		return param1;
 	}
 
-	// LandTalkTip.as:66-77（stopTalk：摘气泡、断父、清定时器）
+	// LandTalkTip.as:71-86（stopTalk：摘气泡、断父、清定时器）
 	public function stopTalk():Void {
 		if (this.m_mcTalk == null) {
 			return;

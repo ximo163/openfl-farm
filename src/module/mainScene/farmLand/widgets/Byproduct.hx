@@ -29,7 +29,7 @@ class Byproduct {
 		this._parent = param1;
 	}
 
-	// Byproduct.as:34-52（updateInsectPosition：按位置表刷已有虫精灵坐标）
+	// Byproduct.as:34-51（updateInsectPosition：按位置表刷已有虫精灵坐标）
 	public function updateInsectPosition():Void {
 		var _loc1_:Int = 0;
 		if (this._insectPosition == null) {
@@ -69,7 +69,7 @@ class Byproduct {
 		this._insect = 0;
 	}
 
-	// Byproduct.as:77-105（updateWeed：0..3 株草对位增删。素材缺失时
+	// Byproduct.as:77-112（updateWeed：0..3 株草对位增删。素材缺失时
 	// numChildren 永不增长、原版同形死循环——只在无资源环境发生，测试只碰
 	// 计数 0 的路径）
 	public function updateWeed():Void {
@@ -116,7 +116,7 @@ class Byproduct {
 		return param1;
 	}
 
-	// Byproduct.as:119-136（updateInsect：0..3 只虫追加；与 updateWeed 同形）
+	// Byproduct.as:124-153（updateInsect：0..3 只虫追加；与 updateWeed 同形）
 	public function updateInsect():Void {
 		var _loc1_:Sprite = null;
 		if (this._insectSprite == null && this._insect != 0) {

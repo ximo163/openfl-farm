@@ -27,7 +27,7 @@ class HttpRequest extends URLLoader implements IRequest {
 	// HttpRequest.as:23
 	private var _format:String;
 
-	// HttpRequest.as:25-36
+	// HttpRequest.as:25-35
 	public function new(param1:String = "", param2:String = "post") {
 		super();
 		this._url = param1;
@@ -39,13 +39,13 @@ class HttpRequest extends URLLoader implements IRequest {
 		addEventListener(HTTPStatusEvent.HTTP_STATUS, this.handleStatus);
 	}
 
-	// HttpRequest.as:38-41
+	// HttpRequest.as:37-40
 	private function handleComplete(param1:Event):Void {
 		DiagLog.netEnd(this); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		dispatchEvent(new QFAEvent(QFAEvent.COMPLETE, data));
 	}
 
-	// HttpRequest.as:43-55
+	// HttpRequest.as:42-53
 	private function handleError(param1:Event):Void {
 		DiagLog.netEnd(this, Std.isOfType(param1, SecurityErrorEvent) ? "securityError" : "ioError"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		this.close();
@@ -56,7 +56,7 @@ class HttpRequest extends URLLoader implements IRequest {
 		}
 	}
 
-	// HttpRequest.as:57-81
+	// HttpRequest.as:55-80
 	public function send(param1:Dynamic = null):Void {
 		var _loc2_:Dynamic = null;
 		var _loc3_:URLVariables = null;
@@ -86,7 +86,7 @@ class HttpRequest extends URLLoader implements IRequest {
 		load(this._urlReq);
 	}
 
-	// HttpRequest.as:83-91
+	// HttpRequest.as:82-90
 	override public function close():Void {
 		super.close();
 		removeEventListener(IOErrorEvent.IO_ERROR, this.handleError);
@@ -96,7 +96,7 @@ class HttpRequest extends URLLoader implements IRequest {
 		removeEventListener(HTTPStatusEvent.HTTP_STATUS, this.handleStatus);
 	}
 
-	// HttpRequest.as:93-101
+	// HttpRequest.as:92-99
 	private function handleStatus(param1:HTTPStatusEvent):Void {
 		DiagLog.netStatus(this, param1.status); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (param1.status > 400 && param1.status < 510) {

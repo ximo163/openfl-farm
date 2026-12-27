@@ -16,12 +16,12 @@ class BagItem {
 	public var _sort:Int = 0; // AS3 int 默认值
 	public var _cId:Int = 0; // AS3 int 默认值
 
-	// BagItem.as:23-27
+	// BagItem.as:24-28
 	public function new(param1:Dynamic) {
 		importObject(param1);
 	}
 
-	// BagItem.as:29-74
+	// BagItem.as:30-71
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

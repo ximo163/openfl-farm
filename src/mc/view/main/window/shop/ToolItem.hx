@@ -36,7 +36,7 @@ class ToolItem extends LipiListChild {
 	private var priceText:TextField;
 	private var goldIcon:MoneyIcon;
 
-	// ToolItem.as:25-52
+	// ToolItem.as:32-56
 	public function new() {
 		super();
 		this.buttonMode = true;
@@ -62,21 +62,21 @@ class ToolItem extends LipiListChild {
 		addChild(_loc1_);
 	}
 
-	// ToolItem.as:54-59
+	// ToolItem.as:58-63
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
 		_loc2_.data = data;
 		dispatchEvent(_loc2_);
 	}
 
-	// ToolItem.as:61-66
+	// ToolItem.as:65-70
 	private function onOut(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
 		_loc2_.tipType = "MouseTip";
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// ToolItem.as:68-73
+	// ToolItem.as:72-78
 	private function onOver(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
 		_loc2_.tipType = "MouseTip";
@@ -84,7 +84,7 @@ class ToolItem extends LipiListChild {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// ToolItem.as:75-128（set data——FBPrice==0 金币+294176 文本 price，
+	// ToolItem.as:80-128（set data——FBPrice==0 金币+294176 文本 price，
 	// 否则 FB+15886653 文本 FBPrice；goldIcon 缺型重建。
 	// PORT-NOTE(data 覆写)：Haxe 覆写须带返回值、经 set_data 通道——
 	// LipiListChild.data 是 (get,set) 访问器，PackItem.as 同款先例；

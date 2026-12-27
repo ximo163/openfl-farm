@@ -20,7 +20,7 @@ class VersionUtil {
 
 	public function new() {}
 
-	// VersionUtil.as:19-34
+	// VersionUtil.as:20-33
 	public static function setRightMenu(param1:Sprite, param2:String = "Build @build"):Void {
 		var _loc3_:ByteArray = cast Type.createInstance(versionXml, []);
 		var _loc4_:Xml = Xml.parse(_loc3_.readUTFBytes(_loc3_.length)).firstElement();

@@ -635,7 +635,7 @@ class FriendItemRender extends Sprite {
 		}
 	}
 
-	// FriendItemRender.as:702-704
+	// FriendItemRender.as:702-705
 	private function get_icon():String {
 		return this._icon;
 	}

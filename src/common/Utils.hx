@@ -18,7 +18,7 @@ import openfl.utils.Timer;
  */
 @:keep
 class Utils {
-	// Utils.as:9-11
+	// Utils.as:10-13
 	public function new() {}
 
 	// :13-21（param1 = null 的赋值对外无效应——原版如此，照抄）

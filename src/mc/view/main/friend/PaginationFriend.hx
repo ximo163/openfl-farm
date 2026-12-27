@@ -211,7 +211,7 @@ class PaginationFriend extends Sprite {
 		this.loading.visible = MData.getInstance().mainData.getFriendListLoading;
 	}
 
-	// PaginationFriend.as:221-233（param1.target 是 DisplayObject——
+	// PaginationFriend.as:221-235（param1.target 是 DisplayObject——
 	// 读 name 经 cast 强类型通道；refresh/refresh2 键名比对原文逐字）
 	private function refurbish(param1:Event):Void {
 		var _loc2_:ViewEvent = null;
@@ -225,12 +225,12 @@ class PaginationFriend extends Sprite {
 		this.loading.visible = MData.getInstance().mainData.getFriendListLoading;
 	}
 
-	// PaginationFriend.as:235-238
+	// PaginationFriend.as:237-240
 	private function dataLoaded(param1:Event):Void {
 		this.loading.visible = MData.getInstance().mainData.getFriendListLoading;
 	}
 
-	// PaginationFriend.as:240-262
+	// PaginationFriend.as:242-262
 	private function shrinkage(param1:Event):Void {
 		if (LocalData.friendListFlag == false) {
 			Command.getInstance().mainCommand.alertWindow("error", LocalData.friendTxt);
@@ -276,7 +276,7 @@ class PaginationFriend extends Sprite {
 		TipControl.show("MouseTip", "上一页");
 	}
 
-	// PaginationFriend.as:307-316
+	// PaginationFriend.as:307-317
 	private function rollOver_refurbish(param1:Event):Void {
 		if (cast(param1.target, openfl.display.DisplayObject).name == "refresh_btn") {
 			TipControl.show("MouseTip", "刷新好友列表");
@@ -285,7 +285,7 @@ class PaginationFriend extends Sprite {
 		}
 	}
 
-	// PaginationFriend.as:318-321
+	// PaginationFriend.as:319-322
 	private function rollOver_next(param1:Event):Void {
 		TipControl.show("MouseTip", "下一页");
 	}
@@ -433,7 +433,7 @@ class PaginationFriend extends Sprite {
 		}
 	}
 
-	// PaginationFriend.as:490-497
+	// PaginationFriend.as:490-496
 	private function search(param1:Event):Void {
 		var _loc2_:ViewEvent = new ViewEvent("search");
 		_loc2_.data = this.searchInputer.text;
@@ -441,12 +441,12 @@ class PaginationFriend extends Sprite {
 		this.loading.visible = MData.getInstance().mainData.getFriendListLoading;
 	}
 
-	// PaginationFriend.as:499-502
+	// PaginationFriend.as:498-501
 	private function rollOver_search(param1:Event):Void {
 		TipControl.show("MouseTip", "查找");
 	}
 
-	// PaginationFriend.as:504-507
+	// PaginationFriend.as:503-506
 	private function onRollOut(param1:openfl.events.MouseEvent):Void {
 		Cursor.useSystem(false);
 	}
@@ -463,17 +463,17 @@ class PaginationFriend extends Sprite {
 		return this._pageData;
 	}
 
-	// PaginationFriend.as:519-522
+	// PaginationFriend.as:518-521
 	private function rollOut_next(param1:Event):Void {
 		TipControl.hide();
 	}
 
-	// PaginationFriend.as:524-527
+	// PaginationFriend.as:523-526
 	private function rollOut_back(param1:Event):Void {
 		TipControl.hide();
 	}
 
-	// PaginationFriend.as:529-539
+	// PaginationFriend.as:528-538
 	public function nextEnd(param1:Event):Void {
 		if (this._page == this._countPage) {
 			return;
@@ -484,13 +484,13 @@ class PaginationFriend extends Sprite {
 		this.loading.visible = MData.getInstance().mainData.getFriendListLoading;
 	}
 
-	// PaginationFriend.as:541-544（`Cursor.useSystem()` 原文缺省参——
+	// PaginationFriend.as:540-543（`Cursor.useSystem()` 原文缺省参——
 	// Cursor.useSystem 缺省 true）
 	private function onRollOver(param1:openfl.events.MouseEvent):Void {
 		Cursor.useSystem();
 	}
 
-	// PaginationFriend.as:546-556
+	// PaginationFriend.as:545-555
 	public function next(param1:Event):Void {
 		if (this._page == this._countPage) {
 			return;
@@ -501,7 +501,7 @@ class PaginationFriend extends Sprite {
 		this.loading.visible = MData.getInstance().mainData.getFriendListLoading;
 	}
 
-	// PaginationFriend.as:558-590（page/countPage 两 setter 先于 null 判
+	// PaginationFriend.as:557-590（page/countPage 两 setter 先于 null 判
 	// ——throw 时页码文本已写）
 	public function show(param1:Array<Dynamic>, param2:Int, param3:Int):Void {
 		this.page = param2;

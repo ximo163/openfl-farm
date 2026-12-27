@@ -78,7 +78,7 @@ class DataTools extends EventDispatcher {
 		return param1;
 	}
 
-	// DataTools.as:152-155
+	// DataTools.as:151-154
 	private function get_maxslotid():Int {
 		return Std.int(this._maxslotid);
 	}
@@ -158,7 +158,7 @@ class DataTools extends EventDispatcher {
 		return param1;
 	}
 
-	// DataTools.as:135-137
+	// DataTools.as:135-138
 	private function get_hasReward():String {
 		return this._hasReward;
 	}
@@ -175,7 +175,7 @@ class DataTools extends EventDispatcher {
 		return param1;
 	}
 
-	// DataTools.as:139-141
+	// DataTools.as:140-143
 	private function get_canReleaseNum():Int {
 		return this._canReleaseNum;
 	}

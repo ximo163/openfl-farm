@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_ClearBB extends ToolBase {
-	// Tool_ClearBB.as:10-15（ctor——"BBButton" 素材挂身）
+	// Tool_ClearBB.as:9-14（ctor——"BBButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("BBButton");

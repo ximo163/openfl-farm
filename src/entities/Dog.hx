@@ -10,12 +10,12 @@ class Dog {
 	public var _dogId:Int = 0; // AS3 int 默认值
 	public var _validTime:Int = 0; // AS3 int 默认值
 
-	// Dog.as:13-17
+	// Dog.as:14-18
 	public function new(param1:Dynamic) {
 		importObject(param1);
 	}
 
-	// Dog.as:19-29
+	// Dog.as:20-29
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

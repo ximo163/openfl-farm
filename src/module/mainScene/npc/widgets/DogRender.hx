@@ -28,7 +28,7 @@ class DogRender extends Sprite {
 	// DogRender.as:20
 	private var _id:String;
 
-	// DogRender.as:22-37
+	// DogRender.as:27-39
 	public function new(param1:Int = 1) {
 		super();
 		if (param1 > Consts.DECOR_DOG_BASE_ID) {
@@ -41,14 +41,14 @@ class DogRender extends Sprite {
 		CommonData.rslManager.requestClass(_loc2_, this.init, _loc3_);
 	}
 
-	// DogRender.as:39-44
+	// DogRender.as:41-47
 	public function stop():Void {
 		if (this.vectorCartoon != null && As3.truthy(this.vectorCartoon)) {
 			this.vectorCartoon.stop();
 		}
 	}
 
-	// DogRender.as:46-66（init：素材到位后换上矢量狗）
+	// DogRender.as:49-71（init：素材到位后换上矢量狗）
 	private function init():Void {
 		As3.clearTimeout(this.dogLoadingTimer);
 		if (this.dogLoading != null) {
@@ -77,7 +77,7 @@ class DogRender extends Sprite {
 		return this._id;
 	}
 
-	// DogRender.as:73-83（showLoading：300ms 没到位先放加载条）
+	// DogRender.as:78-87（showLoading：300ms 没到位先放加载条）
 	private function showLoading():Void {
 		if (this.dogLoading == null) {
 			this.dogLoading = new FarmLoading();

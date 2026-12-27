@@ -92,7 +92,7 @@ class ToolCommand extends EventDispatcher {
 	// ToolCommand.as:55
 	private var bmpd:BitmapData;
 
-	// ToolCommand.as:58-64
+	// ToolCommand.as:74-80
 	public function new() {
 		super();
 		this.fr = FRequest.getInstance();
@@ -100,7 +100,7 @@ class ToolCommand extends EventDispatcher {
 		this.farmData = MData.getInstance().farmData;
 	}
 
-	// ToolCommand.as:59-105（checkErrorReturn2——farmOperate 错误形态：
+	// ToolCommand.as:82-120（checkErrorReturn2——farmOperate 错误形态：
 	// IOError 系「请求超时，稍后再试。」带句号、system 原样 errorContent、
 	// 其余非 session 且 errorContent 非空带 serial；errorType 在即恒 true）
 	private function checkErrorReturn2(param1:Dynamic, param2:String, param3:Float = -1):Bool {
@@ -131,12 +131,12 @@ class ToolCommand extends EventDispatcher {
 		return false;
 	}
 
-	// ToolCommand.as:107-110
+	// ToolCommand.as:122-125
 	public function setWhistle(param1:Dynamic):Void {
 		this.fr.postRequest("cgi_set_parade", param1, this.onSetWhistle);
 	}
 
-	// ToolCommand.as:112-125（setUpUrl——宿主 JS 回传的上传地址，补 ? / &
+	// ToolCommand.as:127-143（setUpUrl——宿主 JS 回传的上传地址，补 ? / &
 	// 后存 LocalData.saveQuickShootUrl）
 	public function setUpUrl(param1:String):Void {
 		var _loc2_:Int = param1.lastIndexOf("?");
@@ -151,7 +151,7 @@ class ToolCommand extends EventDispatcher {
 		}
 	}
 
-	// ToolCommand.as:127-159（_confirmQuickShoot——确认/取消两路：确认走
+	// ToolCommand.as:145-180（_confirmQuickShoot——确认/取消两路：确认走
 	// 上传（有地址直发、无地址先向 JS 取），取消清截图现场）
 	private function _confirmQuickShoot(param1:Bool):Void {
 		if (param1) {
@@ -181,12 +181,12 @@ class ToolCommand extends EventDispatcher {
 		}
 	}
 
-	// ToolCommand.as:172-175
+	// ToolCommand.as:182-185
 	public function getWhistle():Void {
 		this.fr.postRequest("cgi_get_parade", null, this.onGetWhistle);
 	}
 
-	// ToolCommand.as:177-186（addMoney——与 MainCommand.addMoney 同式私有副本）
+	// ToolCommand.as:187-194（addMoney——与 MainCommand.addMoney 同式私有副本）
 	private function addMoney(param1:Dynamic):Void {
 		if (As3.hasProp(param1, "money") && Reflect.field(param1, "money") != 0) {
 			Reflect.setField(this.mainData.host, "money", As3.floatOf(Reflect.field(this.mainData.host, "money")) + As3.intOf(Reflect.field(param1, "money")));
@@ -194,7 +194,7 @@ class ToolCommand extends EventDispatcher {
 		}
 	}
 
-	// ToolCommand.as:188-227（drawPic——场景/顶栏/左下信息/水印四层合成截图）
+	// ToolCommand.as:196-230（drawPic——场景/顶栏/左下信息/水印四层合成截图）
 	public function drawPic():Sprite {
 		var _loc5_:Bitmap = null;
 		var _loc1_:Rectangle = this._fram.scrollRect;
@@ -231,7 +231,7 @@ class ToolCommand extends EventDispatcher {
 		return this.temp;
 	}
 
-	// ToolCommand.as:229-237（checkSameDay——年/月/日三同，**月在前**原文如此）
+	// ToolCommand.as:243-250（checkSameDay——年/月/日三同，**月在前**原文如此）
 	public function checkSameDay(param1:Date, param2:Date):Bool {
 		if (param1.getFullYear() == param2.getFullYear() && param1.getDate() == param2.getDate() && param1.getMonth() == param2.getMonth()) {
 			return true;
@@ -239,7 +239,7 @@ class ToolCommand extends EventDispatcher {
 		return false;
 	}
 
-	// ToolCommand.as:222-228（_getUploadUrlFromJS——向宿主 JS 取相册上传地址；
+	// ToolCommand.as:232-241（_getUploadUrlFromJS——向宿主 JS 取相册上传地址；
 	// 失败（回值 !== 0）直接落错误态。PORT-NOTE(qq-outlet)：JSProxy.getUpUrl
 	// 无宿主回 null，!== 0 判真 → 恒走取址失败路径，与原版在非 QZone 页面的
 	// 兜底一致（拍照上传依赖宿主页））
@@ -252,7 +252,7 @@ class ToolCommand extends EventDispatcher {
 		}
 	}
 
-	// ToolCommand.as:248-276（checkErrorReturn——AlertWindow 错误形态：
+	// ToolCommand.as:252-275（checkErrorReturn——AlertWindow 错误形态：
 	// IOError 系无句号文案；errorType 在即恒 true）
 	private function checkErrorReturn(param1:Dynamic):Bool {
 		var _loc2_:String = null;
@@ -274,7 +274,7 @@ class ToolCommand extends EventDispatcher {
 		return false;
 	}
 
-	// ToolCommand.as:278-336（quickShoot——每日 5 次门位 + 截图现场布置；
+	// ToolCommand.as:277-310（quickShoot——每日 5 次门位 + 截图现场布置；
 	// PORT-NOTE(eval)：`new Date(CommonData.serverTime * 1000)` 的乘数
 	// 字面量拉齐 1000.0——eval 上整值 Float × Int 会环绕 Int32（ModuleManager
 	// 同坑同解，handbook lessons eval 数值通道条）；Haxe Date 无 ms 构造器，
@@ -306,7 +306,7 @@ class ToolCommand extends EventDispatcher {
 		WControl.open(this._quickShootWindow);
 	}
 
-	// ToolCommand.as:338-354（__onSaveQuickShootCompleteHandler——上传应答；
+	// ToolCommand.as:312-333（__onSaveQuickShootCompleteHandler——上传应答；
 	// errno 真值擦「错误码…」尾巴、成功记当日次数）
 	private function __onSaveQuickShootCompleteHandler(param1:Event):Void {
 		var _loc2_:Dynamic = null;
@@ -330,7 +330,7 @@ class ToolCommand extends EventDispatcher {
 		this.disposeSaveUld();
 	}
 
-	// ToolCommand.as:356-380（_SaveQuick——JPG 编码后 POST 到宿主相册
+	// ToolCommand.as:346-367（_SaveQuick——JPG 编码后 POST 到宿主相册
 	// 上传地址）
 	private function _SaveQuick():Void {
 		As3.clearTimeout(As3.int32(this.timeoutId));
@@ -359,7 +359,7 @@ class ToolCommand extends EventDispatcher {
 		this._saveUld.load(_loc3_);
 	}
 
-	// ToolCommand.as:382-397（disposeSaveUld——原文摘的是 PROGRESS（挂的是
+	// ToolCommand.as:369-381（disposeSaveUld——原文摘的是 PROGRESS（挂的是
 	// IO_ERROR），不对称照抄）
 	private function disposeSaveUld():Void {
 		if (this._saveUld != null) {
@@ -372,7 +372,7 @@ class ToolCommand extends EventDispatcher {
 		}
 	}
 
-	// ToolCommand.as:295-307（alertWindow——空文案不弹）
+	// ToolCommand.as:383-396（alertWindow——空文案不弹）
 	private function alertWindow(param1:String, param2:String):Void {
 		var _loc3_:WindowEvent = null;
 		if (StringUtil.trim(param2) != "") {
@@ -388,7 +388,7 @@ class ToolCommand extends EventDispatcher {
 		this.timeoutId = As3.setTimeout(this._SaveQuick, 100);
 	}
 
-	// ToolCommand.as:399-406（__onSaveQuickShootErrorHandler——param1:* 原文如此）
+	// ToolCommand.as:403-410（__onSaveQuickShootErrorHandler——param1:* 原文如此）
 	private function __onSaveQuickShootErrorHandler(param1:Dynamic):Void {
 		if (this._quickShootWindow != null) {
 			this._quickShootWindow.setStatus(QuickShootWindow.ERROR);
@@ -396,7 +396,7 @@ class ToolCommand extends EventDispatcher {
 		this.disposeSaveUld();
 	}
 
-	// ToolCommand.as:408-421（onSetWhistle）
+	// ToolCommand.as:335-344（onSetWhistle）
 	private function onSetWhistle(param1:Dynamic):Void {
 		if (this.checkErrorReturn(param1)) {
 			EventRecorder.recordErrorEvent("160948", 0, 14);
@@ -406,7 +406,7 @@ class ToolCommand extends EventDispatcher {
 		this.alertWindow("success", "设置成功！");
 	}
 
-	// ToolCommand.as:411-421（onGetWhistle——应答原样写 toolData.whistleData；
+	// ToolCommand.as:412-421（onGetWhistle——应答原样写 toolData.whistleData；
 	// getter 名 whistleDate 是原版拼错，见 ToolData）
 	private function onGetWhistle(param1:Dynamic):Void {
 		if (this.checkErrorReturn(param1)) {

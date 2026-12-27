@@ -17,7 +17,7 @@ class INI {
 	// INI.as:9（XML；stub 以 Dynamic 承接，恒 null）
 	private var _data:Dynamic;
 
-	// INI.as:11-18（ctor(param1:XML)，单例守卫）
+	// INI.as:10-18（ctor(param1:XML)，单例守卫）
 	public function new(param1:Dynamic) {
 		if (instance != null) {
 			throw new Error("实例化单例类出错-INI");
@@ -25,7 +25,7 @@ class INI {
 		this.data = param1;
 	}
 
-	// INI.as:20-27（getInstance(param1:Object = null)：经 XML() 转换后建）
+	// INI.as:20-28（getInstance(param1:Object = null)：经 XML() 转换后建）
 	public static function getInstance(param1:Dynamic = null):INI {
 		if (instance == null) {
 			instance = new INI(param1);
@@ -45,7 +45,7 @@ class INI {
 		return param1;
 	}
 
-	// INI.as:30-47（getPostUrl——issue #88 命令层（MainCommand.sendChat/
+	// INI.as:30-48（getPostUrl——issue #88 命令层（MainCommand.sendChat/
 	// TinItemCommand.buyTool 武器通道）与测试驱动需要真行为，按 mcloader
 	// 原文充身：mode=="qzone" 或 xymode=="" → postUrl.@url 否则 @url_pengyou。
 	// E4X 手译：XML 上 postUrl.@url 直取（Document 穿透 → xmlNormalize；

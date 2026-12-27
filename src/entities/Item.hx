@@ -18,7 +18,7 @@ import shim.As3;
 @:keep
 @:final
 class Item {
-	// Item.as:47-56
+	// Item.as:48-56
 	public function new(param1:Dynamic = null) {
 		_saleOut = false;
 		_isQDDog = false;

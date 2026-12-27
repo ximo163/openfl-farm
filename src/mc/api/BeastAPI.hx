@@ -22,7 +22,7 @@ class BeastAPI extends EventDispatcher {
 	// BeastAPI.as:16
 	private static var instance:BeastAPI;
 
-	// BeastAPI.as:35-37
+	// BeastAPI.as:33-36
 	public function new() {
 		super();
 	}
@@ -35,7 +35,7 @@ class BeastAPI extends EventDispatcher {
 		return instance;
 	}
 
-	// BeastAPI.as:201-206
+	// BeastAPI.as:201-205
 	public function showWildStage():Void {
 		throw new Error("not implemented");
 	}
@@ -54,20 +54,20 @@ class BeastAPI extends EventDispatcher {
 		return Reflect.callMethod(null, Reflect.field(_loc2_, "getInstance"), []);
 	}
 
-	// BeastAPI.as:266-270（showFarmStage——Friend.dispatchData 三分流与
+	// BeastAPI.as:222-226（showFarmStage——Friend.dispatchData 三分流与
 	// HeadBar 的 "MC" 钮消费；ViewControl + 自身双派发）
 	public function showFarmStage():Void {
 		mc.control.ViewControl.getInstance().dispatchEvent(new openfl.events.Event(EvtAPI.SHOW_FARM_STAGE));
 		dispatchEvent(new openfl.events.Event(EvtAPI.SHOW_FARM_STAGE));
 	}
 
-	// BeastAPI.as:126-131 区（showBeastPack——Pasture.onBeast/ToolBar
+	// BeastAPI.as:137-140 区（showBeastPack——Pasture.onBeast/ToolBar
 	// "beast" 事件消费；EvtAPI 事件实例派发）
 	public function showBeastPack():Void {
 		dispatchEvent(new EvtAPI(EvtAPI.SHOW_BEAST_PACK));
 	}
 
-	// BeastAPI.as:279-282（hideBeastPack——Pasture.openPack/hidepack 消费）
+	// BeastAPI.as:228-231（hideBeastPack——Pasture.openPack/hidepack 消费）
 	public function hideBeastPack():Void {
 		dispatchEvent(new EvtAPI(EvtAPI.HIDE_BEAST_PACK));
 	}

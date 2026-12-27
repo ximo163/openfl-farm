@@ -17,13 +17,13 @@ class WarehouseSeed {
 	public var _type:Int = 0; // AS3 int 默认值
 	public var _id:Int = 0; // AS3 int 默认值
 
-	// WarehouseSeed.as:23-27
+	// WarehouseSeed.as:26-31
 	public function new(param1:Dynamic) {
 		_isVip = -1;
 		importObject(param1);
 	}
 
-	// WarehouseSeed.as:29-61
+	// WarehouseSeed.as:33-58
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

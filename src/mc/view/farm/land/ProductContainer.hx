@@ -401,7 +401,7 @@ class Product extends MovieClip {
 	// ProductContainer.as:346（flag——可做事标引用公共普通字段）
 	public var flag:MovieClip;
 
-	// ProductContainer.as:348-354（ctor——Product_id 素材类回补请求）
+	// ProductContainer.as:49-66（ctor——Product_id 素材类回补请求）
 	public function new(param1:String) {
 		super();
 		this.content = new MovieClip();

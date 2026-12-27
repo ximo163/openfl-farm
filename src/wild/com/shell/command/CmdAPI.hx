@@ -34,7 +34,7 @@ class CmdAPI extends EventDispatcher {
 		super();
 	}
 
-	// CmdAPI.as:17-23
+	// CmdAPI.as:17-24
 	public static function getInstance():CmdAPI {
 		if (instance == null) {
 			instance = new CmdAPI();

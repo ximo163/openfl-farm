@@ -14,7 +14,7 @@ import openfl.display.Sprite;
  * 不在类里复制。
  */
 class DecorateWrapper extends Sprite {
-	// DecorateWrapper.as:10-13
+	// DecorateWrapper.as:9-12
 	public function new() {
 		super();
 	}

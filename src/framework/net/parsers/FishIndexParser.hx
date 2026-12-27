@@ -24,7 +24,7 @@ class FishIndexParser implements ILogicParser {
 		_result = null;
 	}
 
-	// FishIndexParser.as:24-56
+	// FishIndexParser.as:24-53
 	public function parse(param1:Dynamic):ServiceResultVO {
 		if (param1 == null) {
 			return null;

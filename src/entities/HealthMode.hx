@@ -19,12 +19,12 @@ final class HealthMode {
 	public var _beginTime:Int = 0;
 	public var _valid:Int = 0;
 
-	// HealthMode.as:25-29
+	// HealthMode.as:24-28
 	public function new(param1:Dynamic) {
 		this.importObject(param1);
 	}
 
-	// HealthMode.as:31-47
+	// HealthMode.as:30-44
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

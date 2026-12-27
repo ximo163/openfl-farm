@@ -89,7 +89,7 @@ class HistoryItemTip extends Tip {
 		addChild(this._text2);
 	}
 
-	// HistoryItemTip.as:92-112
+	// HistoryItemTip.as:80-100
 	override private function set_data(param1:Dynamic):Dynamic {
 		super.data = param1;
 		if (param1 == null) {
@@ -111,14 +111,14 @@ class HistoryItemTip extends Tip {
 		return param1;
 	}
 
-	// HistoryItemTip.as:114-118
+	// HistoryItemTip.as:102-106
 	override private function set_mX(param1:Float):Float {
 		super.mX = param1;
 		x = param1 - 5;
 		return param1;
 	}
 
-	// HistoryItemTip.as:120-124
+	// HistoryItemTip.as:108-112
 	override private function set_mY(param1:Float):Float {
 		super.mY = param1;
 		y = param1 + 15;

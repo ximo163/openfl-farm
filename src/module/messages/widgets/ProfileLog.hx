@@ -71,7 +71,7 @@ class ProfileLog extends Sprite {
 		addChild(this._delAll);
 	}
 
-	// ProfileLog.as:69-76
+	// ProfileLog.as:59-65
 	private function compareDate(param1:Date, param2:Date):Int {
 		param1 = new Date(param1.getFullYear(), param1.getMonth(), param1.getDate(), 0, 0, 0);
 		param2 = new Date(param2.getFullYear(), param2.getMonth(), param2.getDate(), 0, 0, 0);
@@ -83,12 +83,12 @@ class ProfileLog extends Sprite {
 		return Std.int(_loc3_ / 86400000);
 	}
 
-	// ProfileLog.as:78-81
+	// ProfileLog.as:67-70
 	private function delLogConfirm():Void {
 		this._parent.controller.model.clearAllLog();
 	}
 
-	// ProfileLog.as:83-146
+	// ProfileLog.as:72-146
 	private function genMsgNewFeed(param1:Dynamic):String {
 		var _loc6_:String = "";
 		var _loc2_:String = ""; // 原文 :76 声明后未用（死局部，照留）
@@ -162,7 +162,7 @@ class ProfileLog extends Sprite {
 		return "<b>" + _loc16_ + "</b>  " + _loc7_ + "<br>";
 	}
 
-	// ProfileLog.as:148-176
+	// ProfileLog.as:148-179
 	private function onLinkClicked(param1:TextEvent):Void {
 		if (param1 == null || param1.text == "") {
 			return;
@@ -216,7 +216,7 @@ class ProfileLog extends Sprite {
 		return param1;
 	}
 
-	// ProfileLog.as:189-196
+	// ProfileLog.as:193-200
 	private function twoData(param1:Int):String {
 		if (param1 < 10) {
 			return "0" + Std.string(param1);
@@ -224,7 +224,7 @@ class ProfileLog extends Sprite {
 		return Std.string(param1);
 	}
 
-	// ProfileLog.as:198-206
+	// ProfileLog.as:202-210
 	private function onDeleteAll(param1:TextEvent):Void {
 		var _loc2_:Dynamic = {
 			"title": Reflect.field(Language.L, "清空记录"),
@@ -234,7 +234,7 @@ class ProfileLog extends Sprite {
 		this._parent.controller.openWindow(Consts.WINDOW_NAME_CONFIRM, _loc2_);
 	}
 
-	// ProfileLog.as:208-214
+	// ProfileLog.as:212-219
 	private function onAlertNaviagte(param1:TextEvent):Void {
 		if (param1 == null || param1.text == "") {
 			return;

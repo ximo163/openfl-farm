@@ -7,14 +7,14 @@ class ServiceResultVO {
 	public var m_extra:Dynamic;
 	public var m_result:String;
 
-	// ServiceResultVO.as:13-20
+	// ServiceResultVO.as:12-18
 	public function new() {
 		m_result = "";
 		m_message = "";
 		m_extra = null;
 	}
 
-	// ServiceResultVO.as:22-25
+	// ServiceResultVO.as:20-23
 	public function toString():String {
 		return "[ServiceResultVO]result:" + m_result + ", message:" + m_message + ", extra:" + m_extra;
 	}

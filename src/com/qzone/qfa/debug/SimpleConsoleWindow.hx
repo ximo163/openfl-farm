@@ -20,7 +20,7 @@ class SimpleConsoleWindow extends Sprite implements IConsoleWindow {
 	// SimpleConsoleWindow.as:23-26
 	public var logType(get, set):Int;
 
-	// SimpleConsoleWindow.as:28-34
+	// SimpleConsoleWindow.as:25-32
 	public function hide():Void {
 		if (this.parent != null) {
 			this.stage.focus = this.stage;
@@ -32,13 +32,13 @@ class SimpleConsoleWindow extends Sprite implements IConsoleWindow {
 		return this._logType;
 	}
 
-	// SimpleConsoleWindow.as:36-38
+	// SimpleConsoleWindow.as:34-37
 	private function set_logType(param1:Int):Int {
 		this._logType = param1;
 		return param1;
 	}
 
-	// SimpleConsoleWindow.as:40-61
+	// SimpleConsoleWindow.as:39-60
 	private function initSkin():Void {
 		this.graphics.clear();
 		this.graphics.beginFill(0, 0.8);

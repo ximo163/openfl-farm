@@ -38,7 +38,7 @@ class FishItem extends BaseTileItem {
 	// FishItem.as:15
 	private var _nameText:TextField;
 
-	// FishItem.as:17-32
+	// FishItem.as:23-36
 	public function new() {
 		super();
 		this._timerID = -1;
@@ -53,7 +53,7 @@ class FishItem extends BaseTileItem {
 		createBackground("ItemBg");
 	}
 
-	// FishItem.as:34-41
+	// FishItem.as:38-46
 	private function delaySetCrop():Void {
 		if (this._item == null) {
 			return;
@@ -62,7 +62,7 @@ class FishItem extends BaseTileItem {
 		this._loaded = true;
 	}
 
-	// FishItem.as:43-79
+	// FishItem.as:48-87
 	override private function set_data(param1:Dynamic):Dynamic {
 		if (param1 == null || param1 == this._item && this._loaded == true) {
 			this.clearTimer();
@@ -103,7 +103,7 @@ class FishItem extends BaseTileItem {
 		return param1;
 	}
 
-	// FishItem.as:81-88
+	// FishItem.as:89-96
 	private function clearTimer():Void {
 		if (this._timerID > 0) {
 			FrameTimer.clearTimeout(this._timerID);

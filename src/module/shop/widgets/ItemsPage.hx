@@ -49,7 +49,7 @@ class ItemsPage extends BasePage {
 	// ItemsPage.as:20
 	private var _normalCache:Array<Dynamic>;
 
-	// ItemsPage.as:22-73
+	// ItemsPage.as:37-93
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		var _loc4_:HBox = null;
 		super(param1, param2, param3);
@@ -107,7 +107,7 @@ class ItemsPage extends BasePage {
 		this._label.y += _loc4_.height;
 	}
 
-	// ItemsPage.as:75-95
+	// ItemsPage.as:95-112
 	override private function onCreateTile():Void {
 		if (this._tile != null) {
 			this._tile.paddingH = 23;
@@ -125,7 +125,7 @@ class ItemsPage extends BasePage {
 		}
 	}
 
-	// ItemsPage.as:97-135（for-each 实体列表 → typed cast 迭代，
+	// ItemsPage.as:114-162（for-each 实体列表 → typed cast 迭代，
 	// FarmLandModel:1288 先例）
 	private function groupTools(param1:Array<Dynamic>):Void {
 		var _loc3_:Array<Dynamic> = null;
@@ -169,7 +169,7 @@ class ItemsPage extends BasePage {
 		this._normalCache = _loc4_;
 	}
 
-	// ItemsPage.as:137-152
+	// ItemsPage.as:164-181
 	override private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
 		if (this._tile == null) {
 			this._tile = new TileList();
@@ -185,7 +185,7 @@ class ItemsPage extends BasePage {
 		return param1;
 	}
 
-	// ItemsPage.as:154-187
+	// ItemsPage.as:183-216
 	private function onToolTypeClicked(param1:Event):Void {
 		if (param1 == null) {
 			return;

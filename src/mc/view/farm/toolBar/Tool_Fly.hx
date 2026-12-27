@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Fly extends ToolBase {
-	// Tool_Fly.as:10-15（ctor——"FlyButton" 素材挂身）
+	// Tool_Fly.as:9-14（ctor——"FlyButton" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("FlyButton");

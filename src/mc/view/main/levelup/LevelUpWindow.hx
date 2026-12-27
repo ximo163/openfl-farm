@@ -78,7 +78,7 @@ class LevelUpWindow extends BaseWindow {
 	private var _denShedInfo:Dynamic;
 	private var _panelClass:Dynamic;
 
-	// LevelUpWindow.as:55-66（ctor——mode=true、宽高 0、closeVisible
+	// LevelUpWindow.as:41-52（ctor——mode=true、宽高 0、closeVisible
 	// false 后存参直调 initData+initUI）
 	public function new(param1:Int, param2:LevelUpModel) {
 		super();
@@ -92,7 +92,7 @@ class LevelUpWindow extends BaseWindow {
 		this.initUI();
 	}
 
-	// LevelUpWindow.as:68-84（closeWin——摘 SEED_INFO 监听 + _panelUI
+	// LevelUpWindow.as:54-69（closeWin——摘 SEED_INFO 监听 + _panelUI
 	// 在时摘四钮监听、出显示树，末 WControl.close(this)）
 	private function closeWin(param1:Event = null):Void {
 		MData.getInstance().mainData.removeEventListener(MainData.SEED_INFO, this.__onSeedInfo);
@@ -123,7 +123,7 @@ class LevelUpWindow extends BaseWindow {
 		WControl.close(this);
 	}
 
-	// LevelUpWindow.as:86-100（createDenShedView——DenShedItemRender 喂
+	// LevelUpWindow.as:71-85（createDenShedView——DenShedItemRender 喂
 	// 三键匿名对象、叠加 holder 偏移、addChildAt 压 holder 原层级）
 	private function createDenShedView(param1:Sprite):Void {
 		var _loc2_:DenShedItemRender = null;
@@ -139,7 +139,7 @@ class LevelUpWindow extends BaseWindow {
 		}
 	}
 
-	// LevelUpWindow.as:102-122（createSeedsView——最多 5 枚种子条目按
+	// LevelUpWindow.as:87-109（createSeedsView——最多 5 枚种子条目按
 	// GAP_ROW 行距横排进容器 Sprite、align_CENTER 居中后叠 holder 偏移
 	// 入 _panelUI）
 	private function createSeedsView(param1:Sprite):Void {
@@ -247,7 +247,7 @@ class LevelUpWindow extends BaseWindow {
 		this.closeWin();
 	}
 
-	// LevelUpWindow.as:194-200（__onLoadOK——RSLLoader 就位后重取
+	// LevelUpWindow.as:194-201（__onLoadOK——RSLLoader 就位后重取
 	// Update.bigPanel 类，到位进 checkAllReady）
 	private function __onLoadOK(param1:Event):Void {
 		this._panelClass = MaterialLib.getInstance().getClass("Update.bigPanel");
@@ -268,7 +268,7 @@ class LevelUpWindow extends BaseWindow {
 		return 46;
 	}
 
-	// LevelUpWindow.as:216-231（initUI——Update.bigPanel 类已在库直进
+	// LevelUpWindow.as:216-232（initUI——Update.bigPanel 类已在库直进
 	// checkAllReady；否则 RSLLoader 拉 panelURL，listCompleteFn 就位回调）
 	// PORT-NOTE(eval 退化闸，lessons #88 登记防法）：RSLLoader 的远程
 	// swf 装载链在 eval 无头环境无网络事件循环——load 调用悬挂/崩在
@@ -300,7 +300,7 @@ class LevelUpWindow extends BaseWindow {
 		}
 	}
 
-	// LevelUpWindow.as:233-297（createPanel——四态分素材；levelTxt 字号
+	// LevelUpWindow.as:234-297（createPanel——四态分素材；levelTxt 字号
 	// htmlText + y 纵偏；isYellow 分流双钮显隐与监听；shutBtn/shareBtn
 	// 监听；按态装窝棚/种子/纯文位；末段负半宽高居中、addChild、
 	// WControl.open、ClickReport 上报）

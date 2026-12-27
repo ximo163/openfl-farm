@@ -28,7 +28,7 @@ class MonthBeginModel extends EventDispatcher {
 		return intence;
 	}
 
-	// MonthBeginModel.as:64-88（isMonthBeginToday 充真身——issue #93
+	// MonthBeginModel.as:64-86（isMonthBeginToday 充真身——issue #93
 	// MyIconBar.monthBeginFn 消费，后续模块依赖；体本身纯逻辑不涉
 	// 切割面，按原文逐字落）。SharedObject 无记录 → true；有记录则
 	// 服务器当前日与记录同日（年月日全等）→ false，否则 true。

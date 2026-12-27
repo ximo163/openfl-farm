@@ -32,7 +32,7 @@ class WildData extends EventDispatcher {
 		super();
 	}
 
-	// WildData.as:29-36
+	// WildData.as:30-37
 	public static function getInstance():WildData {
 		if (_instance == null) {
 			_instance = new WildData();

@@ -30,7 +30,7 @@ class Application implements IApplication {
 	// Application.as:19
 	private var _model:IModel;
 
-	// Application.as:21-34
+	// Application.as:25-40
 	public function new(param1:String = "", param2:DisplayObjectContainer = null) {
 		if (As3.truthy(param1)) {
 			this._name = param1;
@@ -62,7 +62,7 @@ class Application implements IApplication {
 		return param1;
 	}
 
-	// Application.as:51-77（`new param1() as Command` → Type.createInstance + cast）
+	// Application.as:55-81（`new param1() as Command` → Type.createInstance + cast）
 	public function run(param1:Class<Dynamic>, param2:Dynamic = null, param3:String = "", param4:Dynamic = null, param5:Dynamic = null, param6:Dynamic = null):Void {
 		var _loc7_:Command = null;
 		if (param1 != null) {
@@ -110,10 +110,10 @@ class Application implements IApplication {
 		return param1;
 	}
 
-	// Application.as:91-92
+	// Application.as:98-100
 	public function kill(param1:Class<Dynamic>):Void {}
 
-	// Application.as:104-115
+	// Application.as:112-123
 	public function isRunning(param1:Class<Dynamic>):Bool {
 		var _loc2_:Dynamic = null;
 		for (_loc2_ in this._runningCmds.keys()) {
@@ -124,7 +124,7 @@ class Application implements IApplication {
 		return false;
 	}
 
-	// Application.as:117-140。原版 bug 照抄：error 监听用 CommandEvent.COMPLETE
+	// Application.as:125-144。原版 bug 照抄：error 监听用 CommandEvent.COMPLETE
 	// 类型移除（应为 ERROR），导致 error 监听实际留在 Command 上——与原版一致。
 	private function handleCommandEvents(param1:CommandEvent):Void {
 		var _loc2_:Command = cast param1.target;

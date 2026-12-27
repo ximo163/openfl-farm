@@ -24,12 +24,12 @@ class NewIconTipModel extends EventDispatcher {
 	// NewIconTipModel.as:10
 	private var _data:Dynamic;
 
-	// NewIconTipModel.as:12-15
+	// NewIconTipModel.as:14-17
 	public function new(param1:IEventDispatcher = null) {
 		super(param1);
 	}
 
-	// NewIconTipModel.as:17-24
+	// NewIconTipModel.as:19-26
 	public static function gi():NewIconTipModel {
 		if (intence == null) {
 			intence = new NewIconTipModel();

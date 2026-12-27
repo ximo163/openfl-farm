@@ -63,7 +63,7 @@ class CropItem extends LipiListChild {
 	private var CautionIconClass:Class<Dynamic> = CropItem_CautionIconClass;
 	private var isSWF:Bool;
 
-	// CropItem.as:57-68
+	// CropItem.as:62-72
 	public function new() {
 		super();
 		this.buttonMode = true;
@@ -75,7 +75,7 @@ class CropItem extends LipiListChild {
 		this._material.addEventListener(MouseEvent.ROLL_OUT, this.onOut);
 	}
 
-	// CropItem.as:70-75
+	// CropItem.as:74-80
 	private function onOver(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
 		_loc2_.tipType = "MouseTip";
@@ -83,7 +83,7 @@ class CropItem extends LipiListChild {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// CropItem.as:77-84
+	// CropItem.as:82-89
 	private function confirmButtonClick(param1:MouseEvent):Void {
 		WindowClassLib.register("ShopSeedWindow", ShopSeedWindow);
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.OPEN);
@@ -92,7 +92,7 @@ class CropItem extends LipiListChild {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// CropItem.as:86-282（set data——先 super + setShopMode，再清多余子件、
+	// CropItem.as:91-277（set data——先 super + setShopMode，再清多余子件、
 	// material.setContent("1",cId,...,isGetVipPic,false,false,isSWF)，按
 	// GetCropID.getHouse 取 HouseIcon1/2 置于 houseLoc，leveltxt 写
 	// "<font color='#048020'>cLevel级</font>"（hostLevel<cLevel 时灰色
@@ -286,21 +286,21 @@ class CropItem extends LipiListChild {
 		return param1;
 	}
 
-	// CropItem.as:284-290
+	// CropItem.as:279-284
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
 		_loc2_.data = data;
 		dispatchEvent(_loc2_);
 	}
 
-	// CropItem.as:292-297
+	// CropItem.as:286-291
 	private function onOut(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
 		_loc2_.tipType = "MouseTip";
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// CropItem.as:299-338（setShopMode——isvip==1→vipAnimal；否则 cType==6→
+	// CropItem.as:293-328（setShopMode——isvip==1→vipAnimal；否则 cType==6→
 	// limitSales；否则 normal。vipAnimal：houseLoc(105,105) leveltxtLoca(1,103)
 	// isGetVipPic=true isSWF=false；limitSales：(102,102)/(1,100)/false/true；
 	// normal：(46,46)/(1,44)/false/false。纯逻辑钉面。

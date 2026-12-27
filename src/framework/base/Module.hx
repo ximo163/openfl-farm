@@ -42,7 +42,7 @@ class Module implements IModule {
 	// Module.as:30
 	private var _loading:Bool;
 
-	// Module.as:32-37
+	// Module.as:33-39
 	public function new(param1:FarmApplication) {
 		this.m_app = param1;
 		this.m_container = null;
@@ -56,7 +56,7 @@ class Module implements IModule {
 		return this.m_container;
 	}
 
-	// Module.as:44-57
+	// Module.as:46-62
 	private function onDownloadSuccess(param1:Dynamic):Void {
 		var _loc3_:String = null;
 		var _loc2_:Float = getTimer();
@@ -72,7 +72,7 @@ class Module implements IModule {
 		}
 	}
 
-	// Module.as:59-72
+	// Module.as:64-77
 	private function onDownloadFail(param1:Dynamic):Void {
 		var _loc2_:Float = getTimer();
 		if (param1 != null && Reflect.hasField(param1, "404") == true) {
@@ -84,7 +84,7 @@ class Module implements IModule {
 		this._loaded = false;
 	}
 
-	// Module.as:74-90
+	// Module.as:79-98
 	public function loadLater(param1:Array<Dynamic>, param2:BaseLayer):Void {
 		var _loc3_:String = null;
 		if (param1 == null || param1.length == 0) {
@@ -109,10 +109,10 @@ class Module implements IModule {
 		return "";
 	}
 
-	// Module.as:97-99
+	// Module.as:105-107
 	private function onModuleLoadSuccess():Void {}
 
-	// Module.as:101-127
+	// Module.as:109-142
 	private function onLoadModuleFile(param1:CommonEvent):Void {
 		var e:CommonEvent = param1;
 		if (this._loading == true) {
@@ -170,10 +170,10 @@ class Module implements IModule {
 		return this.m_app;
 	}
 
-	// Module.as:139-141
+	// Module.as:154-156
 	public function onNetRequestStopped():Void {}
 
-	// Module.as:143-149
+	// Module.as:158-166
 	public function load(param1:BaseLayer):Void {
 		if (this._loaded == true) {
 			return;
@@ -182,10 +182,10 @@ class Module implements IModule {
 		this._loaded = true;
 	}
 
-	// Module.as:151-153
+	// Module.as:168-170
 	public function onGameLoop(param1:Float):Void {}
 
-	// Module.as:155-158
+	// Module.as:172-175
 	public function unload():Void {
 		this._loaded = false;
 	}

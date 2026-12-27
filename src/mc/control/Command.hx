@@ -28,7 +28,7 @@ class Command extends EventDispatcher {
 		}
 	}
 
-	// Command.as:27-34
+	// Command.as:31-38
 	public static function getInstance():Command {
 		if (instance == null) {
 			instance = new Command();

@@ -30,14 +30,14 @@ class ModuleWater extends Module {
 	// Haxe 同名异型重定义直接红 → 改名拆槽（lessons #21 同款）
 	private var m_loading:MovieClip;
 
-	// ModuleWater.as:20-26
+	// ModuleWater.as:20-25
 	public function new(param1:FarmApplication) {
 		super(param1);
 		this._reportID = "160619";
 		param1.addEventListener(Consts.MSG_ZOOM, this.onZoom, false, 0, true);
 	}
 
-	// ModuleWater.as:28-62（每帧：控制器在位则转发（`["onGameLoop"] !=
+	// ModuleWater.as:27-60（每帧：控制器在位则转发（`["onGameLoop"] !=
 	// undefined && != null` 双判（lessons #8），鸭式调用 → Reflect）；不在位
 	// 则按需建占位 FarmLoading（web-smoke 里 500ms MSG_LOAD_WATER 派发前、
 	// _waterCtrl null 的窗口即走此支）
@@ -67,10 +67,10 @@ class ModuleWater extends Module {
 		}
 	}
 
-	// ModuleWater.as:64-66（空覆写：不调 super.load，_loaded 保持 false）
+	// ModuleWater.as:62-64（空覆写：不调 super.load，_loaded 保持 false）
 	override public function load(param1:BaseLayer):Void {}
 
-	// ModuleWater.as:68-74（unload 不调 super：_loaded 不复位）
+	// ModuleWater.as:66-73（unload 不调 super：_loaded 不复位）
 	override public function unload():Void {
 		if (this._waterCtrl != null) {
 			this._waterCtrl.finalize();
@@ -78,7 +78,7 @@ class ModuleWater extends Module {
 		}
 	}
 
-	// ModuleWater.as:76-96
+	// ModuleWater.as:75-92
 	override private function onModuleLoadSuccess():Void {
 		var _loc1_:Class<Dynamic> = Utils.getClass("module.water.WaterController");
 		if (_loc1_ != null) {
@@ -102,7 +102,7 @@ class ModuleWater extends Module {
 		return Consts.MODULE_WATER;
 	}
 
-	// ModuleWater.as:103-117（MSG_ZOOM 收听器：空事件/空 data 早退，
+	// ModuleWater.as:99-110（MSG_ZOOM 收听器：空事件/空 data 早退，
 	// `param1.data as Boolean` 是 AS3 真值转换 → As3.truthy）
 	private function onZoom(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
@@ -114,7 +114,7 @@ class ModuleWater extends Module {
 		}
 	}
 
-	// ModuleWater.as:119-127（停网复位：同 ModuleShop 的双判 + 鸭式调用）
+	// ModuleWater.as:112-121（停网复位：同 ModuleShop 的双判 + 鸭式调用）
 	override public function onNetRequestStopped():Void {
 		if (this._waterCtrl != null) {
 			if (Reflect.hasField(this._waterCtrl, "model") && Reflect.field(this._waterCtrl, "model") != null) {

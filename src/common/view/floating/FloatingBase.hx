@@ -39,7 +39,7 @@ class FloatingBase extends Sprite {
 		return this._fid;
 	}
 
-	// FloatingBase.as:71-73
+	// FloatingBase.as:71-74
 	private function set_fid(param1:Int):Int {
 		this._fid = param1;
 		return param1;
@@ -57,7 +57,7 @@ class FloatingBase extends Sprite {
 		return param1;
 	}
 
-	// FloatingBase.as:47-58（null 早退；_data 存原对象；x/y 判键后经
+	// FloatingBase.as:43-58（null 早退；_data 存原对象；x/y 判键后经
 	// parseInt 落坐标）
 	public function start(param1:Dynamic):Void {
 		if (param1 == null) {
@@ -72,7 +72,7 @@ class FloatingBase extends Sprite {
 		}
 	}
 
-	// FloatingBase.as:60-68（FloatingEvent.FLOATING_CLOSE 带 floating/fid
+	// FloatingBase.as:60-69（FloatingEvent.FLOATING_CLOSE 带 floating/fid
 	// 经 msgCenter 派发；AS3 protected → Haxe private）
 	private function close():Void {
 		var _loc1_:FloatingEvent = new FloatingEvent(FloatingEvent.FLOATING_CLOSE);

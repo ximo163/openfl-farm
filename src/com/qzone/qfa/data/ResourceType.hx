@@ -17,7 +17,7 @@ class ResourceType {
 	public function new() {
 	}
 
-	// ResourceType.as:35-52。FFDec 打出的正则里 `.` 未转义（任意字符），照抄
+	// ResourceType.as:19-37。FFDec 打出的正则里 `.` 未转义（任意字符），照抄
 	public static function getType(param1:String):String {
 		var _loc2_ = new EReg("(.*?).(jpg|jpeg|png|gif)", "i");
 		var _loc3_ = new EReg("(.*?).(txt|js|xml|css)", "i");

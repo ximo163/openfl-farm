@@ -20,12 +20,12 @@ class NPCController extends Controller {
 	// NPCController.as:11
 	private var _session:Session;
 
-	// NPCController.as:13-17
+	// NPCController.as:17-20
 	public function new(param1:IModule) {
 		super(param1);
 	}
 
-	// NPCController.as:19-31（onRefreshView：场景装饰刷新消息里只认狗）
+	// NPCController.as:22-35（onRefreshView：场景装饰刷新消息里只认狗）
 	private function onRefreshView(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
 			return;
@@ -38,14 +38,14 @@ class NPCController extends Controller {
 		this.model.changeDog(_loc3_);
 	}
 
-	// NPCController.as:33-38（finalize：模型置空；view/module 的清理由基类）
+	// NPCController.as:37-43（finalize：模型置空；view/module 的清理由基类）
 	override public function finalize():Void {
 		if (this.m_model != null) {
 			this.m_model = null;
 		}
 	}
 
-	// NPCController.as:40-50（onStartupData：启动数据里的狗进模型）
+	// NPCController.as:45-56（onStartupData：启动数据里的狗进模型）
 	private function onStartupData(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
 			return;
@@ -70,7 +70,7 @@ class NPCController extends Controller {
 		return this.m_view;
 	}
 
-	// NPCController.as:62-77（initialze：建模型/视图并挂进模块容器）
+	// NPCController.as:68-84（initialze：建模型/视图并挂进模块容器）
 	override public function initialze():Void {
 		if (this.m_model == null) {
 			this.m_model = new NPCModel();
@@ -85,7 +85,7 @@ class NPCController extends Controller {
 		this._session = Session.getInstance();
 	}
 
-	// NPCController.as:79-88（onInstallActivityNPC）
+	// NPCController.as:86-94（onInstallActivityNPC）
 	private function onInstallActivityNPC(param1:CommonEvent):Void {
 		var _loc2_:Dynamic = param1.data;
 		if (_loc2_ == null) {
@@ -94,7 +94,7 @@ class NPCController extends Controller {
 		this.view.installNPC(_loc2_);
 	}
 
-	// NPCController.as:90-102（onGameDataReloaded：整包重载后重建狗并按
+	// NPCController.as:96-108（onGameDataReloaded：整包重载后重建狗并按
 	// 当前用户切换 NPC 显隐）
 	private function onGameDataReloaded(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
@@ -107,7 +107,7 @@ class NPCController extends Controller {
 		this.m_view.switchNPC();
 	}
 
-	// NPCController.as:104-114（registerListeners：经 IMsgCenter 订阅）
+	// NPCController.as:110-121（registerListeners：经 IMsgCenter 订阅）
 	private function registerListeners():Void {
 		var _loc1_:IMsgCenter = Std.isOfType(this.m_module.app, IMsgCenter) ? cast(this.m_module.app, IMsgCenter) : null;
 		if (_loc1_ != null) {
@@ -119,7 +119,7 @@ class NPCController extends Controller {
 		}
 	}
 
-	// NPCController.as:116-124（onDogUpdated）
+	// NPCController.as:123-130（onDogUpdated）
 	private function onDogUpdated(param1:CommonEvent):Void {
 		var _loc2_:Dog = Std.isOfType(param1.data, Dog) ? cast(param1.data, Dog) : null;
 		if (_loc2_ != null) {

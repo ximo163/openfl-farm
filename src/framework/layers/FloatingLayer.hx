@@ -19,7 +19,7 @@ class FloatingLayer extends BaseLayer {
 	// FloatingLayer.as:12
 	private var m_ctrl:FloatControl;
 
-	// FloatingLayer.as:16-27（null 参抛 ArgumentError）
+	// FloatingLayer.as:16-28（null 参抛 ArgumentError）
 	public function new(param1:FloatControl) {
 		if (param1 != null) {
 			super(param1.getMsgControl());
@@ -32,7 +32,7 @@ class FloatingLayer extends BaseLayer {
 		throw new ArgumentError("Null parameter");
 	}
 
-	// FloatingLayer.as:31-36（init：挂 FloatingEvent 监听——ADDED_TO_STAGE 后
+	// FloatingLayer.as:30-35（init：挂 FloatingEvent 监听——ADDED_TO_STAGE 后
 	// 走 BaseLayer.onAddedToStage）
 	override private function init():Void {
 		super.init();
@@ -40,7 +40,7 @@ class FloatingLayer extends BaseLayer {
 		m_msgCenter.addEventListener(FloatingEvent.FLOATING_CLOSE, this.floatingClose, false, 0, true);
 	}
 
-	// FloatingLayer.as:38-50
+	// FloatingLayer.as:37-49
 	private function floatingClose(param1:FloatingEvent):Void {
 		var _loc2_:String = param1.floating;
 		if (_loc2_.length == 0) {
@@ -52,7 +52,7 @@ class FloatingLayer extends BaseLayer {
 		}
 	}
 
-	// FloatingLayer.as:52-73
+	// FloatingLayer.as:51-76
 	private function floatingOpen(param1:FloatingEvent):Void {
 		if (param1.floating == null) {
 			return;
@@ -78,7 +78,7 @@ class FloatingLayer extends BaseLayer {
 		addChild(_loc3_);
 	}
 
-	// FloatingLayer.as:75-93
+	// FloatingLayer.as:78-99
 	private function findFloat(param1:String, param2:Int):FloatingBase {
 		if (param1 == "" || param2 < 0) {
 			return null;
@@ -98,7 +98,7 @@ class FloatingLayer extends BaseLayer {
 		return null;
 	}
 
-	// FloatingLayer.as:95-98
+	// FloatingLayer.as:101-104
 	public function getMsgCenter():IMsgCenter {
 		return m_msgCenter;
 	}

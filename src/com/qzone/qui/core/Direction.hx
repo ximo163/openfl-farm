@@ -7,6 +7,6 @@ class Direction {
 	public static final HORIZONTAL:String = "horizontal";
 	public static final VERTICAL:String = "vertical";
 
-	// Direction.as:9-12
+	// Direction.as:10-13
 	public function new() {}
 }

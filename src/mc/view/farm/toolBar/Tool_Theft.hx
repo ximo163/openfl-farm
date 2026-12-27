@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Theft extends ToolBase {
-	// Tool_Theft.as:10-15（ctor——"ButtonTheft" 素材挂身）
+	// Tool_Theft.as:9-14（ctor——"ButtonTheft" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("ButtonTheft");

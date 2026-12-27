@@ -52,7 +52,7 @@ class UpgradeWindow extends BaseWindow {
 	private var alertText:TextField;
 	private var alertText2:TextField;
 
-	// UpgradeWindow.as:45-52
+	// UpgradeWindow.as:39-47
 	public function new() {
 		super();
 		width = 390;
@@ -73,7 +73,7 @@ class UpgradeWindow extends BaseWindow {
 		return param1;
 	}
 
-	// UpgradeWindow.as:63-147（init——alert/alert2/error 三文本 + 确定/
+	// UpgradeWindow.as:58-121（init——alert/alert2/error 三文本 + 确定/
 	// 取消双键装配 + setData 首跑）
 	override public function init(param1:openfl.geom.Rectangle = null):Void {
 		var _loc1_:TextFormat = null;
@@ -139,14 +139,14 @@ class UpgradeWindow extends BaseWindow {
 		this.setData();
 	}
 
-	// UpgradeWindow.as:149-153
+	// UpgradeWindow.as:123-127
 	override public function set_data(param1:Dynamic):Dynamic {
 		super.data = param1;
 		this.setData();
 		return param1;
 	}
 
-	// UpgradeWindow.as:155-162（confirmButtonClick——WControl.close +
+	// UpgradeWindow.as:129-136（confirmButtonClick——WControl.close +
 	// confirmFn() 无参）
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
 		if (this.confirmButton.enable == true) {
@@ -163,22 +163,22 @@ class UpgradeWindow extends BaseWindow {
 		return param1;
 	}
 
-	// UpgradeWindow.as:169-172
+	// UpgradeWindow.as:143-146
 	private function cancelButtonClick(param1:MouseEvent):Void {
 		WControl.close(this);
 	}
 
-	// UpgradeWindow.as:174-178
+	// UpgradeWindow.as:148-151
 	private function get_confirmEnable():Bool {
 		return this._confirmEnable;
 	}
 
-	// UpgradeWindow.as:180-183
+	// UpgradeWindow.as:153-156
 	private function get_confirmFn():Dynamic {
 		return this._confirmFn;
 	}
 
-	// UpgradeWindow.as:185-233（setData——text/error 文案填充 + pic 装卸：
+	// UpgradeWindow.as:158-228（setData——text/error 文案填充 + pic 装卸：
 	// pic1 非空双 jpg + 箭图三点式，pic1 null 单 pic2 居中）
 	private function setData():Void {
 		var _loc1_:Dynamic = null;
@@ -241,7 +241,7 @@ class UpgradeWindow extends BaseWindow {
 		}
 	}
 
-	// UpgradeWindow.as:235-237
+	// UpgradeWindow.as:230-233
 	override public function keyEnter():Void {
 		this.confirmButtonClick();
 	}

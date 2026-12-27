@@ -58,7 +58,7 @@ class CropItem extends BaseTileItem {
 	// 重入时旧标记摘不掉
 	private var _markIcon:Sprite;
 
-	// CropItem.as:21-50
+	// CropItem.as:32-55
 	public function new() {
 		super();
 		this._timerID = -1;
@@ -83,7 +83,7 @@ class CropItem extends BaseTileItem {
 		addChild(_loc1_);
 	}
 
-	// CropItem.as:52-129
+	// CropItem.as:57-142
 	override private function set_data(param1:Dynamic):Dynamic {
 		if (param1 == null || param1 == this._item && this._loaded == true) {
 			this.clearTimer();
@@ -166,7 +166,7 @@ class CropItem extends BaseTileItem {
 		return param1;
 	}
 
-	// CropItem.as:131-138
+	// CropItem.as:144-152
 	private function delaySetCrop():Void {
 		if (this._item == null) {
 			return;
@@ -175,7 +175,7 @@ class CropItem extends BaseTileItem {
 		this._loaded = true;
 	}
 
-	// CropItem.as:140-156（有机绿标：27x16 色块 + 白字「有机」）
+	// CropItem.as:154-170（有机绿标：27x16 色块 + 白字「有机」）
 	private function addGreenIcon():Void {
 		var _loc1_:Sprite = new Sprite();
 		_loc1_.graphics.beginFill(52224, 1);
@@ -193,7 +193,7 @@ class CropItem extends BaseTileItem {
 		this._icon.mouseEnabled = false;
 	}
 
-	// CropItem.as:158-165
+	// CropItem.as:172-179
 	private function clearTimer():Void {
 		if (this._timerID > 0) {
 			FrameTimer.clearTimeout(this._timerID);

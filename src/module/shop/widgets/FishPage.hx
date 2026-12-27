@@ -12,7 +12,7 @@ import openfl.display.DisplayObjectContainer;
  *（paddingH 23 / paddingV 10 / gap 0），itemRenderer = FishItem。
  */
 class FishPage extends BasePage {
-	// FishPage.as:13-24
+	// FishPage.as:12-21
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		var _loc4_:Label = null;
 		super(param1, param2, param3);
@@ -23,7 +23,7 @@ class FishPage extends BasePage {
 		addChild(_loc4_);
 	}
 
-	// FishPage.as:26-46
+	// FishPage.as:23-40
 	override private function onCreateTile():Void {
 		if (this._tile != null) {
 			this._tile.paddingH = 23;

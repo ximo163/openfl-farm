@@ -51,12 +51,12 @@ class Protocol {
 		return null;
 	}
 
-	// Protocol.as:59-61
+	// Protocol.as:59-62
 	public function importResponseObject(param1:Dynamic):Void {
 		m_response = param1;
 	}
 
-	// Protocol.as:63-65
+	// Protocol.as:64-67
 	public function importRequestObject(param1:Dynamic):Void {
 		m_request = param1;
 	}
@@ -73,7 +73,7 @@ class Protocol {
 		return param1;
 	}
 
-	// Protocol.as:77-88。PORT-NOTE: Object.toString() → Std.string
+	// Protocol.as:79-90。PORT-NOTE: Object.toString() → Std.string
 	//（String 入参即原串，ByteArray 分支在前面）。
 	// PORT-NOTE: openfl 9.5.2 的 ByteArray 是 abstract（底层 ByteArrayData），
 	// `param1 is ByteArray` 的运行时判型对底层类做。

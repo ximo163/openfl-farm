@@ -75,7 +75,7 @@ class ShopSeedsPage extends BasePage {
 	// ShopSeedsPage.as:37
 	private var _excludes:Array<Dynamic>;
 
-	// ShopSeedsPage.as:39-148
+	// ShopSeedsPage.as:57-168
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		var _loc4_:HBox = null;
 		super(param1, param2, param3);
@@ -188,7 +188,7 @@ class ShopSeedsPage extends BasePage {
 		}
 	}
 
-	// ShopSeedsPage.as:150-163
+	// ShopSeedsPage.as:170-182
 	private function seedSort2(param1:Seed, param2:Seed):Int {
 		if (param1 == null || param2 == null) {
 			return 0;
@@ -200,7 +200,7 @@ class ShopSeedsPage extends BasePage {
 		return _loc3_;
 	}
 
-	// ShopSeedsPage.as:165-185
+	// ShopSeedsPage.as:184-201
 	override private function onCreateTile():Void {
 		if (this._tile != null) {
 			this._tile.paddingH = 23;
@@ -218,7 +218,7 @@ class ShopSeedsPage extends BasePage {
 		}
 	}
 
-	// ShopSeedsPage.as:187-214
+	// ShopSeedsPage.as:203-232
 	override private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
 		if (this._tile == null) {
 			this._tile = new TileList();
@@ -240,7 +240,7 @@ class ShopSeedsPage extends BasePage {
 		return param1;
 	}
 
-	// ShopSeedsPage.as:216-221
+	// ShopSeedsPage.as:234-238
 	private function onNavigateToURL(param1:MouseEvent):Void {
 		var _loc2_:String = Settings.getInstance().getStringAttribute("vipSeedLink");
 		// ExternalInterface.call → QQOutlets.call（html5-only 通道，CLAUDE.md
@@ -248,7 +248,7 @@ class ShopSeedsPage extends BasePage {
 		QQOutlets.call("window.open", _loc2_);
 	}
 
-	// ShopSeedsPage.as:223-236
+	// ShopSeedsPage.as:240-252
 	private function seedSort(param1:Seed, param2:Seed):Int {
 		if (param1 == null || param2 == null) {
 			return 0;
@@ -260,7 +260,7 @@ class ShopSeedsPage extends BasePage {
 		return _loc3_;
 	}
 
-	// ShopSeedsPage.as:238-283（`_isMill != true`：Int 与 Boolean 松散比，
+	// ShopSeedsPage.as:254-294（`_isMill != true`：Int 与 Boolean 松散比，
 	// true→1，即 `_isMill != 1`；for-each 实体列表 → typed cast 迭代，
 	// FarmLandModel:1288 先例）
 	private function groupSeeds(param1:Array<Dynamic>):Void {
@@ -293,7 +293,7 @@ class ShopSeedsPage extends BasePage {
 		this._vipCache.sort(this.seedSort);
 	}
 
-	// ShopSeedsPage.as:285-373
+	// ShopSeedsPage.as:296-403
 	private function onSeedTypeClicked(param1:Event):Void {
 		var _loc3_:Array<Dynamic> = null;
 		var _loc4_:String = null;

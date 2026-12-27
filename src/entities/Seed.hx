@@ -35,7 +35,7 @@ class Seed {
 	public var _sort:Int;
 	public var _isActivity:Int;
 
-	// Seed.as:53-82
+	// Seed.as:64-82
 	public function new(param1:Dynamic) {
 		_isRestaurant = -1;
 		_isFood = -1;

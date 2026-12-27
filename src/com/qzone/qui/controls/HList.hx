@@ -21,7 +21,7 @@ class HList extends ListBase {
 	// HList.as:14
 	public var defaultSkin:Class<Dynamic>;
 
-	// HList.as:16-28
+	// HList.as:18-31
 	public function new(param1:Float = 100, param2:Float = 100) {
 		super();
 		this.paddingV = Style.listPaddingV;
@@ -36,12 +36,12 @@ class HList extends ListBase {
 		this.direction = Direction.HORIZONTAL;
 	}
 
-	// HList.as:30-33
+	// HList.as:33-36
 	override private function init():Void {
 		super.init();
 	}
 
-	// HList.as:35-45
+	// HList.as:38-49
 	override private function setSize():Void {
 		if (this._added) {
 			super.setSize();
@@ -52,7 +52,7 @@ class HList extends ListBase {
 		}
 	}
 
-	// HList.as:47-57
+	// HList.as:51-63
 	override private function setSkin():Void {
 		if (this._skin != null) {
 			DisplayUtil.removeChild(this, this._skin);

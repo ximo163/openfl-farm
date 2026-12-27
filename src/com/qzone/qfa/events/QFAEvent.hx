@@ -28,7 +28,7 @@ class QFAEvent extends Event {
 	// QFAEvent.as:29
 	public var data:Dynamic;
 
-	// QFAEvent.as:31-35。原版在 super() 之前按 param2 赋 data，照抄（Haxe 允许
+	// QFAEvent.as:24-31。原版在 super() 之前按 param2 赋 data，照抄（Haxe 允许
 	// 先写本类字段再调 super）
 	public function new(param1:String, param2:Dynamic = null, param3:Bool = false, param4:Bool = false) {
 		if (param2 != null) {
@@ -37,7 +37,7 @@ class QFAEvent extends Event {
 		super(param1, param3, param4);
 	}
 
-	// QFAEvent.as:37-40
+	// QFAEvent.as:33-36
 	override public function clone():Event {
 		return new QFAEvent(type, this.data, bubbles, cancelable);
 	}

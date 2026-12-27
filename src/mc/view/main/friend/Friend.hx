@@ -606,7 +606,7 @@ class Friend extends Sprite {
 		} catch (e:Dynamic) {}
 	}
 
-	// Friend.as:657-677（filters 数组写 openfl (get,set) 属性——赋值处
+	// Friend.as:657-674（filters 数组写 openfl (get,set) 属性——赋值处
 	// cast（lessons「filters 写 cast」条）；同一数组四件同滤镜逐字）
 	private function setMC(param1:Dynamic):Void {
 		var _loc2_:Array<Dynamic> = null;

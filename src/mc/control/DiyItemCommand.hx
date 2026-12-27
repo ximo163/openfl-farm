@@ -38,7 +38,7 @@ class DiyItemCommand {
 	// DiyItemCommand.as:26
 	private var _pending:Bool;
 
-	// DiyItemCommand.as:29-38
+	// DiyItemCommand.as:29-37
 	public function new() {
 		this.fr = FRequest.getInstance();
 		this._pending = false;
@@ -47,7 +47,7 @@ class DiyItemCommand {
 		this.mainData = MData.getInstance().mainData;
 	}
 
-	// DiyItemCommand.as:40-66（verifyQBRequest——postUrl.@verifyRequest 验价；
+	// DiyItemCommand.as:39-57（verifyQBRequest——postUrl.@verifyRequest 验价；
 	// _postValue 八键缓存，请求体仅 payitem 一键三段拼接）
 	public function verifyQBRequest(param1:Int, param2:Int, param3:Bool = false, param4:String = "", param5:Int = 0,
 			param6:BaseWindow = null, param7:Int = 0, param8:Int = 1):Void {
@@ -70,7 +70,7 @@ class DiyItemCommand {
 		this.fr.postRequest(_loc9_, _loc10_, this.diyBuyVerifyFn);
 	}
 
-	// DiyItemCommand.as:68-92（diyBuyVerifyFn——验价应答归并成
+	// DiyItemCommand.as:59-83（diyBuyVerifyFn——验价应答归并成
 	// {code, postValue[, open]} 或 {code:0, errorType, direction}）
 	private function diyBuyVerifyFn(param1:Dynamic):Void {
 		if (As3.hasProp(param1, "errorType")) {
@@ -92,7 +92,7 @@ class DiyItemCommand {
 		EventRecorder.recordSueecssEvent("160893", 0);
 	}
 
-	// DiyItemCommand.as:94-128（buyDiy——fbRequest 下单 12 键）
+	// DiyItemCommand.as:85-104（buyDiy——fbRequest 下单 12 键）
 	private function buyDiy(param1:Int, param2:Int, param3:Bool = false, param4:String = "", param5:Int = 0,
 			param6:BaseWindow = null, param7:Int = 0, param8:Int = 1):Void {
 		this._preBuyDiyType = param2;
@@ -115,7 +115,7 @@ class DiyItemCommand {
 		this._targetWindow = param6;
 	}
 
-	// DiyItemCommand.as:150-178（returnFn——open=="1" 直发 cgi_pasture_shop_pay；
+	// DiyItemCommand.as:106-128（returnFn——open=="1" 直发 cgi_pasture_shop_pay；
 	// code==1 转 buyDiy；logic/system 验价失败弹错）
 	private function returnFn(param1:Dynamic):Void {
 		var _loc2_:Dynamic = null;
@@ -142,7 +142,7 @@ class DiyItemCommand {
 		}
 	}
 
-	// DiyItemCommand.as:180-196（forDNA——DNA 浮层 JS 回调重发上一请求，
+	// DiyItemCommand.as:130-146（forDNA——DNA 浮层 JS 回调重发上一请求，
 	// 原位补 dnakey/dnatime）
 	public function forDNA(param1:String, param2:String):Void {
 		var _loc3_:Dynamic = LocalData.lastRequestValue;
@@ -155,7 +155,7 @@ class DiyItemCommand {
 		LocalData.lastRequestFn(LocalData.lastRequestUrl, LocalData.lastRequestValue, LocalData.lastRequestHandle);
 	}
 
-	// DiyItemCommand.as:198-226（qqBuyDiyFn——FB 下单应答归并：
+	// DiyItemCommand.as:148-178（qqBuyDiyFn——FB 下单应答归并：
 	// code==0 成功（经验入账 + me 侧 items["1"].id 回写）→ {code:1}，
 	// 其余透传 code/msg/dnaurl）
 	private function qqBuyDiyFn(param1:Dynamic):Void {
@@ -184,7 +184,7 @@ class DiyItemCommand {
 		this.buyDiyFn(_loc2_);
 	}
 
-	// DiyItemCommand.as:228-256（alertWindow——空文案不弹；url 有值时三键）
+	// DiyItemCommand.as:180-207（alertWindow——空文案不弹；url 有值时三键）
 	private function alertWindow(param1:String, param2:String, param3:String = null):Void {
 		var _loc4_:WindowEvent = null;
 		var _loc5_:Dynamic = null;
@@ -211,7 +211,7 @@ class DiyItemCommand {
 		}
 	}
 
-	// DiyItemCommand.as:218-344（buyDiyFn——购买应答收口，**public** 原文如此。
+	// DiyItemCommand.as:218-298（buyDiyFn——购买应答收口，**public** 原文如此。
 	// code==1 成功文案模板；code==100 DNA 浮层早返；code==50 余额不足模板；
 	// direction 通道；IOError 系尾段「请求超时，稍后再试」（无句号））
 	public function buyDiyFn(param1:Dynamic):Void {
@@ -282,7 +282,7 @@ class DiyItemCommand {
 		}
 	}
 
-	// DiyItemCommand.as:346-357（closeBuyWindow——关下单来源窗）
+	// DiyItemCommand.as:300-310（closeBuyWindow——关下单来源窗）
 	private function closeBuyWindow():Void {
 		if (this._targetWindow == null) {
 			return;

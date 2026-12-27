@@ -54,7 +54,7 @@ class UnlockFishWindow extends BaseWindow {
 	// UnlockFishWindow.as:19
 	private var _materialLvl:MaterialProxy;
 
-	// UnlockFishWindow.as:21-31
+	// UnlockFishWindow.as:33-42
 	public function new(param1:ShopView) {
 		super(Std.isOfType(param1.controller.module.app, IMsgCenter) ? cast(param1.controller.module.app, IMsgCenter) : null);
 		width = 390;
@@ -65,7 +65,7 @@ class UnlockFishWindow extends BaseWindow {
 		this._parent = param1;
 	}
 
-	// UnlockFishWindow.as:33-40
+	// UnlockFishWindow.as:44-51
 	private function onMaterialGoldOver(param1:MouseEvent):Void {
 		var _loc2_:ShopFish = Std.isOfType(this.data, ShopFish) ? cast(this.data, ShopFish) : null;
 		if (_loc2_._lock_gold > 0) {
@@ -73,13 +73,13 @@ class UnlockFishWindow extends BaseWindow {
 		}
 	}
 
-	// UnlockFishWindow.as:42-46
+	// UnlockFishWindow.as:53-57
 	override private function setSize():Void {
 		super.setSize();
 		panelTitle.x = AlignUtil.middle(_width, panelTitle.width);
 	}
 
-	// UnlockFishWindow.as:48-92
+	// UnlockFishWindow.as:59-105
 	override private function setData():Void {
 		this.graphics.clear();
 		this._materialCrystal.visible = false;
@@ -120,12 +120,12 @@ class UnlockFishWindow extends BaseWindow {
 		GameGuide.instance().autoHide(5);
 	}
 
-	// UnlockFishWindow.as:94-97
+	// UnlockFishWindow.as:107-110
 	private function onMaterialOut(param1:MouseEvent):Void {
 		this._parent.controller.hideTip();
 	}
 
-	// UnlockFishWindow.as:99-108
+	// UnlockFishWindow.as:112-121
 	private function onUnlock(param1:MouseEvent):Void {
 		var _loc2_:ShopFish = Std.isOfType(this.data, ShopFish) ? cast(this.data, ShopFish) : null;
 		if (_loc2_._lock != 2) {
@@ -135,7 +135,7 @@ class UnlockFishWindow extends BaseWindow {
 		this.close();
 	}
 
-	// UnlockFishWindow.as:110-127
+	// UnlockFishWindow.as:123-135
 	private function buildContent():String {
 		var _loc1_:String = "";
 		var _loc2_:ShopFish = Std.isOfType(this.data, ShopFish) ? cast(this.data, ShopFish) : null;
@@ -149,7 +149,7 @@ class UnlockFishWindow extends BaseWindow {
 		return _loc1_ + ("<br>占用容量：<font color=\"#FF6600\">" + Std.string(_loc2_._pool_size) + "</font>");
 	}
 
-	// UnlockFishWindow.as:129-148（E4X 水晶名查询，见类头 PORT-NOTE）
+	// UnlockFishWindow.as:137-150（E4X 水晶名查询，见类头 PORT-NOTE）
 	private function onMaterialCrystalOver(param1:MouseEvent):Void {
 		var crystalName:String = null;
 		var e:MouseEvent = param1;
@@ -169,7 +169,7 @@ class UnlockFishWindow extends BaseWindow {
 		}
 	}
 
-	// UnlockFishWindow.as:150-183
+	// UnlockFishWindow.as:152-182
 	override private function addedToLayer():Void {
 		super.addedToLayer();
 		this._material = new MaterialProxyBig();
@@ -202,7 +202,7 @@ class UnlockFishWindow extends BaseWindow {
 		this._materialGold.addEventListener(MouseEvent.ROLL_OUT, this.onMaterialOut);
 	}
 
-	// UnlockFishWindow.as:185-189
+	// UnlockFishWindow.as:184-188
 	override private function close():Void {
 		super.close();
 		GameGuide.instance().hide();

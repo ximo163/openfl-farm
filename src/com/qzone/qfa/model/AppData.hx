@@ -18,13 +18,13 @@ class AppData implements IModel implements INotifier {
 	// AppData.as:14
 	private var notifierMap:Map<String, Array<Dynamic>>;
 
-	// AppData.as:16-20（SingletonEnforcer 是同文件包外可见性挡板，见文件尾）
+	// AppData.as:16-21（SingletonEnforcer 是同文件包外可见性挡板，见文件尾）
 	public function new(param1:SingletonEnforcer) {
 		this.dataList = new Map();
 		this.notifierMap = new Map();
 	}
 
-	// AppData.as:22-25
+	// AppData.as:23-26
 	public static function gi():AppData {
 		return _instance = _instance != null ? _instance : new AppData(new SingletonEnforcer());
 	}
@@ -36,18 +36,18 @@ class AppData implements IModel implements INotifier {
 		return gi();
 	}
 
-	// AppData.as:32-34
+	// AppData.as:33-36
 	public function getData(param1:String):Dynamic {
 		return this.dataList.get(param1);
 	}
 
-	// AppData.as:36-40
+	// AppData.as:38-42
 	public function flush():Void {
 		this.dataList = new Map();
 		this.notifierMap = new Map();
 	}
 
-	// AppData.as:42-67
+	// AppData.as:44-67
 	public function removeNotifier(param1:String, param2:Dynamic):Void {
 		var _loc4_:Int = 0;
 		var _loc5_:Int = 0;
@@ -68,12 +68,12 @@ class AppData implements IModel implements INotifier {
 		}
 	}
 
-	// AppData.as:69-71
+	// AppData.as:69-72
 	public function hasData(param1:String):Bool {
 		return this.dataList.exists(param1);
 	}
 
-	// AppData.as:73-82
+	// AppData.as:74-83
 	public function setData(param1:String, param2:Dynamic):Bool {
 		if (As3.truthy(param1)) {
 			this.dataList.set(param1, param2);
@@ -83,7 +83,7 @@ class AppData implements IModel implements INotifier {
 		return false;
 	}
 
-	// AppData.as:84-104
+	// AppData.as:85-107
 	public function notify(param1:String):Void {
 		var _loc3_:Int = 0;
 		var _loc4_:Int = 0;
@@ -104,7 +104,7 @@ class AppData implements IModel implements INotifier {
 		}
 	}
 
-	// AppData.as:106-119
+	// AppData.as:109-123
 	public function toString():String {
 		var _loc2_:String = null;
 		var _loc3_:String = null;
@@ -118,7 +118,7 @@ class AppData implements IModel implements INotifier {
 		return _loc1_;
 	}
 
-	// AppData.as:121-141
+	// AppData.as:125-144
 	public function addNotifier(param1:String, param2:Dynamic):Void {
 		if (!As3.truthy(this.notifierMap.get(param1))) {
 			this.notifierMap.set(param1, []);

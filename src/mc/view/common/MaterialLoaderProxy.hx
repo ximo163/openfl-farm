@@ -47,7 +47,7 @@ class MaterialLoaderProxy extends Sprite {
 	private var _w:Int = 61;
 	private var _id:Int;
 
-	// MaterialLoaderProxy.as:33-41
+	// MaterialLoaderProxy.as:41-48
 	public function new() {
 		super();
 		this._w = this._h = 61;
@@ -57,7 +57,7 @@ class MaterialLoaderProxy extends Sprite {
 		this.smallBg = false;
 	}
 
-	// MaterialLoaderProxy.as:43-52
+	// MaterialLoaderProxy.as:50-61
 	private function setMaterial():Void {
 		if (this.childObject != null) {
 			removeChild(this.childObject);
@@ -70,13 +70,13 @@ class MaterialLoaderProxy extends Sprite {
 		this.childObject.height = this._h;
 	}
 
-	// MaterialLoaderProxy.as:54-58
+	// MaterialLoaderProxy.as:63-67
 	public function loadWare():Void {
 		var _loc1_:String = GetCropID.getWareHouseIconUrl(this._id);
 		this.load(_loc1_);
 	}
 
-	// MaterialLoaderProxy.as:60-67
+	// MaterialLoaderProxy.as:69-79
 	private function onLoadComplete(param1:Event):Void {
 		if (this.smallBg == true) {
 			this._loader.width = this._w;
@@ -87,14 +87,14 @@ class MaterialLoaderProxy extends Sprite {
 		dispatchEvent(new Event(Event.COMPLETE));
 	}
 
-	// MaterialLoaderProxy.as:69-74
+	// MaterialLoaderProxy.as:81-86
 	private function loadHunter(param1:String):Void {
 		var _loc2_:String = GetCropID.getSwfUrl();
 		_loc2_ += "farm/hunter/h_" + param1 + ".jpg";
 		this.load(_loc2_);
 	}
 
-	// MaterialLoaderProxy.as:76-90（`!getMaterial(...)` 的 Dynamic 真值——
+	// MaterialLoaderProxy.as:88-105（`!getMaterial(...)` 的 Dynamic 真值——
 	// 对象非 null 即真，走 shim.As3.truthy 等价通道）
 	public function loadAnimal():Void {
 		var _loc1_:Array<Dynamic> = null;
@@ -111,26 +111,26 @@ class MaterialLoaderProxy extends Sprite {
 		}
 	}
 
-	// MaterialLoaderProxy.as:92-96
+	// MaterialLoaderProxy.as:107-111
 	public function loadBg(param1:String):Void {
 		var _loc2_:String = GetCropID.getShopDiyUrl(param1);
 		this.load(_loc2_);
 	}
 
-	// MaterialLoaderProxy.as:98-103
+	// MaterialLoaderProxy.as:113-118
 	public function getWildIcon(param1:String, param2:Int, param3:String):String {
 		var _loc4_:String = "";
 		_loc4_ = GetCropID.getSwfUrl();
 		return _loc4_ + ("farm/wild/pic/" + param1 + "_" + param3 + "_" + param2 + ".jpg");
 	}
 
-	// MaterialLoaderProxy.as:105-109
+	// MaterialLoaderProxy.as:120-124
 	public function loadAnimalIcon(param1:Bool = false, param2:Bool = false):Void {
 		var _loc3_:String = GetCropID.getShopIconUrl(this._id, false, param1, param2);
 		this.load(_loc3_);
 	}
 
-	// MaterialLoaderProxy.as:111-116
+	// MaterialLoaderProxy.as:126-131
 	private function onLoaderError(param1:IOErrorEvent = null):Void {
 		var _matErr:Dynamic = MaterialLib.getInstance().getMaterial("MaterialLoadError");
 		var _loc2_:Sprite = Std.isOfType(_matErr, Sprite) ? cast(_matErr, Sprite) : null;
@@ -138,13 +138,13 @@ class MaterialLoaderProxy extends Sprite {
 		dispatchEvent(new Event("error"));
 	}
 
-	// MaterialLoaderProxy.as:118-122
+	// MaterialLoaderProxy.as:133-137
 	private function loadPack():Void {
 		var _loc1_:String = GetCropID.getShopIconUrl(this._id);
 		this.load(_loc1_);
 	}
 
-	// MaterialLoaderProxy.as:124-129
+	// MaterialLoaderProxy.as:139-146
 	private function showBg():Void {
 		if (this._bg != null) {
 			addChild(this._bg);
@@ -152,7 +152,7 @@ class MaterialLoaderProxy extends Sprite {
 		this._bg.visible = true;
 	}
 
-	// MaterialLoaderProxy.as:131-138
+	// MaterialLoaderProxy.as:148-155
 	private function load(param1:String):Void {
 		this._loader.unload();
 		this._loader.contentLoaderInfo.addEventListener(Event.COMPLETE, this.onLoadComplete);
@@ -161,7 +161,7 @@ class MaterialLoaderProxy extends Sprite {
 		this._loader.load(new URLRequest(param1));
 	}
 
-	// MaterialLoaderProxy.as:140-146（`Boolean(this._bg)` 对象真值——非 null
+	// MaterialLoaderProxy.as:157-164（`Boolean(this._bg)` 对象真值——非 null
 	// 即真）
 	public function hideBg():Void {
 		if (this._bg != null && contains(this._bg)) {
@@ -170,14 +170,14 @@ class MaterialLoaderProxy extends Sprite {
 		this._bg.visible = false;
 	}
 
-	// MaterialLoaderProxy.as:148-153
+	// MaterialLoaderProxy.as:166-171
 	public function loadMaterial():Void {
 		this._cardID = "Card_" + Std.string(this._id);
 		trace(GetCropID.idToCardSrc(Std.string(this._id)));
 		CommonData.rslManager.requestClass(this._cardID, this.setMaterial, GetCropID.idToCardSrc(Std.string(this._id)));
 	}
 
-	// MaterialLoaderProxy.as:155-160
+	// MaterialLoaderProxy.as:173-178
 	private function onLoaderSecError(param1:SecurityErrorEvent = null):Void {
 		var _matErr2:Dynamic = MaterialLib.getInstance().getMaterial("MaterialLoadError");
 		var _loc2_:Sprite = Std.isOfType(_matErr2, Sprite) ? cast(_matErr2, Sprite) : null;
@@ -185,18 +185,18 @@ class MaterialLoaderProxy extends Sprite {
 		dispatchEvent(new Event("error"));
 	}
 
-	// MaterialLoaderProxy.as:162-165
+	// MaterialLoaderProxy.as:180-183
 	private function loadOk(param1:Event):Void {
 		addChild(this._loader);
 	}
 
-	// MaterialLoaderProxy.as:167-171
+	// MaterialLoaderProxy.as:185-189
 	private function laodWild():Void {
 		var _loc1_:String = this.getWildIcon(this._type, this._id, Reflect.field(this._addOn, "type"));
 		this.load(_loc1_);
 	}
 
-	// MaterialLoaderProxy.as:173-209
+	// MaterialLoaderProxy.as:191-225
 	public function setContent(param1:String, param2:Int, param3:Dynamic = null, param4:Bool = false, param5:Bool = false, param6:Bool = false,
 			param7:Bool = false):Void {
 		this._type = param1;
@@ -226,7 +226,7 @@ class MaterialLoaderProxy extends Sprite {
 		this.showBg();
 	}
 
-	// MaterialLoaderProxy.as:211-243
+	// MaterialLoaderProxy.as:227-242
 	private function compFn(param1:Event):Void {
 		var _loc3_:Dynamic = null;
 		var _loc2_:Dynamic = this.cropsLoader.contents;

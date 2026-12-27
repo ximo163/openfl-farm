@@ -50,12 +50,12 @@ class HunterInfo extends Tip {
 		this.mainData = MData.getInstance().mainData;
 	}
 
-	// HunterInfo.as:48-51（onUncaughtError——preventDefault 吞错）
+	// HunterInfo.as:40-43（onUncaughtError——preventDefault 吞错）
 	private function onUncaughtError(param1:Dynamic):Void {
 		param1.preventDefault();
 	}
 
-	// HunterInfo.as:53-60（addProductInfo——pInfo null → ProductInfo
+	// HunterInfo.as:45-54（addProductInfo——pInfo null → ProductInfo
 	// 素材 cacheAsBitmap width 170，addChild 恒行）
 	private function addProductInfo():Void {
 		if (this.pInfo == null) {
@@ -66,7 +66,7 @@ class HunterInfo extends Tip {
 		addChild(this.pInfo);
 	}
 
-	// HunterInfo.as:62-66（removeProductInfo——null 早退/在列摘除）
+	// HunterInfo.as:56-66（removeProductInfo——null 早退/在列摘除）
 	private function removeProductInfo():Void {
 		if (this.pInfo == null) {
 			return;

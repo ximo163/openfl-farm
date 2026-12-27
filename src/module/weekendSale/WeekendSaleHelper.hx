@@ -42,13 +42,13 @@ class WeekendSaleHelper {
 
 	public function new() {}
 
-	// WeekendSaleHelper.as:36-54（getProductPrice——avaliable&&model.canSell
+	// WeekendSaleHelper.as:35-53（getProductPrice——avaliable&&model.canSell
 	// 时按 products 内 cId+param3 匹配取 param1[param2]*times，否则原价）
 	public static function getProductPrice(param1:Dynamic, param2:String = "price", param3:Int = 0):Float {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// WeekendSaleHelper.as:56-75（weekendSaleProdFilter——avaliable 且
+	// WeekendSaleHelper.as:55-74（weekendSaleProdFilter——avaliable 且
 	// cId 命中 ids 时返回 false（过滤掉），否则 true；Array.filter 回调
 	// 签名 (element, index, array)）
 	public static function weekendSaleProdFilter(param1:Dynamic, param2:Int, param3:Array<Dynamic>):Bool {

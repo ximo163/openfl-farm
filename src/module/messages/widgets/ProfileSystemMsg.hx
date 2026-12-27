@@ -58,7 +58,7 @@ class ProfileSystemMsg extends Sprite {
 		return param1;
 	}
 
-	// ProfileSystemMsg.as:54-101
+	// ProfileSystemMsg.as:51-95
 	private function genMsg(param1:Dynamic):String {
 		var _loc13_:Int = 0;
 		var _loc2_:String = "";
@@ -99,7 +99,7 @@ class ProfileSystemMsg extends Sprite {
 		return "<b>" + _loc12_ + "</b>  " + _loc4_ + "<br>";
 	}
 
-	// ProfileSystemMsg.as:103-110
+	// ProfileSystemMsg.as:97-104
 	private function twoData(param1:Int):String {
 		if (param1 < 10) {
 			return "0" + Std.string(param1);
@@ -107,7 +107,7 @@ class ProfileSystemMsg extends Sprite {
 		return Std.string(param1);
 	}
 
-	// ProfileSystemMsg.as:112-119
+	// ProfileSystemMsg.as:106-112
 	private function compareDate(param1:Date, param2:Date):Int {
 		param1 = new Date(param1.getFullYear(), param1.getMonth(), param1.getDate(), 0, 0, 0);
 		param2 = new Date(param2.getFullYear(), param2.getMonth(), param2.getDate(), 0, 0, 0);

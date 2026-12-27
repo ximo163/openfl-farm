@@ -72,14 +72,14 @@ class HunterItem extends LipiListChild {
 		return Std.string(param1);
 	}
 
-	// HunterItem.as:53-58（本类独有 dateFormat——同 doubleString 死代码
+	// HunterItem.as:53-57（本类独有 dateFormat——同 doubleString 死代码
 	// 照译，expireTime 走的是无补零拼串）
 	private function dateFormat(param1:Int):String {
 		var _loc2_:Date = Date.fromTime(param1 * 1000.0);
 		return this.doubleString(_loc2_.getFullYear()) + "-" + this.doubleString(_loc2_.getMonth() + 1) + "-" + this.doubleString(_loc2_.getDate()) + " ";
 	}
 
-	// HunterItem.as:60-64
+	// HunterItem.as:59-64
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
 		_loc2_.data = data;

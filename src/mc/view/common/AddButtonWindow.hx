@@ -25,7 +25,7 @@ class AddButtonWindow extends BaseWindow {
 	private var buttonCache:Array<Dynamic> = [];
 	private var _bottomSpace:Int = 45;
 
-	// AddButtonWindow.as:20-26
+	// AddButtonWindow.as:18-24
 	public function new() {
 		super();
 		width = 360;
@@ -41,7 +41,7 @@ class AddButtonWindow extends BaseWindow {
 		return param1;
 	}
 
-	// AddButtonWindow.as:33-36
+	// AddButtonWindow.as:31-35
 	// PORT-NOTE（stage null 守卫，deviations 候选）：Master2 原文**无**
 	// `if(stage != null)` 守卫（main3 同名类 AddButtonWindow.as:107 有——
 	// 两部署包同族类的变体差异）。原版生产链 init 必由 WindowLayer 在
@@ -55,7 +55,7 @@ class AddButtonWindow extends BaseWindow {
 		}
 	}
 
-	// AddButtonWindow.as:38-41
+	// AddButtonWindow.as:37-40
 	public function closeWindow(param1:Event = null):Void {
 		this.closeHandler();
 	}
@@ -71,7 +71,7 @@ class AddButtonWindow extends BaseWindow {
 		this.addChildCache = [];
 	}
 
-	// AddButtonWindow.as:53-87（init：缓存子件先上树，再按钮排布。
+	// AddButtonWindow.as:53-88（init：缓存子件先上树，再按钮排布。
 	// PORT-NOTE（类型二处）：① _loc2_/_loc3_ 原文是 int——Number 表达式
 	// 赋进 int 变量在 AS3 逐次截断（宽度实践上是整数，截断无观察差，
 	// 但语义逐字：累进/赋值都经 Std.int 截一次）。② buttonCache 是
@@ -113,18 +113,18 @@ class AddButtonWindow extends BaseWindow {
 		this.toCenterPositon();
 	}
 
-	// AddButtonWindow.as:89-93
+	// AddButtonWindow.as:90-94
 	public function addSpecialButton(param1:DisplayObject):DisplayObject {
 		this.buttonCache.push(param1);
 		return param1;
 	}
 
-	// AddButtonWindow.as:95-98
+	// AddButtonWindow.as:96-99
 	public function removeAllButton():Void {
 		this.buttonCache = [];
 	}
 
-	// AddButtonWindow.as:100-106
+	// AddButtonWindow.as:101-106
 	public function addButton(param1:String = "Button", param2:String = null, param3:Int = 100, param4:Int = 25, param5:Dynamic = null,
 			param6:Bool = true, param7:Int = 16777215, param8:Int = 12, param9:Bool = false, param10:String = null, param11:Int = 0):LipiButton {
 		var _loc12_:LipiButton = new WinButton(param1, param2, param3, param4, param5, param6, param7, param8, param9, param10, param11);

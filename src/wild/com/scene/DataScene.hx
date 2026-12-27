@@ -142,7 +142,7 @@ class DataScene extends EventDispatcher {
 		return this._weaponsErr;
 	}
 
-	// DataScene.as:137-140
+	// DataScene.as:140-144
 	private function set_weaponsErr(param1:String):String {
 		this._weaponsErr = param1;
 		dispatchEvent(new Event(DataScene.WEAPONS_ERROR));
@@ -169,7 +169,7 @@ class DataScene extends EventDispatcher {
 		return this._weapons;
 	}
 
-	// DataScene.as:183-186
+	// DataScene.as:187-191
 	private function set_weapons(param1:Array<Dynamic>):Array<Dynamic> {
 		this._weapons = param1;
 		dispatchEvent(new Event(DataScene.WEAPONS_CHANGE));

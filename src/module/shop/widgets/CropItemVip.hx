@@ -40,7 +40,7 @@ class CropItemVip extends BaseTileItem {
 	// CropItemVip.as:21
 	private var _descText:TextField;
 
-	// CropItemVip.as:23-83
+	// CropItemVip.as:32-85
 	public function new() {
 		var _loc3_:Shape = null;
 		super();
@@ -96,7 +96,7 @@ class CropItemVip extends BaseTileItem {
 		this._levelLabel.x = 3;
 	}
 
-	// CropItemVip.as:85-119
+	// CropItemVip.as:87-118
 	override private function set_data(param1:Dynamic):Dynamic {
 		if (param1 == null || param1 == this._item && this._loaded == true) {
 			this.clearTimer();
@@ -126,7 +126,7 @@ class CropItemVip extends BaseTileItem {
 		return param1;
 	}
 
-	// CropItemVip.as:121-128
+	// CropItemVip.as:120-128
 	private function delaySetCrop():Void {
 		if (this._item == null) {
 			return;

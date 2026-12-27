@@ -200,7 +200,7 @@ class PersonInfo extends Sprite {
 		return param1;
 	}
 
-	// PersonInfo.as:182-186
+	// PersonInfo.as:178-182
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:LevelAndExperience = new LevelAndExperience();
 		WControl.open(_loc2_);
@@ -232,7 +232,7 @@ class PersonInfo extends Sprite {
 		TipControl.hide();
 	}
 
-	// PersonInfo.as:210-224（getAnimalNum——窝棚容量私推算，原文死代码
+	// PersonInfo.as:210-229（getAnimalNum——窝棚容量私推算，原文死代码
 	// 逐字保留）
 	private function getAnimalNum(param1:Float):Float {
 		if (param1 == 0) {
@@ -250,7 +250,7 @@ class PersonInfo extends Sprite {
 		return 0;
 	}
 
-	// PersonInfo.as:226-232
+	// PersonInfo.as:231-234
 	private function loaderClick(param1:MouseEvent):Void {
 		WControl.openForName("profile", -1);
 	}
@@ -262,7 +262,7 @@ class PersonInfo extends Sprite {
 		return this.nameText.text;
 	}
 
-	// PersonInfo.as:238-241/:279-281（`param1 || "牧场玩家"`——空串/null
+	// PersonInfo.as:251-254/:279-281（`param1 || "牧场玩家"`——空串/null
 	// 皆落默认，AS3 或语义）
 	private function set_userName(param1:String):String {
 		this.nameText.text = shim.As3.or(param1, "牧场玩家");
@@ -274,7 +274,7 @@ class PersonInfo extends Sprite {
 		return param1;
 	}
 
-	// PersonInfo.as:188-190 区（url getter）
+	// PersonInfo.as:193-196 区（url getter）
 	private function get_url():String {
 		return this._url;
 	}

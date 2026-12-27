@@ -264,7 +264,7 @@ class GetCropID {
 		return _loc2_;
 	}
 
-	// GetCropID.as:299-341（getAssetUrl：assets 配置的 src → 部署相对路径）
+	// GetCropID.as:299-340（getAssetUrl：assets 配置的 src → 部署相对路径）
 	private static function getAssetUrl(param1:String):String {
 		if (param1 == null || param1.length == 0) {
 			return "";
@@ -557,7 +557,7 @@ class GetCropID {
 		return _loc3_;
 	}
 
-	// GetCropID.as:739-772（idToBoardUrl：boards 配置里查看板素材 URL）
+	// GetCropID.as:739-768（idToBoardUrl：boards 配置里查看板素材 URL）
 	public static function idToBoardUrl(param1:String):String {
 		var _loc4_:Dynamic = null;
 		if (theApp.model == null) {

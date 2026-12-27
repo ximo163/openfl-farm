@@ -42,7 +42,7 @@ class TinItem extends LipiListChild {
 	private var priceText:TextField;
 	private var goldIcon:MoneyIcon;
 
-	// TinItem.as:26-51
+	// TinItem.as:37-60
 	public function new() {
 		super();
 		this.buttonMode = true;
@@ -67,21 +67,21 @@ class TinItem extends LipiListChild {
 		addChild(_loc1_);
 	}
 
-	// TinItem.as:53-58
+	// TinItem.as:62-67
 	private function onClick(param1:MouseEvent):Void {
 		var _loc2_:ViewEvent = new ViewEvent(ViewEvent.CHILD_CLICK, true);
 		_loc2_.data = data;
 		dispatchEvent(_loc2_);
 	}
 
-	// TinItem.as:60-65
+	// TinItem.as:69-74
 	private function onOut(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_HIDE);
 		_loc2_.tipType = "MouseTip";
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// TinItem.as:67-72
+	// TinItem.as:76-82
 	private function onOver(param1:MouseEvent):Void {
 		var _loc2_:TipEvent = new TipEvent(TipEvent.TIP_SHOW);
 		_loc2_.tipType = "MouseTip";
@@ -89,7 +89,7 @@ class TinItem extends LipiListChild {
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// TinItem.as:74-189（set data——p!=0 金币+294176 文本 p；否则 qd!=0
+	// TinItem.as:84-188（set data——p!=0 金币+294176 文本 p；否则 qd!=0
 	// FB+15886653 文本 qd；否则 FB+15886653 文本 setprice[0].money；
 	// l<=0 加已售完遮罩；t/appid/tp 素材分派。
 	// PORT-NOTE(data 覆写)：同 ToolItem——Haxe 覆写经 set_data 带返回值，

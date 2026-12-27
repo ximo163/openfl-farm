@@ -28,7 +28,7 @@ class ErrorText extends Sprite {
 	// ErrorText.as:9
 	private var _error:MovieClip;
 
-	// ErrorText.as:11-39
+	// ErrorText.as:12-38
 	public function new(param1:Bool = true) {
 		var _loc2_:Int = 0;
 		var _loc3_:Int = 0;

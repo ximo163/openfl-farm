@@ -49,7 +49,7 @@ class DonateAnimalCommand {
 		this._farmData = MData.getInstance().farmData;
 	}
 
-	// DonateAnimalCommand.as:43-48（懒单例——无实例化守卫，原文如此）
+	// DonateAnimalCommand.as:41-49（懒单例——无实例化守卫，原文如此）
 	public static function getInstance():DonateAnimalCommand {
 		if (_instance != null) {
 			return _instance;
@@ -68,7 +68,7 @@ class DonateAnimalCommand {
 		this._isDonating = true;
 	}
 
-	// DonateAnimalCommand.as:62-120
+	// DonateAnimalCommand.as:62-103
 	public function donateAnimal(param1:Animal):Void {
 		var _loc3_:String = null;
 		var _loc4_:Dynamic = null;

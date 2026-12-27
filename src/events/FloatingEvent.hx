@@ -15,7 +15,7 @@ class FloatingEvent extends Event {
 	private var _floating:String;
 	private var _data:Dynamic;
 
-	// FloatingEvent.as:21-25
+	// FloatingEvent.as:18-24
 	public function new(param1:String, param2:Bool = false, param3:Bool = false) {
 		super(param1, param2, param3);
 		this._fid = -1;

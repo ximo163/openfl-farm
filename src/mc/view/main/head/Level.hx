@@ -25,7 +25,7 @@ class Level extends Sprite {
 	private var _level:Int = 0;
 	private var _color:String = "blue";
 
-	// Level.as:108-116
+	// Level.as:25-33
 	public function new(param1:String = "") {
 		super();
 		this.lib = MaterialLib.getInstance();
@@ -41,7 +41,7 @@ class Level extends Sprite {
 		return this._color;
 	}
 
-	// Level.as:123-139（addBg 重建链逐字——旧底非空先摘除并置 null，
+	// Level.as:40-56（addBg 重建链逐字——旧底非空先摘除并置 null，
 	// 再判 null 取新素材（双判是原文形态）；YELLOW 色不落对应素材是
 	// 原文死分支，照抄）
 	private function addBg():Void {
@@ -66,14 +66,14 @@ class Level extends Sprite {
 		return this._level;
 	}
 
-	// Level.as:146-150
+	// Level.as:63-67
 	private function set_color(param1:String):String {
 		this._color = param1;
 		this.addBg();
 		return param1;
 	}
 
-	// Level.as:152-159（`if(this.levelTextField)` 空闸）
+	// Level.as:69-76（`if(this.levelTextField)` 空闸）
 	private function set_level(param1:Int):Int {
 		this._level = param1;
 		if (this.levelTextField != null) {

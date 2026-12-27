@@ -23,7 +23,7 @@ class GameTime {
 	// GameTime.as:17
 	private var m_TimeElapsed:Float;
 
-	// GameTime.as:19-26
+	// GameTime.as:20-28
 	public function new(param1:Bool) {
 		this.m_bStarted = false;
 		this.m_tStart = 0;
@@ -39,13 +39,13 @@ class GameTime {
 		return this.m_bStarted;
 	}
 
-	// GameTime.as:33-37
+	// GameTime.as:35-39
 	public function stop():Void {
 		this.m_bStarted = false;
 		this.m_LastTimeElapsed = this.m_TimeElapsed = 0;
 	}
 
-	// GameTime.as:39-45
+	// GameTime.as:41-47
 	public function start():Void {
 		this.m_bStarted = true;
 		this.m_tStart = getTimer();
@@ -65,7 +65,7 @@ class GameTime {
 		return param1;
 	}
 
-	// GameTime.as:52-73
+	// GameTime.as:54-74
 	public function timeElapsed():Float {
 		if (this.m_bStarted == false) {
 			return 0;
@@ -84,7 +84,7 @@ class GameTime {
 		return this.m_TimeElapsed;
 	}
 
-	// GameTime.as:75-78
+	// GameTime.as:76-79
 	public function getCurrentTime():Float {
 		return getTimer() - this.m_tStart;
 	}

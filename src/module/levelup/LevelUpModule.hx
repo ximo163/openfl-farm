@@ -18,14 +18,14 @@ class LevelUpModule extends Module {
 	// LevelUpModule.as:10
 	private var _model:LevelUpModel;
 
-	// LevelUpModule.as:12-17
+	// LevelUpModule.as:13-18
 	public function new(param1:FarmApplication) {
 		super(param1);
 		this._model = new LevelUpModel();
 		param1.addEventListener(Consts.MSG_USER_LEVEL_UP, this.__onLevelUp);
 	}
 
-	// LevelUpModule.as:19-30
+	// LevelUpModule.as:20-31
 	private function __onLevelUp(param1:CommonEvent):Void {
 		var _loc5_:LevelUpWindow = null;
 		var _loc2_:Dynamic = param1.data;

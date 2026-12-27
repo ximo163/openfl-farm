@@ -359,7 +359,7 @@ class DecorateView extends BaseWindow {
 		this.m_controller.hideTip();
 	}
 
-	// DecorateView.as:386-397
+	// DecorateView.as:386-396
 	private function onDataStatusChanged(param1:CommonEvent):Void {
 		if (param1 == null || param1.data == null) {
 			return;

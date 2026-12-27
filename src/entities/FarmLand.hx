@@ -49,7 +49,7 @@ class FarmLand {
 	// FarmLand.as:63-66
 	public var _goldLand(get, set):Int;
 
-	// FarmLand.as:68-74。PORT-NOTE: `this._humidity == false` 是 AS3 松散相等
+	// FarmLand.as:68-75。PORT-NOTE: `this._humidity == false` 是 AS3 松散相等
 	//（false → Number 0），等价 _humidity == 0。
 	private function get_needWater():Bool {
 		if (_humidity == 0 && _step < 5) {
@@ -60,7 +60,7 @@ class FarmLand {
 
 	public var needWater(get, never):Bool;
 
-	// FarmLand.as:76-84
+	// FarmLand.as:77-84
 	private function get_hasWeed():Bool {
 		if (_cId > 0 && _weed > 0 && _step < 5) {
 			return true;
@@ -182,7 +182,7 @@ class FarmLand {
 		_oldhumidity = Reflect.field(param1, "e");
 	}
 
-	// FarmLand.as:227-246。PORT-NOTE: 原版 `new Date(_loc3_[0])`（Date 单字符串
+	// FarmLand.as:225-245。PORT-NOTE: 原版 `new Date(_loc3_[0])`（Date 单字符串
 	// 参构造，解析 "7/10/2012" 这类美式日期串）→ As3.dateOf（Haxe Date.fromString
 	// 只认 ISO，见 shim/As3.hx）；解析失败（AS3 Invalid Date，time=NaN）时
 	// NaN 比较恒 false，等价跳过窗口判断。

@@ -138,7 +138,7 @@ class AnimalManager extends EventDispatcher {
 		this._gameTimer.stop();
 	}
 
-	// AnimalManager.as:124-160（onFeed——特殊食喂食：serial 命中 →
+	// AnimalManager.as:124-157（onFeed——特殊食喂食：serial 命中 →
 	// stopMov+status3→setState(6)/否则 setState(5)+delayMov(2000)+
 	// feeding=true+摘旧旗+SpecialFeedEnd 旗挂 childBounds.y 随即置
 	// null——末尾 `flag = null` 原文行为照抄）
@@ -170,7 +170,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:162-172（animalStop——全体 _stopContinue=true +
+	// AnimalManager.as:159-170（animalStop——全体 _stopContinue=true +
 	// stopMov）
 	private function animalStop(param1:Event):Void {
 		var _loc3_:Animal = null;
@@ -183,7 +183,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:174-184（setCursorHandler——CursorTool →
+	// AnimalManager.as:172-186（setCursorHandler——CursorTool →
 	// checkFeedAnimal(tId,type)；Cursor_Theft/Cursor_ShengChan → checkDo）
 	private function setCursorHandler(param1:CursorEvent):Void {
 		if (param1.cursorName == "") {
@@ -196,7 +196,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:186-230（checkFeedAnimal——特殊食旗标：命中动物
+	// AnimalManager.as:188-238（checkFeedAnimal——特殊食旗标：命中动物
 	// （status!=4/6 且 cId==toolToAnimal(tId).@id 且 type=="4"）→
 	// SpecialFeedFlag gotoAndStop("f"+tId) 挂/换帧，余者摘旗——
 	// `_loc5_.@id` 是 XML 属性读，toolToAnimal 返回 Xml（GetCropID
@@ -241,7 +241,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:232-277（onTimer——游走心跳：canMove → x+=_x
+	// AnimalManager.as:240-277（onTimer——游走心跳：canMove → x+=_x
 	// y+=_y，`int(random*30)==0` → changeState()，越界压回矩形四边
 	// 各随 changeState()）
 	private function onTimer(param1:TimerEvent):Void {
@@ -362,7 +362,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:344-357（hideflag——全体摘 flag）
+	// AnimalManager.as:344-358（hideflag——全体摘 flag）
 	private function hideflag(param1:Event = null):Void {
 		var _loc3_:Animal = null;
 		var _loc2_:Float = 0;
@@ -376,7 +376,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:359-392（onCanFeed——可喂食回报旗：serial 命中
+	// AnimalManager.as:360-390（onCanFeed——可喂食回报旗：serial 命中
 	// → stopMov+delayMov(3000)+feeding+SpecialFeedCanEnd 旗名
 	// "specialfeed"、动态属性 t 文案落 ClipProps 侧表（见类头
 	// PORT-NOTE）+gotoAndPlay(2) 随即 flag=null）
@@ -408,7 +408,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:394-434（farmOperate——动物/时钟浮动派发：
+	// AnimalManager.as:392-436（farmOperate——动物/时钟浮动派发：
 	// type "animal" → FarmOperateFloating(t)+.text=；"clock" →
 	// ClockOperateFloating(t,animal)+.animal=；localToGlobal/
 	// scrollRect 定位后 Float.open）
@@ -467,7 +467,7 @@ class AnimalManager extends EventDispatcher {
 		}
 	}
 
-	// AnimalManager.as:443-456（animalMov——全体 _stopContinue=false +
+	// AnimalManager.as:443-454（animalMov——全体 _stopContinue=false +
 	// delayMov()）
 	private function animalMov(param1:Event):Void {
 		var _loc3_:Animal = null;

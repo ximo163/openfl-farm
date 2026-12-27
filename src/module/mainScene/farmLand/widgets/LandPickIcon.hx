@@ -20,7 +20,7 @@ class LandPickIcon {
 	private var _parent:DisplayObjectContainer;
 	private var _canPickIcon:MovieClip;
 
-	// LandPickIcon.as:17-27
+	// LandPickIcon.as:19-29
 	public function new(param1:DisplayObjectContainer, param2:Int, param3:Int) {
 		if (param1 == null) {
 			throw new ArgumentError("Invalid parameter");
@@ -30,7 +30,7 @@ class LandPickIcon {
 		this._startPos = new Point(param2, param3);
 	}
 
-	// LandPickIcon.as:29-38（play：回挂 + 起播 + 置显）
+	// LandPickIcon.as:31-42（play：回挂 + 起播 + 置显）
 	// PORT-NOTE(// issue #410)：原版末两行 play()/visible 在首段 if 外裸用
 	// （LandPickIcon.as:40-41 同形），_canPickIcon 从未建或懒建失败时 null 崩。
 	// 原版在 Flash Player 里资产恒加载成功、此路径不触发；android 上资产库
@@ -48,7 +48,7 @@ class LandPickIcon {
 		}
 	}
 
-	// LandPickIcon.as:40-52（creatCanPickIcon：懒建符号，起点即构造位）
+	// LandPickIcon.as:44-57（creatCanPickIcon：懒建符号，起点即构造位）
 	public function creatCanPickIcon(param1:Point = null):Void {
 		if (this._parent == null) {
 			return;
@@ -75,7 +75,7 @@ class LandPickIcon {
 		this._parent.addChild(this._canPickIcon);
 	}
 
-	// LandPickIcon.as:54-68（moveTo：跟随目标地块，位移/位置逐字照抄）
+	// LandPickIcon.as:59-75（moveTo：跟随目标地块，位移/位置逐字照抄）
 	public function moveTo(param1:LandItemRender):Void {
 		if (param1 == null) {
 			return;
@@ -91,7 +91,7 @@ class LandPickIcon {
 		});
 	}
 
-	// LandPickIcon.as:70-79（remove：摘下并藏）
+	// LandPickIcon.as:77-87（remove：摘下并藏）
 	public function remove():Void {
 		if (this._canPickIcon != null) {
 			if (this._parent != null && this._parent.contains(this._canPickIcon) == true) {
@@ -101,7 +101,7 @@ class LandPickIcon {
 		}
 	}
 
-	// LandPickIcon.as:81-89（stop：淡出后停播）
+	// LandPickIcon.as:89-96（stop：淡出后停播）
 	public function stop():Void {
 		if (this._canPickIcon != null) {
 			TweenLite.to(this._canPickIcon, 0.3, {"alpha": 0});

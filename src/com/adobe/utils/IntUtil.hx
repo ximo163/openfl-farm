@@ -7,7 +7,7 @@ class IntUtil {
 
 	public function new() {}
 
-	// IntUtil.as:15-35。PORT-NOTE: Haxe 的 & 与 | 同优先级左结合（AS3 是
+	// IntUtil.as:13-37。PORT-NOTE: Haxe 的 & 与 | 同优先级左结合（AS3 是
 	// & > ^ > |），混合位运算必须显式括号才能保 AS3 分组
 	public static function toHex(param1:Int, param2:Bool = false):String {
 		var _loc4_:Int = 0;
@@ -29,13 +29,13 @@ class IntUtil {
 		return _loc3_;
 	}
 
-	// IntUtil.as:37-41。加减高于移位、移位高于 |（两边一致），括号照 AS3 分组写死
+	// IntUtil.as:39-43。加减高于移位、移位高于 |（两边一致），括号照 AS3 分组写死
 	public static function ror(param1:Int, param2:Int):UInt {
 		var _loc3_:Int = 32 - param2;
 		return (param1 << _loc3_) | (param1 >>> (32 - _loc3_));
 	}
 
-	// IntUtil.as:43-46
+	// IntUtil.as:45-48
 	public static function rol(param1:Int, param2:Int):Int {
 		return (param1 << param2) | (param1 >>> (32 - param2));
 	}

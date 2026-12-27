@@ -39,7 +39,7 @@ class ClockOperateFloating extends FloatingBase {
 	private var _t:Float = 10;
 	private var _animal:Animal;
 
-	// ClockOperateFloating.as:32-46（ctor(param1:Number, param2:Animal)
+	// ClockOperateFloating.as:31-40（ctor(param1:Number, param2:Animal)
 	// ——Clock15 素材挂身 + CURRENT_USER_CHANGE 监听 + bg.sec.text
 	// 初值 + _animal/_t 存）
 	public function new(param1:Float, param2:Animal) {
@@ -52,7 +52,7 @@ class ClockOperateFloating extends FloatingBase {
 		this._t = param1;
 	}
 
-	// ClockOperateFloating.as:48-60（start——_timer==null && _t>0 才
+	// ClockOperateFloating.as:42-55（start——_timer==null && _t>0 才
 	// 起 Timer(100)，否则 Float.close(this) 自闭 + _animal=null）
 	override public function start():Void {
 		if (this._timer == null && this._t > 0) {
@@ -65,7 +65,7 @@ class ClockOperateFloating extends FloatingBase {
 		}
 	}
 
-	// ClockOperateFloating.as:62-75（updatePos——animal 空早退；按
+	// ClockOperateFloating.as:57-70（updatePos——animal 空早退；按
 	// animal.x/childBounds.y/scrollRect.x 跟手定位 y+10）
 	public function updatePos():Void {
 		if (!As3.truthy(this.animal)) {
@@ -80,7 +80,7 @@ class ClockOperateFloating extends FloatingBase {
 		this.y = _loc5_ + 10;
 	}
 
-	// ClockOperateFloating.as:77-89（onTimer——growTimeNext==0 或 >15
+	// ClockOperateFloating.as:72-84（onTimer——growTimeNext==0 或 >15
 	// → 停表摘监听置 null+animal null+Float.close；否则 bg.sec.text
 	// 刷新）
 	private function onTimer(param1:TimerEvent):Void {
@@ -96,7 +96,7 @@ class ClockOperateFloating extends FloatingBase {
 		cast(As3.childOf(this.bg, "sec"), openfl.text.TextField).text = Std.string(Reflect.field(this._animal.data, "growTimeNext"));
 	}
 
-	// ClockOperateFloating.as:91-100（onChange——Float.close + 停表清
+	// ClockOperateFloating.as:86-96（onChange——Float.close + 停表清
 	// 链 + animal null）
 	private function onChange(param1:Event):Void {
 		mc.view.main.floating.Float.close(this);

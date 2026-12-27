@@ -12,7 +12,7 @@ import openfl.events.MouseEvent;
  * 成组管理选中互斥）。
  */
 class RadioButton extends Button {
-	// RadioButton.as:15-25
+	// RadioButton.as:12-22
 	public function new(param1:String = "RadioButton", param2:Dynamic = null) {
 		super(param1, param2);
 		this.defaultSkin = RadioButtonDefaultSkin.skin;

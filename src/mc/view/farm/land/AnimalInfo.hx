@@ -50,13 +50,13 @@ class AnimalInfo extends Tip {
 	private var _dataLoadNum:Int;
 	private var _icon:Loader;
 
-	// AnimalInfo.as:33-39（ctor——取 MData 主数据单例）
+	// AnimalInfo.as:33-37（ctor——取 MData 主数据单例）
 	public function new() {
 		super();
 		this.mainData = MData.getInstance().mainData;
 	}
 
-	// AnimalInfo.as:41-49（addFarmInfo——Animalnfo 素材 null 起建
+	// AnimalInfo.as:39-47（addFarmInfo——Animalnfo 素材 null 起建
 	// cacheAsBitmap，addChild 恒行）
 	private function addFarmInfo():Void {
 		if (this.animalInfo == null) {
@@ -66,7 +66,7 @@ class AnimalInfo extends Tip {
 		addChild(this.animalInfo);
 	}
 
-	// AnimalInfo.as:51-59（removeFarmInfo——null 早退/在列摘除）
+	// AnimalInfo.as:49-59（removeFarmInfo——null 早退/在列摘除）
 	private function removeFarmInfo():Void {
 		if (this.animalInfo == null) {
 			return;

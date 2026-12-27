@@ -10,12 +10,12 @@ class SimpleFactory implements IObjectPoolFactory {
 	// SimpleFactory.as:8
 	private var _class:Class<Dynamic>;
 
-	// SimpleFactory.as:10-14
+	// SimpleFactory.as:8-12
 	public function new(param1:Class<Dynamic>) {
 		this._class = param1;
 	}
 
-	// SimpleFactory.as:16-22
+	// SimpleFactory.as:14-21
 	public function create():Dynamic {
 		if (this._class == null) {
 			return null;

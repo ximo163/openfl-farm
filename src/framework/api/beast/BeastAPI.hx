@@ -182,32 +182,32 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 	// IBeastAPI 本员（BeastAPI.as:499-501 士气经验）
 	public function addMoralexp(param1:Int):Void {}
 
-	// BeastAPI.as:117-125（野场状态刷新——CommonEvent 派发面）
+	// BeastAPI.as:119-125（野场状态刷新——CommonEvent 派发面）
 	public function updateWildStatus(param1:Float):Void {}
 
-	// BeastAPI.as:99-105（放养开放开关）
+	// BeastAPI.as:99-107（放养开放开关）
 	public function openControlisOpen(param1:String):Bool {
 		return false;
 	}
 
-	// BeastAPI.as:387-393（奖励事件桥——EvtAPI(REWARD_CHANGE) 派发面）
+	// BeastAPI.as:379-384（奖励事件桥——EvtAPI(REWARD_CHANGE) 派发面）
 	public function showReward(param1:String):Void {}
 
-	// BeastAPI.as:509-511（作物名查询）
+	// BeastAPI.as:498-501（作物名查询）
 	public function getProductName2(param1:Dynamic):String {
 		return "";
 	}
 
-	// BeastAPI.as:236-243（偷取事件派发面）
+	// BeastAPI.as:236-242（偷取事件派发面）
 	public function steal(param1:Dynamic):Void {}
 
-	// BeastAPI.as:503-507（提示串三态 switch——默认支原文即空串；空体
+	// BeastAPI.as:485-496（提示串三态 switch——默认支原文即空串；空体
 	// 落默认值，不自造透传）
 	public function tipString(param1:String):String {
 		return "";
 	}
 
-	// BeastAPI.as:162-165（动物动画 URL——原版即空串返回）
+	// BeastAPI.as:163-166（动物动画 URL——原版即空串返回）
 	public function getAnimalURL(param1:String, param2:Int):String {
 		return "";
 	}
@@ -226,12 +226,12 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return 1;
 	}
 
-	// BeastAPI.as:167-170（商店图标 URL——原版即空串返回）
+	// BeastAPI.as:173-176（商店图标 URL——原版即空串返回）
 	public function getShopIconUrl(param1:Float, param2:Bool = false):String {
 		return "";
 	}
 
-	// BeastAPI.as:127-129（放养开放等级）
+	// BeastAPI.as:416-419（放养开放等级）
 	public function getOpenExpLv(param1:String):Int {
 		return 0;
 	}
@@ -250,7 +250,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return 0;
 	}
 
-	// BeastAPI.as:113-115（黄钻开放等级）
+	// BeastAPI.as:127-130（黄钻开放等级）
 	public function getOpenYellowLv(param1:String):Int {
 		return 0;
 	}
@@ -263,7 +263,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 	// BeastAPI.as:89-92
 	public function hideTip():Void {}
 
-	// BeastAPI.as:158-161（RSLManager 符号请求桥）
+	// BeastAPI.as:168-171（RSLManager 符号请求桥）
 	public function requestClass(param1:String, param2:Dynamic, param3:String = null, param4:Dynamic = null):Void {}
 
 	// BeastAPI.as:172-175
@@ -280,7 +280,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return "";
 	}
 
-	// BeastAPI.as:111-114
+	// BeastAPI.as:114-117
 	public function useSystemCurosr(param1:Bool):Void {}
 
 	// BeastAPI.as:272-275
@@ -290,7 +290,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return "";
 	}
 
-	// BeastAPI.as:250-261（ContentWindow 包装开窗——原版默认参 "野生动物"
+	// BeastAPI.as:249-259（ContentWindow 包装开窗——原版默认参 "野生动物"
 	// 与 IGameAPI 接口的 "" 不一致（接口签名为准落地））
 	public function open(param1:Sprite, param2:String, param3:String = "", param4:Dynamic = null, param5:Dynamic = null):Void {}
 
@@ -308,7 +308,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return "";
 	}
 
-	// BeastAPI.as:513-530（CmdBeastDefs/NetHelper 命令桥——common="mc" 语义
+	// BeastAPI.as:503-520（CmdBeastDefs/NetHelper 命令桥——common="mc" 语义
 	// 标记形参原样，spec note 3）
 	public function postRequest(param1:String, param2:Dynamic, param3:Dynamic, param4:String = null, param5:String = "farm"):Void {}
 
@@ -319,10 +319,10 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return "";
 	}
 
-	// BeastAPI.as:232-235
+	// BeastAPI.as:231-234
 	public function openForName(param1:String, param2:Dynamic = null):Void {}
 
-	// BeastAPI.as:475-477（`return Utils.addPrefix(param1)` 一行透传——
+	// BeastAPI.as:475-478（`return Utils.addPrefix(param1)` 一行透传——
 	// 本成员**不能空体**（#247 implement attempt 1 的 web-smoke 实证）：
 	// 空体 "" 进 URLLoader 会被浏览器按「空相对 URL」解析成页面自身 URL
 	// ——XHR 200 拉回 index.html，WildShell.onComplete 的 Xml.parse 在
@@ -337,7 +337,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return common.misc.Utils.addPrefix(param1);
 	}
 
-	// BeastAPI.as:263-266
+	// BeastAPI.as:261-265
 	public function setUser(param1:Dynamic):Void {}
 
 	// BeastAPI.as:532-538
@@ -347,34 +347,34 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return "";
 	}
 
-	// BeastAPI.as:400-403
+	// BeastAPI.as:396-399
 	public function setExpressUser(param1:Dynamic):Void {}
 
-	// BeastAPI.as:565-568
+	// BeastAPI.as:546-549
 	public function getMaterialClass(param1:String):Class<Dynamic> {
 		return null;
 	}
 
-	// BeastAPI.as:405-408（Utils.getMaterial 桥——壳素材消费面）
+	// BeastAPI.as:401-404（Utils.getMaterial 桥——壳素材消费面）
 	public function getMaterial(param1:String):DisplayObject {
 		return null;
 	}
 
-	// BeastAPI.as:318-321
+	// BeastAPI.as:311-314
 	public function showTip(param1:String, param2:Dynamic):Void {}
 
-	// BeastAPI.as:409-412
+	// BeastAPI.as:406-409
 	public function addMoney(param1:Dynamic):Void {}
 
-	// BeastAPI.as:323-326
+	// BeastAPI.as:316-319
 	public function openShop(param1:Int):Void {}
 
-	// BeastAPI.as:314-317
+	// BeastAPI.as:301-304
 	public function isMe():Bool {
 		return false;
 	}
 
-	// BeastAPI.as:548-551
+	// BeastAPI.as:541-544
 	public function closeForName(param1:String, param2:Dynamic = null):Void {}
 
 	// BeastAPI.as:570-573
@@ -384,10 +384,10 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return null;
 	}
 
-	// BeastAPI.as:419-431
+	// BeastAPI.as:431-442
 	public function openConfirmWindow(param1:Dynamic, param2:Dynamic, param3:Dynamic, param4:Bool = true):Void {}
 
-	// BeastAPI.as:277-291
+	// BeastAPI.as:272-294
 	public function setCursor(param1:String, param2:Dynamic = null, param3:String = null):Void {}
 
 	// BeastAPI.as:328-331
@@ -397,7 +397,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return param1;
 	}
 
-	// BeastAPI.as:333-336（原版即空体——素材库注册面在本端口是
+	// BeastAPI.as:326-328（原版即空体——素材库注册面在本端口是
 	// MaterialLib 侧事，ModuleLoader 消费点经本空桥照原文静默）
 	public function pushToMaterialLib(param1:ApplicationDomain):Void {}
 
@@ -408,7 +408,7 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return param1;
 	}
 
-	// BeastAPI.as:338-346
+	// BeastAPI.as:330-338
 	public function alertWindow(param1:String, param2:String, param3:Bool = false):Void {}
 
 	// BeastAPI.as:414-417
@@ -425,24 +425,24 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return 0;
 	}
 
-	// BeastAPI.as:383-394
+	// BeastAPI.as:360-377
 	public function floatWindow(param1:String, param2:String = "info"):Void {}
 
-	// BeastAPI.as:130-133（com.adobe.serialization.json 一行透传——shell
+	// BeastAPI.as:132-135（com.adobe.serialization.json 一行透传——shell
 	// 的 weapon rect JSON 链消费面）
 	public function jsonDecode(param1:String):Dynamic {
 		return null;
 	}
 
-	// BeastAPI.as:139-142
+	// BeastAPI.as:142-145
 	public function close(param1:Sprite):Void {}
 
-	// BeastAPI.as:176-185（素材 URL 拼装面——wildanimal/wildaweapon 前缀）
+	// BeastAPI.as:188-208（素材 URL 拼装面——wildanimal/wildaweapon 前缀）
 	public function getURL(param1:String, param2:Dynamic = null):String {
 		return null;
 	}
 
-	// BeastAPI.as:582-585
+	// BeastAPI.as:572-575
 	public function getMaterialMC(param1:String):MovieClip {
 		return null;
 	}
@@ -454,11 +454,11 @@ class BeastAPI extends EventDispatcher implements IBeastAPI {
 		return 0;
 	}
 
-	// BeastAPI.as:599-610（好友查询 + 非好友告警面）
+	// BeastAPI.as:587-602（好友查询 + 非好友告警面）
 	public function getFriendByFid(param1:Int):Dynamic {
 		return null;
 	}
 
-	// BeastAPI.as:575-580
+	// BeastAPI.as:566-570
 	public function refreshFriendsList(param1:Bool):Void {}
 }

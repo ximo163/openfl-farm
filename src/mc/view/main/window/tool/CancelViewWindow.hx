@@ -30,7 +30,7 @@ class CancelViewWindow extends BaseWindow {
 	// CancelViewWindow.as:22
 	private var confirmButton:LipiButton;
 
-	// CancelViewWindow.as:24-31
+	// CancelViewWindow.as:20-28
 	public function new() {
 		super();
 		width = 160;
@@ -40,7 +40,7 @@ class CancelViewWindow extends BaseWindow {
 		mode = true;
 	}
 
-	// CancelViewWindow.as:33-49（init——确认钮装配 + setData）
+	// CancelViewWindow.as:30-46（init——确认钮装配 + setData）
 	override public function init(param1:openfl.geom.Rectangle = null):Void {
 		this.addEventListener(MouseEvent.ROLL_OVER, this.onRollOver);
 		this.addEventListener(MouseEvent.ROLL_OUT, this.onRollOut);
@@ -58,12 +58,12 @@ class CancelViewWindow extends BaseWindow {
 		this.setData();
 	}
 
-	// CancelViewWindow.as:51-54
+	// CancelViewWindow.as:48-51
 	private function onRollOut(param1:MouseEvent):Void {
 		Cursor.useSystem(false);
 	}
 
-	// CancelViewWindow.as:56-76（confirmButtonClick——回开设置窗/停队形/
+	// CancelViewWindow.as:53-73（confirmButtonClick——回开设置窗/停队形/
 	// 自闭/清 mpData）
 	private function confirmButtonClick(param1:MouseEvent = null):Void {
 		var _loc2_:Dynamic = null;
@@ -84,31 +84,31 @@ class CancelViewWindow extends BaseWindow {
 		}
 	}
 
-	// CancelViewWindow.as:78-81
+	// CancelViewWindow.as:75-78
 	private function onRollOver(param1:MouseEvent):Void {
 		Cursor.useSystem(true);
 	}
 
-	// CancelViewWindow.as:83-86
+	// CancelViewWindow.as:80-83
 	override public function keyEnter():Void {
 		this.confirmButtonClick();
 	}
 
-	// CancelViewWindow.as:88-92
+	// CancelViewWindow.as:85-89
 	override public function set_data(param1:Dynamic):Dynamic {
 		super.data = param1;
 		this.setData();
 		return param1;
 	}
 
-	// CancelViewWindow.as:94-99
+	// CancelViewWindow.as:91-96
 	private function cancelButtonClick(param1:MouseEvent):Void {
 		var _loc2_:WindowEvent = new WindowEvent(WindowEvent.CLOSE);
 		_loc2_.window = this;
 		ViewControl.getInstance().dispatchEvent(_loc2_);
 	}
 
-	// CancelViewWindow.as:101-107（data 空早退——原文即空体）
+	// CancelViewWindow.as:98-104（data 空早退——原文即空体）
 	private function setData():Void {
 		if (data == null) {
 			return;

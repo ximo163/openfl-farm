@@ -18,19 +18,19 @@ class Wasteland {
 	private var _wasteland:DisplayObject;
 	private var _parent:DisplayObjectContainer;
 
-	// Wasteland.as:21-26
+	// Wasteland.as:18-23
 	public function new(param1:DisplayObjectContainer) {
 		this._reclaimButton = null;
 		this._parent = param1;
 	}
 
-	// Wasteland.as:28-31
+	// Wasteland.as:25-29
 	public function clear():Void {
 		DisplayUtil.removeChild(this._parent, this._wasteland);
 		DisplayUtil.removeChild(this._parent, this._reclaimButton);
 	}
 
-	// Wasteland.as:33-44（showWaste：荒地板懒取 com.qzone.ui.Wasteland 符号）
+	// Wasteland.as:31-42（showWaste：荒地板懒取 com.qzone.ui.Wasteland 符号）
 	public function showWaste():Void {
 		if (this._parent != null) {
 			if (this._wasteland == null) {
@@ -41,7 +41,7 @@ class Wasteland {
 		}
 	}
 
-	// Wasteland.as:46-64（showExpandBoard：开垦按钮按需挂/摘，位置逐字照抄）
+	// Wasteland.as:44-66（showExpandBoard：开垦按钮按需挂/摘，位置逐字照抄）
 	public function showExpandBoard(param1:Bool):Void {
 		if (param1 == true) {
 			if (this._reclaimButton == null) {

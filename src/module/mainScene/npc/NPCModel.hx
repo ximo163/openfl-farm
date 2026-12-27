@@ -29,7 +29,7 @@ class NPCModel extends EventDispatcher {
 	private var m_dogFoodLoading:Bool;
 	private var m_ownerId:UInt;
 
-	// NPCModel.as:30-39
+	// NPCModel.as:30-37
 	public function new() {
 		super();
 		this.m_dog = null;
@@ -38,7 +38,7 @@ class NPCModel extends EventDispatcher {
 		this.m_session = Session.getInstance();
 	}
 
-	// NPCModel.as:41-61（onRequestFoodStatusSuccess：狗粮状态回包，hours<=0
+	// NPCModel.as:39-57（onRequestFoodStatusSuccess：狗粮状态回包，hours<=0
 	// 时把存量狗标记为饿）
 	private function onRequestFoodStatusSuccess(param1:CommandEvent):Void {
 		this.m_dogFoodLoading = false;
@@ -62,7 +62,7 @@ class NPCModel extends EventDispatcher {
 		EventRecorder.recordSueecssEvent("160888", null);
 	}
 
-	// NPCModel.as:63-67（loadDogFoodStatus）
+	// NPCModel.as:59-63（loadDogFoodStatus）
 	public function loadDogFoodStatus():Void {
 		this.m_dogFoodLoading = true;
 		NetHelper.sendRequest(CommandDefs.CMD_GET_DOG_FOOD_STATUS, null, this.onRequestFoodStatusSuccess, this.onNetError);
@@ -78,7 +78,7 @@ class NPCModel extends EventDispatcher {
 		return this.m_dog._isHungry > 0;
 	}
 
-	// NPCModel.as:78-89（setDogData：首只存引用，后续在存量对象上合并
+	// NPCModel.as:74-89（setDogData：首只存引用，后续在存量对象上合并
 	// _dogId(≠-1 才写)/_isHungry，每次派发 EVENT_DOG_LOADED）
 	public function setDogData(param1:Dog):Void {
 		if (this.m_dog == null) {
@@ -122,7 +122,7 @@ class NPCModel extends EventDispatcher {
 		EventRecorder.recordErrorEvent("160888", null, 4);
 	}
 
-	// NPCModel.as:122-127（resetLoadingFlags：网络中断后复位）
+	// NPCModel.as:122-128（resetLoadingFlags：网络中断后复位）
 	public function resetLoadingFlags():Void {
 		if (this.m_dogFoodLoading == true) {
 			this.m_dogFoodLoading = false;

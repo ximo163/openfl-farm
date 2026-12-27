@@ -18,7 +18,7 @@ class Task {
 		this.importObject(param1);
 	}
 
-	// Task.as:16-23（AS3 int 字段收 Number 返回值隐式截断 → Std.int，
+	// Task.as:18-26（AS3 int 字段收 Number 返回值隐式截断 → Std.int，
 	// DecorateItem/BagItem 先例）
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {

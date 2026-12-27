@@ -43,7 +43,7 @@ class ScrollBase extends UIComponent {
 	private var _vScrollPolicy:String = "auto";
 	public var hScrollBar:HScrollBar;
 
-	// ScrollBase.as:58-63
+	// ScrollBase.as:58-62
 	public function new() {
 		super();
 		this._scrollRect = new Rectangle(0, 0, this._width - this._scrollW - this.borderSizeH * 2, this._height

@@ -201,12 +201,12 @@ class ConfirmWindow extends BaseWindow {
 		}
 	}
 
-	// ConfirmWindow.as:204-206
+	// ConfirmWindow.as:204-207
 	private function get_confirmFn():Dynamic {
 		return this._confirmFn;
 	}
 
-	// ConfirmWindow.as:209-211
+	// ConfirmWindow.as:209-212
 	private function get_confirmEnable():Bool {
 		return this._confirmEnable;
 	}

@@ -26,7 +26,7 @@ class HttpOperationEx extends HttpOperation {
 	private var m_timeout:Int;
 	private var m_timerValue:Int;
 
-	// HttpOperationEx.as:24-42
+	// HttpOperationEx.as:30-43
 	public function new(param1:String = "", param2:Dynamic = null) {
 		super(param1, param2);
 		m_timerValue = 0;
@@ -40,7 +40,7 @@ class HttpOperationEx extends HttpOperation {
 		}
 	}
 
-	// HttpOperationEx.as:44-55
+	// HttpOperationEx.as:45-55
 	private override function handleComplete(param1:Event):Void {
 		var _loc2_:Dynamic = null;
 		DiagLog.netEnd(param1.currentTarget); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
@@ -57,7 +57,7 @@ class HttpOperationEx extends HttpOperation {
 		clearAll();
 	}
 
-	// HttpOperationEx.as:62-77
+	// HttpOperationEx.as:62-81
 	public override function send(param1:Dynamic = null):Void {
 		var arg:Dynamic = param1;
 		try {
@@ -76,7 +76,7 @@ class HttpOperationEx extends HttpOperation {
 		_timer.addEventListener(TimerEvent.TIMER, timerFn, false, 0, true);
 	}
 
-	// HttpOperationEx.as:79-103
+	// HttpOperationEx.as:83-105
 	public override function open():Void {
 		try {
 			if (_urlLoader != null) {
@@ -95,7 +95,7 @@ class HttpOperationEx extends HttpOperation {
 		}
 	}
 
-	// HttpOperationEx.as:105-146
+	// HttpOperationEx.as:107-146
 	private function timerFn(param1:TimerEvent):Void {
 		var _loc2_:Int = getTimer();
 		var _loc3_:Dynamic = null;
@@ -162,7 +162,7 @@ class HttpOperationEx extends HttpOperation {
 		return m_reload;
 	}
 
-	// HttpOperationEx.as:181-183
+	// HttpOperationEx.as:181-189
 	private function clearAll():Void {
 		close();
 		if (_timer != null) {
@@ -186,7 +186,7 @@ class HttpOperationEx extends HttpOperation {
 		clearAll();
 	}
 
-	// HttpOperationEx.as:207-218
+	// HttpOperationEx.as:206-217
 	public override function close():Void {
 		if (_urlLoader == null) {
 			return;

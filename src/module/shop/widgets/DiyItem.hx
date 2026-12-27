@@ -25,7 +25,7 @@ class DiyItem extends BaseTileItem {
 	// DiyItem.as:15
 	private var _fbText:TextField;
 
-	// DiyItem.as:17-27
+	// DiyItem.as:20-31
 	public function new() {
 		super();
 		createBackground("ItemBorder");
@@ -38,7 +38,7 @@ class DiyItem extends BaseTileItem {
 		addChild(this._priceText);
 	}
 
-	// DiyItem.as:29-69
+	// DiyItem.as:33-69
 	override private function set_data(param1:Dynamic):Dynamic {
 		var _loc3_:String = null;
 		if (param1 == null || param1 == this._item) {

@@ -249,14 +249,14 @@ class FriendInfo extends Sprite {
 		return this._goldValue;
 	}
 
-	// FriendInfo.as:205-208（`as ToolBase` → isOfType 门 + cast——null 时
+	// FriendInfo.as:203-206（`as ToolBase` → isOfType 门 + cast——null 时
 	// .tipText 空访问崩溃与 AS3 同形）
 	private function onOver(param1:MouseEvent):Void {
 		TipControl.show("MouseTip",
 			cast(Std.isOfType(param1.currentTarget, ToolBase) ? param1.currentTarget : null, ToolBase).tipText);
 	}
 
-	// FriendInfo.as:222-230（setMyHead——原文私有方法无调用点的死代码，
+	// FriendInfo.as:217-231（setMyHead——原文私有方法无调用点的死代码，
 	// 逐字保留；url 真值门内 unload+load 全包 try）
 	private function setMyHead(param1:String):Void {
 		var url:String = param1;
@@ -268,18 +268,18 @@ class FriendInfo extends Sprite {
 		} catch (e:Dynamic) {}
 	}
 
-	// FriendInfo.as:236-239
+	// FriendInfo.as:233-236
 	private function onOut(param1:MouseEvent):Void {
 		TipControl.hide();
 	}
 
-	// FriendInfo.as:241-243（原文即空方法体）
+	// FriendInfo.as:238-240（原文即空方法体）
 	private function onRollOver(param1:MouseEvent):Void {}
 
-	// FriendInfo.as:249-251（原文即空方法体）
+	// FriendInfo.as:247-249（原文即空方法体）
 	private function onRollOut(param1:MouseEvent):Void {}
 
-	// FriendInfo.as:253-256
+	// FriendInfo.as:251-254
 	private function loaderClick(param1:MouseEvent):Void {
 		WControl.openForName("profile", 0);
 	}

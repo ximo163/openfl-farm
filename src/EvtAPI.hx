@@ -20,7 +20,7 @@ class EvtAPI extends Event {
 	// EvtAPI.as:29
 	private var _data:Dynamic;
 
-	// EvtAPI.as:31-34
+	// EvtAPI.as:30-33
 	public function new(param1:String) {
 		super(param1);
 	}

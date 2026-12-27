@@ -21,7 +21,7 @@ class MissionActivityHelper {
 
 	public function new() {}
 
-	// MissionActivityHelper.as:37-43（gi——单例通道）
+	// MissionActivityHelper.as:43-50（gi——单例通道）
 	public static function gi():MissionActivityHelper {
 		if (instance == null) {
 			instance = new MissionActivityHelper();
@@ -29,7 +29,7 @@ class MissionActivityHelper {
 		return instance;
 	}
 
-	// MissionActivityHelper.as:163-181（buyActivityItemHydra——
+	// MissionActivityHelper.as:213-230（buyActivityItemHydra——
 	// ShopTinWindow.useQdBuy/useCFTBuy 与 ShopTinTile.tileChildClick 的
 	// tp==1 活动物购买通道，postRequest2 "price_goods" 八键拼装）
 	public function buyActivityItemHydra(param1:Int, param2:Int, param3:Int, param4:Int, param5:Dynamic = null):Void {

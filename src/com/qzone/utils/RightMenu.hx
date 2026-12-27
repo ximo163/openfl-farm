@@ -15,10 +15,10 @@ class RightMenu {
 	public function new() {
 	}
 
-	// RightMenu.as:13-35（addMenuItem(target, caption, onSelect, ...)）
+	// RightMenu.as:16-38（addMenuItem(target, caption, onSelect, ...)）
 	public static function addMenuItem(param1:InteractiveObject, param2:String, param3:Dynamic = null, param4:Bool = false,
 			param5:Bool = true, param6:Bool = true, param7:Bool = true):Void {}
 
-	// RightMenu.as:37-51
+	// RightMenu.as:40-53
 	public static function hideBuiltInItems(param1:InteractiveObject):Void {}
 }

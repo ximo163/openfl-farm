@@ -50,7 +50,7 @@ class FloatControl {
 		Reflect.setField(this.m_lib, param1, param2);
 	}
 
-	// FloatControl.as:52-58（close：FLOATING_CLOSE 只带 floating 名派发）
+	// FloatControl.as:52-57（close：FLOATING_CLOSE 只带 floating 名派发）
 	public function close(param1:String):Void {
 		var _loc2_:FloatingEvent = new FloatingEvent(FloatingEvent.FLOATING_CLOSE);
 		_loc2_.floating = param1;

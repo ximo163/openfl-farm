@@ -24,27 +24,27 @@ class LimitSaleCommand {
 
 	public function new() {}
 
-	// LimitSaleCommand.as:20-25
+	// LimitSaleCommand.as:23-30
 	public static function getCommand():LimitSaleCommand {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// LimitSaleCommand.as:27-34
+	// LimitSaleCommand.as:32-39
 	public function verifyPrice(param1:String, param2:String):Void {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// LimitSaleCommand.as:36-42
+	// LimitSaleCommand.as:41-46
 	private function verify():Void {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// LimitSaleCommand.as:44-66
+	// LimitSaleCommand.as:48-69
 	private function diyBuyVerifyFn(param1:Dynamic):Void {
 		throw new openfl.errors.Error("not implemented");
 	}
 
-	// LimitSaleCommand.as:68-90
+	// LimitSaleCommand.as:71-83
 	private function returnFn(param1:Dynamic):Void {
 		throw new openfl.errors.Error("not implemented");
 	}

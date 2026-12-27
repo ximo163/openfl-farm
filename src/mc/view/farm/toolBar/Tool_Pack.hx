@@ -10,7 +10,7 @@ import openfl.display.SimpleButton;
  */
 @:keep
 class Tool_Pack extends ToolBase {
-	// Tool_Pack.as:10-15（ctor——"ButtonSeed" 素材挂身）
+	// Tool_Pack.as:9-14（ctor——"ButtonSeed" 素材挂身）
 	public function new() {
 		super();
 		var _loc1_:SimpleButton = cast MaterialLib.getInstance().getMaterial("ButtonSeed");

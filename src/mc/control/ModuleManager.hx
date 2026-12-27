@@ -26,12 +26,12 @@ class ModuleManager extends EventDispatcher {
 	// @:access 复位）
 	private static var _xml:Dynamic;
 
-	// ModuleManager.as:19-23
+	// ModuleManager.as:18-21
 	public function new(param1:IEventDispatcher = null) {
 		super(param1);
 	}
 
-	// ModuleManager.as:25-69（checkSubModule——**静态**；E4X 全手译，
+	// ModuleManager.as:23-67（checkSubModule——**静态**；E4X 全手译，
 	// GetCropID 同款私有助手模式）
 	public static function checkSubModule():Void {
 		var _loc1_:Xml = null;

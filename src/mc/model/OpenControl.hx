@@ -20,7 +20,7 @@ import shim.As3;
  */
 @:keep
 class OpenControl {
-	// OpenControl.as:8-11
+	// OpenControl.as:9-12
 	public function new() {}
 
 	// openControl.item 里 @name==val 的首个 item 的 attrName 属性串

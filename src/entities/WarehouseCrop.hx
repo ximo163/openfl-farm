@@ -23,7 +23,7 @@ class WarehouseCrop {
 	public var _id:Int = 0; // AS3 int 默认值
 	public var _sort:Int = 0; // AS3 int 默认值
 
-	// WarehouseCrop.as:33-45
+	// WarehouseCrop.as:34-45
 	public function new(param1:Dynamic) {
 		_isLock = -1;
 		_isFlower = -1;
@@ -35,7 +35,7 @@ class WarehouseCrop {
 		importObject(param1);
 	}
 
-	// WarehouseCrop.as:47-83
+	// WarehouseCrop.as:47-80
 	public function importObject(param1:Dynamic):Void {
 		if (param1 == null) {
 			return;

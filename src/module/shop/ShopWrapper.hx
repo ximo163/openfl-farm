@@ -13,7 +13,7 @@ import openfl.display.Sprite;
  * 不在类里复制。
  */
 class ShopWrapper extends Sprite {
-	// ShopWrapper.as:10-13
+	// ShopWrapper.as:9-12
 	public function new() {
 		super();
 	}

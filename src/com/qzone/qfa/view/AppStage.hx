@@ -15,7 +15,7 @@ class AppStage extends Sprite {
 	// AppStage.as:18（protected）
 	private var _owner:IApplication;
 
-	// AppStage.as:20-27
+	// AppStage.as:16-24
 	public function new(param1:IApplication = null) {
 		super();
 		if (param1 != null) {
@@ -24,7 +24,7 @@ class AppStage extends Sprite {
 		this.addEventListener(Event.ADDED_TO_STAGE, this.__init);
 	}
 
-	// AppStage.as:29-38。PORT-NOTE: `param1.body is Object`（AS3 一切非 null 都
+	// AppStage.as:26-36。PORT-NOTE: `param1.body is Object`（AS3 一切非 null 都
 	// 是 Object）→ `param1.body != null`；`body.requester = target` → Reflect.setField。
 	private function handleRequestCommand(param1:CommandEvent):Void {
 		if (param1.command != null) {
@@ -47,39 +47,39 @@ class AppStage extends Sprite {
 		return this._owner;
 	}
 
-	// AppStage.as:45-49
+	// AppStage.as:43-47
 	private function removeEventListeners():Void {
 		this.removeEventListener(CommandEvent.REQUEST, this.handleRequestCommand);
 		stage.removeEventListener(Event.RESIZE, this.handleResized);
 	}
 
-	// AppStage.as:51-55（REQUEST 用捕获阶段监听，照抄）
+	// AppStage.as:49-53（REQUEST 用捕获阶段监听，照抄）
 	private function addEventListeners():Void {
 		this.addEventListener(CommandEvent.REQUEST, this.handleRequestCommand, true);
 		stage.addEventListener(Event.RESIZE, this.handleResized);
 	}
 
-	// AppStage.as:57-58
+	// AppStage.as:55-57
 	private function handleResized(param1:Event):Void {}
 
-	// AppStage.as:60-64
+	// AppStage.as:59-63
 	private function __init(param1:Event):Void {
 		this.removeEventListener(Event.ADDED_TO_STAGE, this.__init);
 		this.addEventListeners();
 	}
 
-	// AppStage.as:66-67
+	// AppStage.as:65-67
 	public function init():Void {}
 
-	// AppStage.as:69-70
+	// AppStage.as:69-71
 	private function handleRemoved(param1:Event):Void {}
 
-	// AppStage.as:72-75（原版拼写 destory，照抄）
+	// AppStage.as:78-82（原版拼写 destory，照抄）
 	public function destory():Void {
 		this.removeEventListeners();
 		this._owner = null;
 	}
 
-	// AppStage.as:77-78
+	// AppStage.as:84-86
 	private function handleAdded(param1:Event):Void {}
 }

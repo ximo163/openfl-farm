@@ -606,7 +606,7 @@ class MainData extends EventDispatcher {
 		return param1;
 	}
 
-	// MainData.as:549-552（uin 正则过滤——RegExp 照译为 EReg；AS3/EReg
+	// MainData.as:549-553（uin 正则过滤——RegExp 照译为 EReg；AS3/EReg
 	// 同为 PCRE 子集，"?"/"i" 形态一致）
 	private function friendFilterByUin(param1:Dynamic, param2:Int, param3:Array<Dynamic>):Bool {
 		var _loc4_:String = Reflect.field(param1, "uin");
@@ -1198,7 +1198,7 @@ class MainData extends EventDispatcher {
 		return param1;
 	}
 
-	// MainData.as:1051-1066（uniq：按 uId 去重保序——AS3 对象键字符串化，
+	// MainData.as:1051-1067（uniq：按 uId 去重保序——AS3 对象键字符串化，
 	// Reflect 同通道）
 	private function uniq(param1:Array<Dynamic>):Array<Dynamic> {
 		var _loc2_:Dynamic = {};

@@ -93,7 +93,7 @@ class WildShell extends Sprite {
 		}
 	}
 
-	// WildShell.as:57-63
+	// WildShell.as:57-64
 	private function onShowBeastPack(param1:EvtAPI):Void {
 		if (DataShell.toolLoaded == 0) {
 			DataShell.toolLoaded = 1;
@@ -101,14 +101,14 @@ class WildShell extends Sprite {
 		}
 	}
 
-	// WildShell.as:65-70
+	// WildShell.as:66-71
 	private function loadToolScene():Void {
 		var toolCfg:Xml = null;
 		toolCfg = wildmoduleByName("tool");
 		ModuleManager.loadModule(toolCfg);
 	}
 
-	// WildShell.as:72-76
+	// WildShell.as:73-76
 	private function updateAnimals(param1:Event):Void {
 		this._dataShell.animals = this._dataShell.updateAnimal;
 	}
@@ -143,15 +143,15 @@ class WildShell extends Sprite {
 		_loc2_.load(new URLRequest(this._cmdAPI.api.addPrefix(param1.beastConfigUrl)));
 	}
 
-	// WildShell.as:106-108（param1:* 通配 → Dynamic）
+	// WildShell.as:106-109（param1:* 通配 → Dynamic）
 	private function onUncaughtError(param1:Dynamic):Void {
 		param1.preventDefault();
 	}
 
-	// WildShell.as:110-112（原文空体照录）
+	// WildShell.as:111-113（原文空体照录）
 	private function onHideBeastPack(param1:EvtAPI):Void {}
 
-	// WildShell.as:114-119（`XML(data)` E4X 根元素语义——firstElement 穿透，
+	// WildShell.as:115-120（`XML(data)` E4X 根元素语义——firstElement 穿透，
 	// DataShell 测试类头同口径；target 是 URLLoader，cast 到真类型取 data）
 	private function onComplete(param1:Event):Void {
 		var _loc2_:Xml = Xml.parse(cast(param1.target, URLLoader).data).firstElement();
@@ -159,17 +159,17 @@ class WildShell extends Sprite {
 		this.init();
 	}
 
-	// WildShell.as:121-125（`info || new BeastInfo()` 数组真值语义，类头
+	// WildShell.as:122-126（`info || new BeastInfo()` 数组真值语义，类头
 	// PORT-NOTE——As3.or 逐字保真）
 	private function onDataChange(param1:Event):Void {
 		var _loc2_:BeastBase = cast analyzerData(this._cmdAPI.api.beastBase);
 		this._dataShell.animals = cast As3.or(_loc2_.info, new BeastInfo());
 	}
 
-	// WildShell.as:127-129（原文空体照录）
+	// WildShell.as:128-130（原文空体照录）
 	private function hideStage(param1:Event = null):Void {}
 
-	// WildShell.as:131-140（`this._cmdAPI` 对象真值即非 null）
+	// WildShell.as:132-141（`this._cmdAPI` 对象真值即非 null）
 	private function setup(param1:IBeastAPI):Void {
 		var _loc2_:Bool = false;
 		DataShell.InIData = param1.iniData;

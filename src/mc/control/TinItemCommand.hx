@@ -43,7 +43,7 @@ final class TinItemCommand {
 	// TinItemCommand.as:30（字段初值 {}）
 	private var _postValue:Dynamic = {};
 
-	// TinItemCommand.as:33-43
+	// TinItemCommand.as:32-41
 	public function new() {
 		this.fr = FRequest.getInstance();
 		this.m_tinsData = MData.getInstance().tinData;
@@ -53,7 +53,7 @@ final class TinItemCommand {
 		this.m_targetWinddow = null;
 	}
 
-	// TinItemCommand.as:46-58（getTinsInfo——m_pending 闸先请求后置位）
+	// TinItemCommand.as:43-57（getTinsInfo——m_pending 闸先请求后置位）
 	public function getTinsInfo():Void {
 		if (this.m_pending == true) {
 			return;
@@ -68,7 +68,7 @@ final class TinItemCommand {
 		this.m_tinsData.loadingData = true;
 	}
 
-	// TinItemCommand.as:60-80（diyBuyVerifyFn——验价应答归并）
+	// TinItemCommand.as:59-80（diyBuyVerifyFn——验价应答归并）
 	private function diyBuyVerifyFn(param1:Dynamic):Void {
 		var _loc2_:Dynamic = {};
 		if (As3.hasProp(param1, "code")) {
@@ -87,7 +87,7 @@ final class TinItemCommand {
 		this.returnFn(_loc2_);
 	}
 
-	// TinItemCommand.as:82-101（buyToolFn2——**public** 原文如此；cgi 通道
+	// TinItemCommand.as:82-113（buyToolFn2——**public** 原文如此；cgi 通道
 	// 直购应答：成功弹窗 + 猎手登记 + 重拉）
 	public function buyToolFn2(param1:Dynamic):Void {
 		var _loc2_:Dynamic = null;
@@ -128,7 +128,7 @@ final class TinItemCommand {
 		LocalData.lastRequestFn(LocalData.lastRequestUrl, LocalData.lastRequestValue, LocalData.lastRequestHandle);
 	}
 
-	// TinItemCommand.as:117-159（returnFn——open=="1" 按 appid 分叉两支付
+	// TinItemCommand.as:133-166（returnFn——open=="1" 按 appid 分叉两支付
 	// 通道；code==1 转 buyTool；logic/system 弹错）
 	private function returnFn(param1:Dynamic):Void {
 		var _loc2_:Dynamic = null;
@@ -163,7 +163,7 @@ final class TinItemCommand {
 		}
 	}
 
-	// TinItemCommand.as:161-172（closeBuyWindow——关下单来源窗）
+	// TinItemCommand.as:168-178（closeBuyWindow——关下单来源窗）
 	private function closeBuyWindow():Void {
 		if (this.m_targetWinddow == null) {
 			return;
@@ -174,7 +174,7 @@ final class TinItemCommand {
 		this.m_targetWinddow = null;
 	}
 
-	// TinItemCommand.as:196-232（verifyQBRequest——appid 353 走农场验价
+	// TinItemCommand.as:180-209（verifyQBRequest——appid 353 走农场验价
 	// 四键、缺省 358 走 verifyRequest payitem 通道）
 	public function verifyQBRequest(param1:Int, param2:Int, param3:Bool = false, param4:String = "", param5:Int = 0, param6:BaseWindow = null,
 			param7:Int = 1, param8:Int = 358):Void {
@@ -205,7 +205,7 @@ final class TinItemCommand {
 		}
 	}
 
-	// TinItemCommand.as:211-269（buyToolFn——FB 下单应答收口，**public**
+	// TinItemCommand.as:211-279（buyToolFn——FB 下单应答收口，**public**
 	// 原文如此；与 DiyItemCommand.buyDiyFn 同构但**无** errorType 尾段）
 	public function buyToolFn(param1:Dynamic):Void {
 		var _loc2_:String = null;
@@ -262,7 +262,7 @@ final class TinItemCommand {
 		}
 	}
 
-	// TinItemCommand.as:272-316（qqBuyToolFn——FB 通道应答归并：code==0
+	// TinItemCommand.as:281-321（qqBuyToolFn——FB 通道应答归并：code==0
 	// 成功块（checkUpdateType==5 触发重进、353 武器长文案）、errorType
 	// 网络系超时弹窗、其余透传 code/msg/dnaurl）
 	private function qqBuyToolFn(param1:Dynamic):Void {
@@ -299,7 +299,7 @@ final class TinItemCommand {
 		this.buyToolFn(_loc2_);
 	}
 
-	// TinItemCommand.as:318-340（getTinsInfoFn——闸复位；网络系错重试链
+	// TinItemCommand.as:323-341（getTinsInfoFn——闸复位；网络系错重试链
 	// 模板；成功装载罐头表）
 	private function getTinsInfoFn(param1:Dynamic):Void {
 		var _loc3_:String = null;
@@ -320,7 +320,7 @@ final class TinItemCommand {
 		this.m_tinsData.loadingData = false;
 	}
 
-	// TinItemCommand.as:342-370（alertWindow——空文案不弹；url 有值时三键）
+	// TinItemCommand.as:343-370（alertWindow——空文案不弹；url 有值时三键）
 	private function alertWindow(param1:String, param2:String, param3:String = null):Void {
 		var _loc4_:WindowEvent = null;
 		var _loc5_:Dynamic = null;

@@ -44,7 +44,7 @@ class HistoryItem extends BaseTileItem {
 		this.init();
 	}
 
-	// HistoryItem.as:33-50
+	// HistoryItem.as:38-55
 	private function onDelayShowPic():Void {
 		if (this._setCropInter != -1) {
 			FrameTimer.clearTimeout(this._setCropInter);
@@ -61,7 +61,7 @@ class HistoryItem extends BaseTileItem {
 		this._material.hideLoading();
 	}
 
-	// HistoryItem.as:52-67
+	// HistoryItem.as:57-71
 	private function init():Void {
 		createBackground("ItemBg");
 		this._text = new TextField();
@@ -78,7 +78,7 @@ class HistoryItem extends BaseTileItem {
 		registerListeners();
 	}
 
-	// HistoryItem.as:69-97
+	// HistoryItem.as:73-97
 	override private function set_data(param1:Dynamic):Dynamic {
 		super.data = param1;
 		if (param1 == null || param1 == _item && this._hasSetCrop == true) {

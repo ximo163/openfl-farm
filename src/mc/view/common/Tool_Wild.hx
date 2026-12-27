@@ -18,7 +18,7 @@ class Tool_Wild extends ToolBase {
 	// Tool_Wild.as:18
 	private var _t:Dynamic;
 
-	// Tool_Wild.as:20-25（ctor——素材链属野生片）
+	// Tool_Wild.as:18-23（ctor——素材链属野生片）
 	public function new() {
 		super();
 		throw new openfl.errors.Error("not implemented");

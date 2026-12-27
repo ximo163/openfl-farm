@@ -6,63 +6,87 @@ import utest.Assert;
 
 /**
  * module.mainScene.farmLand.widgets.LandPickIcon 懒建失败 null 防护
- * （// issue #410，write-tests 阶段，修复前红）。
+ * （// issue #410 两处 + // issue #427 moveTo 第三处，write-tests 阶段，
+ * 修复前红）。
  *
- * 现状与需求（// issue #410 正文：#400 判定、PR #399 follow-up）：
- * LandPickIcon 懒建失败链上有两个无判空的 null 崩点（hxcpp 真机面——
- * #274 升级窗同族 getMaterial-null 崩的真机先例）：
- *  - creatCanPickIcon（// src/.../LandPickIcon.hx:45-56，注释锚
- *    LandPickIcon.as:40-52）：`_canPickIcon = asMovieClip(
- *    Utils.getMaterial("canPickIcon"))`——getMaterial 返回 null（资产加载
- *    失败）或 cast 失败时 _canPickIcon 为 null，下一行 :50
- *    `mouseChildren = false` 裸写直接 null 访问崩（issue 行号写 :48，
- *    实际 :50——同一处，形状无歧义；原版 AS3 同语句在
+ * 现状与需求（// issue #410 正文：#400 判定、PR #399 follow-up；
+ * // issue #427 正文：#424 判定、PR #423 follow-up）：LandPickIcon
+ * 懒建失败链上有三处无判空的 null 崩点（#410 收前两处、#427 收第三处；
+ * hxcpp 真机面——#274 升级窗同族 getMaterial-null 崩的真机先例）：
+ *  - creatCanPickIcon（// src/.../LandPickIcon.hx:52-76，#410 落地后
+ *    判空早退在 :65-68；注释锚 LandPickIcon.as:44-57）：`_canPickIcon =
+ *    asMovieClip(Utils.getMaterial("canPickIcon"))`——getMaterial 返回
+ *    null（资产加载失败）或 cast 失败时 _canPickIcon 为 null，随后
+ *    `mouseChildren = false` 裸写直接 null 访问崩（#410 修复前 :50、
+ *    现 :70——issue 行号写 :48，同一处、形状无歧义；原版 AS3 同语句在
  *    LandPickIcon.as:50-51）；
- *  - play()（// src/.../LandPickIcon.hx:34-42，注释锚
- *    LandPickIcon.as:29-38）：首段 if 只护内层 addChild 回挂，末两行
- *    :40-41 `this._canPickIcon.play()` / `.visible = true` 裸跑——
- *    _canPickIcon 从未建或懒建失败时 null 崩（原版 AS3 同语句在
- *    LandPickIcon.as:40-41）。
+ *  - play()（// src/.../LandPickIcon.hx:41-49，#410 落地后末两行并入
+ *    首段 if、扩面在 :42-48；注释锚 LandPickIcon.as:31-42）：首段 if
+ *    原只护内层 addChild 回挂，末两行 `this._canPickIcon.play()` /
+ *    `.visible = true` 裸跑——_canPickIcon 从未建或懒建失败时 null 崩
+ *    （#410 修复前 :40-41、现 :46-47；原版 AS3 同语句在
+ *    LandPickIcon.as:40-41）；
+ *  - moveTo()（注释锚 LandPickIcon.as:59-75——#427 修复要在该函数内
+ *    插防护与 PORT-NOTE、函数以下行位必再移，故本条不锚当下 Hx 行号，
+ *    只锚不变的 AS3 行）：懒建重试门（LandPickIcon.as:66-69）之后
+ *    `this._canPickIcon.alpha = 1` 裸写——懒建失败/从未建时 null 崩
+ *    （#427 修复前 :87；原版 AS3 同语句在 LandPickIcon.as:70）。入场
+ *    真实链 moveTo 先于 play（// src/module/mainScene/farmLand/
+ *    FarmLandsView.hx:464-465），真机资产加载失败时先崩在这、先于
+ *    :473 的 count=1 放置行——#410 两处防护后崩溃只移位不消失。
  * 原版 AS3 同形（// legacy/decompiled/main3_v_221/scripts/module/
- * mainScene/farmLand/widgets/LandPickIcon.as:31-56——原版在 Flash Player
+ * mainScene/farmLand/widgets/LandPickIcon.as:31-75——原版在 Flash Player
  * 里资产恒加载成功、此路径不触发；android 上资产加载可失败）。行为
- * 期望的出处是 // issue #410（登记型有意偏差：原版同形、我们加防护，
- * 「防护只在原本会崩的路径上生效，功能路径零行为差」）：
+ * 期望的出处是 // issue #410 与 // issue #427（登记型有意偏差：原版
+ * 同形、我们加防护，「防护只在原本会崩的路径上生效，功能路径零行为差」）：
  *  - creatCanPickIcon 懒建失败早退（判空 return，不设 _canPickIcon
  *    为半态）；
- *  - play() 末两行判空防护（首段 if 合并扩面即可）。
+ *  - play() 末两行判空防护（首段 if 合并扩面即可）；
+ *  - moveTo 懒建失败/未建判空防护（照 #410 同形处方：早退或并入判空，
+ *    功能路径零变化；重试门保「资产迟到后仍可重试懒建」语义——
+ *    LandPickIcon.as:66-69）。
  *
- * eval 驱动面（write-tests 探针实证，2026-12-26 容器内）：
+ * eval 驱动面（write-tests 探针实证，2026-12-26/27 容器内）：
  *  - getMaterial("canPickIcon") 的解析键是 @:native("canPickIcon")
  *    （// src/CanPickIcon.hx:18），eval 按引用收模块——CanPickIcon 不被
  *    任何测试代码引用时 resolveClass 回 null → getMaterial 回 null
  *    （探针：无引用 null / 加静态锚 [CanPickIcon] 后回真实例）。所以
  *    issue 说的「getMaterial stub 返回 null 的场景」在 eval 上就是
  *    本文件的「不锚 CanPickIcon」无库态，天然成立、零 stub；
- *  - 修复前实证：无锚态下 creatCanPickIcon 抛 "Null Access"（:50
- *    mouseChildren 写）、fresh 实例 play() 抛 "Null Access"（:40）——
- *    正是 issue 描述的两处崩点，eval 与 cpp 同形（RedUpWindowInitTest
- *    的 Null Access 判据面先例）。
+ *  - 修复前实证：无锚态下 creatCanPickIcon 抛 "Null Access"（#410
+ *    修复前 :50 mouseChildren 写）、fresh 实例 play() 抛 "Null Access"
+ *    （#410 修复前 :40）、fresh 实例 moveTo(地块) 抛 "Null Access"
+ *    （#427 修复前 :87 alpha 写；// issue #427 的 sim-fix 探针同形
+ *    field access on null）——正是 issue 描述的崩点，eval 与 cpp 同形
+ *    （RedUpWindowInitTest 的 Null Access 判据面先例）。
  *
  * 两条边界（为什么本文件只测失败路径）：
  *  - **锚互斥**：成功懒建（正常链不回归）要在 eval 驱动就得锚
  *    CanPickIcon，而锚定是整个编译单元的——getMaterial 从 null 变真
  *    实例，本文件失败路径断言全部空转化（creatCanPickIcon 不再失败，
- *    防护测不到）。成功懒建+play 的功能路径（mouseChildren=false、
- *    起点定位、回挂置显）归 CI web-build/web-smoke 与画面门兜底
+ *    防护测不到）。成功懒建+play+moveTo 位移的功能路径
+ *    （mouseChildren=false、起点定位、回挂置显、alpha 置显起补间）归
+ *    CI web-build/web-smoke 与画面门兜底
  *    （issue 验收「正常懒建+play 链不回归」＝既有测试全绿＋门禁面），
  *    本文件不测也不锚——canary 用例钉住这条前提（见下）。
- *  - **moveTo 不在驱动面**：入场真实链是 moveTo→play
+ *  - **moveTo 由 #427 收口进驱动面**：入场真实链是 moveTo→play
  *    （// src/module/mainScene/farmLand/FarmLandsView.hx:464-465），moveTo
- *    在懒建失败链上还有第三处裸用（:67 `_canPickIcon.alpha = 1`），按
- *    issue 的两处修复后仍会崩——issue「要做什么」只点名 creatCanPickIcon
- *    早退 + play() 判空两处，moveTo 崩点在两处修复后先落地为 followup
- *    （本单不测它：它在修复前后都红，不构成两处修复的验收判据）。
+ *    在懒建失败链上还有第三处裸用（#427 修复前 :87
+ *    `_canPickIcon.alpha = 1`），#410 两处修复后仍崩——崩溃只移位不
+ *    消失（真机资产加载失败时入场先崩在 moveTo、#410 的两处防护根本
+ *    轮不到，崩点先于 :473 的 count=1 放置行）。#410 当时按其验收面
+ *    把它登记为 followup、不在该单测；#427 起下面的 moveTo 组用例就是
+ *    它的验收判据（修复前红）。
  *
  * 驱动说明：LandPickIcon 构造要求非 null DisplayObjectContainer
- * （原版 :17-27 抛 ArgumentError 同形），用 eval 可构造的空 Sprite 做
- * 挂载父——失败路径全程不触 addChild/时间轴（早退在装配之前），不碰
- * 渲染；`_canPickIcon` 私有经 @:access 直读（AnimalManagerTest 先例）。
+ * （原版 LandPickIcon.as:19-29 抛 ArgumentError 同形），用 eval 可构造
+ * 的空 Sprite 做挂载父——失败路径全程不触 addChild/时间轴（早退在
+ * 装配之前），不碰渲染；moveTo 组另需非 null 地块参数（moveTo 开头的
+ * 参数判空 LandPickIcon.as:61-64 是原版自带早退门，null 参数走不到
+ * 崩点）——LandItemRender 构造只是 Sprite 缩放赋值 + LandTile/
+ * Byproduct/Wasteland 三个纯字段控件（ctor 不取资产不碰渲染，探针
+ * 实证 eval 直构可用）；`_canPickIcon` 私有经 @:access 直读
+ * （AnimalManagerTest 先例）。
  */
 @:access(module.mainScene.farmLand.widgets.LandPickIcon)
 class LandPickIconTest {
@@ -159,6 +183,63 @@ class LandPickIconTest {
 				+ " remove/stop 判空在同一失败态下组合），实际=" + Std.string(err));
 			Assert.isNull(icon._canPickIcon,
 				"懒建失败链任一步后 _canPickIcon 都不得变为半态（“" + step.name + "”后）");
+		}
+	}
+
+	// —— 修复前红（// issue #427）：第三处 null 崩点 moveTo ——
+
+	// 崩点 3「从未建」形态：fresh 实例直接 moveTo(地块)。moveTo 的懒建
+	// 重试门（// LandPickIcon.as:66-69）先试建一次，无库态下
+	// creatCanPickIcon 早退、_canPickIcon 仍 null，随后 `alpha = 1` 裸写
+	// （#427 修复前 :87，原版 AS3 同语句 LandPickIcon.as:70）即崩——
+	// 修复前红（探针实证 "Null Access"）。修复后：判空早退不抛，且
+	// _canPickIcon 不留半态（// issue #427 照 #410 同形处方：懒建失败/
+	// 未建时早退或并入判空，功能路径零变化、只在原版会崩的路径生效）。
+	public function test_moveTo_null_safe_when_icon_never_built() {
+		var icon = new LandPickIcon(new Sprite(), 100, 60);
+		var err:Dynamic = null;
+		try {
+			icon.moveTo(new LandItemRender());
+		} catch (e:Dynamic) {
+			err = e;
+		}
+		Assert.isNull(err,
+			"moveTo 在 _canPickIcon 从未建时不得抛（// issue #427：懒建重试失败后"
+			+ " alpha=1 裸写是原版同形 null 崩点、入场链 moveTo 先于 play"
+			+ "（// FarmLandsView.hx:464-465），#410 两处防护轮不到），实际="
+			+ Std.string(err));
+		Assert.isNull(icon._canPickIcon,
+			"null 安全的 moveTo 不产生任何半态（重试门失败后仍应为 null）");
+	}
+
+	// 崩点 3「懒建失败」+ 入场链形态：creatCanPickIcon 失败（早退）后按
+	// 入场真实链序 moveTo→play（// FarmLandsView.hx:464-465——真机资产
+	// 加载失败时崩点在 moveTo 内、先于 :473 的 count=1 放置行，#410 的
+	// play 防护根本轮不到），再 moveTo 一次证明判空可重入（重试门语义：
+	// 资产迟到后每次入场扫描仍会重试懒建）。修复前红在首个 moveTo 的
+	// alpha 裸写（探针实证 "Null Access"）。
+	public function test_entry_chain_moveTo_then_play_null_safe_after_failed_lazy_build() {
+		var icon = new LandPickIcon(new Sprite(), 100, 60);
+		var land = new LandItemRender();
+		var steps:Array<{name:String, call:LandPickIcon->Void}> = [
+			{name: "creatCanPickIcon（懒建失败早退）", call: function(i:LandPickIcon) i.creatCanPickIcon()},
+			{name: "moveTo（入场链首步、第三崩点）", call: function(i:LandPickIcon) i.moveTo(land)},
+			{name: "play（入场链次步）", call: function(i:LandPickIcon) i.play()},
+			{name: "moveTo（重试门可重入）", call: function(i:LandPickIcon) i.moveTo(land)}
+		];
+		for (step in steps) {
+			var err:Dynamic = null;
+			try {
+				step.call(icon);
+			} catch (e:Dynamic) {
+				err = e;
+			}
+			Assert.isNull(err,
+				"入场懒建失败链上「" + step.name + "」不得抛（// issue #427：moveTo "
+				+ "alpha=1 裸用是 #410 两处修复后仍存的同链第三处 null 崩点），实际="
+				+ Std.string(err));
+			Assert.isNull(icon._canPickIcon,
+				"入场链任一步后 _canPickIcon 都不得变为半态（“" + step.name + "”后）");
 		}
 	}
 }

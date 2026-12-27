@@ -5096,3 +5096,33 @@
   从此覆盖空转调用，资产失败面在放置行上与成功面同形。防：给会崩
   路径加防护时顺藤摸它下游的打点/审计行，新增可达形态要么补判读
   口径（本单在 diag-log 落「盲区披露」句），要么单独立项加强打点。
+
+## 2026-12-27 · #428 implement（microbuild 临时件卫生两处对齐 #407 约定：state save 唯一名 + convtmp 目录形态）
+
+- **「去 .zip 后缀」对转换器直写的临时件不是纯改名——swf 工具的硬约束
+  （Tools.hx:658 非 .zip 输出按**目录**处理）决定了对齐只能是目录形态**：
+  convtmp 是 neko run.n 的输出路径，去掉 .zip 后缀后工具会在该路径开目录、
+  把 zip 落成 `<dir>/<swfStem>.zip`——「单文件改名」根本做不到。正解是把
+  这条要绕开的约束反过来当机制：convtmp 就是目录（不带 .zip 名，bin 面
+  扁平 `*.zip` glob 取不到残骸，#407 约定达成），rename 的源必须是**内件**
+  不能是目录（rename(dir→file) 撞 ENOTEMPTY，2026-12-19 亲踩），落位后
+  删空目录。判据：对齐命名约定的工单先看临时件**由谁写**——工具直写的面
+  受其硬约束（obj/libraries 的 part 恒保 .zip 结尾、convtmp 只能目录），
+  自写的面（microbuild prepub/repair、state save）才自由选形。内件名
+  `path.basename(asset, extname)` 与 Tools.hx 的
+  `Path.withoutExtension(Path.withoutDirectory(inputPath))` 逐一等值
+  （含 stem 带点情形），真转换夹具（最小 734B swf，~1s）钉机制。
+- **并发互踩的守卫钉「共享名不被消费」，不赌竞态窗口**：--scan（不入锁）
+  × mutating 的 save 互踩是概率窗口，实测并发跑绿证明不了修复（窗口没
+  撞上而已）。守卫改成哨兵不变式：预置「并发方写一半的固定名 .tmp」，
+  save 后哨兵原样还在 = 写通道不经过共享名（pre-fix 必红：open(tmp,"w")
+  截断哨兵再把它 replace 进最终路径）；目录形状断言（状态件+哨兵+zip 恰
+  三件）顺带钉「成功路径零残骸」。真并发跑（6 个 --scan 分三对 × mutating
+  microbuild 同时转换落盘）只作实证补面：状态件完整 JSON、无 .tmp-* 残骸。
+- **旧残骸兼容 = 清残扫按 stem 前缀 + rmSync 目录/文件通吃**：#428 前的
+  convtmp 残骸是 `<id>.convtmp-<pid>-<rand>.zip` 文件、新形态是同名目录，
+  两者共享 stem 前缀——清残（repairZip 响亮红路径顺带清，固化为
+  sweepConvTmpResidue）用 `startsWith(stem)` 匹配 + `rmSync(recursive)`
+  删除，一次兼容两形态（文件形态 unlink 也能删，但目录形态只有 recursive
+  删得掉）；pre-fix unlink 版对目录残骸静默跳过（EISDIR 被吞），守卫钉
+  「目录残骸没扫掉」。

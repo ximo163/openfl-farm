@@ -36,10 +36,13 @@ obj 缓存不增量复用的不是缓存机制本身，而是坏件过不了 mti
         流程内（followup 台账见 lessons #407 条）。
     临时件命名约定（残骸可留存、可安全丢弃；消费面一律按精确 id 取件、
     从不 glob，残骸进不了消费面）：obj/libraries 下 `<id>.part-<pid>-<rand>.zip`
-    （必须 .zip 结尾——swf 工具对非 .zip 输出按目录处理，ZipGate convtmp
-    同理）；bin/lib 下 `<id>.zip.prepub-<pid>-<rand>` / `<id>.zip.repair-<pid>-<rand>`
-    （不带 .zip 后缀，后缀 glob 永取不到）；两处残骸分别在 part 清场与
-    预发布清场扫掉。
+    （必须 .zip 结尾——swf 工具对非 .zip 输出按目录处理）；bin/lib 下
+    `<id>.zip.prepub-<pid>-<rand>` / `<id>.zip.repair-<pid>-<rand>` 与 ZipGate
+    convtmp `<id>.convtmp-<pid>-<rand>/`（#428 起**目录**形态——借 swf 工具
+    的目录行为当机制，见 ZipGate convertZip 头注；三者都不带 .zip 后缀，
+    后缀 glob 永取不到）；残骸分别在 part 清场、预发布清场、convtmp 清残
+    扫掉。状态件 save 同款（#428）：`.microbuild-state.json.tmp-<pid>-<rand>`
+    ——--scan 不入锁也 save，固定名与 mutating 形互踩。
   * 可后台长跑：无内部全局墙钟（单转换超时默认 300s——并行争 CPU 时单件
     实测 11s→36s 漂移，RenderGate 的 120s 门禁口径在并行场景会假超时），
     配合 Bash run_in_background 分段跑/断点续跑都安全。
@@ -66,7 +69,8 @@ run.n 都新即命中）——容器内 mini 工程实证（2026-12-23）：预�
   python3 tools/microbuild.py -j 6            # 并行度（默认 4）
   python3 tools/microbuild.py --dry-run       # 打印将执行的转换清单后退出
   python3 tools/microbuild.py --self-test     # 伪树夹具自检（#407 原子落位/SIGKILL
-                                              # 写中途场景；不动仓库真树、不拿锁）
+                                              # 写中途场景；#428 save 唯一 tmp 名；
+                                              # 不动仓库真树、不拿锁）
   python3 tools/microbuild.py --lock-timeout 60   # 构建互斥锁等待上限（默认 1800s；
                                               # #359——与扫描门自拉构建互斥，详注在
                                               # tools/buildmutex.py 头注）
@@ -137,8 +141,9 @@ def _rand_seg():
 
 def part_path(obj_dir, lid):
     """obj/libraries 转换临时件路径。必须 .zip 结尾——swf 工具对非 .zip 的
-    输出路径按**目录**处理（Tools.hx:658，ZipGate convtmp 同因）；随机段在
-    .zip 之前避免撞名，同目录保证 rename 原子（同文件系统）。"""
+    输出路径按**目录**处理（Tools.hx:658；ZipGate convtmp #428 起反而借这条
+    目录行为当机制：它的临时件是目录、zip 落在内件，本处是文件、不能借）；
+    随机段在 .zip 之前避免撞名，同目录保证 rename 原子（同文件系统）。"""
     return os.path.join(obj_dir, f"{lid}.part-{_rand_seg()}.zip")
 
 
@@ -382,14 +387,24 @@ class ValidateState:
     def save(self):
         with self.lock:
             data = {"version": STATE_VERSION, "zips": self.entries}
-        tmp = self.path + ".tmp"
+        # tmp 名带 pid+随机段（#428 对齐 #407 约定）：--scan/--dry-run 不入锁
+        # 也会 save（#359 纯读形裁决），与持锁 mutating 形并发时固定 .tmp 名
+        # 互踩——一方 open(tmp,"w") 截断另一方写一半的 tmp、再把它 replace
+        # 进最终路径，状态件坏（设计上自愈：坏了当没有、代价全量重验，但
+        # 唯一名后这窗口根本不存在）。残骸 .tmp-<pid>-<rand> 消费面按精确
+        # 路径读状态件、从不 glob，惰性留存无害（成功路径 os.replace 本就
+        # 吃掉自己的 tmp，失败路径下方自清）。
+        tmp = f"{self.path}.tmp-{_rand_seg()}"
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f)
             os.replace(tmp, self.path)
         except OSError:
-            pass  # 状态写不进去不致命——下次全量重验而已
+            try:
+                os.remove(tmp)  # 与 _atomic_copy 同款：OSError 路径自清残骸
+            except OSError:
+                pass  # 状态写不进去不致命——下次全量重验而已
 
 
 def validated(path, state):
@@ -831,8 +846,8 @@ def _selftest_kill_midwrite(mode, src, dst):
 
 
 def selftest():
-    """#407 写面原子化的夹具自检（全在 tempfile 临时树里跑，不碰仓库真树、
-    不拿构建锁、不依赖 neko/haxelib）。"""
+    """#407 写面原子化 + #428 临时件卫生的夹具自检（全在 tempfile 临时树里
+    跑，不碰仓库真树、不拿构建锁、不依赖 neko/haxelib）。"""
     with tempfile.TemporaryDirectory(prefix="microbuild-selftest.") as root:
         # 固定时基（可控小数位）：判据用例不碰真实时钟
         T = 1798200000.25
@@ -1054,8 +1069,45 @@ def selftest():
             _selftest_fail("修复后应登记校验记忆（三关的记忆簿不盲）")
         print("ok: repair 走原子通道（role=repair）+ 修复后过三关 + 记忆登记")
 
+        # —— 8. ValidateState.save 唯一 tmp 名（#428：--scan 不入锁也 save，
+        #    固定 .tmp 名下与 mutating 形并发互踩——一方把另一方写一半的
+        #    tmp replace 进最终路径；夹具把「并发方写一半」钉成哨兵）——
+        d8 = os.path.join(root, "state-save")
+        os.makedirs(d8)
+        spath = os.path.join(d8, ".microbuild-state.json")
+        zpath = os.path.join(d8, "z.zip")
+        _selftest_make_zip(zpath)
+        st = ValidateState(spath)
+        st.mark_good(zpath, "0" * 40)
+        # 固定名 .tmp 预置「并发方写一半的 JSON」——save 后哨兵原样还在 =
+        # 写通道不经过共享固定名（pre-fix：open(tmp,"w") 截断哨兵再把它
+        # replace 进最终路径，哨兵消失、半内容可达最终面）
+        half = b'{"version": 1, "zips": {"z.zip": [1, 2'
+        with open(spath + ".tmp", "wb") as f:
+            f.write(half)
+        st.save()
+        if not os.path.exists(spath + ".tmp"):
+            _selftest_fail("save 消费了固定名 .tmp——并发方写一半的 tmp 会被"
+                           "覆写/搬进最终路径（#428 ①的互踩面还在）")
+        with open(spath + ".tmp", "rb") as f:
+            if f.read() != half:
+                _selftest_fail("固定名 .tmp 的哨兵被改动——save 仍经共享名写")
+        # 最终状态件完整落位且新实例可读回（半内容不得进最终路径）
+        st2 = ValidateState(spath)
+        if not st2.is_known_good(zpath):
+            _selftest_fail("save 后状态件应完整可读回（记忆簿丢了）")
+        if st2.swf_sha1_of(zpath) != "0" * 40:
+            _selftest_fail("save 应保留 swf sha1 锚（touch 复温的正确性锚）")
+        after = sorted(os.listdir(d8))
+        if after != [".microbuild-state.json", ".microbuild-state.json.tmp",
+                     "z.zip"]:
+            _selftest_fail(f"save 后目录形状不对（应有且只有状态件+哨兵+zip）："
+                           f"{after}")
+        print("ok: ValidateState.save 唯一 tmp 名（固定名哨兵不被触碰、"
+              "状态件完整落位、sha1 锚存活）")
+
     print("microbuild self-test 全绿（#407：判据镜像/原子落位/SIGKILL 写中途/"
-          "预发布差集/修复通道/命名约定/残骸清场）")
+          "预发布差集/修复通道/命名约定/残骸清场；#428：save 唯一 tmp 名）")
 
 
 # ---------- main ----------
@@ -1084,6 +1136,7 @@ def main():
                     help="构建互斥锁竞争等待上限秒数（默认 1800；0=立即拒跑）")
     ap.add_argument("--self-test", action="store_true",
                     help="伪树夹具自检（#407 原子落位/SIGKILL 写中途场景；"
+                         "#428 save 唯一 tmp 名；"
                          "不动仓库真树、不拿锁、不依赖 neko）")
     args = ap.parse_args()
 

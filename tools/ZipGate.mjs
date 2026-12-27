@@ -25,8 +25,10 @@
 //
 // 重转换收敛 repairZip：判腐蚀 → 删产物重转（standalone：`neko <haxelib
 // swf>/run.n process <swf> <zip> <dummy>`——haxelib 约定末参恒被 pop 成
-// 工程目录故必须跟 dummy；产物先落 convtmp 临时件再原子 rename，坏输出
-// 绝不在正式路径驻留）→ 复检，至多 ZIP_CONVERT_MAX_ROUNDS 轮；仍腐蚀
+// 工程目录故必须跟 dummy；产物先落 convtmp 临时目录、rename 内件才碰正式
+// 路径，坏输出绝不在正式路径驻留；目录形态不带 .zip 后缀——#428 对齐
+// #407 bin 面约定，细节在 convertZip 头注）→ 复检，至多
+// ZIP_CONVERT_MAX_ROUNDS 轮；仍腐蚀
 // **响亮红**：错误行点名资产、轮次、最后一轮腐败形态，绝不静默跳过
 // （跳过＝报告缺行/基线缺行，比红更糟）。批量面走 validateRepairZips
 // 并发修复池（standalone 重转是 CPU 重活，串行在批量腐蚀面——本容器
@@ -52,13 +54,17 @@
 // 本模块另带自检注入件（rewriteZipEntry/corruptZipStreamByte，T2 --self-check
 // 的 zip 腐蚀牙齿证明用）与两闸共用的进程原语（spawnCapture/runPool——
 // 机制的重转换/修复池都建在它们上，两闸自己的探针批量也用，同源一份）。
+// convtmp 临时件卫生（#428 对齐 #407：bin 面目录形态、不带 .zip 后缀）的
+// 夹具自检：node tools/ZipGate.mjs --self-test（临时目录夹具 + 一次真
+// neko 转换，不动 export 真树）。
 
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -286,11 +292,58 @@ export async function runPool(items, width, fn) {
 // 脚本同一路）：`neko <haxelib swf>/run.n process <swf> <zip> <dummy>`。
 // haxelib 约定末参恒被 pop 成「工程目录」，尾部必须跟 dummy 目录参数，
 // 否则输出路径被吃掉、zip 落在输入 swf 旁边（污染 assets/legacy——
-// lessons 2026-12-17 明训）。产物先落临时文件再原子 rename 到正式路径：
-// 转换进程被超时杀/写出半成品时坏字节绝不在正式路径驻留。临时名必须
-// 以 .zip 结尾——swf 工具对非 .zip 结尾的输出路径按**目录**处理（
-// Tools.hx:658，zip 落 <dir>/<stem>.zip），实测踩过：rename 撞ENOTEMPTY
-// 崩溃（2026-12-19 本任务实跑抓出）。
+// lessons 2026-12-17 明训）。产物先落 convtmp 临时目录、rename 内件才碰
+// 正式路径，坏输出绝不在正式路径驻留。convtmp 是**目录**形态且不带
+// .zip 后缀（#428 对齐 #407 bin 面临时件约定——本函数写的是 bin/lib，
+// `*.zip` glob（如 ci-gates.sh 的 ls bin/lib/*.zip）永远取不到残骸）：
+// swf 工具对非 .zip 结尾的输出路径按**目录**处理（Tools.hx:658，zip 落
+// <dir>/<swfStem>.zip）——这里不是绕开该硬约束而是借它当机制：转换器
+// 自己建临时目录、把 zip 写进里面；成功后 rename **内件**到正式路径
+// （同目录保证同文件系统、rename 原子——rename 的源必须是内件不能是
+// 目录本身，2026-12-19 实跑亲踩过 rename(dir→file) 撞 ENOTEMPTY），再
+// 删空临时目录。写中途被杀的残骸 = 不带 .zip 名的目录（半成品 zip 藏在
+// 其内、bin 面扁平 glob 取不到），sweepConvTmpResidue 目录/旧文件通吃。
+async function convertZip(asset, zipPath) {
+  const runN = resolveSwfRunN();
+  if (runN == null) {
+    return { ok: false, detail: '转换基建坏：haxelib path swf 找不到 run.n（haxelib 库 swf 没装？）' };
+  }
+  const swf = path.join(REPO, 'assets/legacy', asset);
+  if (!fs.existsSync(swf)) {
+    return { ok: false, detail: `转换基建坏：${swf} 不存在（assets/legacy 未同步？先 bash scripts/sync-legacy-assets.sh）` };
+  }
+  // 临时件是目录形态（#428，机制与硬约束见函数头注）：转换器在 tmpDir
+  // 里落 <swfStem>.zip；随机段防 pid 复用撞名，同目录保证 rename 原子
+  const tmpDir = convTmpDir(zipPath);
+  const innerZip = path.join(tmpDir, path.basename(asset, path.extname(asset)) + '.zip');
+  try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 残留清理无碍 */ }
+  const r = await spawnCapture('neko', [runN, 'process', swf, tmpDir, '/tmp'], {
+    cwd: REPO, timeout: ZIP_CONVERT_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024,
+  });
+  if (r.error) {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 半成品清理无碍 */ }
+    return { ok: false, detail: `转换进程失败（${r.error.code || r.error.message}）` };
+  }
+  if (r.status !== 0) {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 半成品清理无碍 */ }
+    const errTail = (r.stderr || '').trim().split('\n').slice(-2).join(' | ');
+    return { ok: false, detail: `转换进程 exit=${r.status}（${errTail || '无 stderr'}）` };
+  }
+  if (!fs.existsSync(innerZip)) {
+    return { ok: false, detail: '转换进程 exit=0 但没产出 zip（导出器静默失败——FD 泄漏族同族形态）' };
+  }
+  try {
+    fs.renameSync(innerZip, zipPath);
+  } catch (renErr) {
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 半成品清理无碍 */ }
+    return { ok: false, detail: `产物落位失败（rename：${renErr.code || renErr.message}——正式路径若是目录属历史残渣，清掉再跑）` };
+  }
+  // 落位后删掉空的临时目录；残骸只在杀/崩进程时出现（目录形态不带
+  // .zip 名，bin 面 glob 取不到；响亮失败路径 sweepConvTmpResidue 兜底清）
+  try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* 清理失败无碍 */ }
+  return { ok: true };
+}
+
 function resolveSwfRunN() {
   // 模块级缓存：批量腐蚀面下重转换以百千计，每次重转都 spawn haxelib path
   // 解析是纯浪费（结果进程内不变）
@@ -311,41 +364,34 @@ function resolveSwfRunN() {
   return found;
 }
 
-async function convertZip(asset, zipPath) {
-  const runN = resolveSwfRunN();
-  if (runN == null) {
-    return { ok: false, detail: '转换基建坏：haxelib path swf 找不到 run.n（haxelib 库 swf 没装？）' };
-  }
-  const swf = path.join(REPO, 'assets/legacy', asset);
-  if (!fs.existsSync(swf)) {
-    return { ok: false, detail: `转换基建坏：${swf} 不存在（assets/legacy 未同步？先 bash scripts/sync-legacy-assets.sh）` };
-  }
-  // 临时名以 .zip 结尾（swf 工具对非 .zip 输出按目录处理，见函数头注释）；
-  // 随机段在 .zip 之前避免撞名，同目录保证 rename 原子（同文件系统）
-  const tmpOut = zipPath.replace(/\.zip$/, '') + `.convtmp-${process.pid}-${Math.floor(Math.random() * 1e9)}.zip`;
-  try { fs.unlinkSync(tmpOut); } catch { /* 残留清理无碍 */ }
-  const r = await spawnCapture('neko', [runN, 'process', swf, tmpOut, '/tmp'], {
-    cwd: REPO, timeout: ZIP_CONVERT_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024,
-  });
-  if (r.error) {
-    try { fs.unlinkSync(tmpOut); } catch { /* 半成品清理无碍 */ }
-    return { ok: false, detail: `转换进程失败（${r.error.code || r.error.message}）` };
-  }
-  if (r.status !== 0) {
-    try { fs.unlinkSync(tmpOut); } catch { /* 半成品清理无碍 */ }
-    const errTail = (r.stderr || '').trim().split('\n').slice(-2).join(' | ');
-    return { ok: false, detail: `转换进程 exit=${r.status}（${errTail || '无 stderr'}）` };
-  }
-  if (!fs.existsSync(tmpOut)) {
-    return { ok: false, detail: '转换进程 exit=0 但没产出 zip（导出器静默失败——FD 泄漏族同族形态）' };
-  }
+// convtmp 临时目录名（#428 对齐 #407 bin 面临时件约定——convertZip 写的是
+// bin/lib）：目录形态、不带 .zip 后缀，`bin/lib/*.zip` 扁平 glob（如
+// ci-gates.sh 的 ls）永远取不到残骸；pid+随机段防 pid 复用撞名（#407
+// 同款约定）。与 zipPath 同目录 → rename(2) 同文件系统、原子。
+export function convTmpDir(zipPath) {
+  return zipPath.replace(/\.zip$/, '') + `.convtmp-${process.pid}-${Math.floor(Math.random() * 1e9)}`;
+}
+
+// convtmp 残骸清场（响亮失败路径顺带清）：按本资产 stem 前缀扫，**目录/文件
+// 通吃**——rmSync recursive 对两者都成立。#428 前的老残骸是
+// `<id>.convtmp-<pid>-<rand>.zip` 文件（同 stem 前缀，兼容照扫——「旧残骸
+// 清理路径兼容」）；新形态是被杀/超时转换留下的同名目录（内含半成品 zip，
+// zip 本身藏在目录里、不在 bin 扁平面上）。别的资产的残骸不碰（各自的
+// 修复通道/sweep 按各自 stem 清）。返回清扫数。
+export function sweepConvTmpResidue(zipPath) {
+  let swept = 0;
   try {
-    fs.renameSync(tmpOut, zipPath);
-  } catch (renErr) {
-    try { fs.unlinkSync(tmpOut); } catch { /* 半成品清理无碍 */ }
-    return { ok: false, detail: `产物落位失败（rename：${renErr.code || renErr.message}——正式路径若是目录属历史残渣，清掉再跑）` };
-  }
-  return { ok: true };
+    const dir = path.dirname(zipPath);
+    const stem = path.basename(zipPath, '.zip') + '.convtmp-';
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.startsWith(stem)) continue;
+      try {
+        fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+        swept++;
+      } catch { /* 清理失败无碍 */ }
+    }
+  } catch { /* 清理失败无碍 */ }
+  return swept;
 }
 
 // 判腐蚀 → 删产物重转换，至多 ZIP_CONVERT_MAX_ROUNDS 轮；仍腐蚀响亮失败
@@ -383,16 +429,9 @@ export async function repairZip(asset, zipPath, afterConvert = null) {
   }
   // 响亮红的三要素（issue #263 点名要求）：资产名、轮次、最后一轮的错误形态。
   // 顺带清掉超时/失败轮次留下的 convtmp 残骸（正式路径上不留半成品是原则，
-  // 残骸虽不进校验视野但占盘混淆排查）
-  try {
-    const dir = path.dirname(zipPath);
-    const stem = path.basename(zipPath, '.zip') + '.convtmp-';
-    for (const f of fs.readdirSync(dir)) {
-      if (f.startsWith(stem)) {
-        try { fs.unlinkSync(path.join(dir, f)); } catch { /* 清理失败无碍 */ }
-      }
-    }
-  } catch { /* 清理失败无碍 */ }
+  // 残骸虽不进校验视野但占盘混淆排查）——新目录形态/旧 .zip 文件形态通吃
+  //（sweepConvTmpResidue，#428 起目录形态）
+  sweepConvTmpResidue(zipPath);
   const detail = `zip 腐蚀修复 ${ZIP_CONVERT_MAX_ROUNDS} 轮不收敛——${rounds[rounds.length - 1]}` +
     `（逐轮：${rounds.join('；')}）`;
   return { ok: false, detail, rounds: ZIP_CONVERT_MAX_ROUNDS };
@@ -589,4 +628,104 @@ export function corruptZipStreamByte(zipPath, name) {
     off += 46 + nameLen + extraLen + commentLen;
   }
   throw new Error(`corruptZipStreamByte: zip 里没有 ${name}`);
+}
+
+// ---- #428 自检夹具：convtmp 临时件卫生（命名/清残两形态/真转换机制）----
+// 全在 os.tmpdir 临时目录里跑，不动 export 真树；真转换一节依赖 neko +
+// assets/legacy（本仓容器与 CI 同款环境都有；缺则响亮红，不静默跳）。
+async function zipGateSelfTest() {
+  const fails = [];
+  const fail = (msg) => fails.push(msg);
+
+  // —— 1. convTmpDir 命名约定：目录形态、不带 .zip、pid+随机段、同目录 ——
+  const formal = path.join('/repo/export/html5/bin/lib', 'main3_v_221.zip');
+  const t1 = convTmpDir(formal);
+  const t2 = convTmpDir(formal);
+  if (t1.endsWith('.zip')) fail(`convtmp 名不得以 .zip 结尾（bin 面扁平 glob 取得到）：${t1}`);
+  if (!t1.includes('.convtmp-')) fail(`convtmp 名应含 .convtmp- 段：${t1}`);
+  if (!t1.includes(`-${process.pid}-`)) fail(`convtmp 名应含本进程 pid 段：${t1}`);
+  if (t1 === t2) fail('两次调用应得不同名（随机段防 pid 复用撞名）');
+  if (path.dirname(t1) !== path.dirname(formal)) fail('convtmp 应与正式件同目录（rename 同文件系统才原子）');
+  if (!path.basename(t1).startsWith(path.basename(formal, '.zip') + '.convtmp-')) {
+    fail(`convtmp 名应从正式件 stem 派生（清残按 stem 前缀扫得到）：${t1}`);
+  }
+
+  // —— 2. 清残两形态通吃：新目录形态 + #428 前老 .zip 文件形态兼容 ——
+  const sweepDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zipgate-selftest.'));
+  const stem = 'probeid';
+  const formalZip = path.join(sweepDir, `${stem}.zip`);
+  fs.writeFileSync(formalZip, 'formal');
+  // 新形态：被杀/超时转换留下的目录（内含半成品 zip——zip 藏在目录里）
+  const resDir = path.join(sweepDir, `${stem}.convtmp-111-aaaa1111`);
+  fs.mkdirSync(resDir);
+  fs.writeFileSync(path.join(resDir, 'inner.zip'), 'half-product');
+  // #428 前老形态：`.zip` 结尾的文件残骸（兼容照扫——升级当天磁盘上可能就有）
+  const oldResFile = path.join(sweepDir, `${stem}.convtmp-222-bbbb2222.zip`);
+  fs.writeFileSync(oldResFile, 'old-residue');
+  // 别的资产的残骸与正式件：不属本次清残范围，必须原样存活
+  const otherRes = path.join(sweepDir, `otherid.convtmp-333-cccc3333`);
+  fs.mkdirSync(otherRes);
+  const otherZip = path.join(sweepDir, 'otherid.zip');
+  fs.writeFileSync(otherZip, 'formal-other');
+  const swept = sweepConvTmpResidue(formalZip);
+  if (swept !== 2) fail(`清残应恰好扫掉本 stem 的 2 个残骸（新目录+老文件），实得 ${swept}`);
+  if (!fs.existsSync(formalZip)) fail('清残误删本资产正式件');
+  if (fs.existsSync(resDir)) fail('新形态（目录）残骸没扫掉');
+  if (fs.existsSync(oldResFile)) fail('老形态（.zip 文件）残骸没扫掉——升级兼容面破了');
+  if (!fs.existsSync(otherZip) || !fs.existsSync(otherRes)) fail('清残越界：动了别的资产的件');
+  // 扁平 glob 视角复验：新形态（目录）残骸对 bin 面 `*.zip` glob 不可见——
+  // 老形态（.zip 结尾的文件）正是漏进 glob 视野的形状，#428 消灭的就是它
+  const resDir2 = path.join(sweepDir, `${stem}.convtmp-444-dddd4444`);
+  fs.mkdirSync(resDir2);
+  fs.writeFileSync(path.join(resDir2, 'inner.zip'), 'half-product');
+  const globVisible = fs.readdirSync(sweepDir).filter((n) => n.endsWith('.zip'));
+  if (globVisible.includes(path.basename(resDir2))) fail('新形态（目录）残骸对 bin 面 *.zip glob 可见——形状错了');
+  if (!globVisible.includes(`${stem}.zip`) || !globVisible.includes('otherid.zip')) fail('glob 可见性检查把正式件弄丢了');
+  if (sweepConvTmpResidue(formalZip) !== 1) fail('复验残骸应被清残再扫掉');
+  fs.rmSync(sweepDir, { recursive: true, force: true });
+
+  // —— 3. 真转换机制（neko + 真资产，最小 swf）：临时目录内件 rename 落位，
+  //    成功路径零残骸、产物过三关 ——
+  const asset = 'source/core/module/ui/allcrops/Crop_350_1.swf';
+  const swf = path.join(REPO, 'assets/legacy', asset);
+  if (!fs.existsSync(swf)) {
+    fail(`真转换前置缺 ${swf}（先 bash scripts/sync-legacy-assets.sh）`);
+  } else {
+    const binFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'zipgate-selftest-bin.'));
+    const target = path.join(binFixture, 'Crop_350_1.zip');
+    const conv = await convertZip(asset, target);
+    if (!conv.ok) {
+      fail(`真转换应成功却失败：${conv.detail}`);
+    } else {
+      const insp = inspectZip(target);
+      if (!insp.valid) fail(`真转换产物应过三关：${insp.reason}`);
+    }
+    const left = fs.readdirSync(binFixture);
+    if (!left.includes('Crop_350_1.zip')) fail('真转换后正式件应落位');
+    const residue = left.filter((n) => n.includes('.convtmp-'));
+    if (residue.length > 0) fail(`成功路径不应留 convtmp 残骸：${residue.join('、')}`);
+    const visible = left.filter((n) => n.endsWith('.zip'));
+    if (visible.length !== 1 || visible[0] !== 'Crop_350_1.zip') {
+      fail(`bin 面扁平 glob 应只见正式件：${visible.join('、')}`);
+    }
+    fs.rmSync(binFixture, { recursive: true, force: true });
+  }
+
+  if (fails.length > 0) {
+    console.error('zip 闸 self-test 失败：');
+    for (const f of fails) console.error(`  ✗ ${f}`);
+    process.exit(1);
+  }
+  console.log('zip 闸 self-test 全绿（#428：convtmp 目录形态无 .zip 名/清残两形态'
+    + '兼容/真转换机制内件 rename/成功零残骸）');
+}
+
+if (process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('--self-test')) {
+    await zipGateSelfTest();
+  } else {
+    console.error('ZipGate.mjs 是共享模块（RenderGate/TimelineGate import 消费）；'
+      + 'convtmp 卫生自检跑：node tools/ZipGate.mjs --self-test');
+    process.exit(2);
+  }
 }

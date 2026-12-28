@@ -42,7 +42,7 @@ on:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
       model:
-        description: "Empty = the LLM_VISION_MODEL repository variable. Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. gemini or gemini:<model>: Gemini CLI instead of Claude Code, on every platform, key in the GEMINI_API_KEY secret. opencode:<provider>/<model>: OpenCode, on every platform, key in the LLM_API_KEY secret"
+        description: "Empty = the LLM_VISION_MODEL secret. Model: sonnet, opus, haiku (cheapest) or a full Claude id. With llm_base_url, the provider's model name. codex or codex:<model>: Codex CLI instead of Claude Code, on every platform, key in the OPENAI_API_KEY secret. gemini or gemini:<model>: Gemini CLI instead of Claude Code, on every platform, key in the GEMINI_API_KEY secret. opencode:<provider>/<model>: OpenCode, on every platform, key in the LLM_API_KEY secret"
         default: ""
       llm_base_url:
         description: "Optional: custom API base URL, key in the LLM_API_KEY secret — an Anthropic-compatible API for Claude Code (OpenRouter, DeepSeek, Kimi, GLM...), or Azure OpenAI / an OpenAI Responses-compatible URL when model is codex:<model>: docs/cheaper-models.md. The LLM_BASE_URL secret (if set) wins over this input, keeping the gateway address out of the public run log"
@@ -107,14 +107,14 @@ jobs:
           USE_TS: ${{ inputs.use_tailscale }}
           BASE: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
           KEY: ${{ secrets.LLM_API_KEY }}
-          MODEL: ${{ inputs.model || vars.LLM_VISION_MODEL }}
+          MODEL: ${{ inputs.model || secrets.LLM_VISION_MODEL }}
         run: |
           bad=0; miss() { echo "::error::$1"; bad=1; }
           [ -n "$PASS" ] || miss "缺 secret ARTIFACT_PASSPHRASE"
           [ "$USE_TS" != true ] || [ -n "$TS" ] || miss "缺 secret TS_AUTHKEY（或关掉 use_tailscale）"
           if [ -n "$BASE" ]; then
             [ -n "$KEY" ] || miss "缺 secret LLM_API_KEY"
-            case "$MODEL" in ""|sonnet|opus|haiku|default) miss "走网关时要有看图模型：设仓库变量 LLM_VISION_MODEL，或启动时填 model（网关里的全名，不能是 '$MODEL'）" ;; esac
+            case "$MODEL" in ""|sonnet|opus|haiku|default) miss "走网关时要有看图模型：设 secret LLM_VISION_MODEL，或启动时填 model（网关里的全名，不能是 '$MODEL'）" ;; esac
           elif [ "$USE_TS" = true ]; then
             miss "缺 secret LLM_BASE_URL"
           fi
@@ -293,16 +293,20 @@ jobs:
         with:
           authkey: ${{ secrets.TS_AUTHKEY }}
           args: --accept-routes --hostname=gh-farm-tester
-      # 网关自诊：列出可用模型名（只打印模型 id，不打印 key/URL），首跑时据此定 model 输入。
-      - name: LLM 网关模型清单
+      # 网关自诊。公开日志里只出数量和「配的模型在不在」，不出模型名单；主机名单独打码，
+      # 因为 scripts/llm_env.sh 会打印它（secret 只遮住完整 URL，遮不住其中的主机）。
+      - name: LLM 网关自诊
         env:
           BASE: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
           KEY: ${{ secrets.LLM_API_KEY }}
+          MODEL: ${{ inputs.model || secrets.LLM_VISION_MODEL }}
         run: |
           if [ -z "$BASE" ] || [ -z "$KEY" ]; then echo "未配置自定义网关，跳过"; exit 0; fi
-          curl -sf -m 20 "$BASE/v1/models" -H "x-api-key: $KEY" -H "Authorization: Bearer $KEY" \
-            | python3 -c "import json,sys; d=json.load(sys.stdin); ids=[m.get('id','?') for m in (d.get('data') or d.get('models') or [])]; print('gateway models:', ', '.join(ids) if ids else '(空列表)')" \
-            || echo "网关未实现 /v1/models（不影响运行，agent 直接跑）"
+          HOST=${BASE#*://}; HOST=${HOST%%/*}; echo "::add-mask::$HOST"; echo "::add-mask::${HOST%%:*}"
+          curl -s -m 20 -o models.json -w 'GET /v1/models: HTTP %{http_code}\n' "${BASE%/}/v1/models" -H "x-api-key: $KEY" -H "Authorization: Bearer $KEY" 2>/dev/null \
+            || { echo "::error::连不上 LLM 网关（Tailscale 或地址的问题）"; exit 1; }
+          python3 -c "import json,os; d=json.load(open('models.json')); ids=[m.get('id') for m in d.get('data') or []]; print('models:', len(ids), '| configured model listed:', os.environ['MODEL'] in ids)" 2>/dev/null || echo "没有拿到模型清单（不影响运行）"
+          rm -f models.json
 
       # Optional: Explore-Compile-Replay compiles the path of the agent to a Maestro flow,
       # replayed once the agent is done (scripts/ecr_replay.py), or replays the traces kept
@@ -352,7 +356,7 @@ jobs:
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
-          MODEL: ${{ inputs.model || vars.LLM_VISION_MODEL }}
+          MODEL: ${{ inputs.model || secrets.LLM_VISION_MODEL }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
           LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
           # Gemini CLI only (model gemini:<model>): scripts/gemini_agent.py gives it to the gemini process alone

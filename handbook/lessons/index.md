@@ -5151,3 +5151,34 @@
   按真机帧序（ENTER_FRAME 心跳 + EXIT_FRAME 扫描）交替驱动——
   不组合，交互面一个测试都测不到（本单 write-tests 的六用例照此，
   修复前五面红）。
+
+## 2026-12-28 · #438 implement（#436 GL 缓存开关的配套：探针看不见的 Cairo 路差异 + 补偿 shim 的时效性 + #if 极性）
+
+- **「逻辑共享」不等于「行为相同」——探针通道外的子渲染器差异容器内
+  探不到**：CacheHiResProbe 曾断言「缓存密度逻辑在 Canvas/GL 两族
+  渲染器间共享同一份 __updateCacheBitmap 代码，canvas 通道上确认的
+  机制对 GL 同样成立」——共享的只是密度/摆放代数；GL 渲染器给缓存
+  位图的软件回退是 Cairo 子渲染器（DisplayObjectRenderer.hx:275 的
+  降支），自身挂滤镜的 TextField 在那条路上放大 k 倍
+  （CairoTextField.hx:179 的 __bitmapScaleX 被 CairoGraphics.hx:1859
+  重置后整面贴图），而 canvas 路的 drawImage(canvas, 0, 0, width,
+  height) 按目标尺寸贴、缩放自动抵消——**同一缺陷在探针上永远绿**
+  （#436 真机才现形）。防：跨渲染器的机制断言必须标明探针通道的
+  覆盖面；覆盖不到的面机器面退化为工程文件守卫
+  （test/shim/ProjectXmlGlCacheGuardTest 读 Project.xml 冻结
+  haxedef——渲染结果探不了，就守住开关本身）。
+- **按引擎缺陷设计的补偿 shim，要防「上游把缺陷修掉的那天」**：
+  #329 的白光展开 N=round(strength) 遍按「lime 软件路丢 strength」
+  设计，是等效画法不是补强；#436 打开 openfl_force_gl_cacheasbitmap
+  后 android 走 GPU 着色器路、strength 真生效，同一展开从修复变
+  叠乘过粗（土地详情三行字白边）。防：给引擎缺陷写补偿时在类头写清
+  「按哪条缺陷行为设计」；上游开关/haxedef/升级改变引擎行为时，复查
+  该缺陷锚点上的一切 shim 是否需要编译期闸停用（本单：
+  TimelineGlowRuntime.install → installGated，闸开构建零接线）。
+- **编译期 #if 的极性在 eval/html5 全绿下可以写反**（#321 教训第三次
+  现形）：install 里 `#if openfl_force_gl_cacheasbitmap` 分支在 eval
+  编译期不存在，`installGated(stage, true)` / `(stage, false)` 极性
+  写反时全套测试照绿（html5 整链回归）。防：闸值提成显式参数 +
+  直调 install 的接线用例钉住默认构建落点 + 函数体源文本契约
+  （剥注释/字符串后花括号配平提取 install 体，断言 define 名在
+  代码区内——转调式/early-return 式都满足，注释里提及不算）。

@@ -398,6 +398,42 @@ TimelineFilter 构造器序，数值原样不四舍五入）：
 | wild_ui_tools_v_3 | 1 | G#E9E2D6/1/2/2/s14.05859375/q1 ×1 |
 | **合计** | **11441** | 严口径 11422 + 空数组 19 |
 
+## 六库 129 行的文本面（#438 普查：哪些滤镜真的挂在 TextField 上）
+
+#436 的「带滤镜文字改走 GPU 路」开关要真机逐项核对，需要知道 129 行
+里**哪些行的滤镜挂在文本上**（DefineEditText → openfl TextField——
+CairoTextField 放大 k 倍/GPU strength 生效的受影响面），哪些挂在
+普通 shape/sprite 上。方法（一次性探针，2026-12-28）：对六个原 swf 逐
+DefineSprite 扫 PlaceObject3 的 surfaceFilterList（只解到 name/charId
+——都在 filterList 之前），再查被摆 char 的定义 tag：37 =
+DefineEditText（TextField）、11 = DefineText（静态文本，转换后是 shape
+不是文本）、39/2/22/32/83/… = sprite/shape/bitmap。自校验：逐库计数
+恰为 census 对账数 20/20/42/24/8/15，(symbolId, child) 多重集与
+census() 逐对相同（探针比导出器多出的 2 行是 lock_mc_46 /
+WarehouseForm 同深度连续 move 重摆，导出器合并了，均非文本行）。
+
+**结果：27 行挂在 TextField 上**（= #436/#438 的真机核对清单，逐库
+符号#子件）：
+
+- farmui1_v_42：CandoMC `doTxt`、Animalnfo `info`、ProductInfo `info`、
+  LevelYellow `level_txt`、LevelBlue `level_txt`
+- farmui_full_v_40：SortA_btn / SortB_btn（未命名 TextField 子件）、
+  符号 #328 三枚未命名文本、HarvestPlusA `txt`、HarvestPlusB `txt`、
+  FarmInfoPlus `healthText`/`growText`/`stepText`、dailyMissionButton
+  `timeLimitText`
+- farmui2_v_58：BlackUpgradeShare `tfNum` ×2、`tfPlace`
+- water_ui_v_0：FishUnlockBg `fishName`/`goldText`/`crystalText`/
+  `lvlText`、MCFishTip `growText`/`stepText`
+- commonui_v_12：SortA_btn / SortB_btn（未命名 TextField 子件）
+
+症状 1 的白光 3/3/10 族 7 行（FarmInfoPlus×3 + Animalnfo/ProductInfo/
+MCFishTip×2）是这 27 行的子集——TimelineGlowRuntime 只展开那 7 行
+（android GL 缓存构建自 #438 起不展开，见
+[timeline-filters.md](timeline-filters.md) 症状 1 节）；其余 20 行
+strength 1~10 的文本滤镜在 GPU 路上 strength 真生效，是核对「白边
+不过粗」的另一面。另有 21 行挂在 DefineText 静态文本上（转换后按
+shape 渲染，不走文本子渲染器，不在受影响面内）。
+
 ## 边界与口径注记
 
 - **按钮状态帧 40 行是运行时可见的配方外面**：Button 符号的

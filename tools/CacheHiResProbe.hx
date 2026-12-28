@@ -15,9 +15,18 @@ import shim.CacheHiResRuntime;
  * 放大的环境确认上述机制，再选方案」——真机不可达，node + SoftCanvas
  * 软光栅通道是仓内唯一的像素级渲染通道，Scale9RenderProbe/RenderProbe
  * 同款；缓存密度逻辑（__pixelRatio → 缓存位图尺寸/摆放）在 Canvas/GL
- * 两族渲染器间共享同一份 DisplayObjectRenderer.__updateCacheBitmap 代码，
- * canvas 通道上确认的机制对 GL 同样成立；GL 专属面（裁剪区除法随附坑）
- * 在 shim.CacheHiRes 类头以引擎源码核实覆盖）。
+ * 两族渲染器间共享同一份 DisplayObjectRenderer.__updateCacheBitmap 代码。
+ * **「canvas 通道上确认的机制对 GL 同样成立」有一处例外（#436 真机
+ * 实锤，#438 更正——旧注把这句写成无条件）**：GL 渲染器给缓存位图的
+ * 软件回退子渲染器是 Cairo（openfl 9.5.2 DisplayObjectRenderer.hx:275
+ * 的降支，#436 的 openfl_force_gl_cacheasbitmap 关掉它），自身挂滤镜的
+ * TextField 在那条路上**放大 k 倍**——CairoTextField.hx:179 写好的
+ * graphics.__bitmapScaleX = pixelRatio 被 CairoGraphics.hx:1859 重置为
+ * 1 后整面贴图；canvas 路用 drawImage(canvas, 0, 0, width, height)
+ * 按目标尺寸贴、缩放自动抵消，**本探针（canvas 通道）看不到这层差异**
+ * ——机器面是 test/shim/ProjectXmlGlCacheGuardTest 的 Project.xml
+ * haxedef 守卫。GL 专属面（裁剪区除法随附坑）在 shim.CacheHiRes 类头
+ * 以引擎源码核实覆盖）。
  *
  * 复刻真机结构：渲染器 __worldTransform = k·I（舞台 SHOW_ALL 放大，
  * Stage.__displayMatrix 同形态，k = 2340/1024 = 2.28515625 即

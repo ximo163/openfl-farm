@@ -57,11 +57,17 @@ class Main extends FarmLite {
 		PlayerBox.install();
 		// issue #329：时间轴白光滤镜强度补偿 + 弹窗阴影垫底（均 k=1/无目标
 		// 对象时恒等零干预，html5/桌面逐像素不变——接线裁决见两 shim 类头）。
+		// #438 起 TimelineGlowRuntime 的展开只服务软件渲染目标：android
+		//（定义 openfl_force_gl_cacheasbitmap 的构建）install 是空转——#436
+		// 已把带滤镜对象的缓存位图改走 GPU 着色器路，strength 真生效，再
+		// 展开 N 遍会叠粗（见 TimelineGlowRuntime 类头「#436/#438 增补」节）。
 		// 接线顺序是正确性契约：TimelineGlowRuntime 必须在 CacheHiResRuntime
 		// 之前 install——两者 install 时各跑一趟即时 tick，且帧相位上
 		// TimelineGlow 用 priority -999 先于 CacheHiRes 的 -1000 派发；
 		// 族签名按 census 原值（blur 3）匹配，CacheHiRes 在 android 把 blur
-		// 缩放 ×k 后签名永不命中（TimelineGlowRuntime.install 注释实锤链）
+		// 缩放 ×k 后签名永不命中（TimelineGlowRuntime.installGated 注释实锤
+		// 链；android 上 glow 侧不启用后，两侧同时活跃的只剩 k=1 的
+		// html5/桌面零干预面，序契约由 TimelineGlowRuntimeTest 顺序两用例守）
 		shim.TimelineGlowRuntime.install(Lib.current.stage);
 		shim.PopUpShadowPadRuntime.install(Lib.current.stage);
 		// issue #328：位图缓存按设备分辨率生成（k=1 密度门恒等零干预，

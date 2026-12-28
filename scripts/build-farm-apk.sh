@@ -48,10 +48,12 @@ grep -q 'DEFAULT_BASE:String = "http://10.0.2.2:8089"' src/shim/AndroidBackend.h
 
 echo "== [6/7] 同步资产副本（assets/legacy/ 不入库）+ 构建（-debug：闪退带 Called from 栈）=="
 bash scripts/sync-legacy-assets.sh
-haxelib run openfl build Project.xml android -debug
+# -x86_64: native on the x86_64 emulator; the default is armv7+arm64 only
+haxelib run openfl build Project.xml android -debug -x86_64
 
 echo "== [7/7] 归位产物 =="
 apk=$(find export/android -name '*.apk' -type f | head -1)
 [ -n "$apk" ] || { echo "::error::export/android 下没找到 APK"; exit 1; }
+unzip -l "$apk" | grep "lib/x86_64/" >/dev/null || { echo "::error::APK has no x86_64 library"; exit 1; }
 cp "$apk" farm-debug.apk
 echo "farm APK ready: $(pwd)/farm-debug.apk"

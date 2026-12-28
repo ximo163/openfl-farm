@@ -114,16 +114,22 @@ class PopUpShadowPadVisibilityTest {
 	// —— issue 契约 4：状态不变时重复扫描返回 false ——
 
 	// 「显隐变化计入返回值」的反面锚：变化只报一次，稳定后重扫幂等——
-	// 可见态与隐藏态两个稳态都要钉（后者防显隐同步每帧重触发造成 churn）
+	// 可见态与隐藏态两个稳态都要钉（后者防显隐同步每帧重触发造成 churn）。
+	// 隐藏稳态必须先断言前提（pad 确实已隐藏）再钉幂等——否则修复前
+	// 垫层恒可见、「隐藏稳态」场景从未发生，幂等断言空洞地绿（review-impl
+	// 驳回点：重扫返回 false 在修复前后以完全相同路径通过，不证任何事；
+	// 前提断言修复前即红——syncPad 不看 visible，pad.visible 恒 true）
 	public function test_repeat_scan_returns_false_when_nothing_changed() {
 		var layer = makeLayer();
 		var win = new CloseSyncWindow();
 		layer.addPopUp(win, layer);
 		var first = PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.isTrue(first, "前置：首扫发生插入");
+		var pad = cast(layer.getChildAt(0), Sprite);
 		Assert.isFalse(PopUpShadowPadRuntime.scanTree(layer, true, 1.0), "可见稳态重扫幂等（既有契约不破）");
 		win.visible = false;
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0); // 显隐同步落定（返回值在 test 1 钉过，这里只铺稳态）
+		Assert.isFalse(pad.visible, "隐藏稳态前提：垫层已随窗口隐藏——此前提不成立则下面的幂等断言无所指（修复前垫层恒可见，本断言即红）");
 		Assert.isFalse(PopUpShadowPadRuntime.scanTree(layer, true, 1.0), "隐藏稳态重扫同样幂等——显隐同步不每帧重触发");
 	}
 
@@ -133,15 +139,22 @@ class PopUpShadowPadVisibilityTest {
 	// 结束 removedEffectEnd 同帧 parent.removeChild（PopUpLayer.hx:87-94）
 	// ——垫层失去载体，重扫必须由 pruneOrphanPads 剪掉（判据不动，
 	// issue 硬约束）。这条钉「显隐跟随」不与「生命周期剪除」互相踩：
-	// 隐藏不是离树，隐藏期间不剪（test 1）、真离树照剪（本条）
+	// 隐藏不是离树，隐藏期间不剪（test 1）、真离树照剪（本条）。
+	// 「隐藏窗口」前提必须先断言成立（关窗前垫层确实处于隐藏态）——
+	// 剪除判据根本不看 visible，修复前后本测试会以完全相同路径通过，
+	// 不断言前提则修复前 pad 恒可见、命名的场景从未发生（review-impl
+	// 驳回点）；前提断言修复前即红——syncPad 不看 visible，pad.visible
+	// 恒 true
 	public function test_hidden_window_removed_still_prunes_pad() {
 		var layer = makeLayer();
 		var win = new CloseSyncWindow();
 		layer.addPopUp(win, layer);
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.equals(1, countPads(layer), "前置：开窗后垫层在场");
+		var pad = cast(layer.getChildAt(0), Sprite);
 		win.visible = false; // Move.Out 进行中
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
+		Assert.isFalse(pad.visible, "「隐藏窗口」前提：关窗前垫层已随窗口隐藏（修复前垫层恒可见，本断言即红）");
 		layer.removePopUp(win); // 补间结束后的真关窗收尾（CloseSyncWindow 直走 removedEffectEnd）
 		Assert.isNull(win.parent, "前置：弹窗本体离树（PopUpLayer.hx:92-94）");
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);

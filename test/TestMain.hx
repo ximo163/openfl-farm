@@ -1334,6 +1334,13 @@ class TestMain {
 		// 代码路 …,7 透传不相交、混合保序）、hasFamilyGlow 族识别、scanObject
 		// 幂性（重写一次后重扫不再写）与 ×N² 叠乘防线（recentSigs 记忆）
 		runner.addCase(new shim.TimelineGlowRuntimeTest());
+		// issue #438（write-tests 阶段，对 stub 失败）：[真机字体过大] #436
+		// GL 缓存开关的 TimelineGlowRuntime 配套闸——GPU 滤镜路构建里白光
+		// 展开完全不启用（strength 真生效、叠加过粗），软件路照常；
+		// Project.xml 的 android openfl_force_gl_cacheasbitmap haxedef
+		// 冻结守卫（摘掉它带滤镜文字退回 Cairo 路放大 k 倍）
+		runner.addCase(new shim.TimelineGlowGpuGateTest());
+		runner.addCase(new shim.ProjectXmlGlCacheGuardTest());
 		// issue #329（implement 阶段新增，test/ append-only）：PopUpShadowPadRuntime
 		// 的纯逻辑契约——isShadowedPopUpAtK 行为特征识别（原值/×k 缩放值双元组
 		// 命中、时间轴阴影不误伤）、scanTree GPU 路插入/幂等/软件路零干预、

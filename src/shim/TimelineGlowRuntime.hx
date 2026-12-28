@@ -154,6 +154,22 @@ class TimelineGlowRuntime {
 	}
 
 	/**
+	 * write-tests stub（// issue #438）：install 的编译期目标闸提成各目标
+	 * 可调用、参数化受测的入口。forceGlCacheAsBitmap 是 install 内 #if 编译
+	 * 期开关读值的显式化（开关名见 issue 正文——本注释刻意不写它：测试对
+	 * 该名字的源文本断言是「闸存在」的机器面，stub 期就出现即假绿）。
+	 * #if 体内的分支在 eval 编译期不存在、行为不可直接受测，须提成显式
+	 * 参数（TouchInput → TouchInputRuntime 的 #321 接线提取同教训）。
+	 * implement 阶段原地填充：true（GPU 滤镜路，strength 真生效、白光
+	 * 展开与之叠加会过粗）时完全不启用——无监听、无首帧 tick、installed
+	 * 闩不落；false（软件渲染路）时行为与 install 逐字相同。install 本体
+	 * 改为按编译期开关值转调本函数，签名与既有语义不变。
+	 */
+	public static function installGated(stage:Stage, forceGlCacheAsBitmap:Bool):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	/**
 	 * 每帧：全树扫描白光族滤镜。无族对象时扫描恒等早退，整帧零行为差。
 	 */
 	public function tick():Void {

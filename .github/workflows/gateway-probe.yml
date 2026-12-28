@@ -1,0 +1,95 @@
+# Connectivity probe for agent-testers: Tailscale -> LLM gateway -> can the model read an image.
+# Public logs: status codes and yes/no answers only, no address, key, model name or error text.
+name: gateway-probe
+on:
+  push:
+    branches: [claude/gateway-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE: ${{ secrets.LLM_BASE_URL }}
+      KEY: ${{ secrets.LLM_API_KEY }}
+      MODEL: ${{ secrets.LLM_VISION_MODEL }}
+    steps:
+      - name: Mask the gateway host
+        run: |
+          for v in BASE KEY MODEL; do [ -n "${!v}" ] || { echo "::error::secret for $v is empty"; exit 1; }; done
+          HOST=${BASE#*://}; HOST=${HOST%%/*}
+          echo "::add-mask::$HOST"; echo "::add-mask::${HOST%%:*}"
+          case "$BASE" in http://*|https://*) echo "url scheme: ok" ;; *) echo "::error::LLM_BASE_URL must start with http:// or https://"; exit 1 ;; esac
+          case "${BASE%/}" in */v1) echo "::error::LLM_BASE_URL must not end with /v1"; exit 1 ;; esac
+          case "$BASE$KEY$MODEL" in *[[:space:]]*) echo "::error::a secret contains a space or a line break"; exit 1 ;; esac
+      - name: Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          args: --accept-routes --hostname=gh-farm-probe
+      - name: Gateway answers
+        run: |
+          curl -s -m 20 -o models.json -w 'GET /v1/models: HTTP %{http_code}\n' "${BASE%/}/v1/models" -H "x-api-key: $KEY" -H "Authorization: Bearer $KEY" 2>/dev/null \
+            || { echo "::error::cannot reach the gateway"; exit 1; }
+          python3 -c "import json,os; ids=[m.get('id') for m in json.load(open('models.json')).get('data') or []]; print('models:', len(ids), '| configured model listed:', os.environ['MODEL'] in ids)" 2>/dev/null || echo "no model list"
+          rm -f models.json
+      - name: Draw a picture with a random number
+        run: |
+          pip install -q pillow
+          python3 - <<'EOF'
+          import random
+          from PIL import Image, ImageDraw, ImageFont
+          n = str(random.randint(1000, 9999))
+          im = Image.new("RGB", (480, 240), "white")
+          d = ImageDraw.Draw(im)
+          font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 96)
+          d.text((110, 60), n, fill="black", font=font)
+          im.save("probe.png")
+          open("/tmp/expected", "w").write(n)
+          EOF
+      - name: The model reads the picture (direct request)
+        run: |
+          python3 - <<'EOF'
+          import base64, json, os, sys, time, urllib.request, urllib.error
+          img = base64.b64encode(open("probe.png", "rb").read()).decode()
+          body = {"model": os.environ["MODEL"], "max_tokens": 2000, "messages": [{"role": "user", "content": [
+              {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": img}},
+              {"type": "text", "text": "What number is in the picture? Answer with the digits only."}]}]}
+          req = urllib.request.Request(os.environ["BASE"].rstrip("/") + "/v1/messages", json.dumps(body).encode(), {
+              "content-type": "application/json", "anthropic-version": "2023-06-01",
+              "x-api-key": os.environ["KEY"], "authorization": "Bearer " + os.environ["KEY"]})
+          t = time.time()
+          try:
+              r = json.load(urllib.request.urlopen(req, timeout=120))
+          except urllib.error.HTTPError as e:
+              try: kind = str(json.load(e)["error"].get("type"))
+              except Exception: kind = "unknown"
+              sys.exit(f"::error::POST /v1/messages: HTTP {e.code}, type {kind}")
+          except Exception as e:
+              sys.exit(f"::error::POST /v1/messages failed: {type(e).__name__}")
+          text = "".join(b.get("text", "") for b in r.get("content", []))
+          ok = open("/tmp/expected").read() in text
+          print(f"direct image request: {time.time()-t:.1f}s, number read correctly: {ok}")
+          sys.exit(0 if ok else "::error::the model answered but did not read the number: it may not see images")
+          EOF
+      - name: Claude Code reads the picture (the way the tester does)
+        env:
+          ANTHROPIC_API_KEY: ""
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+        run: |
+          npm install -g --silent @anthropic-ai/claude-code
+          export ANTHROPIC_BASE_URL="${BASE%/}" ANTHROPIC_AUTH_TOKEN="$KEY"
+          for v in ANTHROPIC_MODEL ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL CLAUDE_CODE_SUBAGENT_MODEL; do export "$v=$MODEL"; done
+          t=$(date +%s)
+          code=0
+          timeout 180 claude -p "Read the file probe.png and answer with the number in the picture, digits only." \
+            --model "$MODEL" --max-turns 5 --output-format json --tools "Read" --allowedTools "Read(probe.png)" > /tmp/out.json 2>/tmp/err.txt || code=$?
+          python3 - "$code" "$(( $(date +%s) - t ))" <<'EOF'
+          import json, sys
+          try: r = json.load(open("/tmp/out.json"))
+          except Exception: r = {}
+          ok = open("/tmp/expected").read() in str(r.get("result", ""))
+          print(f"Claude Code: exit {sys.argv[1]}, {sys.argv[2]}s, turns {r.get('num_turns')}, error {r.get('is_error')}, status {r.get('api_error_status')}, number read correctly: {ok}")
+          sys.exit(0 if ok else "::error::Claude Code did not read the picture through the gateway")
+          EOF

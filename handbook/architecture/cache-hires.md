@@ -211,16 +211,34 @@ children.copy() 已按实测移除，只省 ~10%），稳态下 signatureOf 仅�
 TextField backing 每维放大 5.17 ≈ **k²**（面积 ×26：35×40 → 181×203）。
 引擎代数：栅格空间宽 `__width` 已随缓存渲染 scale 乘了 k，backing 分配
 `round(__width × pixelRatio)`（CanvasTextField.hx:111）再乘一次 k——
-合成 k²/维。视觉正确（blit 时按 renderTransform 缩回缓存纹素密度，
-等于超采样抗锯齿）但每维多光栅化 k 倍像素。这是引擎自身的文本栅格化
-合成方式（未缓存文本在放大舞台下同样合成）， shim 无干净杠杆不改引擎
-就消不掉——绝对量可控（单个 TextField backing ≈ 147KB，一窗十件
-≈ 1.5MB，对比背景缓存 16.5MB 是小头）。
+合成 k²/维。**「视觉正确」只对 canvas 路成立**（blit 时按
+renderTransform 缩回缓存纹素密度，等于超采样抗锯齿；2026-12-28 #438
+更正——旧文本把这句写成无条件成立）：Cairo 路（android 原生文本路径）
+对**自身挂滤镜**的 TextField 是放大 k 倍不是过采样——
+CairoTextField.render 刚写好的 `graphics.__bitmapScaleX = pixelRatio`
+（openfl 9.5.2 CairoTextField.hx:179）被 CairoGraphics.render 的非
+scale9Grid 分支重置回 1（CairoGraphics.hx:1859），CairoShape 再按整面
+paint() 贴图——backing 实际纹素是 pixelRatio 倍密度、贴图却按密度 1
+的整面画（#436 真机 2026-12-27 实证：昵称/金币/等级角标放大 k 倍）。
+**node 探针（canvas 通道）覆盖不到 Cairo 与 GPU 路的差异**：canvas 路
+用 `drawImage(canvas, 0, 0, width, height)` 显式按目标尺寸贴、缩放自动
+抵消，同一缺陷在探针上不可见——Cairo 路的文字放大只在真机现形，仓库
+里的机器面只有 Project.xml 的 haxedef 冻结守卫
+（test/shim/ProjectXmlGlCacheGuardTest，#436/#438）。#436 用
+`openfl_force_gl_cacheasbitmap`（仅 android，Project.xml 的 haxedef）
+令缓存位图统一走 GPU 路、绕开 Cairo 子渲染器。过采样本身（每维多光栅化
+k 倍像素）是引擎自身的文本栅格化合成方式（未缓存文本在放大舞台下同样
+合成）， shim 无干净杠杆不改引擎就消不掉——绝对量可控（单个
+TextField backing ≈ 147KB，一窗十件 ≈ 1.5MB，对比背景缓存 16.5MB 是
+小头）。
 
 ## 已知边界与未验证面
 
 - **CairoTextField**（cpp 桌面/移动原生文本路径）同样按 pixelRatio
-  栅格化（类头核实），方向正确；但容器内无 cpp 运行环境，未实测。
+  栅格化（类头核实），但其写好的 __bitmapScaleX 被 CairoGraphics.render
+  重置——自身挂滤镜的 TextField 整面贴图**放大 k 倍**（#436 真机实证，
+  机制与开关见上「文本 backing 的过采样成本」节；本条旧版「方向正确；
+  未实测」已被真机推翻）。容器内无 cpp 运行环境，探针照旧测不到。
 - **GL 专属面**（裁剪 flag、glScissor 行为）以引擎源码核实覆盖，真机
   GL 上未跑过——CI 的 android 构建只验证编译。
 - **滤镜读回消费面（2026-12-27 #437 修订——旧版这句「普查 src/ 无

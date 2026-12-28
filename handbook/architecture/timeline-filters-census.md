@@ -2,7 +2,8 @@
 
 > 子系统归属：`src/shim/TimelineFilters.hx` 的**数据面姊妹篇**——decode/
 > census 机制与两症状修复见 [timeline-filters.md](timeline-filters.md)，
-> 本页只管「素材里到底有哪些时间轴滤镜」的全资产普查清单。工具面：
+> 本页管「素材里到底有哪些时间轴滤镜」的全资产普查清单，#438 起兼管
+> 「TextField 自身挂滤镜」的两半真机核对清单（文末专节）。工具面：
 > `tools/scan_timeline_filters.py`（提取配方机器化 + 六库对账门禁）。
 > 出处 issue #408（#394 判定、PR #393 follow-up 第 2 项），2026-12-26
 > 实扫 libraries.xml 全量 4656 个转换 zip（issue 文中 2026-12-25 实扫为
@@ -397,6 +398,160 @@ TimelineFilter 构造器序，数值原样不四舍五入）：
 | weapon4 | 1 | B#20/10/q1 ×1 |
 | wild_ui_tools_v_3 | 1 | G#E9E2D6/1/2/2/s14.05859375/q1 ×1 |
 | **合计** | **11441** | 严口径 11422 + 空数组 19 |
+
+## #438 普查：TextField 自身挂滤镜的全部位置（时间轴 + 代码写入两半）
+
+issue #438 第 3 条的普查面是**两半**，本节合并交付：素材时间轴滤镜
+（半边一，六库 129 行里挂在 DefineEditText 上的行）+ `src/` 代码写入
+的 `.filters`（半边二，写入目标判定为 TextField 的每一处）。**两半
+合起来才是 #436/#438 的真机逐项核对清单**——只看任何一半都会漏：
+issue 点名的五个已确认放大项（顶栏昵称 NameText、金币与人品
+PropertyText、商店 CropItem 与仓库 PlantRenderItem 的等级角标、右下角
+UIController「0/6」）全部是代码写入、一个都不在时间轴半边；反过来
+土地详情三行字（FarmInfoPlus healthText/growText/stepText）只在
+时间轴半边。
+
+### 半边一：时间轴 27 行（六库 129 行的文本面）
+
+#436 的「带滤镜文字改走 GPU 路」开关要真机逐项核对，需要知道 129 行
+里**哪些行的滤镜挂在文本上**（DefineEditText → openfl TextField——
+CairoTextField 放大 k 倍/GPU strength 生效的受影响面），哪些挂在
+普通 shape/sprite 上。方法（一次性探针，2026-12-28）：对六个原 swf 逐
+DefineSprite 扫 PlaceObject3 的 surfaceFilterList（只解到 name/charId
+——都在 filterList 之前），再查被摆 char 的定义 tag：37 =
+DefineEditText（TextField）、11 = DefineText（静态文本，转换后是 shape
+不是文本）、39/2/22/32/83/… = sprite/shape/bitmap。自校验：逐库计数
+恰为 census 对账数 20/20/42/24/8/15，(symbolId, child) 多重集与
+census() 逐对相同（探针比导出器多出的 2 行是 lock_mc_46 /
+WarehouseForm 同深度连续 move 重摆，导出器合并了，均非文本行）。
+
+**结果：27 行挂在 TextField 上**——这是**时间轴半边**的核对清单
+（逐库符号#子件；不是全量：代码写入半边见下节，两半合并才是
+#436/#438 的真机核对清单）：
+
+- farmui1_v_42：CandoMC `doTxt`、Animalnfo `info`、ProductInfo `info`、
+  LevelYellow `level_txt`、LevelBlue `level_txt`
+- farmui_full_v_40：SortA_btn / SortB_btn（未命名 TextField 子件）、
+  符号 #328 三枚未命名文本、HarvestPlusA `txt`、HarvestPlusB `txt`、
+  FarmInfoPlus `healthText`/`growText`/`stepText`、dailyMissionButton
+  `timeLimitText`
+- farmui2_v_58：BlackUpgradeShare `tfNum` ×2、`tfPlace`
+- water_ui_v_0：FishUnlockBg `fishName`/`goldText`/`crystalText`/
+  `lvlText`、MCFishTip `growText`/`stepText`
+- commonui_v_12：SortA_btn / SortB_btn（未命名 TextField 子件）
+
+症状 1 的白光 3/3/10 族 7 行（FarmInfoPlus×3 + Animalnfo/ProductInfo/
+MCFishTip×2）是这 27 行的子集——TimelineGlowRuntime 只展开那 7 行
+（android GL 缓存构建自 #438 起不展开，见
+[timeline-filters.md](timeline-filters.md) 症状 1 节）；其余 20 行
+strength 1~10 的文本滤镜在 GPU 路上 strength 真生效，是核对「白边
+不过粗」的另一面。另有 21 行挂在 DefineText 静态文本上（转换后按
+shape 渲染，不走文本子渲染器，不在受影响面内）。
+
+### 半边二：src/ 代码写入（33 处直写 + 1 处通道写点 = 12 页签实例）
+
+方法（可重跑，2026-12-28 全量核过）：`rg -n '\.filters\s*=' src/`
+共 153 处命中——除 6 行注释外逐处读上下文，判定**写入目标**是否
+TextField。「自身挂滤镜」的判据是目标为文本框；滤镜挂在容器/按钮/
+素材壳/MovieClip 上的不进文本子渲染器、不在 #436 放大面上，全部
+判出。153 处的账：**33 处 TextField 直写（下表）+ 1 处 TextField
+清除（`mc/view/farm/research/ResearchWin.hx:989`，配对 :624 脉冲光
+2.5s 后滤除，全表唯一文本清除写）+ 1 处通道写点（下述
+LipiButton.labelText，不在 `.filters =` 字面上）+ 112 处容器/按钮/
+机制写（判定排除；含 shim 机制 8 处——TouchInputRuntime 6 +
+TimelineGlowRuntime 1 + CacheHiResRuntime 1；`Utils.stroke`/
+`unStroke` 的唯一调用方 `FishMover._mc` 是容器；`DisplayUtil.
+setEnabled` 的 `Reflect.setProperty(param1, "filters", …)` 反射通道
+无调用方，死代码）+ 6 行注释**。直写 33 处全列（路径相对 `src/`；
+滤镜参数逐字，Glow 列序 = GlowFilter 构造器序 (color, alpha, blurX,
+blurY, strength, quality)——缺项即默认值；★ = issue #438 点名的
+已确认放大项）：
+
+| 位置 | 真机所见 | 滤镜 |
+|---|---|---|
+| ★ `module/uitools/widgets/profile/NameText.hx:96` | 顶栏昵称 | Glow(16777215,1,3,3,7)＝Utils.textGlowFilter |
+| ★ `module/uitools/widgets/profile/PropertyText.hx:42` | 顶栏金币/人品数值 | Glow(16777215,1,3,3,7)＝Utils.textGlowFilter |
+| ★ `module/uitools/UIController.hx:123` | 右下角鱼塘「0/6」 | Glow(3342336,1,2,2,10,1) |
+| ★ `module/shop/widgets/CropItem.hx:76` | 商店种子等级角标 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| ★ `module/warehouse/house/widgets/PlantRenderItem.hx:85` | 仓库种子等级角标 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| ★ `mc/view/main/window/shop/CropItem.hx:169` | 牧场商店幼仔等级角标 | Glow(16777215,1,2,2,10,1) |
+| `module/shop/widgets/CropItemVip.hx:94` | 商店 VIP 种子等级角标 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `module/shop/widgets/ToolItem.hx:71` | 商店道具「已售完」 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `module/decorate/widgets/DecorRenderItem.hx:67` | 装饰格「已装饰」 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `module/decorate/widgets/DecorHeadRenderItem.hx:40` | 装饰头具「点击装饰」 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `module/decorate/widgets/BoardRenderItem.hx:47` | 告示牌「已装饰」 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `module/cardsgame/CardsGameWindowItem.hx:119` | 翻牌奖励数量「×n」 | Glow(16447723,1,3,3,5,1) |
+| `module/GameGuide.hx:218` | 新手引导提示字 | Glow(10053171,1,3,3,5,1) |
+| `module/warehouse/house/widgets/FlowerCard.hx:241` | 花房卡「点击查看」 | Glow(30148,1,3,3) |
+| `module/warehouse/house/widgets/FlowerRenderItem.hx:108` | 花房鲜花格描述字 | Glow(30148,1,3,3) |
+| `module/warehouse/house/widgets/PlantsPage.hx:312` | 花房「&lt;&lt; 返回鲜花列表」 | Glow(12451839,0.5,3,3) |
+| `module/lite/FarmLiteView.hx:134` | 简版农场收获飘字「+n」 | Glow(16777215,1,3,3,7) |
+| `common/view/floating/HarvestAnimation.hx:41` | 收获动画数字 | Glow(16777215,1,3,3,7) |
+| `common/view/floating/HarvestAnimationPlus.hx:78` | 访客收获数字一（代码自建支路） | Glow(16777215,1,3,3,7) |
+| `common/view/floating/HarvestAnimationPlus.hx:82` | 访客收获数字二（代码自建支路） | Glow(16777215,1,3,3,7) |
+| `common/view/tip/CropInfoTip.hx:22` | 作物悬停信息提示 | Glow(16777215,1,3,3) |
+| `mc/view/main/head/NameText.hx:80` | 牧场顶栏昵称 | Glow(16777215,1,3,3,7) |
+| `mc/view/main/friend/Friend.hx:615` | 牧场好友栏昵称（pf==0 灰化） | ColorMatrix 灰化 [0.3,0.59,0.11] |
+| `mc/view/main/friend/Friend.hx:618` | 牧场好友栏等级（同分支） | ColorMatrix 灰化（同上） |
+| `mc/view/main/window/shop/CropItem.hx:214` | 牧场商店 vipAnimal 页描述 | Glow(16777215,1,2,2,10,1) |
+| `mc/view/main/window/shop/CropItem.hx:245` | 牧场商店 limitSales 页描述 | Glow(16777215,1,2,2,10,1) |
+| `mc/view/main/window/shop/ToolItem.hx:102` | 牧场商店食物「0级」 | Glow(16777215,1,4,4,3,1) |
+| `mc/view/main/window/shop/TinItem.hx:162` | 牧场商店道具「已售完」 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `mc/view/main/window/warehouse/SellCropWindow.hx:202` | 牧场卖出窗「9倍」 | Glow(16777215,1,4,4,30) |
+| `mc/view/main/window/warehouse/CubItem.hx:91` | 牧场仓库回收幼仔等级角标 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `mc/view/main/window/warehouse/FruitItem.hx:112` | 牧场仓库动物产品等级角标 | Glow(16777215,1,3,3,7)＝Style.getTextGlowFilter |
+| `mc/view/farm/packBar/PackItem.hx:194` | 牧场背包格数量角标 | Glow(16777215,1,2,2,10,2) |
+| `mc/view/farm/research/ResearchWin.hx:624` | 科研所研究倒计时 | Glow(16777215,blurs,blurs,blurs,blurs)，blurs 0~5 每帧步进 |
+
+★ 的注：issue 只写「商店 CropItem 等级角标」——农场商店
+（`module/shop/widgets/CropItem.hx:76`）与牧场商店
+（`mc/view/main/window/shop/CropItem.hx:169`）两处同款角标都在
+清单里，真机两处都核。HarvestAnimationPlus 的本人支路用时间轴
+符号 HarvestPlusB 的 `txt`（在半边一 27 行里），访客支路才是上表
+两行代码自建文本。
+
+**通道写点（12 页签实例）**：牧场四窗页签标签，值
+Glow(8541973,1,2,2,3,1)，调用链 `JerryTabNavigation.addItem →
+JerryNavigation.addItem → ToggleButton.labelFilters →
+LipiButton.labelText.filters`（`com/minutes/ui/control/
+LipiButton.hx:218`，labelText:TextField——`.filters =` 字面写点唯一
+在此，值经 labelFilters 参数传入）：
+
+- `mc/view/main/window/shop/ShopWindow.hx:271-274`——幼仔/食物/
+  道具/装饰 4 页签
+- `mc/view/main/window/profile/ProfileWindow.hx:151/155/159`——
+  消息/留言/成果 3 页签（消费/系统两页签不带滤镜）
+- `mc/view/main/window/diy/DiyWindow.hx:171/172`——装饰/看守员
+  2 页签
+- `mc/view/main/window/warehouse/WarehouseWindow.hx:262-264`——
+  动物产品/回收幼仔/材料 3 页签
+
+**strength≥10 子集（6 行 + 脉冲 1 行）**——#436 后 GPU 路上
+strength 首次真生效、核对「白边不过粗」的重点行：UIController:123
+（s10）、mc CropItem:169/214/245（s10）、SellCropWindow:202（s30，
+全表最强）、PackItem:194（s10 q2）；ResearchWin:624 的 strength 随
+blurs 0~5 脉冲。这半边与 TimelineGlowRuntime 无交互：该扫描是**全树
+值签名匹配**（不区分对象来自时间轴还是代码），但族签名只有 census
+白光 3/3/10 一枚，上表 s≥10 各行的值（blur 2/2 或 4/4、q2、非白
+3342336、s30）与之无一相同，天然不命中——s7 的 Style/Utils 白描边
+同理（test_census_disjoint_from_code_set_glow 钉死）。html5 canvas
+上这半边一直走 lime 软件滤镜路原样渲染（同受丢 strength 影响），
+#438 的展开停用不涉及它。
+
+**易混的容器写入（判定排除，真机别误报）**：
+`module/uitools/widgets/profile/PropertyText.hx:25` 的同款白描边挂在
+MoneyIcon 金币图标（Sprite）上——issue 点名 PropertyText 时放大的
+是 :42 的数值文本，图标这枚不是文本；`common/view/floating/
+TextTipFloating.hx:163` 的 DropShadow 挂飘字整体容器；
+`FarmLandController.hx:324` 与 `com/qzone/qui/managers/
+PopUpLayer.hx:112` 的阴影挂窗口容器；qui 控件（Button/ComboBox/
+ScrollBar/TextInput/ToolTip/ListItemRenderer…）的态滤镜挂控件
+本体；`module/Pasture.hx:109` 的六零 GlowFilter 挂模块根。这些都走
+容器合成路径，无文本放大问题。
+
+两半的验收口径（issue #438）：逐项核对清单内文字**与相邻普通文字
+同等大小、不裁切不重叠**（#436 的放大修复面）；土地详情三行字
+**白边清晰不过粗**（#438 的展开停用面，合并后由所有者确认）。
 
 ## 边界与口径注记
 

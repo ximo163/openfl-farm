@@ -67,6 +67,21 @@ import shim.TimelineFilters;
  *    文字族」内，本 shim 不介入（它们的渲染与代码路同形态，无证据表明
  *    带病）。
  *
+ * —— #436/#438 增补（2026-12-28：GL 缓存路构建下展开必须停用）——
+ *
+ * #436 在 Project.xml 打开 android 的 openfl_force_gl_cacheasbitmap：
+ * 带滤镜对象（含本类点 1 的文本框）的缓存位图统一改走 GPU 着色器路
+ * （DisplayObjectRenderer.hx:275 的 CAIRO/CANVAS 降支被关掉）——**点 1
+ * 「文本框不走 GPU 滤镜管线」的前提在该构建上不再成立**，滤镜
+ * strength 在 BlurAlphaShader 真生效，点 3 的展开画法（按「软件路丢
+ * strength」设计的等效）与真 strength 叠乘会把白边画粗——土地详情
+ * 三行字（FarmInfoPlus 的 healthText/growText/stepText）的白描边过粗。
+ * 修法（// issue #438）：install 按编译期开关转调 installGated——定义
+ * 该 define 的构建**完全不启用**，**现在只有软件渲染的目标（html5
+ * canvas / 桌面）才需要展开**；未定义的构建行为不变。android 侧不装后，
+ * 「先于 CacheHiRes」的顺序契约只剩 k=1 零干预面（顺序两用例在
+ * TimelineGlowRuntimeTest 守），机理与测试面见 installGated 行内注。
+ *
  * **幂等与叠乘防线**（CacheHiResRuntime 同模式）：set_filters 逐项 clone
  * （DisplayObject.hx:2092-2117），实例同一性不可用——靠值签名对账。
  * 扫描每次重写滤镜时记录展开后签名进 recentSigs（有界 FIFO）；对象离树
@@ -127,13 +142,40 @@ class TimelineGlowRuntime {
 	}
 
 	/**
-	 * 单例接线（Main.hx 构造链调用点）。幂等：重复调用不叠监听。
-	 * 不做编译期目标闸——无白光族对象时扫描恒等早退（hasFamilyGlow
-	 *  false），html5/桌面行为逐像素不变。
+	 * 单例闩（install/installGated 共用，进程级静态）。
 	 */
 	static var installed:Bool = false;
 
+	/**
+	 * 单例接线（Main.hx 构造链调用点）。幂等：重复调用不叠监听。
+	 * 编译期目标闸（// issue #438）：定义 openfl_force_gl_cacheasbitmap
+	 * 的构建（android——#436 用它令缓存位图统一走 GPU 着色器路，滤镜
+	 * strength 真生效，白光再展开 N 遍会与之叠乘、白边过粗，链路见类头
+	 * 「#436/#438 增补」节）里完全不启用；未定义的构建（html5 canvas /
+	 * 桌面 / eval）照常启用，行为不变。#if 体内分支的开关值在 eval 编译
+	 * 期不可观测——接线与幂等在 installGated（开关读值显式化为参数，
+	 * #321 TouchInput → TouchInputRuntime 提线同教训），本函数只按
+	 * 编译期开关转调。
+	 */
 	public static function install(stage:Stage):Void {
+#if openfl_force_gl_cacheasbitmap
+		installGated(stage, true);
+#else
+		installGated(stage, false);
+#end
+	}
+
+	/**
+	 * install 的受测本体（// issue #438 把 #436 引入的编译期闸提成参数）：
+	 * forceGlCacheAsBitmap = true（GPU 滤镜路构建）→ 完全不启用——无
+	 * EXIT_FRAME 监听、无首帧 tick 展开、installed 闩不落（语义 =
+	 * 从未启用，不是「启用过又停」）；false（软件渲染路构建）→ 与 install
+	 * 的 #329 既有语义逐字相同。接线面的机器契约见
+	 * test/shim/TimelineGlowGpuGateTest（闸开三无 / 闸关全装 / 幂等 /
+	 * install 转调极性 / install 函数体的 define 源文本契约）。
+	 */
+	public static function installGated(stage:Stage, forceGlCacheAsBitmap:Bool):Void {
+		if (forceGlCacheAsBitmap) return;
 		if (installed || stage == null) return;
 		installed = true;
 		var runtime = new TimelineGlowRuntime(stage);
@@ -147,6 +189,9 @@ class TimelineGlowRuntime {
 		// CacheHiRes 恒等零干预、顺序不可见——容器内探针全绿照藏此雷）。
 		// 本 shim 先跑则展开（遍数乘）与缩放（参数乘）正确复合：展开 10 枚
 		// blur 3 → CacheHiRes 各缩成 blur 3k，帧 2 双侧幂等
+		//（android 上本闸自 #438 起不启用——两侧同时活跃的目标只剩 k=1
+		// 的 html5/桌面零干预面，此序契约的机器面由 TimelineGlowRuntimeTest
+		// 的顺序两用例在守。）
 		stage.addEventListener(Event.EXIT_FRAME, function(_) {
 			runtime.tick();
 		}, false, -999);

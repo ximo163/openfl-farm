@@ -44,6 +44,21 @@ test_census_disjoint 钉死），按 census 值签名匹配天然不碰它——
 不介入；若后续真机报告它们失真，扩容方向是放宽 familySigs 的族键
 （census 表已有全量值），须立项。
 
+**#436 之后 android 不再展开（// issue #438 增补，2026-12-28）**：
+#436 在 Project.xml 打开 android 的 `openfl_force_gl_cacheasbitmap`
+（带滤镜文字改走 GPU 着色器路的开关，机制与 Cairo 放大链见
+[cache-hires.md](cache-hires.md)「文本 backing 的过采样成本」节）——
+本族文本框的缓存位图改走 GPU 路，滤镜 strength 在 BlurAlphaShader
+**真生效**，「软件路丢 strength」的病不在这条路上；白光再展开
+N 遍会与 strength 叠乘、土地详情三行字的白边过粗。因此
+TimelineGlowRuntime.install 按编译期开关转调 installGated（开关读值
+显式化参数——#if 极性在 eval 编译期不可观测，#321 提线教训）：
+定义该 define 的构建（android）**完全不启用**，未定义的构建
+（html5 canvas/桌面）照常——**现在只有软件渲染的目标才需要展开**，
+html5 行为不变。机器面：test/shim/TimelineGlowGpuGateTest（闸开三无
+/闸关全装/幂等/install 转调极性/install 函数体 define 源文本契约）
++ test/shim/ProjectXmlGlCacheGuardTest（haxedef 冻结）。
+
 ### 症状 2：弹窗透底发白（GPU 路阴影合成衰减）
 
 Flash 里挂窗口容器上的 DropShadowFilter 阴影**先画在窗口之后的场景
@@ -85,6 +100,9 @@ Flash 里挂窗口容器上的 DropShadowFilter 阴影**先画在窗口之后的
 跳过）。单元测试 test_composes_with_cachehires_scaling_at_android_k
 与 test_reverse_order_kills_expansion 钉死这条契约。**改任何一侧的
 挂钩点/priority/安装序前，先跑这两个测试理解为什么不能反。**
+**#438 增补**：android（GL 缓存路）TimelineGlow 已不 install，本序
+契约的实践面只剩 k=1 的 html5/桌面零干预面——但「反序杀链」的机制
+结论保留：任何两侧都启用的构建上序仍必须如此，两用例继续在守。
 
 **PopUpShadowPadRuntime 与 CacheHiRes 的值域交互（同族第二雷，
 2026-12-25 PadOrderSim 实锤）**：垫层扫描在每帧先于 CacheHiRes 跑
@@ -106,6 +124,8 @@ node 测不出 k>1 形态——单测与探针经 isShadowedPopUpAtK/scanTree
 ```
 Main.hx 构造链（顺序即契约）：
   TimelineGlowRuntime.install(stage)     ← priority -999，先派
+    （#438：定义 openfl_force_gl_cacheasbitmap 的构建——android——
+    空转，见症状 1 节；软件渲染目标照常装）
   PopUpShadowPadRuntime.install(stage)   ← priority -1000
   CacheHiResRuntime.install(stage)       ← priority -1000，后派
 

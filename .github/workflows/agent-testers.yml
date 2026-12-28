@@ -134,8 +134,38 @@ jobs:
         run: |
           PERSONAS="$A" PLATFORM=android python3 scripts/matrix.py >> "$GITHUB_OUTPUT"
 
-  build-android:
+  # 网关先测通再构建：地址或 key 不对时一分钟内停下，不白等安装包。
+  # 公开日志只出状态码、数量和「配的模型在不在」，不出模型名单与主机。
+  gateway:
     needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
+      KEY: ${{ secrets.LLM_API_KEY }}
+      MODEL: ${{ inputs.model || secrets.LLM_VISION_MODEL }}
+    steps:
+      - name: Tailscale 连入 tailnet
+        if: inputs.use_tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TS_AUTHKEY }}
+          args: --accept-routes --hostname=gh-farm-gateway
+      - name: LLM 网关自诊
+        run: |
+          if [ -z "$BASE" ]; then echo "未配置自定义网关，跳过"; exit 0; fi
+          HOST=${BASE#*://}; HOST=${HOST%%/*}; echo "::add-mask::$HOST"; echo "::add-mask::${HOST%%:*}"
+          CODE=$(curl -s -m 20 -o models.json -w '%{http_code}' "${BASE%/}/v1/models" -H "x-api-key: $KEY" -H "Authorization: Bearer $KEY" 2>/dev/null) || CODE=000
+          echo "GET /v1/models: HTTP $CODE"
+          case "$CODE" in
+            000) echo "::error::连不上 LLM 网关（Tailscale 或地址的问题）"; exit 1 ;;
+            401) echo "::error::网关不认 LLM_API_KEY"; exit 1 ;;
+            403) echo "::error::网关拒绝了外部请求（共享没开，或地址不在允许名单）"; exit 1 ;;
+          esac
+          python3 -c "import json,os; ids=[m.get('id') for m in json.load(open('models.json')).get('data') or []]; print('models:', len(ids), '| configured model listed:', os.environ['MODEL'] in ids)" 2>/dev/null || echo "没有拿到模型清单（不影响运行）"
+
+  build-android:
+    needs: [plan, gateway]
     if: needs.plan.outputs.android != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -293,20 +323,12 @@ jobs:
         with:
           authkey: ${{ secrets.TS_AUTHKEY }}
           args: --accept-routes --hostname=gh-farm-tester
-      # 网关自诊。公开日志里只出数量和「配的模型在不在」，不出模型名单；主机名单独打码，
-      # 因为 scripts/llm_env.sh 会打印它（secret 只遮住完整 URL，遮不住其中的主机）。
-      - name: LLM 网关自诊
-        env:
-          BASE: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
-          KEY: ${{ secrets.LLM_API_KEY }}
-          MODEL: ${{ inputs.model || secrets.LLM_VISION_MODEL }}
+      # scripts/llm_env.sh prints the gateway's host; the secret masks only the whole URL
+      - name: Mask the gateway host
+        env: { BASE: "${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}" }
         run: |
-          if [ -z "$BASE" ] || [ -z "$KEY" ]; then echo "未配置自定义网关，跳过"; exit 0; fi
-          HOST=${BASE#*://}; HOST=${HOST%%/*}; echo "::add-mask::$HOST"; echo "::add-mask::${HOST%%:*}"
-          curl -s -m 20 -o models.json -w 'GET /v1/models: HTTP %{http_code}\n' "${BASE%/}/v1/models" -H "x-api-key: $KEY" -H "Authorization: Bearer $KEY" 2>/dev/null \
-            || { echo "::error::连不上 LLM 网关（Tailscale 或地址的问题）"; exit 1; }
-          python3 -c "import json,os; d=json.load(open('models.json')); ids=[m.get('id') for m in d.get('data') or []]; print('models:', len(ids), '| configured model listed:', os.environ['MODEL'] in ids)" 2>/dev/null || echo "没有拿到模型清单（不影响运行）"
-          rm -f models.json
+          HOST=${BASE#*://}; HOST=${HOST%%/*}
+          if [ -n "$HOST" ]; then echo "::add-mask::$HOST"; echo "::add-mask::${HOST%%:*}"; fi
 
       # Optional: Explore-Compile-Replay compiles the path of the agent to a Maestro flow,
       # replayed once the agent is done (scripts/ecr_replay.py), or replays the traces kept

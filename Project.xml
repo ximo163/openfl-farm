@@ -17,6 +17,13 @@
     <haxelib name="openfl" />
     <haxelib name="swf" />
 
+    <!-- 自身挂滤镜的 TextField 在 android 上默认走 Cairo 子渲染器，而
+         CairoGraphics.render 会把文字位图的 __bitmapScale 重置为 1：
+         __pixelRatio=k（shim.CacheHiRes，#328）时字被放大 k 倍（昵称、金币、
+         等级角标，2026-12-27 真机）。引擎自带开关，令缓存位图统一走 GPU 路。
+         html5 是 canvas 渲染，不受影响。 -->
+    <haxedef name="openfl_force_gl_cacheasbitmap" if="android" />
+
     <!-- 原版资产 swf 的 <library> 声明在根目录 libraries.xml（agent 可改），
          这里 include 合并；本文件（窗口、依赖、source）仍由人管。 -->
 

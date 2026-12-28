@@ -11,15 +11,6 @@ on:
       android_personas:
         description: Android personas from personas.json (comma-separated, all = every Android persona, none = skip Android)
         default: "qfarm"
-      ios_personas:
-        description: iOS personas from personas.json (comma-separated, all = every iOS persona, none = skip iOS)
-        default: "none"
-      web_personas:
-        description: Web personas from personas.json, a phone's browser on web_url (comma-separated, all = every web persona, none = skip the web)
-        default: "none"
-      web_url:
-        description: "Address of the site or web app for the web personas (https://...)"
-        default: ""
       app_dir:
         description: App folder (where package.json is)
         default: "."
@@ -35,12 +26,6 @@ on:
       apk_path:
         description: Path of the .apk produced by android_build
         default: farm-debug.apk
-      ios_build:
-        description: "Custom iOS build command or prebuilt download (optional, then set ios_app_path)"
-        default: ""
-      ios_app_path:
-        description: Path of the Simulator .app produced by ios_build
-        default: ""
       build_args:
         description: "Extra arguments for the automatic build, both platforms: --dart-define=API_URL=https://... for Flutter, Gradle and xcodebuild arguments for the others. Public on a public repo: put keys in the BUILD_ARGS secret"
         default: ""
@@ -103,8 +88,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       android: ${{ steps.m.outputs.android }}
-      ios: ${{ steps.m.outputs.ios }}
-      web: ${{ steps.m.outputs.web }}
     steps:
       - uses: actions/checkout@v4
       - name: Check setup
@@ -117,6 +100,25 @@ jobs:
           TEMPLATE_KEY=3852fd09efc2d4fca26e8154e0595b241b82b850ddcc78bbee2961b03fb3a551
           KEY=$(sha256sum results_public.pem | cut -d' ' -f1)
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
+      - name: Check secrets（缺了就在构建前停下）
+        env:
+          PASS: ${{ secrets.ARTIFACT_PASSPHRASE }}
+          TS: ${{ secrets.TS_AUTHKEY }}
+          USE_TS: ${{ inputs.use_tailscale }}
+          BASE: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
+          KEY: ${{ secrets.LLM_API_KEY }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          bad=0; miss() { echo "::error::$1"; bad=1; }
+          [ -n "$PASS" ] || miss "缺 secret ARTIFACT_PASSPHRASE"
+          [ "$USE_TS" != true ] || [ -n "$TS" ] || miss "缺 secret TS_AUTHKEY（或关掉 use_tailscale）"
+          if [ -n "$BASE" ]; then
+            [ -n "$KEY" ] || miss "缺 secret LLM_API_KEY"
+            case "$MODEL" in ""|sonnet|opus|haiku|default) miss "走网关时 model 要填网关里的模型名，不能是 '$MODEL'" ;; esac
+          elif [ "$USE_TS" = true ]; then
+            miss "缺 secret LLM_BASE_URL"
+          fi
+          exit $bad
       # Before any build: a typing error in FAIL_ON or fixtures/ must not cost a run
       - name: Check FAIL_ON and fixtures/
         env:
@@ -129,14 +131,8 @@ jobs:
       - id: m
         env:
           A: ${{ inputs.android_personas }}
-          I: ${{ inputs.ios_personas }}
-          W: ${{ inputs.web_personas }}
-          U: ${{ inputs.web_url }}
         run: |
-          { PERSONAS="$A" PLATFORM=android python3 scripts/matrix.py
-            PERSONAS="$I" PLATFORM=ios python3 scripts/matrix.py
-            PERSONAS="$W" PLATFORM=web python3 scripts/matrix.py; } >> "$GITHUB_OUTPUT"
-          case "$(printf '%s' "$W" | tr -d ' ,')" in ""|none) ;; *) case "$U" in https://*|http://*) ;; *) echo "::error::web_personas needs web_url (https://...)"; exit 1 ;; esac ;; esac
+          PERSONAS="$A" PLATFORM=android python3 scripts/matrix.py >> "$GITHUB_OUTPUT"
 
   build-android:
     needs: plan
@@ -299,11 +295,11 @@ jobs:
           args: --accept-routes --hostname=gh-farm-tester
       # 网关自诊：列出可用模型名（只打印模型 id，不打印 key/URL），首跑时据此定 model 输入。
       - name: LLM 网关模型清单
-        if: (inputs.llm_base_url != '' || secrets.LLM_BASE_URL != '') && secrets.LLM_API_KEY != ''
         env:
           BASE: ${{ secrets.LLM_BASE_URL || inputs.llm_base_url }}
           KEY: ${{ secrets.LLM_API_KEY }}
         run: |
+          if [ -z "$BASE" ] || [ -z "$KEY" ]; then echo "未配置自定义网关，跳过"; exit 0; fi
           curl -sf -m 20 "$BASE/v1/models" -H "x-api-key: $KEY" -H "Authorization: Bearer $KEY" \
             | python3 -c "import json,sys; d=json.load(sys.stdin); ids=[m.get('id','?') for m in (d.get('data') or d.get('models') or [])]; print('gateway models:', ', '.join(ids) if ids else '(空列表)')" \
             || echo "网关未实现 /v1/models（不影响运行，agent 直接跑）"

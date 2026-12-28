@@ -48,7 +48,12 @@ import utest.Assert;
  *   监听」）——闸开的构建里 installGated 是「从未启用」，闩不落；
  *   闸关的重复调用不叠第二份 runtime（幂等失效 = 两份 runtime 各自的
  *   recentSigs 互不可见，第二份的首帧 tick 把 10 遍再展成 100 遍——
- *   无需事件派发即可观察）。
+ *   无需事件派发即可观察）；
+ * - install 本体（不是 installGated）在未定义开关构建里的落点（review
+ *   round 2 驳回点 1）：eval 直调 install 必须装上软件路全套（监听在位 +
+ *   1→10 展开 + 闩落定）——installGated 参数化用例只覆盖直调，install →
+ *   installGated 的转调极性写反时它是唯一能红的机器面（#321 接线教训的
+ *   另一半，见 test_ungated_build_install_wires_software_path）。
  *
  * eval 舞台替身：CacheHiResWiringTestStageShell 同款垫子手法（该文件类头
  * 注：真 Stage 构造要 lime 窗口 eval 建不出；扫描路径只读 __children，
@@ -147,18 +152,154 @@ class TimelineGlowGpuGateTest {
 			"重复安装幂等：仍是 10 遍，未被第二份 runtime 的首帧 tick 再展成 100 遍（install 类头幂等契约原样保留）");
 	}
 
-	// —— 编译期开关的消费面：install 链上必须有这个 define 的引用 ——
+	// —— install 本体的接线面：未定义开关的构建里 install 必须落到软件路 ——
+
+	// review round 2 驳回点 1：installGated 参数化用例只覆盖直调，
+	// install → installGated 的转调接线此前零覆盖。失败模式：实现者把
+	// #if 分支的极性写反（#if 传 true / #else 传 false），eval/html5（一切
+	// 未定义 openfl_force_gl_cacheasbitmap 的构建）里 install 走到
+	// installGated(stage, true) → 什么都不装 → #329 症状 1 的白光展开在
+	// html5 整链回归，而全套测试照绿——编译期开关值在容器内不可观测，
+	// 只有直调 install 这一条路能钉住接线层（#321 教训，类头「为什么需要
+	// installGated 接缝」节）。
+	// 对 write-tests stub 为绿、与 ProjectXmlGlCacheGuardTest 同为冻结型
+	// 守卫形态：install 的 #else 路是 #329 已合入 main 的现行实现，现在就
+	// 正确；本用例冻结它，护的是 implement 改造 install 本体时不把这条腿
+	// 改断（违反时红在「监听不在位 / 未展开 / 闩未落」上，见收工报告的
+	// 极性反转实验）。
+	public function test_ungated_build_install_wires_software_path() {
+		var env = stageWithFamilyGlow();
+		TimelineGlowRuntime.install(env.stage);
+		Assert.isTrue(env.stage.hasEventListener(Event.EXIT_FRAME),
+			"未定义 openfl_force_gl_cacheasbitmap 的构建（eval/html5）：install 必须装上 EXIT_FRAME 扫描监听——转调极性写反（install 走到 installGated(stage, true)）会让 #329 症状 1 的白光展开在 html5 整链回归而测试照绿");
+		Assert.equals(10, env.holder.filters.length,
+			"未定义开关的构建：install 的首帧 tick 当场把 census 白光 1 → 10 展开（install 既有语义「首帧前先把已有白光族滤镜展开落位」，src/shim/TimelineGlowRuntime.hx install 行内注）");
+		Assert.isTrue(TimelineGlowRuntime.installed,
+			"未定义开关的构建：installed 闩落定（幂等契约的载体——闩不落则重复 install 装第二份 runtime，10 遍被再展成 100 遍）");
+	}
+
+	// —— 编译期开关的消费面：install 函数体内必须有这个 define 的引用 ——
 
 	// eval 编译期观测不到 #if 开关值（test.hxml 恒无此 define，受保护文件
-	// 不可加），编译期闸在 eval 可钉的最深面 = 源文本契约：实现 install
-	// 的类必须在编译期引用该 define。形态不钉死（#if 包裹/读值转调皆可），
-	// 只要求引用存在——缺失即回归 #436 之前形态：android 上 GPU 路
-	// strength × 展开 N 遍叠加，土地详情三行字白边过粗（// issue #438
-	// 背景节）。本断言在修复前的源树上必须是红的（stub 注释刻意不含该
-	// 名字，见 src/shim/TimelineGlowRuntime.hx installGated 头注）
-	public function test_install_chain_references_gl_cacheasbitmap_define() {
-		var src = File.getContent("src/shim/TimelineGlowRuntime.hx");
-		Assert.isTrue(src.indexOf("openfl_force_gl_cacheasbitmap") >= 0,
-			"TimelineGlowRuntime 必须在编译期引用 openfl_force_gl_cacheasbitmap（// issue #438 要做什么第 1 条「编译期判断即可」——引用缺失 = 闸消失，GPU 路展开过粗回归）");
+	// 不可加），编译期闸在 eval 可钉的最深面 = 源文本契约。review round 2
+	// 驳回点 2：round 1 版只断言名字出现在文件任意位置——注释里也算，
+	// implement 只在 installGated 头注里提一下开关名、install 本体一行
+	// 不动，全套照样绿。收紧为：引用必须落在 install 函数体的**代码文本**
+	// 区间内（codeOnly 剥注释/字符串 + 花括号配平提取函数体——注释区
+	// 提及不满足，字符串内提及也不满足：那不是编译期判断）。转调式
+	//（#if 分支 installGated(stage, true/false)）与 early-return 式
+	//（#if openfl_force_gl_cacheasbitmap return; #end 后接原体）两种正确
+	// 形态的 #if 都在 install 花括号内，皆满足；install 不接线即缺失 =
+	// 回归 #436 之前形态：android 上 GPU 路 strength 真生效 × 展开 N 遍
+	// 叠加，土地详情三行字白边过粗（// issue #438 背景节 + 要做什么第 1
+	// 条）。本断言在修复前的源树上必须是红的（stub 注释刻意不含该名字，
+	// 见 src/shim/TimelineGlowRuntime.hx installGated 头注）
+	public function test_install_function_body_references_gl_cacheasbitmap_define() {
+		var code = codeOnly(File.getContent("src/shim/TimelineGlowRuntime.hx"));
+		var body = functionBody(code, "install");
+		Assert.notNull(body,
+			"找不到 TimelineGlowRuntime.install 的函数体（花括号配平提取失败——文件结构异常？）");
+		if (body == null) return;
+		Assert.isTrue(body.indexOf("openfl_force_gl_cacheasbitmap") >= 0,
+			"install 函数体内必须出现 openfl_force_gl_cacheasbitmap（// issue #438「编译期判断即可」+ stub 契约「install 本体按编译期开关值转调」——转调式/early-return 式两种形态的 #if 都在体内；只在注释里提及不算，install 不接线则 GPU 路白边过粗回归）");
+	}
+
+	// ---- 源文本提取器：SymbolShimCoverageTest.stripComments 同款状态机
+	// 按 FDogMaterialLibrariesTest 惯例逐字镜像，两处按需改造（字符串内容
+	// 丢弃、只提取单个函数体） ----
+
+	// 剥行注释/块注释（换行保留），字符串字面量连同引号整体丢弃——被
+	// 检索的 openfl_force_gl_cacheasbitmap 必须是真实代码：注释与字符串
+	// 里的提及都不构成编译期判断。EReg 做不到「字符串外的注释」这个
+	// 上下文，只能手写状态机（SymbolShimCoverageTest.hx 同款镜像）。
+	static function codeOnly(text:String):String {
+		var out = new StringBuf();
+		var i = 0;
+		var n = text.length;
+		var state = "code"; // code | line | block | dq | sq
+		while (i < n) {
+			var c = text.charAt(i);
+			if (state == "code") {
+				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "/") {
+					state = "line";
+					i += 2;
+					continue;
+				}
+				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "*") {
+					state = "block";
+					i += 2;
+					continue;
+				}
+				if (c == "\"") {
+					state = "dq";
+					i++;
+					continue;
+				}
+				if (c == "'") {
+					state = "sq";
+					i++;
+					continue;
+				}
+				out.add(c);
+				i++;
+				continue;
+			}
+			if (state == "line") {
+				if (c == "\n") {
+					state = "code";
+					out.add(c);
+				}
+				i++;
+				continue;
+			}
+			if (state == "block") {
+				if (c == "*" && i + 1 < n && text.charAt(i + 1) == "/") {
+					state = "code";
+					i += 2;
+					continue;
+				}
+				if (c == "\n") {
+					out.add(c);
+				}
+				i++;
+				continue;
+			}
+			// dq / sq：字符串内容丢弃，转义对整对跳过，配对引号处出串
+			if (c == "\\" && i + 1 < n) {
+				i += 2;
+				continue;
+			}
+			if ((state == "dq" && c == "\"") || (state == "sq" && c == "'")) {
+				state = "code";
+			}
+			i++;
+		}
+		return out.toString();
+	}
+
+	// 提取名为 fnName 的函数体（含开头 {、不含配对 }）：锚点
+	// "function <fnName>("（"function install(" 不撞 "function installGated("
+	// ——install 后是 Gated( 不是 (），从其后首个 { 起花括号配平。找不到
+	// 锚点/未闭合返回 null。输入须已过 codeOnly——注释与字符串剥净后，
+	// 花括号只剩结构义，配平不会被注释里的花括号截断。
+	static function functionBody(code:String, fnName:String):Null<String> {
+		var sigIdx = code.indexOf("function " + fnName + "(");
+		if (sigIdx < 0) return null;
+		var i = code.indexOf("{", sigIdx);
+		if (i < 0) return null;
+		var out = new StringBuf();
+		var depth = 0;
+		var n = code.length;
+		while (i < n) {
+			var c = code.charAt(i);
+			if (c == "{") depth++;
+			if (c == "}") {
+				depth--;
+				if (depth == 0) return out.toString();
+			}
+			out.add(c);
+			i++;
+		}
+		return null;
 	}
 }

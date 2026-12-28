@@ -1336,9 +1336,11 @@ class TestMain {
 		runner.addCase(new shim.TimelineGlowRuntimeTest());
 		// issue #438（write-tests 阶段，对 stub 失败）：[真机字体过大] #436
 		// GL 缓存开关的 TimelineGlowRuntime 配套闸——GPU 滤镜路构建里白光
-		// 展开完全不启用（strength 真生效、叠加过粗），软件路照常；
-		// Project.xml 的 android openfl_force_gl_cacheasbitmap haxedef
-		// 冻结守卫（摘掉它带滤镜文字退回 Cairo 路放大 k 倍）
+		// 展开完全不启用（strength 真生效、叠加过粗），软件路照常；install
+		// 本体在未定义开关构建里的转调接线面（极性写反时唯一能红的机器面，
+		// review round 2 驳回点）与 install 函数体内 define 引用的源文本
+		// 契约；Project.xml 的 android openfl_force_gl_cacheasbitmap
+		// haxedef 冻结守卫（摘掉它带滤镜文字退回 Cairo 路放大 k 倍）
 		runner.addCase(new shim.TimelineGlowGpuGateTest());
 		runner.addCase(new shim.ProjectXmlGlCacheGuardTest());
 		// issue #329（implement 阶段新增，test/ append-only）：PopUpShadowPadRuntime

@@ -1356,6 +1356,14 @@ class TestMain {
 		// :251）仍是载体——甄别按父容器身份不按 modal 兄弟。对 implement
 		// attempt 1 的现行 PopUpShadowPadRuntime 即红（缺陷 1/2）
 		runner.addCase(new shim.PopUpShadowPadLifecycleTest());
+		// issue #439（write-tests 阶段，对现行 syncPad 即红——syncPad 只同步
+		// 位置尺寸不看 visible）：[真机关窗残影] 垫层显隐跟随契约——关窗
+		// Move.Out/开窗 Move.In 的 0.3 秒里 TweenEffect.setSnap 把真窗设为
+		// visible=false 而窗口仍在树上（isCarrier 判真、垫层不剪），syncPad
+		// 必须让垫层跟随显隐：hidden 即隐（仍在树不靠删建）、恢复即现（几何
+		// 正确）、首扫 hidden 插入即隐、显隐变化计入变更返回（重扫幂等）、
+		// hidden 窗口离树后垫层照旧剪除
+		runner.addCase(new shim.PopUpShadowPadVisibilityTest());
 		// issue #354（write-tests 阶段，对 stub 失败）：[flaky 测试]
 		// MainDataTest.test_getKey2_sha1_of_server_time 墙钟竞态收口——
 		// 期望值对定点 1700000000 求 SHA1 而 get_serverTime 非零分支随

@@ -5152,7 +5152,7 @@
   不组合，交互面一个测试都测不到（本单 write-tests 的六用例照此，
   修复前五面红）。
 
-## 2026-12-28 · #438 implement（#436 GL 缓存开关的配套：探针看不见的 Cairo 路差异 + 补偿 shim 的时效性 + #if 极性）
+## 2026-12-28 · #438 implement（#436 GL 缓存开关的配套：探针看不见的 Cairo 路差异 + 补偿 shim 的时效性 + #if 极性 + 普查半边自封全量）
 
 - **「逻辑共享」不等于「行为相同」——探针通道外的子渲染器差异容器内
   探不到**：CacheHiResProbe 曾断言「缓存密度逻辑在 Canvas/GL 两族
@@ -5182,3 +5182,17 @@
   直调 install 的接线用例钉住默认构建落点 + 函数体源文本契约
   （剥注释/字符串后花括号配平提取 install 体，断言 define 名在
   代码区内——转调式/early-return 式都满足，注释里提及不算）。
+- **issue 要求普查 A+B 两面时，交付清单必须两面都在、不得把任一面
+  自封为全量**（#438 attempt 1 被驳回的直接原因）：issue 写「src/ 的
+  代码写入，加 TimelineFilters.census() 的时间轴滤镜」，交付只有
+  时间轴 27 行、还标注成「= 真机核对清单」——而 issue 自己点名的
+  五个已确认放大项（NameText/PropertyText/商店 CropItem/
+  PlantRenderItem/UIController「0/6」）全是代码写入，照那张清单真机
+  一个已确认缺陷都核不到。防：普查类交付先逐条对回 issue 原文的
+  每个要求面；「核对清单」的覆盖面声明要与清单实际来源对账。另：
+  逐处判定时值经参数传入的写点要看穿到值——LipiButton 的
+  `labelText.filters = cast this._filters` 在 rg 命中里，但值与实例数
+  在调用链上（labelFilters ← JerryTabNavigation/JerryNavigation.
+  addItem ← 4 窗 12 页签），不追就是漏；rg 字面外的反射通道
+  （DisplayUtil.setEnabled 的 Reflect.setProperty "filters"）要单独
+  排查有没有活调用方（本例：无，死代码）。

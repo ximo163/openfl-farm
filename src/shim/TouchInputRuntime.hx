@@ -116,6 +116,18 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 悬停滤镜，ListItemRenderer.hx:150-151/:167-168），「filters 非空 ⇔ 本层
  * 高亮」会误伤——牧场 ToolBase 置灰滤镜的同款处理。
  *
+ * —— #437 辉光识别与基值读取（k>1 与 CacheHiRes 的互咬修复）——
+ * 三写点（背包格 applyBagCellGlow / 农场钮态 applyButtonStateGlow /
+ * 牧场钮 applyPastureHighlightIn）在 android 与 CacheHiResRuntime 的缩放
+ * 互相打架：indexOfGlow 认 blur 6/6 而 CacheHiRes 已把 blur 乘 k——复扫
+ * 认不出自己的辉光每 10 帧再叠一枚，写回的整组签名变化又让 CacheHiRes
+ * 整组再乘 k，指数叠乘到 blur 1952/缓存 ≈3.4GB 闪退（缺陷链与修复
+ * 要求见 // issue #437）。修复两件：indexOfGlow 只比 CacheHiRes 不缩放的
+ * 参数（color/alpha/strength/quality/inner/knockout，不含 blur）；读取面
+ * 走 CacheHiResRuntime.baseFiltersFor 取未缩放基值——写回的整组恒是
+ * 基值，CacheHiRes 按新基值重缩放一次即幂等（k=1 时入口回 obj.filters
+ * 当前值，行为不变）。
+ *
  * —— #324 列表内容拖动接线（TouchListScrollModel 的派发面）——
  * 原版 qui 列表滚动只响应滚动条拖拽与滚轮，触屏按住内容区拖动没有反应
  *（TouchListScrollModel 类头）；本节把该判定核接进既有捕获优先位链路：
@@ -906,7 +918,11 @@ class TouchInputRuntime {
 	// TouchCursorFeedbackModel.bagCellMatches。辉光增删走参数级 indexOfGlow
 	// 只动本层那一件：宿主 ListItemRenderer 的悬停滤镜是游戏侧写入方
 	//（ListItemRenderer.hx:150-151/:167-168），身份式判定会误伤——牧场
-	// ToolBase 置灰滤镜的同款处理；幂等短路，复扫不反复触发重光栅化
+	// ToolBase 置灰滤镜的同款处理；幂等短路，复扫不反复触发重光栅化。
+	// #437 修复要求 2：读取面走 CacheHiResRuntime.baseFiltersFor 取**未缩放
+	// 基值**——直接读 item.filters 在 android（k>1）拿到的是 CacheHiRes
+	// 缩放过的值，写回后签名变化会让它把整组（含宿主悬停滤镜）再乘一次 k，
+	// 指数叠乘到闪退（基值入口三分支语义见 CacheHiResRuntime.baseFiltersOf）
 	private function applyBagCellGlow(item:PackItem, cursorArgument:String):Void {
 		var matches:Bool = false;
 		var data:Dynamic = item.data;
@@ -914,7 +930,7 @@ class TouchInputRuntime {
 			var bagItem:BagItem = cast(data, BagItem);
 			matches = TouchCursorFeedbackModel.bagCellMatches(bagItem._type, bagItem._cId, cursorArgument);
 		}
-		var filters:Array<BitmapFilter> = item.filters;
+		var filters:Array<BitmapFilter> = CacheHiResRuntime.baseFiltersFor(m_stage, item);
 		var glowIndex:Int = indexOfGlow(filters);
 		if (matches == (glowIndex >= 0)) {
 			return;
@@ -972,12 +988,14 @@ class TouchInputRuntime {
 
 	// 单个按钮显示态的辉光增删（幂等短路：只在状态变化时写——setter 内
 	// clone + 标脏触发重光栅化）；hitTestState 无渲染面不写；态为 null（素材
-	// 符号缺该态）时跳过本周期，复扫重施自然接上
+	// 符号缺该态）时跳过本周期，复扫重施自然接上。#437 修复要求 2：读取面
+	// 走 baseFiltersFor 取未缩放基值（直接读 state.filters 会把 CacheHiRes
+	// 缩放值写回、触发整组再乘 k——背包格 applyBagCellGlow 同款缺陷面）
 	private function applyButtonStateGlow(state:DisplayObject, want:Bool):Void {
 		if (state == null) {
 			return;
 		}
-		var filters:Array<BitmapFilter> = state.filters;
+		var filters:Array<BitmapFilter> = CacheHiResRuntime.baseFiltersFor(m_stage, state);
 		var glowIndex:Int = indexOfGlow(filters);
 		if (want == (glowIndex >= 0)) {
 			return;
@@ -1048,7 +1066,10 @@ class TouchInputRuntime {
 			var key:String = pastureToolKeyOf(child);
 			if (key != null) {
 				var want:Bool = candidates.indexOf(key) >= 0;
-				var filters:Array<BitmapFilter> = child.filters;
+				// #437 修复要求 2：读取面走 baseFiltersFor 取未缩放基值
+				//（直接读 child.filters 会把 CacheHiRes 缩放值写回、触发
+				// 整组再乘 k——置灰 ColorMatrix 与辉光同组时被拖进叠乘）
+				var filters:Array<BitmapFilter> = CacheHiResRuntime.baseFiltersFor(m_stage, child);
 				var glowIndex:Int = indexOfGlow(filters);
 				var has:Bool = glowIndex >= 0;
 				if (want != has) {
@@ -1073,8 +1094,16 @@ class TouchInputRuntime {
 	}
 
 	// 参数级识别本层辉光（openfl set_filters clone 后身份比对恒假——判定
-	// 只认参数同形；游戏侧无任何 GlowFilter(0xFFFF00,…) 写入方，src/ 全树
-	// grep 核实，无串扰）
+	// 只认参数同形）。**识别只比 CacheHiRes 不缩放的参数**（// issue #437
+	// 修复要求 1）：color/alpha/strength/quality/inner/knockout——blurX/
+	// blurY 在 android 被 CacheHiRes ×k（6→13.71），旧判据连 blur 一起比
+	// 会认不出自己加的辉光，复扫每 10 帧再叠一枚并整组指数叠乘（#437
+	// 根因表：blur 6 → 1952、缓存 ≈3.4GB，真机闪退）；换选摘除同因失效。
+	// 串扰面（全仓核实）：0xFFFF00/alpha 1/strength 3/quality 1 的
+	// GlowFilter 写入方仅本类 TOOL_GLOW 一处——最近邻 Utils.hx:21 的
+	// GlowFilter(0xFFFF00,1,6,6,**4**,1)（stroke 用）strength 4 ≠ 3 且
+	// 只挂鱼塘 FishMover；census 时间轴族无 0xFFFF00 行（16777113 等
+	// 近值均不同色）——不误伤
 	private function indexOfGlow(filters:Array<BitmapFilter>):Int {
 		if (filters == null) {
 			return -1;
@@ -1084,7 +1113,8 @@ class TouchInputRuntime {
 			var filter:BitmapFilter = filters[i];
 			if (Std.isOfType(filter, GlowFilter)) {
 				var glow:GlowFilter = cast(filter, GlowFilter);
-				if (glow.color == 0xFFFF00 && glow.alpha == 1 && glow.blurX == 6 && glow.blurY == 6 && glow.strength == 3) {
+				if (glow.color == 0xFFFF00 && glow.alpha == 1 && glow.strength == 3 && glow.quality == 1
+					&& glow.inner == false && glow.knockout == false) {
 					return i;
 				}
 			}

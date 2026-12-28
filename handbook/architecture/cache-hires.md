@@ -110,6 +110,29 @@ __enterFrame/__render——无论注册早晚，一切 ENTER_FRAME 处理器与 
 基值**重缩放（不是叠乘）。若幂等失效，每帧叠乘 k，24fps 下阴影几帧内
 糊满全屏——`test_rescan_is_idempotent_no_double_scaling` 是第一道保险。
 
+**基值表 bases 与读改写方（#437，2026-12-27）**：scanObject 每次缩放写入
+时把写入前读到的未缩放数组记进 `bases`（entries 因 Map 类型参数不变性
+保持 `{sig, gen}` 结构——冻结测试 pin 住，基值独立成表）；与条目同代
+剪除，离树再入树由 recentSigs 行携带的基值恢复（行形状 RecentScaleSig，
+sig+base 配对——没有配对基值，重建条目后读改写方会退回缩放克隆当基值）。
+「读 filters → 增删一枚 → 整组写回」的代码（现仅存一家：
+TouchInputRuntime 辉光三写点）必须经 `CacheHiResRuntime.baseFiltersFor(
+stage, obj)` 取基值——直接读 obj.filters 拿到缩放值（blur 13.71 而非 6），
+写回后签名变化、扫描把整组（含同组其他可缩放滤镜）再乘一次 k，10 帧
+一轮复扫就是指数叠乘（#437 根因表：blur 6 → 1952、缓存 ≈3.4GB，真机
+闪退）。读改写方写回的整组恒是基值，扫描按新基值重缩放一次即幂等。
+stage→实例注册表填在构造里（两 shim 的 install 顺序不定——Main.hx 里
+TouchInput 先装，跨 shim 不能构造注入）。
+
+**blur 255 封顶（#437 修复要求 3，内存兜底）**：缩放后的 blur 不超过
+255（openfl 值域上界：GlowFilter.hx:84/:91、DropShadowFilter.hx:86/:92、
+BlurFilter.hx:75/:82 文档「Valid values are 0 to 255」；BevelFilter 无该
+文档行但引擎按 blur 量滤镜边界 padding 同源，按同规则封——裁决登记在
+CacheHiRes.capBlur 头注）。这不是视觉参数，是失配类缺陷的兜底：未来
+再有识别失配（#437 形态），blur 停在引擎值域内、缓存位图不再涨到
+耗尽纹理内存。distance 无值域文档、照表乘不封。基值 200 用例：缩放
+结果 255 而非 457（test_scaled_blur_capped_at_255 钉死）。
+
 **叠乘防线 recentSigs**：对象离树 → 条目剪除，但它身上的引擎滤镜克隆
 保持已缩放值；游戏复用原实例再入树（qui 窗体有实例留存用法）时
 entryless 重扫无法区分「游戏新写的未缩放滤镜」与「早前缩放过的克隆」，
@@ -200,10 +223,20 @@ TextField backing 每维放大 5.17 ≈ **k²**（面积 ×26：35×40 → 181×
   栅格化（类头核实），方向正确；但容器内无 cpp 运行环境，未实测。
 - **GL 专属面**（裁剪 flag、glScissor 行为）以引擎源码核实覆盖，真机
   GL 上未跑过——CI 的 android 构建只验证编译。
-- **游戏代码读回滤镜值**（`obj.filters`  getter 返回克隆数组）会读到
-  缩放后的值（blurX 11.4 而非 5）——若有代码依赖读回值做运算会偏差；
-  2026-12-24 普查 src/ 无滤镜读回消费点（qui 族只写不读），登记为
-  已知失真而非缺陷。
+- **滤镜读回消费面（2026-12-27 #437 修订——旧版这句「普查 src/ 无
+  滤镜读回消费点」是错的）**：2026-12-24 那次普查只看了翻译代码
+  （qui 族只写不读），**漏了 src/shim/**——TouchInputRuntime 辉光三
+  写点正是「读 filters → 增删一枚 → 整组写回」的读改写方，k>1 时
+  读到缩放值写回触发整组再乘 k，叠乘到真机闪退（#437）。现况三家
+  读 filters/__filters 的消费方与化解（**新代码读滤镜照此三选一**）：
+  1. 要未缩放基值的读改写方 → `CacheHiResRuntime.baseFiltersFor`
+     （TouchInputRuntime 辉光三写点已接，基值机制见上节）；
+  2. 按「原值或 ×k 值」双兼容匹配的 → PopUpShadowPadRuntime.
+     isShadowedPopUpAtK（matchScaled，timeline-filters.md 顺序契约节）；
+  3. 帧序先于本扫描、永远读未缩放值的 → TimelineGlowRuntime
+     （priority -999 先于 -1000，正确性顺序契约，**不要动 Main.hx
+     三 shim 的安装序与 priority**）。
+  读回面今后不再视为无人消费——新增读滤镜的代码按上列分流并登记。
 - recentSigs 碰撞面见上「叠乘防线」节。
 - **截获类产物滤镜偏粗**（`BitmapData.draw` 消费面——场景翻拍/过渡快照
   里的像素量纲滤镜比真实视觉粗约 k 倍）：**现行可达的一例**是

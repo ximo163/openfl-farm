@@ -1417,6 +1417,20 @@ class TestMain {
 		// moveTo 组用例收口（write-tests 阶段新增，修复前红）。
 		// 登记型偏差候选进 PR 正文。
 		runner.addCase(new module.mainScene.farmLand.widgets.LandPickIconTest());
+		// issue #437（write-tests 阶段，对未修复的红）：[真机黄格变黑闪退]
+		// TouchInputRuntime 辉光识别 × CacheHiRes 滤镜缩放的组合缺陷——两 shim
+		// 各自的单测都绿、真机顺序组合才爆：选中背包格子加 TOOL_GLOW（blur 6，
+		// TouchInputRuntime.hx:190）→ 同帧 EXIT_FRAME 被 CacheHiRes 按 k≈2.285
+		// 乘（blur 13.71）→ 下一次复扫 indexOfGlow 只认 blur==6（:1087）不认
+		// 自己缩放过的辉光 → 再加一件 → 签名变 → 整组再乘 k → 指数叠（issue 表：
+		// 复扫 6 blur 854、复扫 7 blur 1952 ≈ 3.4GB 位图）→ 黑格 + 真机闪退；
+		// 换选摘除同因失效（旧格辉光摘不掉）。本门 = 两 shim 真机帧序组合
+		// （ENTER_FRAME 复扫心跳 + 同帧 cache.tick，显式 k = 2.28515625）钉
+		// issue 测试节六面：20 轮复扫辉光恒一件/blur 恒 6k、换选旧格摘新格一件、
+		// 同格另带可缩放滤镜不随辉光增删被再乘（保持 5k）、牧场工具钮同 20 轮、
+		// 缩放 blur 上限 255（openfl GlowFilter.blurX 文档值域）、k=1 组合行为
+		// 不变（恒绿钉）。修复前五面红、k=1 面恒绿。
+		runner.addCase(new shim.TouchGlowCacheHiResTest());
 		Report.create(runner);
 		runner.run();
 	}

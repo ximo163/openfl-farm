@@ -77,6 +77,8 @@ import openfl.filters.GlowFilter;
  *      clone() 在 openfl 9.5.2 逐型实现（DropShadowFilter.hx:254 等），
  *      eval 实测可构造可克隆；
  *    - k <= 1（含 NaN）时原实例透传——与密度门同闸，连克隆都不做；
+ *    - 缩放后的 blur 封顶 255（openfl 值域上界；#437 修复要求 3 的
+ *      内存兜底，见 capBlur 头注）；distance 不封（无值域文档）；
  *    - scaleFilters 对数组逐项映射、保序保长；数组本身不被改写；k <= 1
  *      时返回原数组引用（恒等即零变更）；null 入 null 出（openfl 用
  *      null 数组表示「无滤镜」，filters 读写契约）；数组内 null 元素
@@ -144,9 +146,17 @@ import openfl.filters.GlowFilter;
  * 对账：set_filters 会逐项 clone
  * （DisplayObject.hx:2092-2117），实例同一性不可用，值签名可用——引擎
  * 克隆保值，签名不变即上次写入未被游戏覆盖，跳过；变了按现值当基值
- * 重缩放重写。已知畸变（登记，不修）：游戏**读回**已缩放值再写回会被
- * 当新基值叠乘——全仓普查无此写法（游戏只在构造/换肤时写滤镜、从不
- * 读回修改），出现再裁决。只有透传型滤镜的对象整体跳过（无可缩放参数，
+ * 重缩放重写。**读回面（2026-12-27 #437 修订，旧登记作废）**：旧版登记
+ * 「全仓普查无读回改写、出现再裁决」——那次普查只看了翻译代码，漏了
+ * src/shim/（TouchInputRuntime 辉光三写点恰是「读 filters → 增删一枚 →
+ * 整组写回」形态，k>1 时读到缩放值写回 → 签名变化 → 整组再乘 k，
+ * 10 帧一复扫每轮翻倍，blur 6 → 1952、缓存位图 ≈3.4GB，真机闪退）。
+ * 化解：条目侧记**未缩放基值**（CacheHiResRuntime.bases + recentSigs
+ * 行携带基值），读改写方经 CacheHiResRuntime.baseFiltersFor 取基值
+ * 读取（三写点已接）；**新规则**——任何会读 filters/__filters 的代码
+ * （含未来的 src/shim/）必须三选一：要基值走 baseFiltersFor、按值域
+ * 双兼容匹配（PopUpShadowPadRuntime 先例）、或保证帧序先于本扫描跑
+ * （TimelineGlowRuntime 顺序契约），读回面不再视作无人消费。只有透传型滤镜的对象整体跳过（无可缩放参数，
  * 零干预）。注册表逐帧剪除不在树上的对象，窗口生命周期内无泄漏——
  * 剪除的第二重坑（离树对象身上的引擎克隆保持已缩放值，复用实例再
  * 入树会被 entryless 重扫叠乘）由 CacheHiResRuntime.recentSigs 缩放
@@ -218,25 +228,40 @@ class CacheHiRes {
 		if (!(k > 1)) return filter;
 		if (Std.isOfType(filter, GlowFilter)) {
 			var f = cast(filter, GlowFilter);
-			return new GlowFilter(f.color, f.alpha, f.blurX * k, f.blurY * k, f.strength, f.quality, f.inner, f.knockout);
+			return new GlowFilter(f.color, f.alpha, capBlur(f.blurX * k), capBlur(f.blurY * k), f.strength, f.quality, f.inner, f.knockout);
 		}
 		if (Std.isOfType(filter, DropShadowFilter)) {
 			var f = cast(filter, DropShadowFilter);
-			return new DropShadowFilter(f.distance * k, f.angle, f.color, f.alpha, f.blurX * k, f.blurY * k, f.strength, f.quality, f.inner,
-				f.knockout, f.hideObject);
+			return new DropShadowFilter(f.distance * k, f.angle, f.color, f.alpha, capBlur(f.blurX * k), capBlur(f.blurY * k), f.strength,
+				f.quality, f.inner, f.knockout, f.hideObject);
 		}
 		if (Std.isOfType(filter, BlurFilter)) {
 			var f = cast(filter, BlurFilter);
-			return new BlurFilter(f.blurX * k, f.blurY * k, f.quality);
+			return new BlurFilter(capBlur(f.blurX * k), capBlur(f.blurY * k), f.quality);
 		}
 		if (Std.isOfType(filter, BevelFilter)) {
 			var f = cast(filter, BevelFilter);
-			return new BevelFilter(f.distance * k, f.angle, f.highlightColor, f.highlightAlpha, f.shadowColor, f.shadowAlpha, f.blurX * k,
-				f.blurY * k, f.strength, f.quality, f.type, f.knockout);
+			return new BevelFilter(f.distance * k, f.angle, f.highlightColor, f.highlightAlpha, f.shadowColor, f.shadowAlpha, capBlur(f.blurX * k),
+				capBlur(f.blurY * k), f.strength, f.quality, f.type, f.knockout);
 		}
 		// 缩放表外的一切类型（ColorMatrix/Convolution/DisplacementMap/Shader
 		// 及未知型）：原实例透传——参数语义未考证，保守不动优于猜错（类头裁决）
 		return filter;
+	}
+
+	/**
+	 * 缩放后 blur 的上限兜底（// issue #437 修复要求 3）：openfl 滤镜文档
+	 * 标明 blur 有效范围 0 到 255（GlowFilter.hx:84/:91、DropShadowFilter.hx
+	 * :86/:92、BlurFilter.hx:75/:82，9.5.2 容器内核实；BevelFilter.hx 无该
+	 * 文档行，但引擎按 blur 量滤镜边界 padding 与三型同源、失配外扩同形，
+	 * 按同规则封顶——裁决登记）。这是**内存兜底不是视觉参数**：识别失配类
+	 * 缺陷（#437 形态）会让 blur 指数外扩（issue 表：blur 854 → 位图
+	 * ≈680MB、blur 1952 → ≈3.4GB），封在引擎值域内让任何未来同类失配停在
+	 * 可分配范围、不再涨到耗尽纹理内存。distance 不在兜底内——它无值域
+	 * 文档且是偏移量不是半径，#437 测试节明文「照缩放表乘不封」。
+	 */
+	static function capBlur(v:Float):Float {
+		return v > 255 ? 255 : v;
 	}
 
 	/**

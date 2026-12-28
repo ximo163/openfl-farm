@@ -154,6 +154,13 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
   issue #321 验收第 4 条核实；态是 AnimateButtonSymbol 每实例新建的
   普通显示对象，走常规 cacheBitmap 滤镜路径）。判定按参数级 indexOfGlow
   （牧场/背包同形），hitTestState 无渲染面不写。
+  **#437（2026-12-27）两件修复**：indexOfGlow 只比 CacheHiRes 不缩放的
+  参数（color/alpha/strength/quality/inner/knockout，**不含 blur**——
+  android 上 blur 已被 ×k，连 blur 比会认不出自己的辉光、复扫每 10 帧
+  叠一枚并整组指数叠乘，blur 6 → 1952/缓存 ≈3.4GB 闪退）；三写点
+  （背包格/农场钮态/牧场钮）读取面走 `CacheHiResRuntime.baseFiltersFor`
+  取未缩放基值——直接读 filters 会把缩放值写回、触发 CacheHiRes 整组
+  再乘 k（基值机制与普查规则见 cache-hires.md）。
 - **背包格子高亮走全树复扫对账**（#321 第 3 项）：复扫的唯一全树遍历
   （TouchInputRuntime.sweepScene）路过每个在场 PackItem 即对账——
   `Std.isOfType(data, BagItem)` 强转读 `_type/_cId`（ListItemRenderer.
@@ -300,8 +307,9 @@ openfl 原生 over/out 的派发通道是**不对称的**（`Stage.__onMouse`）
 - **高亮判定与农场不同**：牧场 `ToolBase.enabled` 置灰走 ColorMatrixFilter
   写 filters——农场「filters 非空 ⇔ 本层高亮」在牧场会误伤置灰按钮。
   改为参数级识别本层辉光（openfl set_filters 逐件 clone，身份比对恒假；
-  GlowFilter(0xFFFF00,1,6,6,3) 参数同形即本层所施），写动只增删本层
-  那一件、游戏自身滤镜原位保留。按钮识别按类型——按钮是
+  GlowFilter(0xFFFF00,1,6,6,3) 参数同形即本层所施——#437 起识别只比
+  CacheHiRes 不缩放的参数，不含 blur，见 #321 节的 #437 增补条），写动
+  只增删本层那一件、游戏自身滤镜原位保留。按钮识别按类型——按钮是
   `mc/view/farm/toolBar/Tool_*` 符号绑定类实例（ToolBar addTool 逐件
   装配，showMe 只拨 visible 不增删子件），类键映射是模型的纯函数
   `buttonKeysForCursor`。

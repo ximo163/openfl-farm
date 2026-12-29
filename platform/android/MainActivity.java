@@ -1,0 +1,78 @@
+package ::APP_PACKAGE::;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.RelativeLayout;
+
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * lime 的 android/MainActivity.java 模板的替换版（Project.xml 的 template 声明）。
+ * 引擎启动、画出第一帧之前，SDL 的画布是空白的；这里在它上面盖一张启动图，和游戏里
+ * 进度画面的底图（assets/boot/bg.jpg）同一张、同样的铺法，换过去时看不出来。
+ * 盖图不接收点击。
+ */
+public class MainActivity extends org.haxe.lime.GameActivity {
+
+	// 游戏没有通知时，最多盖这么久
+	private static final int COVER_MS = 2500;
+
+	private static MainActivity current;
+	private View cover;
+
+	@Override protected void onCreate (Bundle state) {
+
+		super.onCreate (state);
+		current = this;
+		if (!(mLayout instanceof RelativeLayout)) return;   // 本地库载入失败时 SDL 只弹提示，没有画布
+
+		Bitmap image;
+		try (InputStream in = getAssets ().open ("boot/bg.jpg")) {
+			image = BitmapFactory.decodeStream (in);
+		} catch (IOException e) {
+			return;   // 没有图就照旧，不能因此进不了游戏
+		}
+		if (image == null) return;
+
+		ImageView picture = new ImageView (this);
+		picture.setImageBitmap (image);
+		picture.setScaleType (ImageView.ScaleType.CENTER_CROP);
+		mLayout.addView (picture, new ViewGroup.LayoutParams (ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		cover = picture;
+		new Handler (Looper.getMainLooper ()).postDelayed (new Runnable () {
+			@Override public void run () { removeCover (); }
+		}, COVER_MS);
+
+	}
+
+	/** 游戏画出进度画面后经 JNI 调用（src/shim/BootProgress.hx）：任何线程都可以，调用多次无妨。 */
+	public static void hideBootCover () {
+
+		final MainActivity activity = current;
+		if (activity == null) return;
+		activity.runOnUiThread (new Runnable () {
+			@Override public void run () { activity.removeCover (); }
+		});
+
+	}
+
+	private void removeCover () {
+
+		if (cover == null) return;
+		ViewGroup parent = (ViewGroup)cover.getParent ();
+		if (parent != null) parent.removeView (cover);
+		cover = null;
+		getWindow ().setBackgroundDrawable (new ColorDrawable (Color.BLACK));   // 键盘收起等时刻会露出窗口底色，恢复成原来的黑色
+
+	}
+
+}

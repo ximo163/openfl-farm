@@ -76,6 +76,25 @@ class SymbolClass {
 	private static var dceAnchor:Array<Class<Dynamic>>;
 	#end
 
+	// —— issue #450 就绪登记（write-tests 阶段 stub，implement 填）——
+	// 仓库/商店瓦片「图标已就绪时跳过 1 秒延迟」的判定源：attach 里
+	// library.bind 返回 true 之后、以及「已挂时间轴」的早退分支，按符号名
+	// 登记（不带库 id——鱼苗符号 Fish_1 在库 fish_seed_01，名与库不总是一致）。
+	// 不能用 RSLManager.getClass/hasDefinition 判就绪：符号壳编译期即注册，
+	// 它恒命中不代表图已载入（deviations symbolclass-pending-shell）。
+	// eval 无库，attach 整段不执行——测试直接调 recordSymbolReady 走同一登记
+	// 通道（issue #450 明确允许留这个测试可写入口）。
+
+	/** 登记符号时间轴已成功绑定（attach 的两个成功点调用；测试直接调用）。 */
+	public static function recordSymbolReady(symbolName:String):Void {
+		throw new openfl.errors.Error("not implemented"); // issue #450 write-tests stub
+	}
+
+	/** 查询符号是否已成功绑定过时间轴（按符号名，与库 id 无关）。 */
+	public static function isSymbolReady(symbolName:String):Bool {
+		throw new openfl.errors.Error("not implemented"); // issue #450 write-tests stub
+	}
+
 	public static function bind(target:MovieClip, libraryId:String, symbolName:String):Void {
 		bindAny(target, libraryId, symbolName);
 	}

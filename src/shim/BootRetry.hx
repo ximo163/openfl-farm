@@ -1,6 +1,7 @@
 package shim;
 
 import common.misc.Cookies;
+import openfl.display.DisplayObject;
 import openfl.display.Sprite;
 import openfl.events.MouseEvent;
 import openfl.text.TextField;
@@ -107,6 +108,13 @@ class BootRetry {
 		model.onBootStart(As3.getTimer());
 		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "bootRetry armed"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		syncLayer();
+	}
+
+	/** issue #474 层级契约的出口：BootProgress 进度画面顶到最上层时，提示层
+	 * 在树且可见要压回它之上（进度画面盖住「网络异常」违背 issue 的层级要求）。
+	 * 返回提示层显示对象（install 之前 null）。只读出口，不改提示层任何行为。 */
+	public static function promptLayer():DisplayObject {
+		return layer;
 	}
 
 	/** 错误分支钩子（六个分支各一行，code 仅作诊断标签）。 */

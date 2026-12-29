@@ -138,6 +138,74 @@ app 提示「网络异常」并让用户重试——这是原版没有的东西�
   <code> / layer shown / blocked by snowslide / relaunch / drop stale
   callback / disarmed scene ready，真机黑屏复盘先读这几行。
 
+## 启动进度画面（shim，#474）
+
+原版两段 CmdLoadFile 之间什么都不画（预加载器只有一行 _text 静态文案），
+真机正常启动 ~2.3s 白屏、后端慢时更久。所有者裁决加进度条 + 正在加载的
+内容——原版进入前也有进度条（module/loading2_v_3.swf，网页外壳播放），
+加上它符合原版体验，样式按 issue 不照搬原版。deviation 候选（登记型）：
+「启动时显示进度画面」——原版无此 UI，由人登记。
+
+- `src/shim/BootProgressModel.hx`：纯状态机（进度计数 + 文案行 + 移除时机
+  + 铺盖几何），单测 `test/shim/BootProgressModelTest.hx` 钉死。一只钟
+  （As3.getTimer 运行毫秒，调用方喂），无墙钟需求。
+- `src/shim/BootProgress.hx`：android-only 显示层（`#if android`——html5/
+  eval 全部空操作，CI web-smoke 与画面比对零干预）。底图 `boot/bg.jpg`
+  （Project.xml android section 声明 `assets/boot`，Assets 取数；缺位落
+  纯色 0xE8F5D0）按 `bgCoverRect` 等比铺盖居中裁边。进度条 420×14 距底
+  56 逻辑像素（android 舞台宽恒 1024）、填充 0x3DAA2B 描边 0x1E6B14，
+  上方 16 号居中文案，垫半透明深色底板。ENTER_FRAME 帧驱动：移除时机
+  统一在帧边界收口、文案/填充按帧刷新、第一帧真正渲染之后的下一个
+  ENTER_FRAME 用 JNI 调 `com/qfarm/openflfarm/MainActivity` 静态
+  `hideBootCover()V` 撤原生启动图（只调一次、出错吞掉；不调它 2.5s 也
+  会自撤但会挡住进度条）。
+
+项目表与权重（// issue #474，合计 100；文案取已起跑未完成里权重最大者，
+同权取声明序先者）：玩家数据 25「正在读取你的农场」（mync CGI 专用通道）、
+主配置 10「正在读取游戏配置」、作物资料 10「正在读取作物资料」、
+lite_ui 5「正在加载开场界面」（以上阶段一）；addon 配置 5「正在读取活动
+配置」、water_ui 5「正在加载鱼塘素材」、farmui_full/farmui2 各 10「正在
+加载农场界面」、main3 10「正在加载游戏程序」（以上阶段二）；启动主程序
+10「正在布置农场」（表末原子项/fallback 文案）。某项等了 3 秒以上文案加
+「（已等 N 秒）」——能看出是服务器慢还是素材慢。
+
+挂点（FarmLite/BackgroundScreen 内各一行 PORT-NOTE，BootRetry 同款）：
+构造器 install；boot() 两道早退闸之后 notifyBootStart；onIndexPageSuccess
+成功路径 notifyPlayerDataComplete；startLiteUI 的 addChild(_liteUI) 之后
+notifyStage2Start；startMain 的 startGame 之后 notifyMainStarted（合并
+onMainProgramStarted + onSceneReady 两件同址钩子为一行）；
+BackgroundScreen.replaceDecorate 的 DECOR_INDEX_BG 分支
+notifyBackgroundPlaced、onLoadFailed notifyBackgroundFailed（不挑哪个
+装饰失败的理由：五装饰串行加载且背景打头，非背景失败必发生在背景已就位
+之后，不影响移除时序）。逐文件完成不在翻译代码加钩子行：走原版机制——
+boot()/startLiteUI() 的 run 参数表传 `"dispatcher"` 键（CmdLoadFile
+存 params.dispatcher 并转发每个 LoaderEvent，CmdLoadFile.as:74-76/:29-31），
+dispatcher 由 shim 创建时捕获 boot 代际随事件走，重试后旧 boot 的迟到
+COMPLETE 被模型的代际判忽略（issue 硬要求「上一次启动的迟到回调不能
+推进进度」；直挂 handleEvents 拿不到代际，非 String 值不被当文件加载、
+非 android 返回 null，零行为改变）。
+
+移除时机（去掉白屏的关键）：`notifySceneReady` 太早——模拟器录像里那一刻
+之后先是地块浮在白底上、约 1 秒背景才出来（背景由 RSLLoader 另外加载，
+onLoaded → replaceDecorate 才放进 `_bgD`）。所以双条件：sceneReady 已到
+**并且**背景已放置（或背景失败兜底），再等到下一帧边界才移除，绝不同帧；
+sceneReady 后满 5 秒背景仍无音讯也移除。移除是终态：之后换背景/预览装饰/
+去好友家/重新载入都不再出现进度画面（模型 REMOVED 一切事件 no-op，离树
+拆监听）。
+
+层级关系（与 BootRetry）：进度画面在 FarmLite 一切其他子件之上——
+startLiteUI/startMain 的 addChild 会盖住它露出白底，所以每个 notify 收
+syncLayer() 同帧内把它顶回最上；但 BootRetry 的提示层（网络异常/看门狗）
+恒在进度画面之上且可点（syncLayer 顶层后把可见的提示层再压回最上，
+BootRetry.promptLayer() 出口），进度画面不拦截点击（mouseEnabled/
+mouseChildren 双关），「重试」在任何 z 序下都可点。点重试后进度归零
+重走（模型 onBootStart 复位），旧代际迟到通知丢弃。
+
+排障口：DiagLog 的 lifecycle 行——bootProgress boot start / stage2 start /
+main started scene ready / layer shown / layer hidden。真机验收链路归
+所有者（白屏 0 帧、「地块浮在白底上」帧 0、进度从第一帧可见、后端关掉
+时能看到在等哪一项、25s 后重试可达）。
+
 ## 本地无浏览器验证启动链（nodeboot）
 
 `node tools/nodeboot/nodeboot.mjs [--timeout 45] [--settle 3]`：node 里垫

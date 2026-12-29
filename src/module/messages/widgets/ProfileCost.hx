@@ -28,7 +28,7 @@ class ProfileCost extends Sprite {
 	// 外观不变，故只留 a:hover{text-decoration:underline;}。openfl 将来
 	// 修好空规则时按 lessons「parseCSS 空规则」条恢复原文（引擎钉板用例
 	// 届时转红提醒）。
-	public static final LINK_STYLE_CSS:String = "a:hover{text-decoration:underline;}";
+	public static final LINK_STYLE_CSS:String = "a:link{} a:hover{text-decoration:underline;}";
 
 	// ProfileCost.as:14
 	private var _aLipiList:TextArea;

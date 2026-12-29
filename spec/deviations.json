@@ -188,10 +188,10 @@
     },
     {
       "id": "android-boot-picture",
-      "module": "android 启动外壳（platform/android/MainActivity.java、Project.xml，PR #476）",
+      "module": "android 启动外壳（platform/android/MainActivity.java、Project.xml，PR #476）+ shim.BootProgress（issue #474）",
       "original": "网页外壳先显示 module/loading2_v_3.swf 的进度条，再进入农场",
-      "ported": "点开图标后先显示系统启动画面，再显示一张启动图（assets/boot/bg.jpg，所有者提供），直到游戏画出画面；暂无进度条（#474 补）",
-      "why": "引擎启动期间画布是空白的，表现为白屏；图片由所有者 2026-12-29 指定",
+      "ported": "点开图标后先显示系统启动画面，再显示一张启动图（assets/boot/bg.jpg，所有者提供），游戏代码运行后换成同一张底图加进度条和正在加载的内容，直到农场背景出来；样式按 #474，不照搬原版",
+      "why": "引擎启动期间画布是空白的，表现为白屏；图片和进度条由所有者 2026-12-29 指定",
       "date": "2026-12-30"
     }
   ]

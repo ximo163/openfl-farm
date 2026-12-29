@@ -20,11 +20,12 @@ import java.io.InputStream;
  * 引擎启动、画出第一帧之前，SDL 的画布是空白的；这里在它上面盖一张启动图，和游戏里
  * 进度画面的底图（assets/boot/bg.jpg）同一张、同样的铺法，换过去时看不出来。
  * 盖图不接收点击。
+ * 另外：界面销毁时进程一起结束，见 onDestroy。
  */
 public class MainActivity extends org.haxe.lime.GameActivity {
 
-	// 游戏没有通知时，最多盖这么久
-	private static final int COVER_MS = 2500;
+	// 平时由游戏通知撤掉（hideBootCover）。这是游戏一直没通知时的兜底：太短，手机慢时会露出白底
+	private static final int COVER_MS = 15000;
 
 	private static MainActivity current;
 	private View cover;
@@ -51,6 +52,16 @@ public class MainActivity extends org.haxe.lime.GameActivity {
 		new Handler (Looper.getMainLooper ()).postDelayed (new Runnable () {
 			@Override public void run () { removeCover (); }
 		}, COVER_MS);
+
+	}
+
+	// 界面销毁后，Android 会把进程留着备用；再点图标就在同一个进程里第二次运行游戏的 main，
+	// 引擎不支持，画面一直黑着，只能强行停止（自动测试 run 52522446062：闪退后重开黑屏超过 60 秒）。
+	// 进程跟着结束，下次就是全新启动。切到桌面不会销毁界面，不受影响。
+	@Override protected void onDestroy () {
+
+		super.onDestroy ();
+		if (!isChangingConfigurations ()) android.os.Process.killProcess (android.os.Process.myPid ());
 
 	}
 

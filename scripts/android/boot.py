@@ -66,6 +66,7 @@ def main(argv=None):
             stamp = m[1].rstrip("Z")
             seconds = time.mktime(time.strptime(stamp[:19], "%Y-%m-%d %H:%M:%S")) - time.timezone + float("0" + stamp[19:])
             when[name] = seconds - asked
+    farm_log.keep_sessions(a.app_id, out.parent / "sessions")
     farm = when.get("farm", a.seconds)
     empty = blank_seconds(times, blank(video, len(times)), start, start + farm)
     clip.sheets(video, out, "boot", start, [-1, -1], 0, min(farm + 2, a.seconds) * 1000)

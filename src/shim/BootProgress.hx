@@ -71,7 +71,7 @@ import openfl.utils.Assets;
  *   在任何 z 序下都可点。
  *
  * 与原生启动图的交接（// issue #474 硬要求，platform/ 不归本单）：
- * MainActivity 在画布上盖了一张与底图同一张的原生图挡引擎启动白屏，2.5s 后
+ * MainActivity 在画布上盖了一张与底图同一张的原生图挡引擎启动白屏，15s 后
  * 自撤。本层在第一帧真正渲染之后的下一个 ENTER_FRAME 用 JNI 调
  * com/qfarm/openflfarm/MainActivity 的静态 hideBootCover()V 把它撤掉——必须
  * 等进度画面真正画到屏幕上之后再调（ENTER_FRAME 先于当帧渲染，首帧的
@@ -260,7 +260,7 @@ class BootProgress {
 
 	// 撤原生启动图（JNI，一次性；// issue #474）：createStaticMethod 的
 	// quietFail 拿 null/调用出错都吞掉——方法不存在不能影响启动；不调用的话
-	// 原生图 2.5s 后也会自撤，只是会挡住这段时间的进度条
+	// 原生图 15s 后也会自撤，只是会挡住这段时间的进度条
 	private static function hideNativeBootCover():Void {
 		coverHidden = true;
 		try {

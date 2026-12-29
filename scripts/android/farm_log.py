@@ -49,8 +49,8 @@ def recent(app_id):
 
 
 def heard(app_id):
-    """How many taps and drags the game noted since it was last started."""
-    return read(app_id, "grep -h gesture $(ls files/diag/session-*.log | tail -n 1)").count("[gesture] gesture down=")
+    """The lines of the taps and drags the game noted since it was last started."""
+    return [x for x in read(app_id, "grep -h gesture $(ls files/diag/session-*.log | tail -n 1)").splitlines() if "[gesture] gesture down=" in x]
 
 
 def after(before, now):

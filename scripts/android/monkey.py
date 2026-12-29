@@ -41,7 +41,7 @@ def changed(a, b, least=24):
 
 class Phone:
     def __init__(self, app):
-        self.app, self.heard = app, 0
+        self.app, self.heard = app, []
 
     def look(self):
         from PIL import Image
@@ -78,11 +78,11 @@ class Phone:
 
 
 def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.sleep):
-    rnd, taps, found, left, starts = random.Random(seed), [], [], 0, 0
+    rnd, taps, found, left, starts = random.Random(seed), [], [], [], 0
     end = clock() + minutes * 60
     seen = {c["at"] for c in phone.crash_log()}   # by time: the game keeps its last 5 logs only
     pid = phone.start()
-    phone.heard = 0      # taps the game itself noted: a test whose taps never reach it proves nothing
+    phone.heard = []     # taps the game itself noted: a test whose taps never reach it proves nothing
     img, main_look = phone.look()
     w, h = img.size
     todo = cells(w, h, rnd)
@@ -95,7 +95,7 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
 
     def step(x, y, where):
         """One tap. False when the game is gone: noted, and started again."""
-        nonlocal left, img
+        nonlocal img
         before = img
         phone.tap(x, y)
         taps.append((x, y, where))
@@ -105,7 +105,7 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
             img, _ = phone.look()
             return True
         if alive == pid:      # still running, but something else is in front: a link, or the home screen
-            left += 1
+            left.append((x, y, where))
             fresh()
             return False
         new = [c for c in phone.crash_log() if c["at"] not in seen]
@@ -161,13 +161,13 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
                 if changed(main_look, img.convert("L").resize(THUMB, Image.BILINEAR))[0] >= 0.06:
                     fresh()
     return {"seed": seed, "taps": len(taps), "cells": total, "cellsLeft": len(todo), "restarts": starts,
-            "leftTheApp": left, "heard": phone.heard + farm_log.heard(phone.app), "crashes": found}
+            "leftTheApp": left, "heard": phone.heard + farm_log.heard(phone.app), "tapped": taps, "crashes": found}
 
 
 def report(r):
     lines = ["# 猴子测试", "", f"随机种子 {r['seed']}；点了 {r['taps']} 下，主画面 {r['cells']} 格中有 {r['cellsLeft']} 格没轮到；"
-             f"重开游戏 {r['restarts']} 次，跳出游戏 {r['leftTheApp']} 次。",
-             f"游戏自己的日志记到 {r['heard']} 下点击。" + ("**不到一半：多数点击没有到达游戏，这份结果不能说明没有闪退。**" if r["heard"] * 2 < r["taps"] else ""), "", f"## 闪退 {len(r['crashes'])} 种", ""]
+             f"重开游戏 {r['restarts']} 次，跳出游戏 {len(r['leftTheApp'])} 次{'：点了 ' + '、'.join(f'({x},{y})' for x, y, _ in r['leftTheApp']) if r['leftTheApp'] else ''}。",
+             f"游戏自己的日志记到 {len(r['heard'])} 下点击，点中了什么见 clicks.txt。" + ("**不到一半：多数点击没有到达游戏，这份结果不能说明没有闪退。**" if len(r["heard"]) * 2 < r["taps"] else ""), "", f"## 闪退 {len(r['crashes'])} 种", ""]
     again = {True: "重开后只点这一下，又闪退了", False: "重开后只点这一下，没有闪退", None: "不是在主画面点的，没有单独重试"}
     for c in r["crashes"]:
         lines += [f"### {c['n']}. {c['error']}", "", f"- 位置：({c['x']}, {c['y']})，见 {c['screenshot']} 的红圈；出现 {c['times']} 次",
@@ -188,9 +188,10 @@ def main(argv=None):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     r = run(Phone(a.app_id), out, a.minutes, a.seed or random.randrange(1, 10**6))
-    (out / "monkey.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "clicks.txt").write_text("\n".join(r["heard"]) + "\n", encoding="utf-8")
+    (out / "monkey.json").write_text(json.dumps({k: v for k, v in r.items() if k != "heard"}, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "report.md").write_text(report(r), encoding="utf-8")
-    print(f"monkey: {r['taps']} taps, {r['cells'] - r['cellsLeft']} of {r['cells']} cells, {r['heard']} heard by the game, {len(r['crashes'])} different crashes, seed {r['seed']}")
+    print(f"monkey: {r['taps']} taps, {r['cells'] - r['cellsLeft']} of {r['cells']} cells, {len(r['heard'])} heard by the game, {len(r['crashes'])} different crashes, seed {r['seed']}")
 
 
 if __name__ == "__main__":

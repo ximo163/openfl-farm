@@ -60,7 +60,7 @@ class Loop:
         return None, None
 
     def run(self, spec, how, end, out):
-        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "stopped": None}
+        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "tapsLost": 0, "stopped": None}
         self.phone.start()
         img, base = self.phone.look()
         w, h = img.size
@@ -68,7 +68,12 @@ class Loop:
         at = lambda p: (int(left + p[0] * k), int(p[1] * k))  # noqa: E731
         if spec.get("before"):
             self.phone.tap(*at(spec["before"]))
-            if self.until(base, True)[0] is None:
+            seen = self.until(base, True)[0]
+            if seen is None:             # once more: a tap that only works the second time is a finding, not the end
+                r["tapsLost"] += 1
+                self.phone.tap(*at(spec["before"]))
+                seen = self.until(base, True)[0]
+            if seen is None:
                 r["stopped"] = "the window it needs did not open"
                 return r
             self.sleep(3)
@@ -84,6 +89,7 @@ class Loop:
             if took is None:
                 self.phone.tap(*at(spec["open"]))
                 took, box = self.until(base, True)
+                r["tapsLost"] += took is not None
             if self.phone.pid() != pid:
                 r["stopped"] = "the game ended"
                 break
@@ -122,11 +128,11 @@ def report(results):
              "nothing answers any more": "**整个游戏都点不动了**", "the window did not close": "**窗口关不掉**",
              "the window it needs did not open": "要用的窗口没打开"}
     lines = ["# 反复开关测试", "", "模拟器比真手机慢，秒数只用来比较前后变化和两种关法，不代表真机。", "",
-             "| 窗口 | 关闭方式 | 成功次数 | 结果 | 打开（前 5 次 → 后 5 次，秒） | 关闭（前 5 次 → 后 5 次，秒） | 内存（MB，每 10 次） |", "|---|---|---|---|---|---|---|"]
+             "| 窗口 | 关闭方式 | 成功次数 | 结果 | 打开（前 5 次 → 后 5 次，秒） | 关闭（前 5 次 → 后 5 次，秒） | 内存（MB，每 10 次） | 点了没反应、再点才开 |", "|---|---|---|---|---|---|---|---|"]
     for r in results:
         o, c = r["openSeconds"], r["closeSeconds"]
         lines.append(f"| {r['name']} | {'右上角 X' if r['close'] == 'x' else '下方取消'} | {r['rounds']} | {words[r['stopped']]} | "
-                     f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])} | {' → '.join(str(m) for m in r['memoryMB'])} |")
+                     f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])} | {' → '.join(str(m) for m in r['memoryMB'])} | {r['tapsLost']} 次 |")
     return "\n".join(lines) + "\n"
 
 

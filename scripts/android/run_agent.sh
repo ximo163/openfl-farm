@@ -227,8 +227,8 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
 fi
 # Tests with no model, once the agent is done: it must not see what they find
 if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
-  python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10 guide=0 >/dev/null || true   # nothing over the farm that a loop would hit
-  python3 scripts/android/repeat.py "results/$PERSONA/repeat" --app-id "$APP_ID" --minutes 15 2> "results/$PERSONA/repeat-errors.txt" || echo "repeat: stopped by an error, see repeat-errors.txt"
+  python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10 guide=0 history=1 >/dev/null || true   # nothing over the farm that a loop would hit
+  python3 scripts/android/repeat.py "results/$PERSONA/repeat" --app-id "$APP_ID" --minutes 35 2> "results/$PERSONA/repeat-errors.txt" || echo "repeat: stopped by an error, see repeat-errors.txt"
   python3 scripts/android/monkey.py "results/$PERSONA/monkey" --app-id "$APP_ID" --minutes "$MONKEY_MINUTES" 2> "results/$PERSONA/monkey-errors.txt" || echo "monkey: stopped by an error, see monkey-errors.txt"
 fi
 # A second look at every finding, by a model that has the pictures, the code of the game and the original, and no phone

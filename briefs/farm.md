@@ -58,6 +58,7 @@
   除整屏截图外，按原始清晰度另存一块（zoom/<NN>.png）。坐标和宽高都是真实屏幕像素。
 - **改存档**：`python3 scripts/farm_save.py show` 看数据库里的金币、元宝、等级；
   `python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10` 改成你要的数（可以只写其中几个）；
+  加上 `history=1` 就变成玩了几个月的账号：有收获记录、果实、种子、来访记录、留言；
   `set almost_level=6` 让经验差一点到 6 级，用来测升级；`reset` 恢复成刚开始的存档，作物又都成熟；`restart` 只重开游戏。
   除 show 外都会重开游戏，等加载完再继续。
 

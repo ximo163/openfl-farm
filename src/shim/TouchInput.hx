@@ -15,7 +15,14 @@ import openfl.display.Stage;
  * - hover-tip / hover-detect（approved:true，所有者 2026-12-08 裁决）：
  *   悬停→长按 500ms 出 Tip、抬起/移出收 Tip、普通点击补发 out 不残留、
  *   长按吞灭配对点击。手势判定核在同包 TouchGestureModel（单测受测面），
- *   本类只做事件拦截/喂入/合成派发。
+ *   本类只做事件拦截/喂入/合成派发。**#440 修订（所有者 2026-12-28，
+ *   hover-detect 条例外段）**：农场地块（LandItemRender，作物详情
+ *   LandInfoTip）不再响应长按，改为**点击常显**——轻点即合成 over 调出
+ *   详情、抬起后不消失，下一次任意位置按下合成 out 收起（点到另一块地
+ *   换显），配对 CLICK 不吞（工具动作照常执行）；荒地与扩建牌不适用。
+ *   判定核分叉（onDown 第 5 参 persistentTarget）与接线（findLandInfoTarget
+ *   解析、离树 hideTip 兜底）登记在 TouchGestureModel/TouchInputRuntime
+ *   类头「#440」节。
  * - hover-cursor（approved:true；所有者 2026-12-20 修订，spec/
  *   interaction-map.json PR #288）——issue #231 的「整层隐藏吞掉了原版只由
  *   光标承载的选中反馈与动作动画」（#291 所有者 2026-12-19 真机反馈：点
@@ -45,6 +52,9 @@ import openfl.display.Stage;
  *
  * 偏差候选点名（spec/deviations.json 由所有者代登，agent 不写 spec/）：
  * - 「悬停→长按 500ms」（hover-tip/hover-detect 两条，原版无长按手势）；
+ * - 「地块详情：悬停改为点击常显」（#440，hover-detect 条 2026-12-28 修订
+ *   的例外段——原版桌面悬停出详情、指针移开即收，触屏改为轻点调出、抬起
+ *   保持、下一次任意按下收起；地块不再响应长按、配对点击不吞）；
  * - 「触屏隐藏工具光标层」（hover-cursor 条，原版始终自绘光标）；
  * - 「动作瞬间显示」与「工具栏按钮高亮」（hover-cursor 条 2026-12-20
  *   修订的两条例外——原版光标常态可见、工具栏无选中态，issue #291

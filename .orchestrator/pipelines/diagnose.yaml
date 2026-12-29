@@ -18,6 +18,10 @@ base: main
 # 诊断的「不死于它诊断的闸」指 suites/preflight 豁免（下方保留），不受镜像影响。
 agent_dockerfile: agent.Dockerfile
 
+# 显式写空（2026-12-29）：不写的顶层键会从默认 pipeline.yaml 继承（编排器 #616），
+# main 一红，本流水线自己就先死在开工前检查上——正是上面说的「不能死在同一道闸上」。
+preflight: []
+
 # 本流水线診斷 agent 容器的内存上限（与默认 pipeline.yaml 同步，2026-12-06 补）：
 # #181 implement 在默认 4096 上 OOMKilled 后抬到 8192；所有者定规：行数/
 # 文件数/内存调整，同仓库各 yml 一起同步。resources 不是閘——診斷流水線的

@@ -1,5 +1,6 @@
 """Screenshot of the emulator + list of visible elements.
-Usage: python3 scripts/android/screen.py <dir> <NN>
+Usage: python3 scripts/android/screen.py <dir> <NN> [X Y W H]
+With X Y W H (real screen pixels) that part is also saved at full size as <dir>/zoom/<NN>.png.
 Saves <dir>/<NN>.png at HALF size (cheaper to read) and prints each element
 with its centre in REAL screen pixels, ready for `adb shell input tap X Y`.
 Also prints crashes logged since the previous call, and an accessibility check
@@ -98,6 +99,11 @@ def main(argv=None):
     w, h = img.size
     img.resize((w // 2, h // 2)).save(out / f"{nn}.png")
     print(f"screenshot: {out}/{nn}.png (screen {w}x{h}; image is half size: multiply positions read on it by 2)")
+    if len(args) == 6 and all(a.isdigit() for a in args[2:]):
+        x, y, zw, zh = map(int, args[2:])
+        (out / "zoom").mkdir(exist_ok=True)   # a folder of its own: look() compares whole screens
+        img.crop((x, y, min(x + zw, w), min(y + zh, h))).save(out / "zoom" / f"{nn}.png")
+        print(f"zoom: {out}/zoom/{nn}.png")
     # Out of the shared storage: the app could show it in a file picker, and a path that picks it would not replay
     adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
     xml = adb("exec-out", "cat", "/data/local/tmp/ui.xml")

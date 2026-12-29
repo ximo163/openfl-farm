@@ -267,6 +267,8 @@ jobs:
           bash ci/legacy-backend-up.sh
           echo "后端就绪：宿主 http://127.0.0.1:8089（模拟器内为 http://10.0.2.2:8089）"
       - run: pip install -q pillow && npm install -g --silent @anthropic-ai/claude-code
+      - name: ffmpeg（scripts/android/clip.py 抽帧用）
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
       - name: Codex CLI (model codex:<model>)
         if: startsWith(inputs.model, 'codex')
         run: npm install -g --silent @openai/codex@0.174.0   # pinned: permission profiles are in beta

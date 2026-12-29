@@ -5236,3 +5236,23 @@
   的样本——prime 区间混进来会把「构建慢」误读成「动画掉帧」，两个数字
   要分开正是 issue 立测量的目的。改时序契约时诊断行口径同步重推一遍，
   别只改动画不改测量。
+
+## 2026-12-29 · #442 implement round 3（判读帧率口径更正）
+
+- **诊断行的期望帧数/帧预算要按「该日志出现的目标」的真实帧率推**：
+  popupmove 行只在 native GPU 路出现（html5 install 即返、软件路照走
+  原版 Move），而两个目标的帧率链不同——native 消费 Project.xml 的
+  fps="24"（lime 生成入口模板 ApplicationMain 的 `frameRate: ::fps::`
+  → NativeWindow.hx:176 构造即 setFrameRate → CFFI
+  lime_application_set_frame_rate 底层节流），html5 不消费该属性正是
+  #111 的坑（HTML5Window 构造不落 framePeriod、恒 -1，rAF 60Hz）；
+  FrameRateGlue.applyAtFirstFrame 又无目标条件把 stage.frameRate 钉
+  24。真机开关窗动画跑的就是 24fps：一拍 41.67ms，300ms 补间按离散
+  计数（frames 连起表拍、完成拍都计）＝ceil(300/41.7)＝8 个推进拍，
+  关窗 frames＝9、开窗＝10（再含 prime 拍）。怎么发现：round 1/2 的
+  判读行误写「@60fps 约 18±1 帧、16.7ms 预算」——拿浏览器 rAF 心智
+  推了 native-only 类别的期望值，review round 3 驳回。防：往判读行
+  落「期望 N 帧、M ms 预算」前先对齐三件事——这行日志只在哪个目标
+  出现、那个目标的帧率由哪条链决定（fps 属性谁消费谁不消费）、帧数
+  怎么计（起表拍/完成拍/prime 拍计不计）——基准错了整行白写，人按
+  数字读出来的结论全是歪的。

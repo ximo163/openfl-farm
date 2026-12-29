@@ -184,26 +184,28 @@ getOutput 配对账。真机复现与导出归所有者侧（采集命令同页�
 DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`：
 
 - `open|close frames=<n> maxFrame=<ms>ms|na firstShow=<ms>ms|na`——
-  `frames`＝消费的 advance 拍数（开窗含 prime 拍；起表拍、完成拍也
-  计——健康期望值见下判读行；PENDING 中打断＝0）；`firstShow`＝起表拍−调用时刻——开窗
-  两拍制下起表拍在 prime 渲染之后，覆盖首建缓存的延迟；
+  `frames`＝消费的 advance 拍数（开窗含 prime 拍；起表拍、完成拍
+  也计——健康期望值见下判读行；PENDING 中打断＝0）；
+  `firstShow`＝起表拍−调用时刻——开窗两拍制下起表拍在 prime 渲染
+  之后，覆盖首建缓存的延迟；
   `maxFrame`＝**起表拍之后**逐拍间隔的最大值（prime 区间不进样本——
   构建耗时已由 firstShow 捕获，混进 maxFrame 会把「构建慢」误读成
   「动画掉帧」；round 2 更正的口径）。无样本段渲染 `na`。
 - 判读：帧率口径＝24fps——Project.xml 两个 window 都写 fps="24"，lime
-  native 的 Window 构造消费它做底层节流（html5 不消费 frameRate 才是
-  #111 的坑，native 消费），FrameRateGlue.applyAtFirstFrame 又无目标
-  条件把 stage.frameRate 钉 24——真机弹窗动画跑的就是 24fps，一拍
-  41.7ms。期望拍数按离散计数推（frames 连起表拍、完成拍都计）：300ms
-  补间需 ceil(300/41.7)＝8 个推进拍——关窗 frames＝9（起表拍+8）、
-  开窗＝10（再含 prime 拍），节奏抖动 ±1（round 3 更正：曾误写 60fps
-  口径的「18±1 帧、16.7ms 预算」，与真机帧率矛盾）。换包后 maxFrame
-  应回落到一帧预算（41.7ms）内；首建
-  k 倍缓存的开销由第一帧协议吃在 prime 区间里，期望形态＝firstShow 偏大
-  但 maxFrame 平稳——两者**分开看**正是本类别存在的意义（卡顿来自动画
-  还是窗口内容构建）；若 maxFrame 仍大＝逐帧重画未除，若 firstShow 大
-  而 maxFrame 平＝剩余卡顿在内容构建（另立单，issue 边界节）。html5
-  软件路不接本类别（原版 Move 照走）。
+  native 的 Window 构造消费它做底层节流（生成入口模板 ApplicationMain
+  `frameRate: ::fps::` → NativeWindow.hx:176 构造即 setFrameRate → CFFI
+  lime_application_set_frame_rate；html5 不消费 frameRate 才是 #111 的
+  坑，native 消费），FrameRateGlue.applyAtFirstFrame 又无目标条件把
+  stage.frameRate 钉 24——真机弹窗动画跑的就是 24fps，一拍 41.7ms。
+  期望拍数按离散计数推（frames 连起表拍、完成拍都计）：300ms 补间需
+  ceil(300/41.7)＝8 个推进拍——关窗 frames＝9（起表拍+8）、开窗＝10
+  （再含 prime 拍），节奏抖动 ±1（round 3 更正：曾误写 60fps 口径的
+  「18±1 帧、16.7ms 预算」，与真机帧率矛盾）。换包后 maxFrame 应回
+  落到一帧预算（41.7ms）内；首建 k 倍缓存的开销由第一帧协议吃在 prime
+  区间里，期望形态＝firstShow 偏大但 maxFrame 平稳——两者**分开看**正
+  是本类别存在的意义（卡顿来自动画还是窗口内容构建）；若 maxFrame 仍
+  大＝逐帧重画未除，若 firstShow 大而 maxFrame 平＝剩余卡顿在内容构建
+  （另立单，issue 边界节）。html5 软件路不接本类别（原版 Move 照走）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

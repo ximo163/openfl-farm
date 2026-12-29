@@ -1369,10 +1369,8 @@ class TestMain {
 		// 渲染路上弹窗开关动画由移动快照改为移动真窗的契约三件——
 		// PopUpRealMove 动画语义（Move.In/Out 同形同义：300ms/30px 自
 		// TweenEffect.duration、Move.distance 直读不另抄、TweenLite
-		// easeOut 二次缓出；第一帧协议＝PENDING 近零 alpha>0、开窗
-		// 两拍制——prime 拍不消费时间不起表、第二拍 advance 才起表
-		// （关窗无 prime，首拍即起表）；回调恰一次带原参数表（null 表
-		// 零参调用）；
+		// easeOut 二次缓出；第一帧协议＝PENDING 近零 alpha>0、首拍
+		// advance 才起表；回调恰一次带原参数表（null 表零参调用）；
 		// complete 打断跳与自然完成同终态且幂等；动画期间点击屏蔽、
 		// 逐位复原原值；关窗收尾 alpha 恢复 1 保复用；诊断行 open/close
 		// frames/maxFrame/firstShow 每轮恰一行）；PopUpRealMoveRuntime

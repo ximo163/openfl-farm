@@ -172,6 +172,16 @@ pruneOrphanPads 照剪（test_hidden_window_removed_still_prunes_pad）——
 两条机制互不替代，契约钉在
 `test/shim/PopUpShadowPadVisibilityTest.hx`。
 
+**#442 增补（GPU 路跟随面转到 alpha）**：#442 把 GPU 路的开关动画换成
+移动真窗（shim.PopUpRealMove，见
+[popup-realmove.md](popup-realmove.md)）后，真窗**全程可见**——本节的
+显隐跟随在 GPU 路退化成稳态恒真（仍保留，软件路照走原版 Move 用它），
+跟随面转到**alpha**：`syncPad` 另同步 `pad.alpha = popup.alpha`（垫层随
+窗口淡入淡出，60% 黑矩形不以满强度抢先/独留——本节现象语言的 alpha
+通道版），契约钉在
+`test/shim/PopUpShadowPadAlphaFollowTest.hx`（手写相位 + 真开/关窗链
+两半）。
+
 幂等机制与 CacheHiRes 同模式：set_filters 逐项 clone，实例同一性
 不可用，一切对账靠值签名；recentSigs 防离树重入叠乘（对象离树剪
 条目后引擎克隆保持展开值，复用再入树凭签名命中记忆不重新展开——

@@ -5196,3 +5196,63 @@
   addItem ← 4 窗 12 页签），不追就是漏；rg 字面外的反射通道
   （DisplayUtil.setEnabled 的 Reflect.setProperty "filters"）要单独
   排查有没有活调用方（本例：无，死代码）。
+
+## 2026-12-29 · #442 implement（弹窗动画真窗化）
+
+- **Haxe 的 `private` 是类私有，不是 AS3 的 internal/模块私有**：同文件
+  的伴随类（`PopUpRealMove.hx` 文件级 private class `PopUpRealMoveHandle`）
+  访问主类的 private 静态（PENDING_ALPHA/emitLine/forget）直接编译红
+  `Cannot access private field`——AS3 背景会默认同文件互通（internal 语义）
+  ，Haxe 的 private 只到本类+子类。怎么发现：implement 首轮
+  `haxe test.hxml` 编译红三处。防：跨类私有访问两条路——翻译类（不能
+  增公共 API）配 `@:allow(包.类)`（#7 lesson 先例）；shim 新代码可走
+  「协作面 public + 行注释登记为什么」（本单走这条，三个成员各带
+  「public 是句柄协作面」注）。判定核+句柄分两类写文件时，先把跨类要
+  碰的成员列出来再定可见性，别写完才被编译器点名。
+- **判定核/wiring 分层时，wire 侧收窄类型再收发**（scan_dyn_writes 的
+  规矩在 shim 里同样成立）：ADDED 捕获监听里 `e.target` 是 openfl
+  `Event.hx:742` 声明的 `Object`（= Dynamic）——不要顺手
+  `e.target.effect = …`（Dynamic 裸写，cpp 真闪退），先
+  `maybeSwapEffect(cast e.target, …)` 过类型闸、函数内
+  `Std.isOfType + cast` 收窄成 BaseWindow 再碰字段。本单的
+  scan_dyn_writes/scan_dyn_access 双扫零新增命中就是这条的验收面。
+
+## 2026-12-29 · #442 implement round 2（prime 拍时序更正）
+
+- **openfl 的帧循环是「ENTER_FRAME 广播 → 本帧渲染」**：挂在 ENTER_FRAME
+  上的推进函数，任何一拍都落在**当帧渲染之前**——「prime 一帧再开始
+  计时」的第一帧协议里，prime 拍起表是错的：起表时刻先于首帧渲染，
+  首建 GPU 缓存的开销（它在 prime 拍之后的渲染里发生）会落进起表后的
+  第一个帧间隔、从动画计时里扣掉，「起步吞帧」换个相位原样回来。怎么
+  发现：review-impl round 2 驳回 round 1 契约（首拍即 t0），write-tests
+  visit 2 按更正后的时序重写契约（开窗两拍制：prime 拍不消费时间、
+  不起表、不动 alpha/y，第二拍才起表；关窗无 prime——起步态早已在屏
+  已缓存，prime 只会插一整帧可见死时间）。防：凡「先做 X 一帧再开始
+  计时」的协议，先把 openfl 帧循环里 X 实际发生在哪一拍搞清楚——
+  ENTER_FRAME 拍与渲染的先后位是语义，不是实现细节；eval 单测没有渲染，
+  这类时序契约只能靠状态机形状（几拍制）承载，推理时挂点相位要画全。
+- **测量口径随状态机形状走**：firstShow/maxFrame 分工（构建耗时归
+  firstShow、动画推进期掉帧归 maxFrame）要求 maxFrame 只数起表拍之后
+  的样本——prime 区间混进来会把「构建慢」误读成「动画掉帧」，两个数字
+  要分开正是 issue 立测量的目的。改时序契约时诊断行口径同步重推一遍，
+  别只改动画不改测量。
+
+## 2026-12-29 · #442 implement round 3（判读帧率口径更正）
+
+- **诊断行的期望帧数/帧预算要按「该日志出现的目标」的真实帧率推**：
+  popupmove 行只在 native GPU 路出现（html5 install 即返、软件路照走
+  原版 Move），而两个目标的帧率链不同——native 消费 Project.xml 的
+  fps="24"（lime 生成入口模板 ApplicationMain 的 `frameRate: ::fps::`
+  → NativeWindow.hx:176 构造即 setFrameRate → CFFI
+  lime_application_set_frame_rate 底层节流），html5 不消费该属性正是
+  #111 的坑（HTML5Window 构造不落 framePeriod、恒 -1，rAF 60Hz）；
+  FrameRateGlue.applyAtFirstFrame 又无目标条件把 stage.frameRate 钉
+  24。真机开关窗动画跑的就是 24fps：一拍 41.67ms，300ms 补间按离散
+  计数（frames 连起表拍、完成拍都计）＝ceil(300/41.7)＝8 个推进拍，
+  关窗 frames＝9、开窗＝10（再含 prime 拍）。怎么发现：round 1/2 的
+  判读行误写「@60fps 约 18±1 帧、16.7ms 预算」——拿浏览器 rAF 心智
+  推了 native-only 类别的期望值，review round 3 驳回。防：往判读行
+  落「期望 N 帧、M ms 预算」前先对齐三件事——这行日志只在哪个目标
+  出现、那个目标的帧率由哪条链决定（fps 属性谁消费谁不消费）、帧数
+  怎么计（起表拍/完成拍/prime 拍计不计）——基准错了整行白写，人按
+  数字读出来的结论全是歪的。

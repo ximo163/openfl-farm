@@ -143,12 +143,34 @@ PopUpShadowPadRuntime.tick()（每帧 EXIT_FRAME）：
       同值 5/45/0/0.6/5/5，接受 ×k 缩放值）**且父容器 Std.isOfType(…, PopUpLayer)**
       ——round 2 载体甄别：同值元组三处挂点里只有 addPopUp 的载体父级
       是 PopUpLayer（ToolTip/PlaneWindow 零干预；不按 modal 兄弟结构收窄）
-    → ensurePad（父容器硬闸同判据）：同级前驱插入/几何同步（尺寸变化才
-      重画，位置逐帧直写——进出场效果跟随）
+    → ensurePad（父容器硬闸同判据）：同级前驱插入/几何与显隐同步
+      （尺寸变化才重画，位置逐帧直写——进出场效果跟随；显隐跟随见
+      下「垫层显隐跟随（#439）」节）
     → PopUpLayer 容器 pruneOrphanPads：「上方邻居不再是载体」的垫层当场
       removeChild——原版清理链不认识垫层（removePopUp 只删 modal 与弹窗
       本体），剪除责任在插入者（round 2 缺陷 1 修法）
 ```
+
+## 垫层显隐跟随（#439，2026-12-28 真机关窗残影）
+
+关窗走 `Move.Out`：`TweenEffect.setSnap` 把真窗口设为 `visible=false`、
+换快照位图用 0.3 秒（`TweenEffect.duration=300`）上浮淡出，结束后才把
+窗口移出显示树。这 0.3 秒里**窗口仍在树上、仍挂着阴影滤镜——isCarrier
+照样判真、垫层不会被剪除**：垫层若不看显隐，60% 黑的矩形会以全强度
+独留屏幕到动画结束（真机现象：窗口先消失，原地留一块深色矩形过一会
+才没）。开窗 `Move.In` 同构：快照淡入期间真窗 hidden，垫层插入即满强度
+可见则黑矩形先于窗口出现。
+
+修法（issue 硬约束：只改 shim，不改 Move/TweenEffect/PopUpLayer 翻译类；
+不改 isCarrier/pruneOrphanPads 判据；不靠删建垫层实现显隐）：`syncPad`
+在几何同步之外**同步 `pad.visible = popup.visible`**——隐藏变化计入
+「是否有变更」返回值、两个稳态（可见/隐藏）重扫幂等。过渡期阴影由
+快照位图自带，垫层**不做淡入淡出**（快照本身就是窗口+阴影的位图，
+垫层只须在整个过渡期间完全退场）。「隐藏」与「离树」是两件事：
+隐藏期间垫层留在树上（test_pad_hides_*），补间结束真离树后仍由
+pruneOrphanPads 照剪（test_hidden_window_removed_still_prunes_pad）——
+两条机制互不替代，契约钉在
+`test/shim/PopUpShadowPadVisibilityTest.hx`。
 
 幂等机制与 CacheHiRes 同模式：set_filters 逐项 clone，实例同一性
 不可用，一切对账靠值签名；recentSigs 防离树重入叠乘（对象离树剪
@@ -319,4 +341,8 @@ padPrunedOnCarrierExit=false / tooltipZeroIntervention=false）、round 2
   零干预、非 modal 弹窗 ComboBox.hx:251 仍是载体）。
   PopUpShadowPadRuntimeTest 三处树测试的父级同步换真 PopUpLayer 实例
   （// changed for #329）。
+- `test/shim/PopUpShadowPadVisibilityTest.hx`（// issue #439）：垫层
+  显隐跟随——hidden 后垫层隐藏仍在树上、恢复可见同步恢复、首扫
+  hidden 插入即不可见、双稳态重扫幂等、隐藏窗口离树照剪（机制与
+  契约见上「垫层显隐跟随」节）。
 - 渲染面归探针 + CI/真机（eval 无渲染通道）。

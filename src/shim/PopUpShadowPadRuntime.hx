@@ -142,6 +142,15 @@ import openfl.filters.DropShadowFilter;
  * 实例化语义（CacheHiResRuntime 同模式）：install 用真 stage 造单例；
  * 测试用 eval 显示对象直接调静态面（scanPopUpLayer/makePad），实例
  * 方法 tick 不依赖窗口/渲染器真实性。
+ *
+ * —— #439 增补（2026-12-28，真机关窗残影）——
+ *
+ * 垫层跟随窗口显隐（syncPad 同步 visible）：关窗 Move.Out 的 0.3 秒
+ * 里 TweenEffect.setSnap 把真窗设为 visible=false、换快照位图上浮
+ * 淡出，窗口仍在树上、isCarrier 照样判真——不跟随显隐则 60% 黑
+ * 矩形满强度独留屏幕；开窗 Move.In 同构（垫层插入即不可见才不
+ * 抢先出现）。实现只动 syncPad：isCarrier/pruneOrphanPads 判据不动、
+ * 不靠删建垫层实现显隐；过渡期阴影由快照位图自带，不做淡入淡出。
  */
 class PopUpShadowPadRuntime {
 	/** 已垫标记的 ClipProps 键（侧表，避免 Dynamic 裸写——android cpp
@@ -426,13 +435,23 @@ class PopUpShadowPadRuntime {
 	}
 
 	/**
-	 * 同步垫层几何到窗口当前状态：位置 = 窗口位置 + shadowOffset 偏移；
-	 * 形状 = 窗口宽高的黑矩形（alpha = shadowParams.alpha）。返回是否有
-	 * 实际变更（供测试观察幂性——重复同步应 false）。
+	 * 同步垫层几何与显隐到窗口当前状态：位置 = 窗口位置 + shadowOffset
+	 * 偏移；形状 = 窗口宽高的黑矩形（alpha = shadowParams.alpha）；
+	 * 显隐 = 窗口 visible（// issue #439）。返回是否有实际变更（供测试
+	 * 观察幂性——重复同步应 false）。
 	 *
 	 * 重画判据：窗口尺寸或位置变化才重画/移动。pad.x/pad.y 每次赋值
 	 * 是恒等写则无 churn——但 graphics 重画有成本，故仅尺寸变化时
 	 * 重画形状，位置每次直写（赋同值是恒等）。
+	 *
+	 * **显隐跟随（#439）**：关窗走 Move.Out——TweenEffect.setSnap 把真
+	 * 窗口设为 visible=false、换快照位图用 0.3 秒上浮淡出，结束后才把
+	 * 窗口移出显示树。这 0.3 秒里窗口仍在树上、仍挂着阴影滤镜——
+	 * isCarrier 照样判真、垫层不会被剪除；若垫层不跟随显隐，60% 黑的
+	 * 矩形以全强度独留屏幕（真机关窗残影）。开窗 Move.In 同构：快照
+	 * 淡入期间真窗 visible=false，垫层插入即不可见才不抢先出现。显隐
+	 * 由同步实现（不靠删建垫层——isCarrier/pruneOrphanPads 判据不动）；
+	 * 过渡期阴影由快照位图自带，垫层不做淡入淡出。
 	 */
 	public static function syncPad(pad:Sprite, popup:DisplayObject):Bool {
 		var sp = PopUpShadowPad.shadowParams();
@@ -440,6 +459,12 @@ class PopUpShadowPadRuntime {
 		var w = popup.width;
 		var h = popup.height;
 		var changed = false;
+		// 显隐跟随（#439）：窗口 hidden（Move.In/Out 快照动画期间）垫层
+		// 同步隐藏，恢复可见时同步恢复——变化计入返回值、稳态幂等
+		if (pad.visible != popup.visible) {
+			pad.visible = popup.visible;
+			changed = true;
+		}
 		// 形状重画判据：记录上次尺寸进 ClipProps，变化才重画
 		var lastW = ClipProps.get(pad, "w");
 		var lastH = ClipProps.get(pad, "h");

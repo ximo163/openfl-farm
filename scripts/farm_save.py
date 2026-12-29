@@ -92,7 +92,7 @@ def sql(text):
                        input=text.encode("utf-8", "surrogateescape"), capture_output=True, timeout=60)
     if r.returncode:
         sys.exit("database: " + r.stderr.decode("utf-8", "replace")[:300])
-    return r.stdout.decode("utf-8", "replace").strip()
+    return r.stdout.decode("utf-8", "replace").strip("\r\n")   # not the tabs: an empty last column is one too
 
 
 def names(file, key):

@@ -62,6 +62,20 @@ def keep(app_id, path):
             f.writelines(x + "\n" for x in new)
     except OSError:   # keeping notes must never stop a test
         pass
+    keep_sessions(app_id, os.path.join(os.path.dirname(os.path.abspath(path)), "sessions"))
+
+
+def keep_sessions(app_id, folder):
+    """Copies the whole log of every session on the phone. A module that never loaded leaves no tap and no crash: only this tells why."""
+    try:
+        for name in re.findall(r"session-[\w.-]+\.log", read(app_id, "ls files/diag")):
+            text = read(app_id, f"cat files/diag/{name}")
+            if text:   # the running session grows: the last copy is the longest
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write(text)
+    except OSError:   # keeping notes must never stop a test
+        pass
 
 
 def after(before, now):

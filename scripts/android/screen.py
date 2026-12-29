@@ -7,7 +7,7 @@ position given and printed is one of the picture, and the adb shim turns taps in
 a model that has to double each number forgets to.
 Also prints crashes logged since the previous call, and an accessibility check
 (controls with no name, touch targets under 48 dp) when the screen fails it."""
-import io, os, re, subprocess, sys
+import io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -120,7 +120,7 @@ def main(argv=None):
         log = os.environ.get("ECR_ACTION_LOG")
         if log:
             with open(log, "a", encoding="utf-8") as f:
-                f.write(f"0\tscreen\t{out / (nn + '.xml')}\t{w}\t{h}\n")
+                f.write(f"{int(time.time())}\tscreen\t{out / (nn + '.xml')}\t{w}\t{h}\n")
     except Exception:  # noting the screen must never break seeing it
         pass
     listed = elements(root, w, h, scale)

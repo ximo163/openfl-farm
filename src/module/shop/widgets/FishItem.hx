@@ -4,12 +4,14 @@ import com.qzone.qui.styles.Style;
 import com.qzone.qui.utils.FrameTimer;
 import com.qzone.utils.DisplayUtil;
 import common.Consts;
+import common.Settings;
 import common.misc.Utils;
 import entities.ShopFish;
 import framework.base.BaseTileItem;
 import openfl.display.MovieClip;
 import openfl.text.TextField;
 import shim.As3;
+import shim.SymbolClass;
 
 /**
  * module.shop.widgets.FishItem —— FishItem.as 逐句对应（issue #35 功能
@@ -75,7 +77,20 @@ class FishItem extends BaseTileItem {
 			return param1;
 		}
 		this.clearTimer();
-		this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		// PORT-NOTE（issue #450，所有者点名批准的偏离——偏差候选「图标已就绪时
+		// 跳过 1 秒延迟」）：原版无条件挂 1000ms 定时器（Flash 联网取图、防快速
+		// 滚动连发请求）；移植版鱼苗图打包在安装包里、图库载入后常驻内存，已
+		// 绑过的符号再等没有意义。符号名与 delaySetCrop → MaterialProxy.
+		// setContent 的取用同名（Settings.getFishName——按符号名查询：鱼苗符号
+		// Fish_<n> 宿主是 fish_seed_<NN> 库，名与库 id 不一致，不拼库名）。
+		// 未就绪走原版延迟；直接调用在 super.set_data 之后（delaySetCrop 读
+		// this._item）。不能用 RSLManager.getClass 判就绪——符号壳编译期即
+		// 注册、恒命中不代表图已载入（deviations symbolclass-pending-shell）
+		if (SymbolClass.isSymbolReady(Settings.getInstance().getFishName(As3.intOf(Reflect.field(this._item, "_id"))))) {
+			this.delaySetCrop();
+		} else {
+			this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		}
 		// issue #325 偏离：重入装配前先摘上一轮锁角标（首轮 _lockIcon 为
 		// null，DisplayUtil.removeChild 空摘不动作，首显画面不变）
 		DisplayUtil.removeChild(this, this._lockIcon);

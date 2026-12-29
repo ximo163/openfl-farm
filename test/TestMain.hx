@@ -1491,6 +1491,37 @@ class TestMain {
 		runner.addCase(new shim.TouchGesturePersistentTest());
 		runner.addCase(new shim.TouchGestureAuditPersistentTest());
 		runner.addCase(new shim.TouchLandInfoWiringTest());
+		// issue #450（write-tests 阶段，除注明「现状即绿护网」的未就绪面外
+		// 对修复前实现失败——recordSymbolReady/isSymbolReady 是 throw stub）：
+		// [仓库/商店图标恒显「加载中」1 秒+] 六族瓦片「符号已绑过时间轴则
+		// 跳过 1 秒延迟当场出图」的帧驱动契约——商店 CropItem（含验收 4：
+		// 快路径置 _loaded、同 data 重写早退）/CropItemVip/FishItem、仓库
+		// PlantRenderItem（含卡片/水晶不走快路径两条边界钉）/FishRenderItem、
+		// 消息 HistoryItem（作物行读 cId/成鱼行读小写 cid 两路镜像）；
+		// SymbolClassReadyTest 钉登记契约本身（未登记符号 getClass 可解析也
+		// 不就绪＝「禁用 getClass 判就绪」的机器面、登记不泄漏兄弟/异族、
+		// 符号名公式钉——现状即绿护网）。共用驱动/计数/接线收
+		// test/support/IconDelayHarness.hx（类头四节机制说明）；每族三笔
+		// 原延迟语义（30 帧/取消/单次）现状即绿护网，已就绪与混排面修复前
+		// 必红。作物 id 9501-9534/鱼 id 8101-8124 按文件分段独占，与真域
+		//（作物 ≤1208、鱼 1-17）不撞
+		runner.addCase(new shim.SymbolClassReadyTest());
+		runner.addCase(new module.shop.widgets.CropItemIconDelayTest());
+		runner.addCase(new module.shop.widgets.CropItemVipIconDelayTest());
+		runner.addCase(new module.shop.widgets.FishItemIconDelayTest());
+		runner.addCase(new module.warehouse.house.widgets.PlantRenderItemIconDelayTest());
+		runner.addCase(new module.warehouse.house.widgets.FishRenderItemIconDelayTest());
+		runner.addCase(new module.messages.widgets.HistoryItemIconDelayTest());
+		// issue #473（write-tests 阶段，对 stub 失败）：[确定性闪退] 点头像或
+		// 左侧消息图标开「个人信息」窗即崩——ProfileCost.addText 的样式文字
+		// 含空规则 a:link{}，openfl 9.5.2 的 CSSParser.parseRules 读 null 的
+		// arr.length（CSSParser.hx:54 ← getMatches :616 零匹配返 null）空引用
+		// （android 模拟器 run 52516653706；eval 同抛、形态 "Null Access"）。
+		// 契约三条：ProfileCost.LINK_STYLE_CSS 样式常量（implement 去空规则）
+		// parseCSS 不抛且 a:hover 的 textDecoration=underline——修复前 stub
+		// 持原文必红；引擎钉板带空规则原文必抛（openfl 修好时绿转红、提醒
+		// 恢复原文）；RedUpWindow/ShopView 两段同文样式文字正常解析不受影响。
+		runner.addCase(new module.messages.widgets.ProfileCostTest());
 		Report.create(runner);
 		runner.run();
 	}

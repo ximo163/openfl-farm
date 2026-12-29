@@ -85,6 +85,32 @@ As3.childOf）、FlowerCardUI（char#606，四具名 TextField）、SellLockIcon
 VipSeedIcon/ButtonOrange/ButtonBlue/SteperSkin；**farmui2_v_58** 的
 PackClose（char#179，DefineButton2 → bindButton/SimpleButton）。
 
+## 瓦片图标延迟：何时等、何时不等（#450 所有者批准偏离）
+
+原版瓦片（`PlantRenderItem`/`FishRenderItem`）拿到数据后**无条件**挂
+`setIconDelay` 毫秒的 `FrameTimer` 定时器才去 `setContent`——该配置项
+部署包里搜不到、恒落默认 1000；Flash 时代要联网取图，快速滚动时不想为
+一闪而过的格子连发请求，等的时候显示「加载中」。而仓库**每次打开都重新
+请求数据**（`WarehouseController.onShowWarehouse` 置 `cropDirty` 再
+`loadCrops`），返回后 TileList 重建全部格子，所以原版体验每次都重等。
+移植版种子/鱼苗图打包在安装包里、图库载入一次后常驻内存，等没有意义——
+所有者点名批准偏离（issue #450，偏差候选「图标已就绪时跳过 1 秒延迟」）：
+
+- **符号已绑过时间轴 → 不等**：`set_data` 里排定时器之前先查
+  `SymbolClass.isSymbolReady(...)`，就绪则当场调 `onTimeout`，不挂定时器。
+  未就绪保持原版的延迟与占位（首张图仍等满 1 秒）。
+- **`PlantRenderItem` 的卡片（type 11）/水晶（type 9）不走快路径**
+  （issue 点名），分流条件与 `onTimeout` 的 `_type` 分支同款；非
+  WarehouseCrop 的杂型数据本就是种子支，一并开放快路径。
+- 符号名与 `MaterialProxy.setContent` 取用同名（种子
+  `Settings.getSeedName`、鱼苗 `getFishName`）；鱼苗符号 `Fish_<n>` 宿主
+  是 `fish_seed_<NN>` 库，按符号名记账查询、不拼库名。
+- **判就绪只能用 `SymbolClass.isSymbolReady`，不能用
+  `RSLManager.getClass`/`hasDefinition`**：符号 shim 类编译期即注册进
+  类型图，getClass 恒命中不代表图已载入（deviations 候选
+  symbolclass-pending-shell）。就绪账记法见 [shop.md](shop.md) 同名节
+  （attach/bindAny 三个记录点、账本只进不出）。
+
 ## AS3 松散语义译法（本片坑）
 
 - **卖出窗的 `super.onClose` 当值传 addEventListener** → 具名私有包装

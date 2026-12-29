@@ -5256,3 +5256,19 @@
   出现、那个目标的帧率由哪条链决定（fps 属性谁消费谁不消费）、帧数
   怎么计（起表拍/完成拍/prime 拍计不计）——基准错了整行白写，人按
   数字读出来的结论全是歪的。
+
+## 2026-12-29 · #473 implement（openfl parseCSS 空规则：一条不带样式的规则炸掉整个窗）
+
+- **`StyleSheet.parseCSS` 的样式文字不能含空规则 `x{}`**：openfl 9.5.2 的
+  CSSParser 对空规则走 `getMatches` 零匹配返 null（openfl/text/_internal/
+  CSSParser.hx:616），`parseRules` 不判空直接读 `arr.length`（:54）空引用
+  ——没人接，android 整进程退出；eval 同抛（"Null Access"）。Flash 的
+  parseCSS 接受空规则，所以原版带空规则的样式文字没事：ProfileCost.as:141
+  的 "a:link{} a:hover{text-decoration:underline;}" 让点头像/左侧消息图标
+  开「个人信息」窗必闪退（真机 2026-12-29 报障，模拟器 run 52516653706
+  两次点击同栈）。防：翻译传给 parseCSS 的样式文字时去掉空规则（空规则
+  不带任何样式、外观不变），`// PORT-NOTE:` 写明原文与 :54/:616 出处、
+  样式文字提成类常量供测试引用；openfl 将来修好时引擎钉板用例
+  （test/module/messages/widgets/ProfileCostTest）转红提醒恢复原文。
+  `src/` 里另两处 parseCSS（RedUpWindow.hx:648、ShopView.hx:398）规则都
+  有内容、不受影响——再遇到新的 parseCSS 调用先查每条规则体非空。

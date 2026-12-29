@@ -141,7 +141,7 @@ class ProfileCost extends Sprite {
 		_loc1_.x = 2;
 		addChild(_loc1_);
 		var _loc2_:StyleSheet = new StyleSheet();
-		_loc2_.parseCSS("a:link{} a:hover{text-decoration:underline;}");
+		_loc2_.parseCSS("a:hover{text-decoration:underline;}");
 		_loc1_.textField.styleSheet = _loc2_;
 	}
 }

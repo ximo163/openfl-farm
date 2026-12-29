@@ -633,11 +633,23 @@ class Scale9Skin {
 			lastSX: Math.NaN,
 			lastSY: Math.NaN
 		};
-		states.set(mc, state);
-		compensated.push(mc);
+		var on = function(_:Event):Void {
+			if (!states.exists(mc)) {
+				states.set(mc, state);
+				compensated.push(mc);
+				mc.addEventListener(Event.ENTER_FRAME, onInstanceEnterFrame);
+			}
+			relayout(state);
+		};
+		mc.addEventListener(Event.ADDED_TO_STAGE, on);
+		mc.addEventListener(Event.REMOVED_FROM_STAGE, function(_:Event):Void {
+			states.remove(mc);
+			compensated.remove(mc);
+			mc.removeEventListener(Event.ENTER_FRAME, onInstanceEnterFrame);
+		});
+		if (mc.stage != null) on(null);
 		// 实例级 ENTER_FRAME：广播对不在舞台上的对象也派发（Stage.hx:1344），
 		// 构造期写在第一帧渲染前收敛；探针手动 dispatchEvent 同款入口
-		mc.addEventListener(Event.ENTER_FRAME, onInstanceEnterFrame);
 		ensureStageHook();
 		relayout(state);
 	}

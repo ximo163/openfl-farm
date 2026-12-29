@@ -2,7 +2,7 @@
 Usage: python3 scripts/android/clip.py <dir> <NN> X Y [seconds]     tap X Y and record (default 3 s after the tap)
        python3 scripts/android/clip.py <dir> <NN> --cut FROM TO     same clip, only FROM..TO ms after the tap
 Writes <dir>/clips/<NN>.mp4 and contact sheets <dir>/clips/<NN>-1.png, -2.png: frames in order, each
-labelled with its time after the tap. A screenshot shows one moment; this shows what happened between two.
+labelled with its time after the tap, a red ring where it landed. A screenshot shows one moment; this shows what happened between two.
 screenrecord writes one frame per change of the display, so the times also say how smooth the change was."""
 import io, json, os, re, struct, subprocess, sys, time
 from pathlib import Path
@@ -101,7 +101,8 @@ def pick(idx, times, diff, n):
     return sorted(chosen)
 
 
-def sheets(video, out, nn, tap, lo, hi):
+def sheets(video, out, nn, tap, at, lo, hi):
+    """at: where the tap landed, as shares of the width and height."""
     from PIL import Image, ImageDraw
     times = frame_times(video)
     idx = [i for i, t in enumerate(times) if lo <= (t - tap) * 1000 <= hi]
@@ -121,6 +122,8 @@ def sheets(video, out, nn, tap, lo, hi):
         for k, im in enumerate(part):
             x, y = cw * (k % 2), ch * (k // 2)
             sheet.paste(im, (x, y + 20))
+            cx, cy = x + at[0] * im.width, y + 20 + at[1] * im.height
+            ImageDraw.Draw(sheet).ellipse((cx - 9, cy - 9, cx + 9, cy + 9), outline="red", width=2)
             ms = (times[chosen[s + k]] - tap) * 1000
             ImageDraw.Draw(sheet).text((x + 4, y + 4), f"{s + k + 1}.  {ms:+.0f} ms", fill="black")
         path = out / f"{nn}-{s // PER_SHEET + 1}.png"
@@ -141,14 +144,16 @@ def main(argv=None):
     if args[2] == "--cut":
         if len(args) != 5 or not memo.is_file():
             sys.exit("--cut FROM TO needs a clip recorded before with the same number")
-        return sheets(video, out, nn, json.loads(memo.read_text())["tap"], float(args[3]), float(args[4]))
+        kept = json.loads(memo.read_text())
+        return sheets(video, out, nn, kept["tap"], kept["at"], float(args[3]), float(args[4]))
     x, y = int(float(args[2])), int(float(args[3]))
     seconds = min(max(float(args[4]) if len(args) > 4 else 3, 1), 10)
     out.mkdir(parents=True, exist_ok=True)
+    w, h = screen_size()
     before, after = record(video, x, y, seconds)
     tap = tap_time(frame_times(video), before, after)
-    memo.write_text(json.dumps({"tap": tap}))
-    sheets(video, out, nn, tap, -200, seconds * 1000)
+    memo.write_text(json.dumps({"tap": tap, "at": [x / w, y / h]}))
+    sheets(video, out, nn, tap, [x / w, y / h], -200, seconds * 1000)
 
 
 if __name__ == "__main__":

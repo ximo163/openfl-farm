@@ -37,7 +37,10 @@ on:
         default: ""
       brief:
         description: Agent brief file
-        default: briefs/farm-smoke.md
+        default: briefs/farm.md
+      focus:
+        description: "briefs/farm.md only: feature areas to test, as letters of briefs/farm/features.md (B,D). Empty = the next ones in turn"
+        default: ""
       bug_report:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
@@ -267,6 +270,11 @@ jobs:
           bash ci/legacy-backend-up.sh
           echo "后端就绪：宿主 http://127.0.0.1:8089（模拟器内为 http://10.0.2.2:8089）"
       - run: pip install -q pillow && npm install -g --silent @anthropic-ai/claude-code
+      - name: 生成这一轮的测试范围（briefs/farm.md 用：轮到的功能区、最近改过的需求、未修清单）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOCUS: ${{ inputs.focus }}
+        run: python3 scripts/farm_brief.py --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_NUMBER" --focus "$FOCUS"
       - name: ffmpeg（scripts/android/clip.py 抽帧用）
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
       - name: Codex CLI (model codex:<model>)

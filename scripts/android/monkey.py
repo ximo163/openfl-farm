@@ -30,10 +30,10 @@ def cells(w, h, rnd, size=CELL):
     return out
 
 
-def changed(a, b):
+def changed(a, b, least=24):
     """(share of the picture that differs, box around it as shares of width and height)."""
     from PIL import ImageChops
-    mask = ImageChops.difference(a, b).point(lambda v: 255 if v > 24 else 0)
+    mask = ImageChops.difference(a, b).point(lambda v: 255 if v > least else 0)
     share = sum(1 for v in mask.getdata() if v) / (THUMB[0] * THUMB[1])
     box = mask.getbbox() or (0, 0, 1, 1)
     return share, (box[0] / THUMB[0], box[1] / THUMB[1], box[2] / THUMB[0], box[3] / THUMB[1])

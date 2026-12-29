@@ -1,5 +1,6 @@
 """Records the screen around one tap and lays the frames out as pictures an agent can read.
 Usage: python3 scripts/android/clip.py <dir> <NN> X Y [seconds]     tap X Y and record (default 3 s after the tap)
+       python3 scripts/android/clip.py <dir> <NN> --hold X Y [seconds]   hold a finger on X Y for that long instead
        python3 scripts/android/clip.py <dir> <NN> --cut FROM TO     same clip, only FROM..TO ms after the tap
 Writes <dir>/clips/<NN>.mp4 and contact sheets <dir>/clips/<NN>-1.png, -2.png: frames in order, each
 labelled with its time after the tap, a red ring where it landed. A screenshot shows one moment; this shows what happened between two.
@@ -28,7 +29,7 @@ def screen_size():
     return struct.unpack(">II", png[i + 16:i + 24])
 
 
-def record(video, x, y, seconds):
+def record(video, x, y, seconds, hold=False):
     w, h = screen_size()
     size = f"{w * 2 // 3 // 16 * 16}x{h * 2 // 3 // 16 * 16}"
     adb("shell", "settings", "put", "system", "show_touches", "1", real=True)
@@ -44,9 +45,13 @@ def record(video, x, y, seconds):
                 break
         else:
             sys.exit("screenrecord did not start: use screen.py for this step")
-        adb("shell", "input", "tap", str(x), str(y))
-        tapped = time.monotonic()   # `input` returns once the tap was delivered
-        time.sleep(seconds)
+        if hold:
+            tapped = time.monotonic()
+            adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(int(seconds * 1000)))
+        else:
+            adb("shell", "input", "tap", str(x), str(y))
+            tapped = time.monotonic()   # `input` returns once the tap was delivered
+            time.sleep(seconds)
         stopped = time.monotonic()
         adb("shell", "pkill", "-INT", "screenrecord", real=True)
         try:
@@ -101,7 +106,12 @@ def pick(idx, times, diff, n):
     return sorted(chosen)
 
 
-def sheets(video, out, nn, tap, at, lo, hi):
+def hand(x, y, unit):
+    """Outline of what the finger and hand of a right-handed player cover, from the finger tip at x, y."""
+    return [(x - unit * dx, y + unit * dy) for dx, dy in ((0.5, -0.5), (-0.5, -0.6), (-3.2, 3), (-6, 9), (-0.5, 9), (0.4, 3), (0.5, -0.5))]
+
+
+def sheets(video, out, nn, tap, at, lo, hi, hold=False):
     """at: where the tap landed, as shares of the width and height."""
     from PIL import Image, ImageDraw
     times = frame_times(video)
@@ -124,6 +134,8 @@ def sheets(video, out, nn, tap, at, lo, hi):
             sheet.paste(im, (x, y + 20))
             cx, cy = x + at[0] * im.width, y + 20 + at[1] * im.height
             ImageDraw.Draw(sheet).ellipse((cx - 9, cy - 9, cx + 9, cy + 9), outline="red", width=2)
+            if hold:   # about 9 mm a unit on a 6.4 inch phone
+                ImageDraw.Draw(sheet).line([(px, min(py, y + 20 + im.height)) for px, py in hand(cx, cy, im.width / 17)], fill="orange", width=2)
             ms = (times[chosen[s + k]] - tap) * 1000
             ImageDraw.Draw(sheet).text((x + 4, y + 4), f"{s + k + 1}.  {ms:+.0f} ms", fill="black")
         path = out / f"{nn}-{s // PER_SHEET + 1}.png"
@@ -136,7 +148,10 @@ def sheets(video, out, nn, tap, at, lo, hi):
 
 
 def main(argv=None):
-    args = sys.argv[1:] if argv is None else argv
+    args = list(sys.argv[1:] if argv is None else argv)
+    hold = args[2:3] == ["--hold"]
+    if hold:
+        del args[2]
     if len(args) < 4 or not re.fullmatch(r"\w{1,8}", args[1]) or not all(re.fullmatch(r"-?\d+(\.\d+)?", a) for a in args[2 + (args[2] == "--cut"):]):
         sys.exit(__doc__)
     out, nn = Path(args[0]) / "clips", args[1]
@@ -145,15 +160,15 @@ def main(argv=None):
         if len(args) != 5 or not memo.is_file():
             sys.exit("--cut FROM TO needs a clip recorded before with the same number")
         kept = json.loads(memo.read_text())
-        return sheets(video, out, nn, kept["tap"], kept["at"], float(args[3]), float(args[4]))
+        return sheets(video, out, nn, kept["tap"], kept["at"], float(args[3]), float(args[4]), kept.get("hold", False))
     x, y = int(float(args[2])), int(float(args[3]))
     seconds = min(max(float(args[4]) if len(args) > 4 else 3, 1), 10)
     out.mkdir(parents=True, exist_ok=True)
     w, h = screen_size()
-    before, after = record(video, x, y, seconds)
+    before, after = record(video, x, y, seconds, hold)
     tap = tap_time(frame_times(video), before, after)
-    memo.write_text(json.dumps({"tap": tap, "at": [x / w, y / h]}))
-    sheets(video, out, nn, tap, [x / w, y / h], -200, seconds * 1000)
+    memo.write_text(json.dumps({"tap": tap, "at": [x / w, y / h], "hold": hold}))
+    sheets(video, out, nn, tap, [x / w, y / h], -200, seconds * 1000, hold)
 
 
 if __name__ == "__main__":

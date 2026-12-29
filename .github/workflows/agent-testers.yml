@@ -36,7 +36,7 @@ on:
         description: Branch, tag or SHA of the app repo (empty = default branch)
         default: ""
       brief:
-        description: Agent brief file
+        description: "Agent brief file. none = no agent and no model: only the repeated and the random taps"
         default: briefs/farm.md
       focus:
         description: "briefs/farm.md only: feature areas to test, as letters of briefs/farm/features.md (B,D). Empty = the next ones in turn"

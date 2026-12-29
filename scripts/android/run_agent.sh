@@ -199,6 +199,7 @@ case "${MAP:-none}" in
     fi
     python3 scripts/map_stats.py "results/$PERSONA" --agent-output results/agent-output.json --haiku-output results/agent-output-haiku.json || true ;;
   *)
+  if [ "$BRIEF" = none ]; then echo "No agent this time (brief = none)"; else
     source scripts/llm_env.sh || exit 1
     ECR_ACTION_LOG="$PWD/results/$PERSONA/actions.tsv"
     export ECR_ACTION_LOG
@@ -209,6 +210,7 @@ case "${MAP:-none}" in
     python3 scripts/ecr_trace.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true   # never fails the run
     # When traces are kept for this persona and app (traces/<app>/<persona>/): did the agent reach their last screen?
     python3 scripts/goal_check.py "results/$PERSONA" --persona "$PERSONA" --app-id "$APP_ID" || true
+  fi
     ;;
 esac
 if [ -n "$REC" ]; then
@@ -222,8 +224,10 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
     [ -f "$d/trace.json" ] && { python3 scripts/ecr_replay.py "$d" --ecr .ecr --persona "$PERSONA" || true; }   # never fails the run
   done
 fi
-# Taps nobody chose, once the agent is done: it must not see what the monkey finds
+# Tests with no model, once the agent is done: it must not see what they find
 if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
+  python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10 guide=0 >/dev/null || true   # nothing over the farm that a loop would hit
+  python3 scripts/android/repeat.py "results/$PERSONA/repeat" --app-id "$APP_ID" --minutes 15 2> "results/$PERSONA/repeat-errors.txt" || echo "repeat: stopped by an error, see repeat-errors.txt"
   python3 scripts/android/monkey.py "results/$PERSONA/monkey" --app-id "$APP_ID" --minutes "$MONKEY_MINUTES" 2> "results/$PERSONA/monkey-errors.txt" || echo "monkey: stopped by an error, see monkey-errors.txt"
 fi
 echo "Agent finished (exit $CODE), $(find "results/$PERSONA" -type f | wc -l) files"

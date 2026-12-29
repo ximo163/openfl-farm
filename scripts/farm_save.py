@@ -2,6 +2,7 @@
 Usage: python3 scripts/farm_save.py show
        python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10     any of them; the game restarts
        python3 scripts/farm_save.py set almost_level=6     a little experience short of level 6
+       python3 scripts/farm_save.py set guide=0            the first-run guide and its tasks are over
        python3 scripts/farm_save.py reset                  the save every run starts from: ripe crops, level 0, no gold
        python3 scripts/farm_save.py restart                only closes and opens the game again
 Only the throw-away database that ci/legacy-backend-up.sh starts on this machine is ever touched."""
@@ -11,7 +12,7 @@ from pathlib import Path
 SNAPSHOT = Path(__file__).resolve().parent.parent / "legacy/snapshot/initialized.sql"
 PASSWORD = "farm_ci_only"   # ci/legacy-backend-up.sh sets it, for this throw-away database only
 TABLES = ("uchome_qqfarm_user", "uchome_qqfarm_nc", "uchome_qqfarm_mc")
-LIMITS = {"gold": 100_000_000, "yuanbao": 1_000_000, "level": 60, "almost_level": 60}
+LIMITS = {"gold": 100_000_000, "yuanbao": 1_000_000, "level": 60, "almost_level": 60, "guide": 0}
 
 
 def needed(level):
@@ -26,6 +27,8 @@ def statements(asked):
         out.append(f"UPDATE uchome_qqfarm_user SET money={asked['gold']} WHERE uid=1;")
     if "yuanbao" in asked:
         out.append(f"UPDATE uchome_qqfarm_user SET yb={asked['yuanbao']} WHERE uid=1;")
+    if "guide" in asked:   # user_run.php sends the guide at 0 and a task below 12
+        out.append("UPDATE uchome_qqfarm_nc SET taskid=12 WHERE uid=1;")
     if "almost_level" in asked:
         exp, up = needed(asked["almost_level"]) - 1, needed(asked["almost_level"])
     elif "level" in asked:

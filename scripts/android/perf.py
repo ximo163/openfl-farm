@@ -8,7 +8,7 @@ memory that keeps going up is not."""
 import re, subprocess, sys, time
 from pathlib import Path
 
-WARM_UP, STEP, FACTOR = 10, 30, 1.6   # rounds not counted; MB per 10 rounds; times slower
+WARM_UP, STEP, FACTOR, LOOK = 10, 30, 1.6, 1.5   # rounds not counted; MB per 10 rounds; times slower; seconds: the screen is looked at every 1.3 s, so one look more is no slowness
 
 
 def memory(app):
@@ -39,9 +39,9 @@ def leak(samples, every=10):
 def slower(seconds, normal=None):
     """What is wrong with the times of a loop, or None: slower at the end than at the start, or than it used to be."""
     first, last = middle(seconds[1:6]), middle(seconds[-5:])
-    if len(seconds) >= 12 and last >= first * FACTOR and last - first >= 0.5:
+    if len(seconds) >= 12 and last >= first * FACTOR and last - first >= LOOK:
         return f"越来越慢：{first} → {last} 秒"
-    if normal and len(seconds) >= 5 and middle(seconds) >= normal * FACTOR:
+    if normal and len(seconds) >= 5 and middle(seconds) >= normal * FACTOR and middle(seconds) - normal >= LOOK:
         return f"比平时慢：{middle(seconds)} 秒，平时约 {normal} 秒"
     return None
 

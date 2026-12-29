@@ -9,6 +9,7 @@ import argparse, json, re, statistics, subprocess, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import farm_log  # noqa: E402
 import monkey  # noqa: E402
 import perf  # noqa: E402
 
@@ -47,6 +48,24 @@ def parts(app):
     return {k: int(m[1]) // 1024 for k in ("Java Heap", "Native Heap", "Graphics", "Private Other") for m in [re.search(k + r":\s+(\d+)", said)] if m}
 
 
+def game_times(log):
+    """{"open": [(seconds from the tap until the window stood still, longest frame in ms)], "close": [...]} by the game's own log.
+    The pictures are 1.3 s apart, too far for this; the game writes a line at the end of each window animation."""
+    out, tap = {"open": [], "close": []}, None
+    for line in log.splitlines():
+        m = re.match(r"\[\d+-\d+-\d+ (\d+):(\d+):([\d.]+)Z\] \[\w+\] (.*)", line)
+        if not m:
+            continue
+        at = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
+        if m[4].startswith("[gesture] click cursor="):
+            tap = at
+        done = re.match(r"\[popupmove\] (open|close) .*?maxFrame=(\d+)ms", m[4])
+        if done and tap is not None:
+            out[done[1]].append((round((at - tap) % 86400, 2), int(done[2])))
+            tap = None
+    return out
+
+
 class Loop:
     def __init__(self, phone, clock=time.monotonic, sleep=time.sleep):
         self.phone, self.clock, self.sleep = phone, clock, sleep
@@ -67,7 +86,7 @@ class Loop:
         return None, None
 
     def run(self, spec, how, end, out):
-        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "memoryParts": [], "tapsLost": 0, "normal": spec.get("normal", {}), "stopped": None}
+        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "timedBy": "pictures", "memoryMB": [], "memoryParts": [], "tapsLost": 0, "normal": spec.get("normal", {}), "stopped": None}
         self.phone.start()
         img, base = self.phone.look()
         w, h = img.size
@@ -127,6 +146,14 @@ class Loop:
         return r
 
 
+def by_the_game(r, log):
+    """Puts the game's own times into a loop's result when it wrote enough of them."""
+    times = game_times(log)
+    if min(len(times["open"]), len(times["close"])) >= 5:
+        r["openSeconds"], r["closeSeconds"] = [t for t, _ in times["open"]], [t for t, _ in times["close"]]
+        r["longestFrameMs"], r["timedBy"] = [f for _, f in times["open"]], "game"
+
+
 def middle(values):
     return round(statistics.median(values), 2) if values else None
 
@@ -136,7 +163,7 @@ def wrong(r):
     more = perf.leak(r["memoryMB"])
     return ([f"内存一直涨：第 10 次之后每 10 次仍多占 {more} MB"] if more else []) + [
         f"{what}{said}" for what, key in (("打开", "openSeconds"), ("关闭", "closeSeconds"))
-        for said in [perf.slower(r[key], r.get("normal", {}).get(key))] if said]
+        for said in [perf.slower(r[key], r.get("normal", {}).get(key) if r.get("timedBy") == "game" else None, .4 if r.get("timedBy") == "game" else perf.LOOK)] if said]
 
 
 def report(results):
@@ -144,12 +171,14 @@ def report(results):
              "no answer to this tap, the rest of the game works": "**点了没反应，但游戏其他部分正常**",
              "nothing answers any more": "**整个游戏都点不动了**", "the window did not close": "**窗口关不掉**",
              "the window it needs did not open": "要用的窗口没打开"}
-    lines = ["# 反复开关测试", "", "模拟器比真手机慢，秒数只用来比较前后变化和两种关法，不代表真机。", "",
-             "| 窗口 | 关闭方式 | 成功次数 | 结果 | 打开（前 5 次 → 后 5 次，秒） | 关闭（前 5 次 → 后 5 次，秒） | 内存（MB，每 10 次） | 点了没反应、再点才开 | 性能异常 |", "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["# 反复开关测试", "", "模拟器比真手机慢，秒数只用来比较前后变化和两种关法，不代表真机。",
+             "秒数是游戏自己记的：从点击到窗口动画结束。带 * 的没读到游戏的记录，按截图估计，误差约 1.3 秒。",
+             "「最长一帧」是开窗时画面停住最久的一次（中位数），远大于别的窗口说明打开时会卡一下。", "",
+             "| 窗口 | 关闭方式 | 成功次数 | 结果 | 打开（前 5 次 → 后 5 次，秒） | 关闭（前 5 次 → 后 5 次，秒） | 开窗最长一帧（毫秒） | 内存（MB，每 10 次） | 点了没反应、再点才开 | 性能异常 |", "|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         o, c = r["openSeconds"], r["closeSeconds"]
         lines.append(f"| {r['name']} | {'右上角 X' if r['close'] == 'x' else '下方取消'} | {r['rounds']} | {words[r['stopped']]} | "
-                     f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])} | {' → '.join(str(m) for m in r['memoryMB'])} | {r['tapsLost']} 次 | {'**' + '；'.join(wrong(r)) + '**' if wrong(r) else '无'} |")
+                     f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])}{'' if r.get('timedBy') == 'game' else ' *'} | {middle(r['longestFrameMs']) if r.get('longestFrameMs') else '没读到'} | {' → '.join(str(m) for m in r['memoryMB'])} | {r['tapsLost']} 次 | {'**' + '；'.join(wrong(r)) + '**' if wrong(r) else '无'} |")
     for r in results:
         if r.get("memoryParts") and perf.leak(r["memoryMB"]):
             lines += ["", f"{r['name']}（{r['close']}）内存去向，MB：", ""] + [
@@ -173,6 +202,7 @@ def main(argv=None):
     for i, (spec, how) in enumerate(todo):
         share = time.monotonic() + max(0, end - time.monotonic()) / (len(todo) - i)   # one slow window must not take all the time
         results.append(Loop(monkey.Phone(a.app_id)).run(spec, how, share, out))
+        by_the_game(results[-1], farm_log.read(a.app_id, "cat $(ls files/diag/session-*.log | tail -n 1)"))   # each loop starts the game anew
         if results[-1]["stopped"] not in (None, "out of time"):   # what the game was doing when it stopped answering
             log = subprocess.run(["adb", "shell", f"run-as {a.app_id} sh -c 'tail -n 400 files/diag/session-*.log'"], capture_output=True, timeout=60).stdout
             (out / f"log-{i + 1}.txt").write_bytes(log)

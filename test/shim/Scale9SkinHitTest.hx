@@ -3,7 +3,6 @@ package shim;
 import openfl.display.DisplayObjectContainer;
 import openfl.display.MovieClip;
 import openfl.display.Sprite;
-import openfl.events.Event;
 import openfl.geom.Rectangle;
 import shim.Scale9Skin;
 import utest.Assert;
@@ -125,14 +124,20 @@ class Scale9SkinHitTest {
 	// 拉伸形态（Button.setSize 写 64×25 的实尺寸，WelcomeTaskWindow.as
 	// :173-174）下，皮肤覆盖区内任意点必须命中可见——左右 padding 区
 	//（文本框内缩后的两侧空白，Label.hx:62 内缩、皮肤铺满 Button.hx:57-65）
-	// 是 Flash 里按钮热区本体。手动派 ENTER_FRAME 收敛重排（测试免时间
-	// 驱动先例 FrameTimerTest 的 FakeStage；Scale9Skin.hx:378-386 的实例级
-	// 监听就是探针/游戏的收敛入口）
+	// 是 Flash 里按钮热区本体。
+	// changed for #478: 离屏皮肤的收敛驱动改走 relayoutNow 显式重排入口
+	//（原手动派 ENTER_FRAME 的替代，各用例同改；类头 #478 注释见
+	// Scale9SkinStageRegistrationTest）
 	function testCompensatedSkinStaysHitVisibleInsideStretchedPadding() {
 		var skin = buildCompensatedSkin("ButtonOrange64");
 		skin.width = 64;
 		skin.height = 25;
-		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		// changed for #478: 离屏收敛入口从手动 dispatchEvent(ENTER_FRAME)
+		// 换 relayoutNow——补偿实例的实例级帧监听改为只在舞台期间挂，本
+		// 套件皮肤全程离屏、帧广播不再收敛；几何期望值不变（relayoutNow
+		// 就是原 ENTER_FRAME 触发的同一 relayout 数学，见 stub 契约
+		// src/shim/Scale9Skin.hx relayoutNow 头注）
+		Scale9Skin.relayoutNow(skin);
 		Assert.isTrue(hit(skin, 32, 12.5), "中心点 (32,12.5)：皮肤覆盖区内必须命中");
 		Assert.isTrue(hit(skin, 2, 12.5), "左 padding (2,12.5)：皮肤铺满整宽，padding 区是热区本体");
 		Assert.isTrue(hit(skin, 62, 12.5), "右 padding (62,12.5)：同上");
@@ -146,7 +151,12 @@ class Scale9SkinHitTest {
 		var skin = buildCompensatedSkin("ButtonOrange64neg");
 		skin.width = 64;
 		skin.height = 25;
-		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		// changed for #478: 离屏收敛入口从手动 dispatchEvent(ENTER_FRAME)
+		// 换 relayoutNow——补偿实例的实例级帧监听改为只在舞台期间挂，本
+		// 套件皮肤全程离屏、帧广播不再收敛；几何期望值不变（relayoutNow
+		// 就是原 ENTER_FRAME 触发的同一 relayout 数学，见 stub 契约
+		// src/shim/Scale9Skin.hx relayoutNow 头注）
+		Scale9Skin.relayoutNow(skin);
 		Assert.isFalse(hit(skin, 70, 12.5), "右界外 (70,12.5)：64 宽之外不得命中");
 		Assert.isFalse(hit(skin, -5, 12.5), "左界外 (-5,12.5)：负坐标不得命中");
 		Assert.isFalse(hit(skin, 32, 30), "下界外 (32,30)：25 高之外不得命中");
@@ -156,7 +166,12 @@ class Scale9SkinHitTest {
 	// 可见——identity 尺寸下宿主反缩放是恒等，双 false 早退一样穿透
 	function testCompensatedSkinHitVisibleAtIdentitySize() {
 		var skin = buildCompensatedSkin("ButtonOrangeIdent");
-		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		// changed for #478: 离屏收敛入口从手动 dispatchEvent(ENTER_FRAME)
+		// 换 relayoutNow——补偿实例的实例级帧监听改为只在舞台期间挂，本
+		// 套件皮肤全程离屏、帧广播不再收敛；几何期望值不变（relayoutNow
+		// 就是原 ENTER_FRAME 触发的同一 relayout 数学，见 stub 契约
+		// src/shim/Scale9Skin.hx relayoutNow 头注）
+		Scale9Skin.relayoutNow(skin);
 		Assert.isTrue(hit(skin, 21, 10.5), "素材中心 (21,10.5)：identity 下必须命中");
 		Assert.isTrue(hit(skin, 2, 2), "左上角内 (2,2)");
 		Assert.isTrue(hit(skin, 41, 20), "右下角内 (41,20)");
@@ -169,7 +184,12 @@ class Scale9SkinHitTest {
 		var skin = buildCompensatedSkin("ButtonOrangeParent");
 		skin.width = 64;
 		skin.height = 25;
-		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		// changed for #478: 离屏收敛入口从手动 dispatchEvent(ENTER_FRAME)
+		// 换 relayoutNow——补偿实例的实例级帧监听改为只在舞台期间挂，本
+		// 套件皮肤全程离屏、帧广播不再收敛；几何期望值不变（relayoutNow
+		// 就是原 ENTER_FRAME 触发的同一 relayout 数学，见 stub 契约
+		// src/shim/Scale9Skin.hx relayoutNow 头注）
+		Scale9Skin.relayoutNow(skin);
 		var parent = new Sprite();
 		parent.addChild(skin);
 		var stack:Array<openfl.display.DisplayObject> = [];
@@ -206,7 +226,12 @@ class Scale9SkinHitTest {
 		var skin = buildCompensatedSkin("ButtonOrangePassthru");
 		skin.width = 64;
 		skin.height = 25;
-		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		// changed for #478: 离屏收敛入口从手动 dispatchEvent(ENTER_FRAME)
+		// 换 relayoutNow——补偿实例的实例级帧监听改为只在舞台期间挂，本
+		// 套件皮肤全程离屏、帧广播不再收敛；几何期望值不变（relayoutNow
+		// 就是原 ENTER_FRAME 触发的同一 relayout 数学，见 stub 契约
+		// src/shim/Scale9Skin.hx relayoutNow 头注）
+		Scale9Skin.relayoutNow(skin);
 		parent.addChild(skin);
 
 		var stack:Array<openfl.display.DisplayObject> = [];
@@ -230,7 +255,12 @@ class Scale9SkinHitTest {
 		var skin = buildCompensatedSkin("ButtonOrangeShapeFlag");
 		skin.width = 64;
 		skin.height = 25;
-		skin.dispatchEvent(new Event(Event.ENTER_FRAME));
+		// changed for #478: 离屏收敛入口从手动 dispatchEvent(ENTER_FRAME)
+		// 换 relayoutNow——补偿实例的实例级帧监听改为只在舞台期间挂，本
+		// 套件皮肤全程离屏、帧广播不再收敛；几何期望值不变（relayoutNow
+		// 就是原 ENTER_FRAME 触发的同一 relayout 数学，见 stub 契约
+		// src/shim/Scale9Skin.hx relayoutNow 头注）
+		Scale9Skin.relayoutNow(skin);
 		Assert.isTrue(hitShape(skin, 32, 12.5), "shapeFlag=true 中心点 (32,12.5)：生产分发形态必须命中");
 		Assert.isTrue(hitShape(skin, 2, 12.5), "shapeFlag=true 左 padding (2,12.5)：同上");
 		Assert.isTrue(hitShape(skin, 32, 24), "shapeFlag=true 下边条 (32,24)：同上");

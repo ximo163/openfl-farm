@@ -89,6 +89,9 @@ class TestMain {
 		runner.addCase(new ScenarioRunnerContractTest());
 		// issue #10：素材剪辑动态属性侧表（cpp 上裸写抛 Invalid field，真机闪退修复）
 		runner.addCase(new shim.ClipPropsTest());
+		// issue #478：ClipProps 弱键存法迁移的行为不变门——读写/覆盖/删除/
+		// 存在性/对象隔离语义钉死（全绿门：迁移前后必须同值，红了即回归）
+		runner.addCase(new shim.ClipPropsSemanticsTest());
 		// issue #18：farm-basic 收尾（write-tests 阶段，对 stub 失败）——
 		// DateTimeUtils 时间格式化/同日/闰年、HtmlUtil 转义与双字节长度、
 		// ImageSizeUtil 适配矩形数学（含 param4→height 原版笔误）、Payment
@@ -692,6 +695,16 @@ class TestMain {
 		//（shim.Scale9Skin.placedChildBounds stub）+ 629 真参数的九片 src
 		// 在栅格化位图内的验收包含判定；渲染面走 CI web-smoke/场景对拍
 		runner.addCase(new shim.Scale9SkinPlacedBoundsTest());
+
+		// issue #478（write-tests 阶段，对现状失败）：九宫格补偿的三处全局
+		// 登记（states/compensated 静态表 + 实例级 ENTER_FRAME）只在舞台
+		// 期间存活——上舞台登记一次、下舞台三处全清、再上恢复；离屏改宽
+		// 高不再有帧广播兜底，离屏直绘消费者（TweenEffect.getSnap/
+		// Scale9RenderProbe）改走 relayoutNow 显式重排。本门钉登记生命
+		// 周期/20 循环不增不叠/100 实例归零/离屏改宽回舞台立即新铺装/
+		// 遍历中离场不漏其余实例/重复补偿检测切换；漏内存量测面归
+		// scripts/android/repeat.py 真机（容器内不可跑）
+		runner.addCase(new shim.Scale9SkinStageRegistrationTest());
 
 		// issue #92（write-tests 阶段，对 stub 失败）：牧场场景装配——
 		// WhistleManager 队形阵列/排序 quirks/落位跳过链/MAO_PAO 派发、

@@ -751,6 +751,21 @@ class Scale9Skin {
 		openfl.Lib.current.stage.addEventListener(Event.RENDER, onStageRender, false, -1000);
 		stageHooked = true;
 	}
+
+	// issue #478（write-tests 阶段 stub，本文件即完工归属树）。补偿实例的
+	// 显式重排入口——为什么需要：#478 起三处登记只在舞台期间（下舞台即摘
+	// 实例级 ENTER_FRAME 与 states/compensated 表项，见类头 #107/#229/#323
+	// 的机制 3），离屏实例不再有帧广播兜底，离屏改宽高后要直绘它的消费者
+	// 必须显式收敛——com.qzone.qui.effects.TweenEffect.getSnap 的
+	// BitmapData.draw 快照（TweenEffect.hx:40，Move.hx:28/:58 的位图快照）
+	// 与 tools/Scale9RenderProbe.hx 的逐像素探针（原靠手动
+	// dispatchEvent(ENTER_FRAME)，探针结果不得变化）。契约：
+	// - 已补偿实例 → 按当前宽高立即重排（离屏、在屏皆可；与
+	//   relayout(state) 同一收敛数学，scale 未变即 no-op，重复调用幂等）；
+	// - 未补偿实例 → 安全 no-op（不抛错、不加子件、不登记任何状态）。
+	public static function relayoutNow(mc:MovieClip):Void {
+		throw new openfl.errors.Error("not implemented");
+	}
 }
 
 // 单实例补偿状态（模块内私有类型）：反缩放宿主、9 切片、素材参数（grid 保

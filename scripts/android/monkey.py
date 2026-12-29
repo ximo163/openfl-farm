@@ -7,6 +7,7 @@ order. When a tap opens something, it taps at random inside, then the corner whe
 A crash is tried again: the same tap on a fresh start. Writes monkey.json, report.md and a screenshot per
 crash with the tap marked, and prints counts only (public log)."""
 import argparse, io, json, random, re, subprocess, sys, time
+from time import sleep
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -73,6 +74,12 @@ class Phone:
             time.sleep(3)
         return self.pid()
 
+    def system_log(self):
+        """What Android says: which app is in front, and its record of native crashes, which the game cannot write itself."""
+        sleep(4)   # the record is written while the process dies
+        return (adb("shell", "dumpsys activity activities | grep -E -m3 'topResumedActivity|mResumedActivity|mFocusedApp'")
+                + b"\n" + adb("logcat", "-d", "-b", "crash", "-t", "300") + b"\n---\n" + adb("logcat", "-d", "-t", "400")).decode("utf-8", "replace")
+
     def crash_log(self):
         return farm_log.crashes(self.app)
 
@@ -106,7 +113,12 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
             return True
         new = [c for c in phone.crash_log() if c["at"] not in seen]   # after a crash the process often stays for a while, with nothing on the screen
         if alive == pid and not new:      # something else is in front: a link, or the home screen
+            said = phone.system_log()
+            native = re.search(r"(signal \d+ \(SIG\w+\)[^\n]*|FATAL EXCEPTION[^\n]*)", said)
+            (out / f"left-{len(left) + 1}.txt").write_text(said, encoding="utf-8")
             left.append((x, y, where))
+            if native and phone.app in said:
+                record(before, x, y, where, [{"at": "", "error": native[1].strip(), "stack": re.findall(r"#\d\d pc .*", said)[:12]}])
             fresh()
             return False
         seen.update(c["at"] for c in new)

@@ -64,6 +64,32 @@ ShopSuperMarketIcon/ActivityMarkIcon`、`SteperSkin`（原版拼写就少一个 
 **water_ui_v_0**。`BuyItemWindow` 对 `SteperSkin` 是直 new（其余窗经
 getMaterial 反射）——两者都已锚。
 
+## 瓦片图标延迟：何时等、何时不等（#450 所有者批准偏离）
+
+原版瓦片（`CropItem`/`CropItemVip` 写死 1000、`FishItem` 同）拿到数据后
+**无条件**挂 1000ms `FrameTimer` 定时器才去 `setContent`——Flash 时代要
+联网取图，快速滚动时不想为一闪而过的格子连发请求；等的时候显示「加载中」。
+移植版种子/鱼苗图打包在安装包里、图库载入一次后常驻内存（`src/` 无卸载
+图库的调用），等没有意义——所有者点名批准偏离（issue #450，偏差候选
+「图标已就绪时跳过 1 秒延迟」）：
+
+- **符号已绑过时间轴 → 不等**：`set_data` 里排定时器之前先查
+  `SymbolClass.isSymbolReady(...)`，就绪则当场调原回调（`delaySetCrop`），
+  不挂定时器、画面不闪「加载中」（`setContent` 同帧 `hideLoading`）。
+- **未就绪 → 保持原版的延迟与占位**：首张图仍等满 1 秒，行为逐字不变。
+- 符号名与 `MaterialProxy.setContent` 的取用同名（种子
+  `Settings.getSeedName(id)` = `Crop_<id>_Seed`、鱼苗 `getFishName` =
+  `Fish_<id>`）；鱼苗符号 `Fish_<n>` 宿主是 `fish_seed_<NN>` 库，**按符号名
+  记账查询，不拼库名**（名与库 id 不总是一致）。
+- **判就绪只能用 `SymbolClass.isSymbolReady`，不能用
+  `RSLManager.getClass`/`hasDefinition`**：符号 shim 类编译期即注册进类型
+  图（dceAnchor 全族锚住 + @:keep），getClass 恒命中**不代表**图已载入
+  （deviations 候选 symbolclass-pending-shell；`SymbolClass.hx` 类头同述）。
+  就绪账记在 `SymbolClass` 内：`attach` 里 `library.bind` 返回 true 之后、
+  「已挂时间轴」早退分支、以及 `bindAny` 的经库实例化早退（`Assets.
+  getMovieClip` 首实例化的唯一记录点）。账本只进不出——图库常驻，一旦
+  就绪恒就绪。
+
 ## AS3 松散语义译法（本片最密的坑）
 
 - **`__buyType == 0`（Dynamic，"0" 字串与 Int 混写——原版即如此）**：AS3

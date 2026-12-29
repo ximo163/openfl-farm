@@ -41,6 +41,12 @@ def memory(app):
     return int(m[1]) // 1024 if m else None
 
 
+def parts(app):
+    """Where the memory is, in MB: a leak in the program shows in another part than pictures kept by the graphics chip."""
+    said = monkey.adb("shell", "dumpsys", "meminfo", app).decode("utf-8", "replace")
+    return {k: int(m[1]) // 1024 for k in ("Java Heap", "Native Heap", "Graphics", "Private Other") for m in [re.search(k + r":\s+(\d+)", said)] if m}
+
+
 class Loop:
     def __init__(self, phone, clock=time.monotonic, sleep=time.sleep):
         self.phone, self.clock, self.sleep = phone, clock, sleep
@@ -61,7 +67,7 @@ class Loop:
         return None, None
 
     def run(self, spec, how, end, out):
-        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "tapsLost": 0, "normal": spec.get("normal", {}), "stopped": None}
+        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "memoryParts": [], "tapsLost": 0, "normal": spec.get("normal", {}), "stopped": None}
         self.phone.start()
         img, base = self.phone.look()
         w, h = img.size
@@ -81,6 +87,7 @@ class Loop:
             _, base = self.phone.look()
         pid = self.phone.pid()
         r["memoryMB"].append(memory(self.phone.app))
+        r["memoryParts"].append(parts(self.phone.app))
         for n in range(spec["times"]):
             if self.clock() > end:
                 r["stopped"] = "out of time"
@@ -116,6 +123,7 @@ class Loop:
             r["closeSeconds"].append(round(gone, 2))
             if r["rounds"] % 10 == 0:
                 r["memoryMB"].append(memory(self.phone.app))
+                r["memoryParts"].append(parts(self.phone.app))
         return r
 
 
@@ -142,6 +150,10 @@ def report(results):
         o, c = r["openSeconds"], r["closeSeconds"]
         lines.append(f"| {r['name']} | {'右上角 X' if r['close'] == 'x' else '下方取消'} | {r['rounds']} | {words[r['stopped']]} | "
                      f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])} | {' → '.join(str(m) for m in r['memoryMB'])} | {r['tapsLost']} 次 | {'**' + '；'.join(wrong(r)) + '**' if wrong(r) else '无'} |")
+    for r in results:
+        if r.get("memoryParts") and perf.leak(r["memoryMB"]):
+            lines += ["", f"{r['name']}（{r['close']}）内存去向，MB：", ""] + [
+                f"- {k}：" + " → ".join(str(p.get(k)) for p in r["memoryParts"]) for k in r["memoryParts"][0]]
     return "\n".join(lines) + "\n"
 
 

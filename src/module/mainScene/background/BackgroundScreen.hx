@@ -20,6 +20,7 @@ import openfl.events.IOErrorEvent;
 import openfl.events.MouseEvent;
 import report.UserActionRecorder;
 import shim.As3;
+import shim.BootProgress;
 
 /**
  * module.mainScene.background.BackgroundScreen —— V3b 翻译（issue #8）。
@@ -260,6 +261,7 @@ class BackgroundScreen extends Sprite {
 	private function onLoadFailed(param1:IOErrorEvent):Void {
 		var _loc2_:String = param1.text;
 		_loc2_ = _loc2_.substr(_loc2_.indexOf("http"));
+		BootProgress.notifyBackgroundFailed(); // PORT-NOTE: issue #474 启动进度 shim 钩子（背景失败是进度画面的就近兜底——五装饰串行加载且背景打头，非背景失败必发生在背景已就位之后，不影响移除时序），不改原版行为
 		QzoneJSAPI.reportError("加载装饰素材失败，素材路径：" + _loc2_, 3);
 	}
 
@@ -394,6 +396,7 @@ class BackgroundScreen extends Sprite {
 			_loc5_.addChild(param2);
 			Reflect.setField(_loc4_, "content", param2);
 			if (_loc3_ == BackgroundModel.DECOR_INDEX_BG) {
+				BootProgress.notifyBackgroundPlaced(); // PORT-NOTE: issue #474 启动进度 shim 钩子（背景已放进画面是进度画面移除双条件之二），不改原版行为
 				var _loc7d:Dynamic = param2;
 				var _loc7_:DisplayObjectContainer = Std.isOfType(_loc7d, DisplayObjectContainer) ? cast _loc7d : null;
 				_loc7_.addChild(this._mask);

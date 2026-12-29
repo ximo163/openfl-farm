@@ -1,0 +1,34 @@
+# 每天自动跑一轮 agent-testers，不用人发起。
+# 开关：仓库变量 AUTO_TEST=on。没开、或 main 上的游戏代码从上一轮成功的测试之后没有变过，就什么都不做。
+# 发现的问题由 agent-testers 自己核实、自己提 issue（仓库变量 FILE_ISSUES，见 scripts/file_findings.py）。
+name: auto-test
+
+on:
+  schedule:
+    - cron: "0 18 * * *"   # 北京时间 02:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write   # 触发 agent-testers
+
+jobs:
+  start:
+    if: vars.AUTO_TEST == 'on' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: main 有变化才测
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent-testers.yml --limit 20 --json status --jq '[.[]|select(.status!="completed")]|length')
+          [ "$busy" = 0 ] || { echo "已有一轮在跑，跳过"; exit 0; }
+          last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent-testers.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+          if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null \
+             && git diff --quiet "$last" HEAD -- src Project.xml libraries.xml assets briefs; then
+            echo "从上一轮测试（${last:0:8}）以来没有变化，跳过"; exit 0
+          fi
+          gh workflow run agent-testers.yml -R "$GITHUB_REPOSITORY" --ref main
+          echo "已发起一轮"

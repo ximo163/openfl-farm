@@ -1,15 +1,19 @@
 """Screenshot of the emulator + list of visible elements.
-Usage: python3 scripts/android/screen.py <dir> <NN>
+Usage: python3 scripts/android/screen.py <dir> <NN> [X Y W H]
+With X Y W H (as read on the picture) that part is also saved at full size as <dir>/zoom/<NN>.png.
 Saves <dir>/<NN>.png at HALF size (cheaper to read) and prints each element
-with its centre in REAL screen pixels, ready for `adb shell input tap X Y`.
+with its centre, ready for `adb shell input tap X Y`. When run_agent.sh sets PICTURE_SCALE=2, every
+position given and printed is one of the picture, and the adb shim turns taps into real pixels:
+a model that has to double each number forgets to.
 Also prints crashes logged since the previous call, and an accessibility check
 (controls with no name, touch targets under 48 dp) when the screen fails it."""
-import io, os, re, subprocess, sys
+import io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import a11y  # noqa: E402
+from android import farm_log  # noqa: E402
 import color_filter  # noqa: E402
 import ecr_trace  # noqa: E402
 import progress  # noqa: E402
@@ -30,7 +34,7 @@ def parse_tree(xml):
     return (root, body) if root is not None else (None, "")
 
 
-def elements(root, w, h):
+def elements(root, w, h, scale=1):
     """Visible elements of a uiautomator tree, one formatted line each, in real screen pixels."""
     out = []
     for n in root.iter("node"):
@@ -47,7 +51,7 @@ def elements(root, w, h):
         if not (0 <= cx <= w and 0 <= cy <= h):
             continue
         kind = "field" if edit else ("button" if n.get("clickable") == "true" else "text")
-        out.append(f'- {kind} "{(text or desc)[:70]}" centre=({cx},{cy})')
+        out.append(f'- {kind} "{(text or desc)[:70]}" centre=({cx // scale},{cy // scale})')
     return out
 
 
@@ -97,7 +101,14 @@ def main(argv=None):
     img = color_filter.apply(Image.open(io.BytesIO(png)).convert("RGB"))
     w, h = img.size
     img.resize((w // 2, h // 2)).save(out / f"{nn}.png")
-    print(f"screenshot: {out}/{nn}.png (screen {w}x{h}; image is half size: multiply positions read on it by 2)")
+    scale = int(os.environ.get("PICTURE_SCALE") or 1)
+    print(f"screenshot: {out}/{nn}.png (" + (f"{w // 2}x{h // 2}: tap at the positions you read on it, change nothing)" if scale == 2
+                                            else f"screen {w}x{h}; image is half size: multiply positions read on it by 2)"))
+    if len(args) == 6 and all(a.isdigit() for a in args[2:]):
+        x, y, zw, zh = (int(a) * scale for a in args[2:])
+        (out / "zoom").mkdir(exist_ok=True)   # a folder of its own: look() compares whole screens
+        img.crop((x, y, min(x + zw, w), min(y + zh, h))).save(out / "zoom" / f"{nn}.png")
+        print(f"zoom: {out}/zoom/{nn}.png")
     # Out of the shared storage: the app could show it in a file picker, and a path that picks it would not replay
     adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
     xml = adb("exec-out", "cat", "/data/local/tmp/ui.xml")
@@ -109,10 +120,10 @@ def main(argv=None):
         log = os.environ.get("ECR_ACTION_LOG")
         if log:
             with open(log, "a", encoding="utf-8") as f:
-                f.write(f"0\tscreen\t{out / (nn + '.xml')}\t{w}\t{h}\n")
+                f.write(f"{int(time.time())}\tscreen\t{out / (nn + '.xml')}\t{w}\t{h}\n")
     except Exception:  # noting the screen must never break seeing it
         pass
-    listed = elements(root, w, h)
+    listed = elements(root, w, h, scale)
     for line in listed:
         print(line)
     check = None
@@ -133,13 +144,18 @@ def main(argv=None):
              and ("ActivityManager" not in x or "ANR in" in x)]
     if lines:
         print("ERRORS SINCE LAST SCREENSHOT:\n" + "\n".join(lines[-15:]))
+    own = farm_log.crashes(os.environ.get("APP_ID", ""))   # the game ends by itself: Android logs no crash
+    known = {p.get("id") for n in progress.read(os.environ.get("PROGRESS_LOG")) for p in n.get("problems") or []}
+    for c, p in zip(own, farm_log.problems(own)):
+        if p["id"] not in known:
+            print("THE GAME CRASHED SINCE LAST SCREENSHOT: " + "\n".join([c["error"], *c["stack"][:12]]))
     parts = state(root)
     if parts and not texts(root):
         try:
             parts.append(("look", look(out, nn)))
         except Exception:  # comparing must never break seeing the screen
             pass
-    warning = progress.note(nn, parts, texts(root), check, progress.android_problems(crash, os.environ.get("APP_ID", "")))
+    warning = progress.note(nn, parts, texts(root), check, progress.android_problems(crash, os.environ.get("APP_ID", "")) + farm_log.problems(own))
     if warning:
         print(warning)
 

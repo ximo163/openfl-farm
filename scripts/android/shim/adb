@@ -4,6 +4,13 @@
 # then runs the real adb unchanged.
 # The agent's tools and brief stay the same: scripts/ecr_trace.py reads the notes later.
 # Noting must never break a command: any failure to write is ignored.
+# PICTURE_SCALE=2: the agent reads positions on a half-size picture and taps there; the phone needs real pixels
+if [ "${PICTURE_SCALE:-1}" != 1 ] && [ "${1:-}" = shell ]; then
+  case " ${*:2} " in *"input tap "*|*"input swipe "*)
+    said=$(printf '%s' "${*:2}" | perl -pe 's/\binput (tap|swipe)((?: +\d+(?:\.\d+)?){2,4})/my($k,$n)=($1,$2); $n =~ s{(\d+(?:\.\d+)?)}{int($1*$ENV{PICTURE_SCALE})}ge; "input $k$n"/ge') \
+      && { if [ $# -gt 2 ]; then set -f; set -- shell $said; set +f; else set -- shell "$said"; fi; } ;;
+  esac
+fi
 if [ -n "${ECR_ACTION_LOG:-}" ] && [ -z "${ECR_SHIM_QUIET:-}" ] && [ "${1:-}" = shell ]; then
   case "${2:-}" in input*|monkey*|am|"am "*)
     # An agent often taps several times after one look. The screen tree is then saved

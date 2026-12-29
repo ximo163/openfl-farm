@@ -228,6 +228,7 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
   done
 fi
 python3 -c 'import sys; sys.path.insert(0, "scripts/android"); import farm_log; farm_log.keep(sys.argv[1], sys.argv[2])' "$APP_ID" "results/$PERSONA/taps.log"   # before the scripts below start the game many times
+bash scripts/android/probe.sh "results/$PERSONA/probe"
 # How the game starts: how long the screen is blank, how long until the farm is there
 python3 scripts/android/boot.py "results/$PERSONA/boot" --app-id "$APP_ID" 2> "results/$PERSONA/boot-errors.txt" || echo "boot: stopped by an error, see boot-errors.txt"
 # Tests with no model, once the agent is done: it must not see what they find

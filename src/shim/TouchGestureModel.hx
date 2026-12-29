@@ -136,8 +136,29 @@ class TouchGestureModel {
 		this.actions = [];
 	}
 
-	/** 触摸按下：target = 命中链上实际子目标（见类头输入节）。 */
-	public function onDown(x:Float, y:Float, target:Dynamic, timerMs:Int):Void {
+	/** 触摸按下：target = 命中链上实际子目标（见类头输入节）。
+	 *
+	 * persistentTarget = true（// issue #440，write-tests 阶段 stub，implement
+	 * 原地填实，契约见 test/shim/TouchGesturePersistentTest.hx）：按下的是
+	 * 「点击常显目标」（农场地块 LandItemRender——spec/interaction-map.json
+	 * hover-detect 条所有者修订原文「农场地块……改为点击显示」）。常显支与
+	 * 长按支的语义分叉：
+	 * - 无 500ms 到点判定——按住多久松开都算一次轻点，tick/onMove/onUp 入口
+	 *   都不为它补发任何东西；
+	 * - 不武装点击吞灭——「点击原有的工具动作（收获/播种/铲地等）照常执行，
+	 *   不被吞掉」（spec 修订条原文）；
+	 * - 容差内抬起 → 恰一条 SynthOverPersistent(target)，无 out——「抬起后
+	 *   不消失」；
+	 * - 目标本体被记住，下一次 onDown（不论什么目标、常显与否）先冲账：恰
+	 *   一条 SynthOut(旧目标)——「下一次在任意位置按下时合成 out 收起（点到
+	 *   另一块地则换成那块地的详情）」；移出容差则取消、无输出也无记住
+	 *   （无 over 发出即无可收）。
+	 * wiring 侧由 TouchInputRuntime.findLandInfoTarget 解析命中落在哪种目标
+	 * 上、以目标本体（不是命中叶子）喂进来，本模型不做树解析。 */
+	public function onDown(x:Float, y:Float, target:Dynamic, timerMs:Int, persistentTarget:Bool = false):Void {
+		if (persistentTarget) {
+			throw new openfl.errors.Error("not implemented");
+		}
 		// 旧手势残留的吞灭武装立即清除：武装严格绑定「本次抬起配对的下一次
 		// 点击」（类头 IDLE→PENDING 迁移语义，测试 test_tap_after_unconsumed_
 		// long_press_clicks_normally 钉死）
@@ -248,4 +269,13 @@ class TouchGestureModel {
 enum TouchGestureAction {
 	SynthOver(target:Dynamic);
 	SynthOut(target:Dynamic);
+	/** （// issue #440）常显支的 over——农场地块轻点调出详情（write-tests
+	 * 阶段立构造，implement 原地填实派发）。独立构造存在的唯一理由是让
+	 * pump 单点消费方能区分审计回报：#382 里 SynthOver 的手势行记 tip=1，
+	 * 含义「长按出过提示，配对 CLICK 会被吞」——常显不吞点击，不得误记
+	 * 长按（审计词表 tip=persist，见 TouchGestureAuditModel.onPersistentTip
+	 * Fired 契约）。派发形态与 SynthOver 逐字同（ROLL_OVER + MOUSE_OVER，
+	 * 捕获阶段必经）；target 恒为常显目标本体（不是命中叶子——叶子常在
+	 * 收获后离树，out 就派不到 FarmLandsView 的 useCapture 监听）。 */
+	SynthOverPersistent(target:Dynamic);
 }

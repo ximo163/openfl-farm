@@ -30,6 +30,7 @@ import mc.view.farm.toolBar.Tool_ShengChan;
 import mc.view.farm.toolBar.Tool_ShouHuoAll;
 import mc.view.farm.toolBar.Tool_Theft;
 import module.FarmApplication;
+import module.mainScene.farmLand.widgets.LandItemRender;
 import module.uitools.widgets.ToolBar as FarmToolBar;
 import module.warehouse.bag.PackItem;
 import openfl.display.DisplayObject;
@@ -437,6 +438,32 @@ class TouchInputRuntime {
 		}
 	}
 
+	// —— #440 地块详情常显目标解析（write-tests 阶段 stub，implement 原地
+	// 填实；契约见 test/shim/TouchLandInfoWiringTest.hx）——
+
+	/** 触摸按下命中是否落在「点击常显目标」上、落在哪个（// issue #440）。
+	 *
+	 * 从命中叶子沿 parent 往根走，找到 module.mainScene.farmLand.widgets.
+	 * LandItemRender 即它是常显目标本体：轻点地块调出详情（LandInfoTip）、
+	 * 抬起后不消失，下一次在任意位置按下时先合成 out 收起（spec/
+	 * interaction-map.json hover-detect 条所有者修订原文）。三个硬语义：
+	 * - 返回的是 LandItemRender **本体**，不是命中的叶子——地块上常被命中的
+	 *   是作物剪辑 `__crop__`，收获/铲除后叶子离树，若记住叶子，收起用的
+	 *   SynthOut 就派不到 FarmLandsView 的 useCapture 监听（FarmLandsView.
+	 *   hx:248-249），详情残留；
+	 * - 荒地与扩建牌不适用：LandItemRender.waste == true 的渲染器返回
+	 *   null（spec 修订条原文「荒地与扩建牌不适用本例外」——扩建牌只挂在
+	 *   waste 渲染器上，FarmLandsView.hx:763-773，waste 门天然覆盖）。waste
+	 *   判据读 get_waste 惰性字段（LandItemRender.hx:86-90）；
+	 * - 离树的渲染器按结构解析不受影响（walk 只看 parent 链——切场景后整
+	 *   棵子树离树时由 wiring 的 stage==null 兜底走 FarmApplication.hideTip
+	 *   （// issue #440 兜底行），本函数不掺和显示判断。
+	 * 非显示目标/null 是防御位（拦截链上 target 恒为显示对象，单测喂令牌
+	 * 走 null 支）。命中链上没有 LandItemRender → null（普通手势原样）。 */
+	public static function findLandInfoTarget(hit:Dynamic):LandItemRender {
+		throw new openfl.errors.Error("not implemented");
+	}
+
 	// —— #382 手势审计接线（观测面，头注「#382 手势审计接线」节）——
 
 	// 命中链构造（契约 (2)）：目标沿 parent 到根的逐层段、根→叶序；段构造走
@@ -603,6 +630,17 @@ class TouchInputRuntime {
 					}
 					synthMouse(hit, MouseEvent.MOUSE_OUT);
 					synthRoll(hit, MouseEvent.ROLL_OUT);
+				// #440（write-tests 阶段 stub，implement 原地填实）：常显支的
+				// over——派发形态与 SynthOver 逐字同（synthRoll(ROLL_OVER) +
+				// synthMouse(MOUSE_OVER)），唯一差异是审计回报走
+				// m_audit.onPersistentTipFired（长按的 onTipFired 在 #382 词表
+				// 记 tip=1＝「配对 CLICK 会被吞」，常显不吞点击不得误记长按）。
+				// 冲账 SynthOut 派发前置 stage==null 检查：记住的目标已离树
+				//（好友农场切换）时改调 m_app.hideTip()（FarmApplication.hx:835，
+				// // issue #440 兜底行）——synthRoll 的 #321 场景层排除在两条
+				// 派发支上原样保留。契约见 test/shim/TouchLandInfoWiringTest.hx
+				case SynthOverPersistent(_):
+					throw new openfl.errors.Error("not implemented");
 			}
 		}
 		m_synthesizing = false;

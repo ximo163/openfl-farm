@@ -178,6 +178,27 @@ class TouchGestureAuditModel {
 		this.openTip = true;
 	}
 
+	/** 常显 Tip 已出的回报（wiring 在泵出 SynthOverPersistent 时调，// issue
+	 * #440；write-tests 阶段 stub，implement 原地填实，契约见 test/shim/
+	 * TouchGestureAuditPersistentTest.hx）。
+	 *
+	 * 与 onTipFired 的分叉（#382 词表不失真——tip=1 的判据含义是「长按出过
+	 * 提示，配对 CLICK 会被吞」，常显手势恰恰不吞点击）：
+	 * - 手势行 tip 段记 `persist`（长按记 1）：常显轻点是值得注意的一次用户
+	 *   操作，行同级 INFO；
+	 * - **不武装配对账**（pending 恒 null）：常显手势的配对 CLICK 不被吞、
+	 *   照常执行工具动作（spec/interaction-map.json hover-detect 修订条原文
+	 *   「点击原有的工具动作（收获/播种/铲地等）照常执行，不被吞掉」），下一
+	 *   发 fed 事件不得因此冲出 noPairedClick——那行 WARN 属于长按（候选 2
+	 *   的前提形态），常显手势冲出来就是假预警、直接误导 #382 的四候选裁决；
+	 * - 配对 CLICK 到达 = 普通 DEBUG click 行（gestureSwallowed 恒 false）。
+	 *   类头「未吞的消费是静默的（原生不可达）」的登记自常显起过时：未吞
+	 *   的配对消费成为常态路径，静默照旧（行本就完整，无需增量）；
+	 * - 无 open 手势的杂散回报静默弃（防御位与 onTipFired 同形）。 */
+	public function onPersistentTipFired():Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
 	/** 抬起：手势行在此结账；dur=timerMs 与按下 timerMs 的差值。 */
 	public function onUp(x:Float, y:Float, timerMs:Int):Void {
 		if (!this.open) {

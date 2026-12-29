@@ -1448,6 +1448,22 @@ class TestMain {
 		// 缩放 blur 上限 255（openfl GlowFilter.blurX 文档值域）、k=1 组合行为
 		// 不变（恒绿钉）。修复前五面红、k=1 面恒绿。
 		runner.addCase(new shim.TouchGlowCacheHiResTest());
+		// issue #440（write-tests 阶段，对未修复的红）：[触屏] 点击地块显示
+		// 详情并保持，点别处才收起（取代长按）。spec/interaction-map.json
+		// hover-detect 条所有者修订（2026-12-28 approved）：农场地块
+		// LandItemRender 轻点即合成 over 调出详情、抬起后不消失，下一次任意
+		// 按下合成 out 收起（点到另一块地换显）；按住多久松开都算一次点击
+		// （无 500ms 到点判定）、配对 CLICK 不吞（工具动作照常执行）；荒地与
+		// 扩建牌不适用。三个受测面：TouchGestureModel 常显支（onDown 第 5 参
+		// persistentTarget——默认 false 行为一字不动）、TouchGestureAuditModel
+		// 常显回报（#382 词表新增 tip=persist、不武装配对账、未吞 CLICK 行成
+		// 常态）、TouchInputRuntime 接线（findLandInfoTarget 静态解析 + 真实
+		// FarmLayer/LandItemRender 全链：over 派在渲染器本体不是叶子、离树
+		// 叶子照收、荒地不走常显、离树渲染器走 FarmApplication.hideTip 兜底、
+		// #321 合成 ROLL_OUT 的场景层排除不回退）。
+		runner.addCase(new shim.TouchGesturePersistentTest());
+		runner.addCase(new shim.TouchGestureAuditPersistentTest());
+		runner.addCase(new shim.TouchLandInfoWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

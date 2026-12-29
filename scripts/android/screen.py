@@ -63,6 +63,25 @@ def texts(root):
     return list(dict.fromkeys(t for t in found if t))
 
 
+def look(out, nn, share=0.01):
+    """For an app that draws itself on one canvas (a game), whose tree never changes: the name of the
+    first screenshot of this run that looks like this one. Two look alike when under 1% of a 48x24
+    grey copy differs: on a real run the same screen gave 0%, another screen 3% or more."""
+    from PIL import Image
+
+    def small(path):
+        with Image.open(path) as im:
+            return list(im.convert("L").resize((48, 24), Image.BILINEAR).getdata())
+
+    now = small(out / f"{nn}.png")
+    for old in sorted(out.glob("*.png")):
+        if old.stem != str(nn):
+            then = small(old)
+            if sum(abs(a - b) > 16 for a, b in zip(now, then)) < share * len(now):
+                return old.stem
+    return str(nn)
+
+
 def main(argv=None):
     from PIL import Image
 
@@ -114,7 +133,13 @@ def main(argv=None):
              and ("ActivityManager" not in x or "ANR in" in x)]
     if lines:
         print("ERRORS SINCE LAST SCREENSHOT:\n" + "\n".join(lines[-15:]))
-    warning = progress.note(nn, state(root), texts(root), check, progress.android_problems(crash, os.environ.get("APP_ID", "")))
+    parts = state(root)
+    if parts and not texts(root):
+        try:
+            parts.append(("look", look(out, nn)))
+        except Exception:  # comparing must never break seeing the screen
+            pass
+    warning = progress.note(nn, parts, texts(root), check, progress.android_problems(crash, os.environ.get("APP_ID", "")))
     if warning:
         print(warning)
 

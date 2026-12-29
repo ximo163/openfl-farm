@@ -248,7 +248,8 @@ jobs:
   android:
     needs: [plan, build-android]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    permissions: { contents: read, actions: read, issues: write }   # issues: the last step only gets the token
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       max-parallel: 10   # model usage: see "Costs and limits" in the README
@@ -437,6 +438,13 @@ jobs:
       - name: Restore the workflow's own scripts
         if: always()
         run: git checkout -- scripts results_public.pem
+      - name: 把核实过的问题提成 issue（仓库变量 FILE_ISSUES：off / open / ready）
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERSONA: ${{ matrix.persona }}
+          MODE: ${{ vars.FILE_ISSUES || 'off' }}
+        run: python3 scripts/file_findings.py "results/$PERSONA" --repo "$GITHUB_REPOSITORY" --mode "$MODE" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Encrypt results
         if: always()
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"

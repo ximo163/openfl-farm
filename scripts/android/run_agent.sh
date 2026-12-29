@@ -127,7 +127,7 @@ export ECR_REAL_ADB
 # The app under test writes the text this agent reads, so a tool grant is a trust boundary.
 # Read is the files the briefs name (not the workspace: .git/config holds a token), writes stay
 # in results/. No `cat`: Read covers the same files.
-ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(python3 scripts/android/clip.py:*),Bash(python3 scripts/farm_save.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(test_account.md),Read(results/**),Write(./results/**),Edit(./results/**)"
+ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(python3 scripts/android/clip.py:*),Bash(python3 scripts/android/steps.py:*),Bash(python3 scripts/farm_save.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(test_account.md),Read(results/**),Write(./results/**),Edit(./results/**)"
 SETTINGS="Device: ${DEVICE}, font scale x${FONT_SCALE:-1.0}, theme ${THEME:-light}${A11Y}, language $LOCALE."
 # shellcheck source=scripts/tester_env.sh
 source scripts/tester_env.sh
@@ -229,6 +229,17 @@ if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
   python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10 guide=0 >/dev/null || true   # nothing over the farm that a loop would hit
   python3 scripts/android/repeat.py "results/$PERSONA/repeat" --app-id "$APP_ID" --minutes 15 2> "results/$PERSONA/repeat-errors.txt" || echo "repeat: stopped by an error, see repeat-errors.txt"
   python3 scripts/android/monkey.py "results/$PERSONA/monkey" --app-id "$APP_ID" --minutes "$MONKEY_MINUTES" 2> "results/$PERSONA/monkey-errors.txt" || echo "monkey: stopped by an error, see monkey-errors.txt"
+fi
+# A second look at every finding, by a model that has the pictures, the code of the game and the original, and no phone
+if [ -f briefs/judge.md ] && [ -f "results/$PERSONA/report.md" ] && [ "${AGENT_CLI:-claude}" = claude ]; then
+  mkdir -p "results/$PERSONA/judge"
+  [ ! -e "results/$PERSONA/judge/issues.json" ] || mv "results/$PERSONA/judge/issues.json" "results/$PERSONA/judge/not-from-the-judge.json"   # the tester may write in results/: only the judge's own list opens issues
+  python3 -c 'import sys; sys.path.insert(0, "scripts/android"); import farm_log; print(farm_log.read(sys.argv[1], "grep -h gesture files/diag/session-*.log"))' "$APP_ID" > "results/$PERSONA/taps.log"
+  # shellcheck disable=SC2086
+  claude -p "Read briefs/judge.md and do what it says. PERSONA=$PERSONA." --model "${MODEL:-sonnet}" --max-turns 200 $BUDGET_ARGS --output-format json \
+    --tools "Read,Write,Grep,Glob" --allowedTools "Read(briefs/**),Read(results/**),Read(src/**),Read(legacy/**),Read(spec/**),Read(handbook/**),Grep,Glob,Write(./results/$PERSONA/judge/**)" \
+    --system-prompt "$AGENT_SYSTEM_PROMPT" > results/judge-output.json 2> results/judge-errors.txt
+  python3 scripts/agent_status.py results/judge-output.json results/judge-errors.txt "$PERSONA judge" || true
 fi
 echo "Agent finished (exit $CODE), $(find "results/$PERSONA" -type f | wc -l) files"
 # 7. What the run proves, and the exit code when FAIL_ON asks for one (docs/ci.md).

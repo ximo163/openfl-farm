@@ -8,6 +8,9 @@ screenrecord writes one frame per change of the display, so the times also say h
 import io, json, os, re, struct, subprocess, sys, time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import farm_log  # noqa: E402
+
 REMOTE = "/data/local/tmp/ecr-clip.mp4"   # out of the shared storage: the app's gallery would show it
 PER_SHEET, SHEETS, WIDTH = 6, 2, 760
 
@@ -29,7 +32,9 @@ def screen_size():
     return struct.unpack(">II", png[i + 16:i + 24])
 
 
-def record(video, x, y, seconds, hold=False):
+def record(video, do, limit=60):
+    """Films the screen while do() runs. Returns what do() returned, with the seconds from the start of the
+    recorder to the start of do(), and from there to the end."""
     w, h = screen_size()
     size = f"{w * 2 // 3 // 16 * 16}x{h * 2 // 3 // 16 * 16}"
     adb("shell", "settings", "put", "system", "show_touches", "1", real=True)
@@ -38,20 +43,14 @@ def record(video, x, y, seconds, hold=False):
             adb("shell", "rm", "-f", REMOTE, real=True)
             started = time.monotonic()
             rec = subprocess.Popen([os.environ.get("ECR_REAL_ADB", "adb"), "shell", "screenrecord", *opt,
-                                    "--bit-rate", "8000000", "--time-limit", "60", REMOTE],
+                                    "--bit-rate", "8000000", "--time-limit", str(limit), REMOTE],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1.5)
             if rec.poll() is None:
                 break
         else:
             sys.exit("screenrecord did not start: use screen.py for this step")
-        if hold:
-            tapped = time.monotonic()
-            adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(int(seconds * 1000)))
-        else:
-            adb("shell", "input", "tap", str(x), str(y))
-            tapped = time.monotonic()   # `input` returns once the tap was delivered
-            time.sleep(seconds)
+        tapped, said = do()
         stopped = time.monotonic()
         adb("shell", "pkill", "-INT", "screenrecord", real=True)
         try:
@@ -64,7 +63,7 @@ def record(video, x, y, seconds, hold=False):
         adb("shell", "settings", "put", "system", "show_touches", "0", real=True)
     if not video.is_file() or video.stat().st_size < 1000:
         sys.exit("no video was recorded: use screen.py for this step")
-    return tapped - started, stopped - tapped
+    return tapped - started, stopped - tapped, said
 
 
 def frame_times(video):
@@ -112,7 +111,7 @@ def hand(x, y, unit):
 
 
 def sheets(video, out, nn, tap, at, lo, hi, hold=False):
-    """at: where the tap landed, as shares of the width and height."""
+    """at: where the tap landed, as shares of the width and height; or [[ms, x, y], ...] for several taps."""
     from PIL import Image, ImageDraw
     times = frame_times(video)
     idx = [i for i, t in enumerate(times) if lo <= (t - tap) * 1000 <= hi]
@@ -132,11 +131,12 @@ def sheets(video, out, nn, tap, at, lo, hi, hold=False):
         for k, im in enumerate(part):
             x, y = cw * (k % 2), ch * (k // 2)
             sheet.paste(im, (x, y + 20))
-            cx, cy = x + at[0] * im.width, y + 20 + at[1] * im.height
+            ms = (times[chosen[s + k]] - tap) * 1000
+            last = at if not isinstance(at[0], list) else ([p[1:] for p in at if p[0] <= ms + 60] or [at[0][1:]])[-1]
+            cx, cy = x + last[0] * im.width, y + 20 + last[1] * im.height
             ImageDraw.Draw(sheet).ellipse((cx - 9, cy - 9, cx + 9, cy + 9), outline="red", width=2)
             if hold:   # about 9 mm a unit on a 6.4 inch phone
                 ImageDraw.Draw(sheet).line([(px, min(py, y + 20 + im.height)) for px, py in hand(cx, cy, im.width / 17)], fill="orange", width=2)
-            ms = (times[chosen[s + k]] - tap) * 1000
             ImageDraw.Draw(sheet).text((x + 4, y + 4), f"{s + k + 1}.  {ms:+.0f} ms", fill="black")
         path = out / f"{nn}-{s // PER_SHEET + 1}.png"
         sheet.save(path)
@@ -165,10 +165,23 @@ def main(argv=None):
     seconds = min(max(float(args[4]) if len(args) > 4 else 3, 1), 10)
     out.mkdir(parents=True, exist_ok=True)
     w, h = screen_size()
-    before, after = record(video, x, y, seconds, hold)
+    def do():
+        if hold:
+            began = time.monotonic()
+            adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(int(seconds * 1000)))
+            return began, None
+        adb("shell", "input", "tap", str(x), str(y))
+        began = time.monotonic()   # `input` returns once the tap was delivered
+        time.sleep(seconds)
+        return began, None
+    app = os.environ.get("APP_ID", "")
+    log = farm_log.recent(app)
+    before, after, _ = record(video, do)
     tap = tap_time(frame_times(video), before, after)
     memo.write_text(json.dumps({"tap": tap, "at": [x / w, y / h], "hold": hold}))
     sheets(video, out, nn, tap, [x / w, y / h], -200, seconds * 1000, hold)
+    if log and not hold:
+        print("\n".join(farm_log.tell(app, log, 1)))
 
 
 if __name__ == "__main__":

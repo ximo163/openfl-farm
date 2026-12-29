@@ -21,6 +21,11 @@
 - `widgets/ProfileMsg|ProfileHead|ProfileLog|ProfileCost|ProfileSystemMsg|
   ProfileHistory|HistoryItem`：六页 + 成果格。`ProfileHistory` 成鱼/成果
   复用同一类、靠构造 flag 分素材（HistoryItem 基类 + 鱼/作物两壳）。
+- `ProfileCost.addText` 的样式文字提在常量 `LINK_STYLE_CSS`、**不含空规则**：
+  原文（ProfileCost.as:141）的 `a:link{}` 空规则在 openfl 9.5.2 的
+  CSSParser 上必抛空引用、android 开窗即闪退（#473，去空规则后外观不变，
+  openfl 修好时按常量 PORT-NOTE 恢复原文）——教训与防法见
+  [lessons #473 条](../lessons/index.md)。
 - `widgets/HistoryItemTip`：成果格悬停 tip（common/view/tip/Tip 通道）。
 - `common/view/window/PostWindow`（spec :227 公告窗条目，#45 补 #31 漏翻，
   替换 #9 闭包 stub）：公告窗本体不在 module/messages 包——调用方是

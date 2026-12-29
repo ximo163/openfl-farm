@@ -1512,6 +1512,16 @@ class TestMain {
 		runner.addCase(new module.warehouse.house.widgets.PlantRenderItemIconDelayTest());
 		runner.addCase(new module.warehouse.house.widgets.FishRenderItemIconDelayTest());
 		runner.addCase(new module.messages.widgets.HistoryItemIconDelayTest());
+		// issue #473（write-tests 阶段，对 stub 失败）：[确定性闪退] 点头像或
+		// 左侧消息图标开「个人信息」窗即崩——ProfileCost.addText 的样式文字
+		// 含空规则 a:link{}，openfl 9.5.2 的 CSSParser.parseRules 读 null 的
+		// arr.length（CSSParser.hx:54 ← getMatches :616 零匹配返 null）空引用
+		// （android 模拟器 run 52516653706；eval 同抛、形态 "Null Access"）。
+		// 契约三条：ProfileCost.LINK_STYLE_CSS 样式常量（implement 去空规则）
+		// parseCSS 不抛且 a:hover 的 textDecoration=underline——修复前 stub
+		// 持原文必红；引擎钉板带空规则原文必抛（openfl 修好时绿转红、提醒
+		// 恢复原文）；RedUpWindow/ShopView 两段同文样式文字正常解析不受影响。
+		runner.addCase(new module.messages.widgets.ProfileCostTest());
 		Report.create(runner);
 		runner.run();
 	}

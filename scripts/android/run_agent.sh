@@ -228,6 +228,8 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
   done
 fi
 python3 -c 'import sys; sys.path.insert(0, "scripts/android"); import farm_log; farm_log.keep(sys.argv[1], sys.argv[2])' "$APP_ID" "results/$PERSONA/taps.log"   # before the scripts below start the game many times
+# How the game starts: how long the screen is blank, how long until the farm is there
+python3 scripts/android/boot.py "results/$PERSONA/boot" --app-id "$APP_ID" 2> "results/$PERSONA/boot-errors.txt" || echo "boot: stopped by an error, see boot-errors.txt"
 # Tests with no model, once the agent is done: it must not see what they find
 if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
   python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10 guide=0 history=1 >/dev/null || true   # nothing over the farm that a loop would hit

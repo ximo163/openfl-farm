@@ -133,6 +133,16 @@ open|close frames=<n> maxFrame=<ms>ms|na firstShow=<ms>ms|na
   完成/起表拍后被打断＝无样本渲染 `na`（landpick 的 dur=na 同款防御位
   语义）。
 
+健康判读口径（与 [diag-log.md](diag-log.md) 弹窗动画行同源；round 3
+更正——曾按 60fps 写期望帧数/帧预算，与真机帧率矛盾）：本类别只在
+native GPU 路出现，而 native 消费 Project.xml 的 fps="24"（lime Window
+构造经 CFFI 做底层节流；html5 不消费 frameRate 是 #111 的坑——且 html5
+软件路本就不接本类别），FrameRateGlue.applyAtFirstFrame 又无目标条件把
+stage.frameRate 钉 24——判读一律按 24fps：一拍 41.7ms、maxFrame 帧预算
+41.7ms；期望拍数按离散计数推（frames 连起表拍、完成拍都计）＝300ms
+补间需 ceil(300/41.7)＝8 个推进拍——关窗 frames＝9（起表拍+8）、开窗
+＝10（再含 prime 拍），节奏抖动 ±1。
+
 期望值逐字钉死在 PopUpRealMoveTest（`drainLines` 取走即清的拷贝语义，
 TouchGestureAuditModel 同款纪律）；生产接线在 PopUpRealMoveRuntime 的
 ENTER_FRAME 监听里逐条落盘（DEBUG 过 debugEnabled 开关，

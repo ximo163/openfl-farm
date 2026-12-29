@@ -170,6 +170,8 @@ map_agent() {
   python3 scripts/agent_status.py results/agent-output.json results/agent-errors.txt "$PERSONA" || true
   python3 scripts/ecr_trace.py "$dir" --persona "$PERSONA" --app-id "$APP_ID" --agent-output results/agent-output.json || true
 }
+python3 scripts/android/perf.py watch "results/$PERSONA/memory.tsv" --app-id "$APP_ID" 2>/dev/null &
+WATCH=$!
 case "${MAP:-none}" in
   robot|robot+agent|robot+haiku)
     # The robot goes back over its screens on purpose: its notes serve for crashes only, and an agent starts new ones
@@ -232,6 +234,8 @@ if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
   python3 scripts/android/repeat.py "results/$PERSONA/repeat" --app-id "$APP_ID" --minutes 35 2> "results/$PERSONA/repeat-errors.txt" || echo "repeat: stopped by an error, see repeat-errors.txt"
   python3 scripts/android/monkey.py "results/$PERSONA/monkey" --app-id "$APP_ID" --minutes "$MONKEY_MINUTES" 2> "results/$PERSONA/monkey-errors.txt" || echo "monkey: stopped by an error, see monkey-errors.txt"
 fi
+kill "$WATCH" 2>/dev/null
+python3 scripts/android/perf.py report "results/$PERSONA/memory.tsv" "results/$PERSONA/memory.md" || true
 # A second look at every finding, by a model that has the pictures, the code of the game and the original, and no phone
 if [ -f briefs/judge.md ] && [ -f "results/$PERSONA/report.md" ] && [ "${AGENT_CLI:-claude}" = claude ]; then
   mkdir -p "results/$PERSONA/judge"

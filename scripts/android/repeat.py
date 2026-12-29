@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import monkey  # noqa: E402
+import perf  # noqa: E402
 
 LOGIC_WIDTH, OPEN, WAIT = 1024, 0.05, 8
 LEAST = 45   # the pale sheet behind a window changes every pixel by up to 38: that is not the window
@@ -60,7 +61,7 @@ class Loop:
         return None, None
 
     def run(self, spec, how, end, out):
-        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "tapsLost": 0, "stopped": None}
+        r = {"name": spec["name"], "close": how, "rounds": 0, "openSeconds": [], "closeSeconds": [], "memoryMB": [], "tapsLost": 0, "normal": spec.get("normal", {}), "stopped": None}
         self.phone.start()
         img, base = self.phone.look()
         w, h = img.size
@@ -122,17 +123,25 @@ def middle(values):
     return round(statistics.median(values), 2) if values else None
 
 
+def wrong(r):
+    """What the numbers of a loop say, by rules and not by eye: [text]."""
+    more = perf.leak(r["memoryMB"])
+    return ([f"内存一直涨：第 10 次之后每 10 次仍多占 {more} MB"] if more else []) + [
+        f"{what}{said}" for what, key in (("打开", "openSeconds"), ("关闭", "closeSeconds"))
+        for said in [perf.slower(r[key], r.get("normal", {}).get(key))] if said]
+
+
 def report(results):
     words = {None: "做完", "out of time": "时间到，没做完", "the game ended": "**游戏退出了**",
              "no answer to this tap, the rest of the game works": "**点了没反应，但游戏其他部分正常**",
              "nothing answers any more": "**整个游戏都点不动了**", "the window did not close": "**窗口关不掉**",
              "the window it needs did not open": "要用的窗口没打开"}
     lines = ["# 反复开关测试", "", "模拟器比真手机慢，秒数只用来比较前后变化和两种关法，不代表真机。", "",
-             "| 窗口 | 关闭方式 | 成功次数 | 结果 | 打开（前 5 次 → 后 5 次，秒） | 关闭（前 5 次 → 后 5 次，秒） | 内存（MB，每 10 次） | 点了没反应、再点才开 |", "|---|---|---|---|---|---|---|---|"]
+             "| 窗口 | 关闭方式 | 成功次数 | 结果 | 打开（前 5 次 → 后 5 次，秒） | 关闭（前 5 次 → 后 5 次，秒） | 内存（MB，每 10 次） | 点了没反应、再点才开 | 性能异常 |", "|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         o, c = r["openSeconds"], r["closeSeconds"]
         lines.append(f"| {r['name']} | {'右上角 X' if r['close'] == 'x' else '下方取消'} | {r['rounds']} | {words[r['stopped']]} | "
-                     f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])} | {' → '.join(str(m) for m in r['memoryMB'])} | {r['tapsLost']} 次 |")
+                     f"{middle(o[:5])} → {middle(o[-5:])} | {middle(c[:5])} → {middle(c[-5:])} | {' → '.join(str(m) for m in r['memoryMB'])} | {r['tapsLost']} 次 | {'**' + '；'.join(wrong(r)) + '**' if wrong(r) else '无'} |")
     return "\n".join(lines) + "\n"
 
 
@@ -158,7 +167,7 @@ def main(argv=None):
     (out / "repeat.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "report.md").write_text(report(results), encoding="utf-8")
     bad = sum(r["stopped"] not in (None, "out of time") for r in results)
-    print(f"repeat: {sum(r['rounds'] for r in results)} rounds in {len(results)} loops, {bad} stopped before the end")
+    print(f"repeat: {sum(r['rounds'] for r in results)} rounds in {len(results)} loops, {bad} stopped before the end, {sum(bool(wrong(r)) for r in results)} with abnormal speed or memory")
 
 
 if __name__ == "__main__":

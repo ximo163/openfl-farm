@@ -82,7 +82,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     w, h = clip.screen_size()
     pid = clip.adb("shell", "pidof", app, real=True).stdout.strip()
-    log = farm_log.recent(app)
+    log, crashed = farm_log.recent(app), {c["at"] for c in farm_log.crashes(app)}
 
     def do():
         try:
@@ -108,7 +108,10 @@ def main(argv=None):
         told = farm_log.tell(app, log, len(taps))
         print("\n".join(told if len(told) <= 16 else [*told[:6], f"... {len(told) - 12} more ...", *told[-6:]]))
     now = clip.adb("shell", "pidof", app, real=True).stdout.strip()
-    if not now:
+    new = [c for c in farm_log.crashes(app) if c["at"] not in crashed]
+    if new:   # the process can stay for a while with nothing on the screen
+        print("THE GAME CRASHED DURING THESE STEPS: " + "\n".join([new[-1]["error"], *new[-1]["stack"][:12]]))
+    elif not now:
         print("THE GAME IS NO LONGER RUNNING")
     elif pid and now != pid:
         print("THE GAME ENDED AND WAS STARTED AGAIN DURING THESE STEPS")

@@ -104,11 +104,11 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
         if alive == pid and phone.in_front():
             img, _ = phone.look()
             return True
-        if alive == pid:      # still running, but something else is in front: a link, or the home screen
+        new = [c for c in phone.crash_log() if c["at"] not in seen]   # after a crash the process often stays for a while, with nothing on the screen
+        if alive == pid and not new:      # something else is in front: a link, or the home screen
             left.append((x, y, where))
             fresh()
             return False
-        new = [c for c in phone.crash_log() if c["at"] not in seen]
         seen.update(c["at"] for c in new)
         record(before, x, y, where, new)
         fresh()
@@ -133,7 +133,7 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
             was = phone.start()
             phone.tap(x, y)
             sleep(3)
-            crash["again"] = phone.pid() != was
+            crash["again"] = phone.pid() != was or not phone.in_front()
             seen.update(c["at"] for c in phone.crash_log())
 
     while todo and clock() < end:

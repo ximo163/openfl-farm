@@ -90,7 +90,7 @@ class Loop:
                 self.phone.tap(*at(spec["open"]))
                 took, box = self.until(base, True)
                 r["tapsLost"] += took is not None
-            if self.phone.pid() != pid:
+            if self.phone.pid() != pid or not self.phone.in_front():   # after a crash the process can stay for a while
                 r["stopped"] = "the game ended"
                 break
             if took is None:

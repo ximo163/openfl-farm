@@ -82,25 +82,56 @@ import openfl.display.InteractiveObject;
  *    结束恢复窗口**原来的** mouseEnabled/mouseChildren——原本不可点击
  *    的照旧不可点击。
  *
- * —— 第一帧协议（issue「第一帧的处理」）——
+ * —— 第一帧协议（issue「第一帧的处理」「计时从首帧渲染之后开始」；
+ *  // changed for #442 round 2：review-impl round 2 驳回上一版「首拍
+ *  起表」——起表时刻与首帧渲染的先后顺序倒了，本版按更正后的契约）——
  *
- *  调用即进入 PENDING：alpha 置「接近 0」且必须 >0（alpha 恰为 0 时
- *  引擎跳过渲染——Context3DDisplayObjectContainer.renderDrawable 开头，
- *  缓存不会生成）、y 落起点位、鼠标屏蔽生效、登记 effectInstances；第一
- *  拍 advance 才起表（t0=该拍 nowMs，计时不起于调用时刻）。首帧把首次
- *  生成 GPU 缓存的开销（CacheHiRes 缩放滤镜介入后的 k 倍重建）吃在窗口
- *  近乎不可见的一帧里，不许它吃进动画起步。
+ *  openfl 的帧循环里 ENTER_FRAME 广播先于本帧渲染（openfl 9.5.2 Stage.hx
+ *  的渲染处理器：先派 ENTER_FRAME 再 __render）。advance 挂在 ENTER_FRAME
+ *  上，任何一拍都落在当帧渲染之前——若首拍即起表，首次生成 GPU 缓存的
+ *  开销（矢量/文字按 k 倍密度栅格化 + 阴影滤镜合成）会落进起表后的第一
+ *  个帧间隔里、从动画计时中扣掉——正是 issue 要消灭的「起步吞帧」形态
+ *  本身。更正后的时序：
  *
- * —— 诊断行（issue「测量」；格式与分类 agent 裁决、登记于此）——
+ *  - 开窗（In）两拍制：调用即 PENDING——alpha 置「接近 0」且必须 >0
+ *    （alpha 恰为 0 时引擎跳过渲染——Context3DDisplayObjectContainer.
+ *    renderDrawable 开头，缓存不会生成）、y 落起点位、鼠标屏蔽生效、
+ *    登记 effectInstances。调用后第一拍 advance 只做 prime——不消费
+ *    时间、不起表、不动 alpha/y；这一拍之后的当帧渲染把窗口以动画起步
+ *    态画出来，GPU 缓存在此生成，开销全部吃进近零 alpha 不可见的相位。
+ *    第二拍才起表（t0＝第二拍 nowMs）——第二拍是 prime 渲染之后的第
+ *    一拍，「计时从首帧渲染之后开始」的机器化表达：缓存建得越久第二拍
+ *    来得越晚，开销由 firstShow 捕获、不进动画计时。完成点＝
+ *    t0+TweenEffect.duration。
+ *  - 关窗（Out）无 prime：关窗动画的起步态就是窗口当前的可见态（to
+ *    补间自当前 y/alpha 出发、不预跳——Move.as:64-66），该状态自窗口
+ *    显示以来每帧都在渲染、GPU 缓存早已存在——没有任何东西可 prime。
+ *    prime 拍在此只会往点击与动画起步之间插一整帧可见的死时间——那正
+ *    是 issue 根因 4 要消灭的「点关闭先顿一下」。故关窗首拍即起表
+ *    （t0＝首拍）。真链上 Out 动画只发生在已稳定显示的窗口上：
+ *    EffectManager.playEffect 的 else 支（EffectManager.as:38-41）对
+ *    进行中的动画只 complete+直调回调、不启动新动画，「开窗途中直关」
+ *    的反例不存在。
+ *  - eval 单测没有渲染：渲染先后位由状态机形状（两拍制/首拍制）承载；
+ *    真渲染时序归 CI 画面比对与真机诊断行。
+ *
+ * —— 诊断行（issue「测量」；格式与分类 agent 裁决、登记于此；
+ *  // changed for #442 round 2：maxFrame/firstShow 口径随起表契约更正）——
  *
  *  每次开/关动画结束（含中途打断）恰一行：
  *    {level:"DEBUG", category:"popupmove",
  *     message:"open|close frames=<n> maxFrame=<ms>ms|na firstShow=<ms>ms|na"}
- *  frames=本动画消费的 advance 拍数（PENDING 中被打断=0）；maxFrame=帧
- *  样本（首拍=首拍 nowMs-调用时刻 ms、其后逐拍差）的最大值，无样本渲染
- *  na（landpick 的 dur=na 同款防御位语义）；firstShow=首拍与调用时刻的
- *  差（关窗同式——帧对齐延迟），无拍渲染 na。wiring 逐条 DiagLog.log
- *  落盘（eval 单测 ioOn=false，只能经 drainLines 观测）。
+ *  frames=本动画消费的 advance 拍数（开窗含 prime 拍——它也是动画推进
+ *  状态机的一拍，且 prime 帧确实被渲染；PENDING 中被打断=0、prime 后
+ *  起表前打断=1）；firstShow=起表拍 nowMs−调用时刻（关窗同式）——开窗
+ *  的起表拍在 prime 渲染之后，故 firstShow 覆盖缓存构建引发的首次显示
+ *  延迟（issue 测量动机「卡顿来自动画还是内容构建」的判读位），未起表
+ *  被打断渲染 na；maxFrame=起表拍之后逐拍间隔（nowMs−上一拍）的最大值
+ *  ——纯动画推进期内的最长帧（起步吞帧看 firstShow、过程掉帧看
+ *  maxFrame）。prime 区间不进样本——它的开销已由 firstShow 捕获，混进
+ *  maxFrame 会把「构建耗时长」误读成「动画掉帧」；起表即完成/起表拍后
+ *  被打断＝无样本渲染 na（landpick 的 dur=na 同款防御位语义）。wiring
+ *  逐条 DiagLog 落盘（eval 单测 ioOn=false，只能经 drainLines 观测）。
  *
  * —— 偏差候选（登记型，人维护 spec/deviations.json，agent 不写）——
  *
@@ -278,15 +309,21 @@ private class PopUpRealMoveHandle {
 	var savedMouseChildren:Bool;
 
 	// —— 推进状态 ——
-	/** false=PENDING（第一帧协议）：首拍 advance 才起表。 */
+	/** 开窗专用：prime 拍已消费（第一帧协议两拍制，PopUpRealMove 类头）。
+	 *  关窗无 prime——起步态就是已渲染已缓存的可见态，无可 prime。 */
+	public var primed:Bool = false;
+	/** false=未起表（PENDING/prime 相位）：起表拍才钉 t0。 */
 	public var started:Bool = false;
 	public var t0:Int = 0;
+	/** 上一拍 nowMs（含 prime/起表拍自身——样本恒为「距上一拍」的间隔）。 */
 	public var lastTickMs:Int = 0;
-	/** 消费的 advance 拍数（完成拍也计）。 */
+	/** 消费的 advance 拍数（开窗含 prime 拍，完成拍也计）。 */
 	public var frames:Int = 0;
-	/** 首拍 nowMs-callTime；-1=未起表（PENDING 打断的 na 位）。 */
+	/** 起表拍 nowMs-callTime；-1=未起表（PENDING/prime 相位打断的 na 位）。 */
 	public var firstShowMs:Int = -1;
-	/** 帧样本最大值（首拍=调用差、其后逐拍差）；-1=无样本。 */
+	/** 帧样本最大值——只数起表拍之后的逐拍间隔（prime 区间的开销已由
+	 *  firstShow 捕获，混进来会把「构建耗时长」误读成「动画掉帧」）；
+	 *  -1=无样本。 */
 	public var maxFrameMs:Int = -1;
 	/** 终态幂等位：回调恰一次的闸。 */
 	public var finished:Bool = false;
@@ -360,23 +397,37 @@ private class PopUpRealMoveHandle {
 		Reflect.callMethod(null, callBack, parameters != null ? parameters : []);
 	}
 
-	/** 每帧一拍（advance 喂）：PENDING 首拍起表、RUNNING 推进、到点收尾。 */
+	/** 每帧一拍（advance 喂）：第一帧协议的状态机形状（PopUpRealMove 类头
+	 *  「第一帧协议」节）——开窗两拍制（prime 拍 → 起表拍）、关窗首拍即
+	 *  起表；起表后逐拍推进、到点收尾。 */
 	public function tick(nowMs:Int):Void {
 		if (finished) {
 			return;
 		}
+		frames++;
 		if (!started) {
-			// 首拍起表（issue 第一帧协议）：计时不起于调用时刻
+			if (kind == "open" && !primed) {
+				// 开窗 prime 拍：只铺首帧渲染——不消费时间、不起表、不动
+				// alpha/y（PENDING 布好的近零 alpha + 起点位原样保持）。
+				// 这一拍之后的当帧渲染按起步态把窗口画出、GPU 缓存在此
+				// 生成，开销吃进近零 alpha 不可见的相位
+				primed = true;
+				lastTickMs = nowMs;
+				return;
+			}
+			// 起表拍（开窗＝第二拍——prime 渲染之后的第一拍，「计时从首帧
+			// 渲染之后开始」的机器化表达；关窗＝首拍——起步态早已在屏已
+			// 缓存，无可 prime，prime 只会往点击与动画起步之间插一整帧
+			// 可见死时间，即 issue 根因 4 要消灭的「先顿一下」）。
+			// 本拍 p=0、无样本——样本只数起表拍之后的逐拍间隔
 			started = true;
 			t0 = nowMs;
 			lastTickMs = nowMs;
-			frames = 1;
 			firstShowMs = nowMs - callTime;
-			maxFrameMs = firstShowMs;
 			applyProgress(0);
 			return;
 		}
-		frames++;
+		// 起表拍之后的逐拍样本（nowMs−上一拍）：完成拍也是样本
 		var sample:Int = nowMs - lastTickMs;
 		if (sample > maxFrameMs) {
 			maxFrameMs = sample;

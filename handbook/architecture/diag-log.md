@@ -184,14 +184,18 @@ getOutput 配对账。真机复现与导出归所有者侧（采集命令同页�
 DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`：
 
 - `open|close frames=<n> maxFrame=<ms>ms|na firstShow=<ms>ms|na`——
-  `frames`＝消费的 advance 拍数（0.3 秒 @60fps 期望约 18±，PENDING 中
-  打断＝0）；`maxFrame`＝帧样本最大值（首拍＝调用差、其后逐拍差）；
-  `firstShow`＝调用动画到首帧显示的差。无样本段渲染 `na`。
-- 判读：换包后 maxFrame 应回落到帧预算内（一帧 16.7ms@60fps，首建
-  k 倍缓存的那一拍允许高——第一帧协议有意把它吃在近零 alpha 的一帧里，
-  期望形态＝firstShow 偏大但动画过程 maxFrame 平稳）；若起步仍吞帧
-  （firstShow/首样本大）或过程仍有大 maxFrame，按行内数字定位是首建
-  缓存还是逐帧重画。html5 软件路不接本类别（原版 Move 照走）。
+  `frames`＝消费的 advance 拍数（开窗含 prime 拍；0.3 秒 @60fps 期望
+  约 18±1，PENDING 中打断＝0）；`firstShow`＝起表拍−调用时刻——开窗
+  两拍制下起表拍在 prime 渲染之后，覆盖首建缓存的延迟；
+  `maxFrame`＝**起表拍之后**逐拍间隔的最大值（prime 区间不进样本——
+  构建耗时已由 firstShow 捕获，混进 maxFrame 会把「构建慢」误读成
+  「动画掉帧」；round 2 更正的口径）。无样本段渲染 `na`。
+- 判读：换包后 maxFrame 应回落到帧预算内（一帧 16.7ms@60fps）；首建
+  k 倍缓存的开销由第一帧协议吃在 prime 区间里，期望形态＝firstShow 偏大
+  但 maxFrame 平稳——两者**分开看**正是本类别存在的意义（卡顿来自动画
+  还是窗口内容构建）；若 maxFrame 仍大＝逐帧重画未除，若 firstShow 大
+  而 maxFrame 平＝剩余卡顿在内容构建（另立单，issue 边界节）。html5
+  软件路不接本类别（原版 Move 照走）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

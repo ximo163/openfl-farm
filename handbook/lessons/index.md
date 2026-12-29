@@ -5216,3 +5216,23 @@
   `maybeSwapEffect(cast e.target, …)` 过类型闸、函数内
   `Std.isOfType + cast` 收窄成 BaseWindow 再碰字段。本单的
   scan_dyn_writes/scan_dyn_access 双扫零新增命中就是这条的验收面。
+
+## 2026-12-29 · #442 implement round 2（prime 拍时序更正）
+
+- **openfl 的帧循环是「ENTER_FRAME 广播 → 本帧渲染」**：挂在 ENTER_FRAME
+  上的推进函数，任何一拍都落在**当帧渲染之前**——「prime 一帧再开始
+  计时」的第一帧协议里，prime 拍起表是错的：起表时刻先于首帧渲染，
+  首建 GPU 缓存的开销（它在 prime 拍之后的渲染里发生）会落进起表后的
+  第一个帧间隔、从动画计时里扣掉，「起步吞帧」换个相位原样回来。怎么
+  发现：review-impl round 2 驳回 round 1 契约（首拍即 t0），write-tests
+  visit 2 按更正后的时序重写契约（开窗两拍制：prime 拍不消费时间、
+  不起表、不动 alpha/y，第二拍才起表；关窗无 prime——起步态早已在屏
+  已缓存，prime 只会插一整帧可见死时间）。防：凡「先做 X 一帧再开始
+  计时」的协议，先把 openfl 帧循环里 X 实际发生在哪一拍搞清楚——
+  ENTER_FRAME 拍与渲染的先后位是语义，不是实现细节；eval 单测没有渲染，
+  这类时序契约只能靠状态机形状（几拍制）承载，推理时挂点相位要画全。
+- **测量口径随状态机形状走**：firstShow/maxFrame 分工（构建耗时归
+  firstShow、动画推进期掉帧归 maxFrame）要求 maxFrame 只数起表拍之后
+  的样本——prime 区间混进来会把「构建慢」误读成「动画掉帧」，两个数字
+  要分开正是 issue 立测量的目的。改时序契约时诊断行口径同步重推一遍，
+  别只改动画不改测量。

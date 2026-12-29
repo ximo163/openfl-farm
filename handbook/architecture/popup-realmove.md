@@ -78,13 +78,23 @@ distance、alpha 1→0），x 不动。回调恰一次、参数表原样透传�
 跳到与自然完成相同的终态且幂等——开关互串不留半透明窗、不启动第二条
 动画。
 
-**第一帧协议**：调用即 PENDING——alpha 置近零（**必须 >0**：恰为 0 时
-引擎跳过渲染，Context3DDisplayObjectContainer.renderDrawable 开头，
-GPU 缓存不会生成；0.01 是实现自决值，契约只钉 (0,0.1) 区间）、y 落起点、
-鼠标屏蔽生效、登记 effectInstances；计时不起于调用时刻，首拍 advance 才
-起表（t0＝该拍）。首建 k 倍缓存的开销吃在窗口近乎不可见的一帧里，不吃
-进动画起步。受控钟（pinClock）与 advance 合成拍是单测观测面，生产 wiring
-喂 `As3.getTimer()` 与原版 TweenLite 同钟同相位（ENTER_FRAME 帧驱动，
+**第一帧协议**（// changed for #442 round 2：review-impl round 2 驳回
+「首拍起表」——openfl 的帧循环里 ENTER_FRAME 广播先于本帧渲染，advance
+挂在 ENTER_FRAME 上、任何一拍都落在当帧渲染之前，首拍即起表会把首建缓存
+的开销扣进起表后第一个帧间隔——正是要消灭的「起步吞帧」形态本身；坑记在
+lessons 2026-12-29 round 2 条）：调用即 PENDING——alpha 置近零（**必须
+>0**：恰为 0 时引擎跳过渲染，Context3DDisplayObjectContainer.renderDrawable
+开头，GPU 缓存不会生成；0.01 是实现自决值，契约只钉 (0,0.1) 区间）、y 落
+起点、鼠标屏蔽生效、登记 effectInstances。**开窗两拍制**：调用后第一拍
+只做 prime——不消费时间、不起表、不动 alpha/y，这一拍之后的当帧渲染把
+窗口以起步态画出、GPU 缓存在此生成，开销吃进近零 alpha 不可见的相位；
+第二拍才起表（t0＝第二拍），即「计时从首帧渲染之后开始」的机器化表达。
+**关窗无 prime**：起步态就是窗口当前的可见态、自显示以来每帧都在渲染、
+缓存早已存在——无可 prime，prime 只会往点击与动画起步之间插一整帧可见
+死时间（issue 根因 4 要消灭的「先顿一下」），故关窗首拍即起表；真链上
+「开窗途中直关」不存在（EffectManager else 支只 complete+直调回调）。
+受控钟（pinClock）与 advance 合成拍是单测观测面，生产 wiring 喂
+`As3.getTimer()` 与原版 TweenLite 同钟同相位（ENTER_FRAME 帧驱动，
 「帧驱动的不许改成时间驱动」）。
 
 ## 与 CacheHiRes / 阴影垫的关系
@@ -110,11 +120,18 @@ GPU 缓存不会生成；0.01 是实现自决值，契约只钉 (0,0.1) 区间�
 open|close frames=<n> maxFrame=<ms>ms|na firstShow=<ms>ms|na
 ```
 
-- `frames`＝本动画消费的 advance 拍数（PENDING 中打断＝0）；
-- `maxFrame`＝帧样本最大值——首拍＝调用差、其后逐拍差（卡顿形态的定位
-  读数：起步吞帧看 firstShow/首样本，过程掉帧看 maxFrame）；
-- `firstShow`＝首拍与调用时刻的差；无样本渲染 `na`（landpick 的
-  dur=na 同款防御位语义）。
+- `frames`＝本动画消费的 advance 拍数（开窗含 prime 拍——它也是推进
+  状态机的一拍且 prime 帧确实被渲染；PENDING 中打断＝0、prime 后起表前
+  打断＝1）；
+- `firstShow`＝起表拍 nowMs−调用时刻（关窗同式）；开窗的起表拍在 prime
+  渲染之后，故 firstShow 覆盖缓存构建引发的首次显示延迟——「卡顿来自
+  动画还是内容构建」的判读位；未起表被打断渲染 `na`；
+- `maxFrame`＝起表拍之后逐拍间隔（nowMs−上一拍）的最大值——纯动画
+  推进期内的最长帧（起步吞帧看 firstShow、过程掉帧看 maxFrame）。
+  **prime 区间不进样本**——它的开销已由 firstShow 捕获，混进 maxFrame
+  会把「构建耗时长」误读成「动画掉帧」（round 2 更正的口径）；起表即
+  完成/起表拍后被打断＝无样本渲染 `na`（landpick 的 dur=na 同款防御位
+  语义）。
 
 期望值逐字钉死在 PopUpRealMoveTest（`drainLines` 取走即清的拷贝语义，
 TouchGestureAuditModel 同款纪律）；生产接线在 PopUpRealMoveRuntime 的

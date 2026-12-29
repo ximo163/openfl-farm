@@ -34,14 +34,14 @@ def changed(a, b, least=24):
     """(share of the picture that differs, box around it as shares of width and height)."""
     from PIL import ImageChops
     mask = ImageChops.difference(a, b).point(lambda v: 255 if v > least else 0)
-    share = sum(1 for v in mask.getdata() if v) / (THUMB[0] * THUMB[1])
+    share = mask.histogram()[255] / (THUMB[0] * THUMB[1])
     box = mask.getbbox() or (0, 0, 1, 1)
     return share, (box[0] / THUMB[0], box[1] / THUMB[1], box[2] / THUMB[0], box[3] / THUMB[1])
 
 
 class Phone:
     def __init__(self, app):
-        self.app = app
+        self.app, self.heard = app, 0
 
     def look(self):
         from PIL import Image
@@ -60,6 +60,7 @@ class Phone:
 
     def start(self, wait=30):
         """A fresh start, until the picture stays the same twice (loaded) or the time is over."""
+        self.heard += farm_log.heard(self.app)
         adb("shell", "am", "force-stop", self.app)
         adb("shell", "monkey", "-p", self.app, "-c", "android.intent.category.LAUNCHER", "1")
         time.sleep(12)
@@ -81,6 +82,7 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
     end = clock() + minutes * 60
     seen = {c["at"] for c in phone.crash_log()}   # by time: the game keeps its last 5 logs only
     pid = phone.start()
+    phone.heard = 0      # taps the game itself noted: a test whose taps never reach it proves nothing
     img, main_look = phone.look()
     w, h = img.size
     todo = cells(w, h, rnd)
@@ -159,12 +161,13 @@ def run(phone, out, minutes, seed, pause=0.6, clock=time.monotonic, sleep=time.s
                 if changed(main_look, img.convert("L").resize(THUMB, Image.BILINEAR))[0] >= 0.06:
                     fresh()
     return {"seed": seed, "taps": len(taps), "cells": total, "cellsLeft": len(todo), "restarts": starts,
-            "leftTheApp": left, "crashes": found}
+            "leftTheApp": left, "heard": phone.heard + farm_log.heard(phone.app), "crashes": found}
 
 
 def report(r):
     lines = ["# 猴子测试", "", f"随机种子 {r['seed']}；点了 {r['taps']} 下，主画面 {r['cells']} 格中有 {r['cellsLeft']} 格没轮到；"
-             f"重开游戏 {r['restarts']} 次，跳出游戏 {r['leftTheApp']} 次。", "", f"## 闪退 {len(r['crashes'])} 种", ""]
+             f"重开游戏 {r['restarts']} 次，跳出游戏 {r['leftTheApp']} 次。",
+             f"游戏自己的日志记到 {r['heard']} 下点击。" + ("**不到一半：多数点击没有到达游戏，这份结果不能说明没有闪退。**" if r["heard"] * 2 < r["taps"] else ""), "", f"## 闪退 {len(r['crashes'])} 种", ""]
     again = {True: "重开后只点这一下，又闪退了", False: "重开后只点这一下，没有闪退", None: "不是在主画面点的，没有单独重试"}
     for c in r["crashes"]:
         lines += [f"### {c['n']}. {c['error']}", "", f"- 位置：({c['x']}, {c['y']})，见 {c['screenshot']} 的红圈；出现 {c['times']} 次",
@@ -187,7 +190,7 @@ def main(argv=None):
     r = run(Phone(a.app_id), out, a.minutes, a.seed or random.randrange(1, 10**6))
     (out / "monkey.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "report.md").write_text(report(r), encoding="utf-8")
-    print(f"monkey: {r['taps']} taps, {r['cells'] - r['cellsLeft']} of {r['cells']} cells, {len(r['crashes'])} different crashes, seed {r['seed']}")
+    print(f"monkey: {r['taps']} taps, {r['cells'] - r['cellsLeft']} of {r['cells']} cells, {r['heard']} heard by the game, {len(r['crashes'])} different crashes, seed {r['seed']}")
 
 
 if __name__ == "__main__":

@@ -48,6 +48,11 @@ def recent(app_id):
     return read(app_id, "for f in $(ls files/diag/session-*.log | tail -n 2); do tail -n 400 $f; done").splitlines()
 
 
+def heard(app_id):
+    """How many taps and drags the game noted since it was last started."""
+    return read(app_id, "grep -h gesture $(ls files/diag/session-*.log | tail -n 1)").count("[gesture] gesture down=")
+
+
 def after(before, now):
     """The lines of now that came after those of before."""
     known = set(before[-400:])   # each line starts with its time to the millisecond

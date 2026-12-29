@@ -6,7 +6,7 @@
 ## 材料（只读）
 
 - 测试结果在 `results/<persona>/`：report.md、findings.json、截图、`clips/`（录像抽帧，红圈是点击位置）、`zoom/`、
-  `repeat/report.md`（反复开关）、`monkey/report.md`（随机点击）。后两项由脚本产生，闪退和卡死的记录可以当作事实。
+  `repeat/report.md`（反复开关）、`monkey/report.md`（随机点击）。后两项由脚本产生，闪退的记录可以当作事实；「点不动」「窗口关不掉」要先看截图和点击记录，确认画面上没有系统提示挡着、点击确实落在按钮上。
 - `results/<persona>/taps.log`：游戏自己记录的每次点击点中了什么。
 - `briefs/farm/not-bugs.md`、`briefs/farm/open.md`：已判定不是问题的、已经有 issue 的。
 - 代码：`src/`（现在的）、`legacy/decompiled/`（原版反编译）、`legacy/deploy/`（原版后端）、`spec/`、`handbook/`。

@@ -2,8 +2,8 @@
   "说明": "scripts/android/repeat.py 反复做的事。坐标是游戏逻辑坐标（画面宽 1024），不是屏幕像素。close：x = 右上角关闭钮，cancel = 下方的取消按钮（中线右侧）。before：先点一下，打开要用的窗口。 size：窗口的逻辑宽高，用来算关闭按钮的位置。",
   "loops": [
     {"name": "扩建确认窗", "open": [448, 160], "close": ["x", "cancel"], "times": 40, "size": [320, 240]},
-    {"name": "商店", "open": [903, 33], "close": ["x"], "times": 25, "size": [524, 409]},
-    {"name": "仓库", "open": [839, 33], "close": ["x"], "times": 25, "size": [524, 409]},
+    {"name": "商店", "open": [903, 33], "close": ["x"], "times": 25, "size": [500, 390]},
+    {"name": "仓库", "open": [839, 33], "close": ["x"], "times": 25, "size": [500, 390]},
     {"name": "购买种子窗", "before": [903, 33], "open": [333, 164], "close": ["x", "cancel"], "times": 25, "size": [400, 390]}
   ]
 }

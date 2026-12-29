@@ -30,7 +30,17 @@
   普通字段，按 lessons #36 落 this 访问。
 
 素材：ButtonGreen/TipBg/ItemBg/ButtonOrange 均在 farmui_full_v_40.swf
-（已声明库），无新增资产。时间戳格式化（今天/昨天/前天）各页自持一份
+（已声明库），无新增资产。**`HistoryItem` 的图标延迟（#450 所有者批准
+偏离）**：原版 `set_data` 无条件挂 `_setIconDelay` 毫秒（部署包无此配置、
+恒落默认 1000）定时器才去 `setContent`（Flash 联网取图、防滚动连发），
+等的时候显示「加载中」；移植版图打包在安装包、图库常驻内存——符号已绑
+过时间轴（`SymbolClass.isSymbolReady`）则当场调 `onDelayShowPic` 不挂表，
+未就绪保持原版延迟。就绪查询必须与回调**同一分支逻辑**（`harvestNumber`
+缺位走鱼 `cid`→`Settings.getFishName`、有则走种子 `cId`→`getSeedName`，
+按符号名查、不拼库名）；判就绪不能用 `RSLManager.getClass`——符号 shim
+编译期即注册、恒命中不代表图已载入（deviations 候选
+symbolclass-pending-shell）。机制全景见 [shop.md](shop.md) 「瓦片图标
+延迟」节。时间戳格式化（今天/昨天/前天）各页自持一份
 compareDate——逐份照抄，别抽公共函数；**`var _loc3_:int = Math.abs(Δms)`
 的 int32 回绕是视觉语义**（约 49.7-52.6 天的流水回绕成 0/1/2 天、被错标成
 今天/昨天/前天，原版 bug 照抄，走 `As3.int32`；Master2 ProfileMsg 是

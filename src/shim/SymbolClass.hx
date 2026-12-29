@@ -76,7 +76,7 @@ class SymbolClass {
 	private static var dceAnchor:Array<Class<Dynamic>>;
 	#end
 
-	// —— issue #450 就绪登记（write-tests 阶段 stub，implement 填）——
+	// —— issue #450 就绪登记（所有者点名批准的偏离）——
 	// 仓库/商店瓦片「图标已就绪时跳过 1 秒延迟」的判定源：attach 里
 	// library.bind 返回 true 之后、以及「已挂时间轴」的早退分支，按符号名
 	// 登记（不带库 id——鱼苗符号 Fish_1 在库 fish_seed_01，名与库不总是一致）。
@@ -84,15 +84,20 @@ class SymbolClass {
 	// 它恒命中不代表图已载入（deviations symbolclass-pending-shell）。
 	// eval 无库，attach 整段不执行——测试直接调 recordSymbolReady 走同一登记
 	// 通道（issue #450 明确允许留这个测试可写入口）。
+	//
+	// 账本只进不出：图库载入后常驻内存（src/ 里没有卸载图库的调用），一旦
+	// 就绪恒就绪。记账用 Map 而非 Array——种子族 762+ 符号每瓦片都查，
+	// 线性扫会把滚动的热点放大。
+	private static var readySymbols:Map<String, Bool> = new Map<String, Bool>();
 
 	/** 登记符号时间轴已成功绑定（attach 的两个成功点调用；测试直接调用）。 */
 	public static function recordSymbolReady(symbolName:String):Void {
-		throw new openfl.errors.Error("not implemented"); // issue #450 write-tests stub
+		readySymbols.set(symbolName, true);
 	}
 
 	/** 查询符号是否已成功绑定过时间轴（按符号名，与库 id 无关）。 */
 	public static function isSymbolReady(symbolName:String):Bool {
-		throw new openfl.errors.Error("not implemented"); // issue #450 write-tests stub
+		return readySymbols.exists(symbolName);
 	}
 
 	public static function bind(target:MovieClip, libraryId:String, symbolName:String):Void {
@@ -537,6 +542,12 @@ class SymbolClass {
 				// Sprite.__constructor 已挂好时间轴）也走这条早退路径，
 				// 补偿在此登记（幂等，非 scale9 符号零行为改变）
 				Scale9Skin.compensate(mc, libraryId, symbolName);
+				// issue #450 就绪登记：这条早退是经库实例化（Assets.
+				// getMovieClip → Sprite.__constructor 在 super() 已挂好
+				// 时间轴）的唯一记录点——attach 里的同名早退被本方法预检
+				// 短路、实际到不了；不在这里登记的话，首次经库实例化出来
+				// 的符号永不进账，瓦片快路径对它们永不生效
+				recordSymbolReady(symbolName);
 				return;
 			}
 		}
@@ -624,11 +635,21 @@ class SymbolClass {
 				FrameScriptCompensation.attach(mc, libraryId, symbolName);
 				// #107 九宫格补偿（幂等，非 scale9 符号零行为改变）
 				Scale9Skin.compensate(mc, libraryId, symbolName);
+				// issue #450 就绪登记：「已挂时间轴」早退分支是 issue 点名的
+				// 两个记录点之一（bindAny 预检通常先拦下这条路径，留作防御
+				// 与语义完整——能走到这符号时间轴必然已在实例上）
+				recordSymbolReady(symbolName);
 				return;
 			}
 		}
 		if (!library.bind(symbolName, target)) {
 			trace("SymbolClass: 符号不存在 " + libraryId + ":" + symbolName);
+		} else {
+			// issue #450 就绪登记：bind 返回 true 即符号时间轴成功挂上——
+			// issue 点名的主记录点。符号不存在（bind false）不记账：挂了
+			// 空壳也照常记账会让「素材缺失」的符号提前走快路径，虽然最终
+			// 画面同为空，但「加载中」的占位语义没了
+			recordSymbolReady(symbolName);
 		}
 		// #58 帧脚本补偿：bind 成功即时间轴已挂（MovieClip 路径），按登记表
 		// 回挂 openfl 侧帧脚本（本地化管线把 scriptSource 丢了/跑不动，见

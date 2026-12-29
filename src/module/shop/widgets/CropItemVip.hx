@@ -5,6 +5,7 @@ import com.qzone.qui.styles.Style;
 import com.qzone.qui.utils.FrameTimer;
 import com.qzone.utils.AlignUtil;
 import common.Session;
+import common.Settings;
 import common.misc.Utils;
 import entities.Seed;
 import framework.base.BaseTileItem;
@@ -14,6 +15,7 @@ import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import shim.As3;
+import shim.SymbolClass;
 
 /**
  * module.shop.widgets.CropItemVip —— CropItemVip.as 逐句对应（issue #35
@@ -118,7 +120,19 @@ class CropItemVip extends BaseTileItem {
 			_loc3_.color = 16737792;
 		}
 		this.clearTimer();
-		this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		// PORT-NOTE（issue #450，所有者点名批准的偏离——偏差候选「图标已就绪时
+		// 跳过 1 秒延迟」）：原版无条件挂 1000ms 定时器（Flash 联网取图、防快速
+		// 滚动连发请求）；移植版种子图打包在安装包里、图库载入后常驻内存，已
+		// 绑过的符号再等没有意义。符号名与 delaySetCrop → MaterialProxy.
+		// setContent 的取用同名（Settings.getSeedName）。未就绪走原版延迟；
+		// 直接调用在 super.set_data 之后（delaySetCrop 读 this._item）。不能用
+		// RSLManager.getClass 判就绪——符号壳编译期即注册、恒命中不代表图已
+		// 载入（deviations symbolclass-pending-shell）
+		if (SymbolClass.isSymbolReady(Settings.getInstance().getSeedName(As3.intOf(Reflect.field(this._item, "_id"))))) {
+			this.delaySetCrop();
+		} else {
+			this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		}
 		this._nameText.htmlText = _loc2_._name;
 		this._descText.htmlText = _loc2_._vipDesc;
 		this._levelLabel.text = Std.string(_loc2_._lvl) + "级";

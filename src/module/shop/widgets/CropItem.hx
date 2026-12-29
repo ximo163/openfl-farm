@@ -7,6 +7,7 @@ import com.qzone.utils.AlignUtil;
 import com.qzone.utils.DisplayUtil;
 import common.Consts;
 import common.Session;
+import common.Settings;
 import entities.Seed;
 import framework.base.BaseTileItem;
 import openfl.display.Shape;
@@ -14,13 +15,15 @@ import openfl.display.Sprite;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import shim.As3;
+import shim.SymbolClass;
 
 /**
  * module.shop.widgets.CropItem —— CropItem.as 逐句对应（issue #35 功能
  * swf 翻译：商店）。种子页普通瓦片子项：图标位按 _isFood/_isRestaurant/
  * _isActivity 选标记符号（无标则空位），有机另盖绿标；红/黑土地种子换
  * ItemBgRed/ItemBgBlack 底；等级色 233195（可种）/其余默认 9211020。
- * 素材同样延迟 1 秒挂（FrameTimer 防滚动连发，照抄）。
+ * 素材延迟 1 秒挂（FrameTimer 防滚动连发）——种子符号已绑过时间轴时跳过
+ * 等待当场出图（issue #450 所有者点名批准的偏离，见 set_data 的 PORT-NOTE）。
  *
  * PORT-NOTE（issue #325，所有者点名批准的偏离）：原版 set_data 重入时
  * 标记/绿标只加不删——TileList 滚出（写 null 清掉 1000ms 定时器）1 秒内
@@ -96,7 +99,19 @@ class CropItem extends BaseTileItem {
 			return param1;
 		}
 		this.clearTimer();
-		this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		// PORT-NOTE（issue #450，所有者点名批准的偏离——偏差候选「图标已就绪时
+		// 跳过 1 秒延迟」）：原版无条件挂 1000ms 定时器（Flash 联网取图、防快速
+		// 滚动连发请求）；移植版种子图打包在安装包里、图库载入后常驻内存，已
+		// 绑过的符号再等没有意义。符号名与 delaySetCrop → MaterialProxy.
+		// setContent 的取用同名（Settings.getSeedName）。未就绪走原版延迟；
+		// 直接调用在 super.set_data 之后（delaySetCrop 读 this._item）。不能用
+		// RSLManager.getClass 判就绪——符号壳编译期即注册、恒命中不代表图已
+		// 载入（deviations symbolclass-pending-shell）
+		if (SymbolClass.isSymbolReady(Settings.getInstance().getSeedName(As3.intOf(Reflect.field(this._item, "_id"))))) {
+			this.delaySetCrop();
+		} else {
+			this._timerID = FrameTimer.setTimeout(this.delaySetCrop, 1000);
+		}
 		// issue #325 偏离：重入装配前先摘上一轮标记/绿标并复位 _noIcon
 		// （首次写入两引用皆 null，DisplayUtil.removeChild 空摘不动作，
 		// 首显画面不变）。绿标摘掉后 this.width 回到未撑宽的值，

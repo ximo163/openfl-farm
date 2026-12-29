@@ -14,6 +14,7 @@ import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import framework.base.BaseTileItem;
 import shim.As3;
+import shim.SymbolClass;
 
 /**
  * module.warehouse.house.widgets.FishRenderItem —— FishRenderItem.as 逐句
@@ -98,12 +99,26 @@ class FishRenderItem extends BaseTileItem {
 		super.set_data(param1);
 		this.stopFrameTimer();
 		if (As3.hasProp(param1, "_id")) {
-			_loc2_ = Settings.getInstance().getStringAttribute("setIconDelay");
-			_loc3_ = 1000;
-			if (_loc2_ != "") {
-				_loc3_ = As3.intOf(As3.parseInt(_loc2_));
+			// PORT-NOTE（issue #450，所有者点名批准的偏离——偏差候选「图标已就绪
+			// 时跳过 1 秒延迟」）：原版无条件挂 setIconDelay 毫秒定时器（部署包
+			// 无此配置、恒落默认 1000；Flash 联网取图、防快速滚动连发请求）；
+			// 移植版鱼苗图打包在安装包里、图库载入后常驻内存，已绑过的符号再等
+			// 没有意义。符号名与 MaterialProxy.setContent 鱼苗支取用同名
+			//（Settings.getFishName——按符号名查询：鱼苗符号 Fish_<n> 宿主是
+			// fish_seed_<NN> 库，名与库 id 不一致，不拼库名）。直接调用在
+			// super.set_data 之后（onTimeout 读 this._item）。不能用
+			// RSLManager.getClass 判就绪——符号壳编译期即注册、恒命中不代表图
+			// 已载入（deviations symbolclass-pending-shell）
+			if (SymbolClass.isSymbolReady(Settings.getInstance().getFishName(As3.intOf(Reflect.field(param1, "_id"))))) {
+				this.onTimeout();
+			} else {
+				_loc2_ = Settings.getInstance().getStringAttribute("setIconDelay");
+				_loc3_ = 1000;
+				if (_loc2_ != "") {
+					_loc3_ = As3.intOf(As3.parseInt(_loc2_));
+				}
+				this._setCropTime = FrameTimer.setTimeout(this.onTimeout, _loc3_);
 			}
-			this._setCropTime = FrameTimer.setTimeout(this.onTimeout, _loc3_);
 		}
 		if (this._amountText != null && As3.hasProp(param1, "_amount")) {
 			this._amountText.text = Std.string(Reflect.field(param1, "_amount"));

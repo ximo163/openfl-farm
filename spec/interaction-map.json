@@ -27,9 +27,9 @@
     "com.qzone.qui.managers.ToolTipLayer com/qzone/qui/managers/ToolTipLayer.as:118",
     "mc.view.farm.DiyScene mc/view/farm/DiyScene.as:182"
    ],
-   "touch": "长按目标（按住不动约 500ms）→ 合成 ROLL_OVER/MOUSE_OVER（调出 Tip）；抬起或手指移出目标 → 合成 ROLL_OUT/MOUSE_OUT（隐藏 Tip）。普通点击（按下到抬起不足 500ms）不调出 Tip，且抬起后必须补发 out——不得残留 Tip。移动容差为实现参数，agent 自决并登记",
+   "touch": "长按目标（按住不动约 500ms）→ 合成 ROLL_OVER/MOUSE_OVER（调出 Tip）；抬起或手指移出目标 → 合成 ROLL_OUT/MOUSE_OUT（隐藏 Tip）。普通点击（按下到抬起不足 500ms）不调出 Tip，且抬起后必须补发 out——不得残留 Tip。移动容差为实现参数，agent 自决并登记。长按调出、跟随手指的 Tip 显示在手指左上方：右边不超过手指位置，下边在手指上方至少 45 个逻辑单位；左边放不下就贴屏幕左边、仍在手指上方，上方放不下就放到手指左侧；任何情况都不放在手指右下方（会被手挡住）",
    "approved": true,
-   "source": "issue #16 默认规则「悬停→长按」；条目＝spec/interactions-legacy.json hover-tip 类；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：长按显示、抬起隐藏，时长 500ms"
+   "source": "issue #16 默认规则「悬停→长按」；条目＝spec/interactions-legacy.json hover-tip 类；所有者 2026-12-08 裁决（openfl-farm 真机截图对比会话）：长按显示、抬起隐藏，时长 500ms；所有者 2026-12-29 修订：「长按商店里的种子的时候，种子信息应该在左上方展示，应该考虑到在移动端我们手是会遮挡住右下角的信息的」"
   },
   {
    "semantics": "hover-detect",

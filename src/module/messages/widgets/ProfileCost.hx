@@ -18,6 +18,18 @@ import shim.As3;
  * model 合并排序），底部带 hover 下划线样式表的 Label（正文原版就置 ""）。
  */
 class ProfileCost extends Sprite {
+	// issue #473 样式常量 stub（write-tests 立此存照，值仍是反编译原文）：
+	// addText 传给 parseCSS 的样式文字（ProfileCost.as:141 逐字，含空规则
+	// a:link{}）。空规则在 openfl 9.5.2 上必抛空引用——CSSParser.getMatches
+	// 零匹配返回 null（openfl/text/_internal/CSSParser.hx:616），parseRules
+	// 不判空直接读 arr.length（:54）——android 上「个人信息」窗一开即闪退
+	// （Flash 的 parseCSS 接受空规则，原版没事）。implement 按 issue #473 把
+	// 值改为 "a:hover{text-decoration:underline;}"（空规则不带任何样式、去掉
+	// 后外观不变；加 // PORT-NOTE: 写明原文与 CSSParser.hx:54/:616 出处），
+	// 并让 addText 的 parseCSS 引用本常量——test/module/messages/widgets/
+	// ProfileCostTest 在改值前对原文必红。
+	public static final LINK_STYLE_CSS:String = "a:link{} a:hover{text-decoration:underline;}";
+
 	// ProfileCost.as:14
 	private var _aLipiList:TextArea;
 

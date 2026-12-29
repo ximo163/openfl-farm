@@ -249,7 +249,7 @@ jobs:
     needs: [plan, build-android]
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read, issues: write }   # issues: the last step only gets the token
-    timeout-minutes: 180
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       max-parallel: 10   # model usage: see "Costs and limits" in the README

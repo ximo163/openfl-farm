@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 起系统自己先显示一个带图标的启动画面，去不掉，只能把底色换成图片天空的颜色 -->
+<resources>
+	<style name="BootTheme" parent="@android:style/Theme.NoTitleBar">
+		<item name="android:windowBackground">@color/boot_sky</item>
+		<item name="android:windowSplashScreenBackground">@color/boot_sky</item>
+	</style>
+</resources>

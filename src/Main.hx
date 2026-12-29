@@ -73,6 +73,11 @@ class Main extends FarmLite {
 		// issue #328：位图缓存按设备分辨率生成（k=1 密度门恒等零干预，
 		// html5/桌面行为逐字节不变——接线裁决见 shim.CacheHiRes 类头）
 		shim.CacheHiResRuntime.install(Lib.current.stage);
+		// issue #442：GPU 路弹窗开关动画改移动已缓存真窗（ADDED 捕获在
+		// 窗口进 PopUpLayer 一瞬把 effect 字段从 Move 换成 PopUpRealMove，
+		// EffectManager 的派发一字不改；软件路 install 零监听、原版 Move
+		// 照走——接线裁决见 shim.PopUpRealMoveRuntime 类头）
+		shim.PopUpRealMoveRuntime.install(Lib.current.stage);
 		FrameRateGlue.applyAtFirstFrame(this);
 	}
 }

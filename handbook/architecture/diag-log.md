@@ -42,14 +42,16 @@ web-smoke FAIL）；eval 单测整体关停（ioOn=false，无 I/O 副作用）�
 [2026-12-06 04:06:25.068Z] [INFO] [lifecycle] checkStart bootData=ready mainXML=missing
 ```
 
-级别 `DEBUG/INFO/WARN/ERROR`，类别八枚（词表常量在 DiagLog，打点侧不许
+级别 `DEBUG/INFO/WARN/ERROR`，类别九枚（词表常量在 DiagLog，打点侧不许
 手拼字符串）：`session`（会话头）/`crash`（未捕获异常+全栈）/`net`（每个
 CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命中/miss/
 素材链）/`lifecycle`（启动阶段时间戳、模块懒加载、开窗名）/`gesture`
 （触屏手势审计——吞灭来源/CLICK 时刻 cursor/手势 down-up+时长+命中链，
 #382，见下「手势审计行」节）/`landpick`（入场收获提醒审计——
 onDataInitialized 三门闸/showPickIcon 放置结果/get-output 网络轮，#383，
-见下「收获提醒审计行」节）/`trace`（haxe.Log.trace 转录）。
+见下「收获提醒审计行」节）/`popupmove`（弹窗开关动画审计——消费拍数/
+最长帧/调用到首显延迟，#442，见下「弹窗动画行」节）/`trace`
+（haxe.Log.trace 转录）。
 
 两类**看门狗 WARN**（补回调看不到的形态）：`net` 卡死——请求开始后 30s
 无任何收口（黑屏现场常见形态是「最后一个请求没有回音」，完成/错误回调都
@@ -89,6 +91,7 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 | 素材 | `com/qzone/corelib/net/RSLManager.hx` requestClass hit/miss（miss 的无 URL 静默早退分支也留痕）；`shim/SymbolClass.hx` assetPending（bind 异步入队）/assetAttach（attach 销项）/assetLibraryLoaded/assetLibraryFailed（原 trace 保留）；`common/view/MaterialProxy.hx` setContent 入口（**仓库果实链收口点**：set_data → FrameTimer.setTimeout → onTimeout → setContent → requestClass，链路停在哪一环从日志读出） |
 | 手势审计（#382） | `shim/TouchInputRuntime.hx` 拦截链四口喂 `shim/TouchGestureAuditModel`（判定核，单测钉死）→ drainLines 逐条 DiagLog（DEBUG 级过 debugEnabled 开关）；cursor 名/命中链在 wiring 侧构造（契约三条见 touch-input.md「#382 手势审计接线」节） |
 | 收获提醒审计（#383） | `module/mainScene/farmLand/FarmLandsView.hx` onDataInitialized 两静默早退口+三门闸快照、showPickIcon 入口+扫描放置两口；`FarmLandModel.hx` reGetOutput 每发/onReGetOutput 成功口——喂 `shim/LandPickAuditModel`（判定核，单测钉死；shared 单例+wire* 静态包装收在判定核类内，翻译类不加字段、每汇聚点一行打点）→ drainLines 逐条 DiagLog（DEBUG 过 debugEnabled 开关、WARN 直落） |
+| 弹窗动画审计（#442） | `shim/PopUpRealMoveRuntime.hx` ENTER_FRAME 监听每拍 `PopUpRealMove.advance(As3.getTimer())` 后 drainLines 逐条 DiagLog（全 DEBUG、过 debugEnabled 开关；机制与判读见下「弹窗动画行」节、替换条件见 popup-realmove.md） |
 
 计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
 `As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。
@@ -171,6 +174,24 @@ mature>0 WARN 放置行 + getOutput req/rsp 行在场；放置失败＝同形放
 喂合成值），shared 单例 + wire* 包装收在判定核类内——翻译类不加字段
 （net 计时键同款先例），FarmLandsView/FarmLandModel 两类共用一本
 getOutput 配对账。真机复现与导出归所有者侧（采集命令同页首）。
+
+## 弹窗动画行（#442，真机开关窗卡顿的判据面）
+
+所有者真机反馈「弹窗开关动画卡顿」（起步吞帧/过程发糊/收尾骤清晰顿一下/
+点关闭先卡）。根因静态排查已裁决（快照动画在 GPU 路的四宗罪，见
+[popup-realmove.md](popup-realmove.md)），修复＝GPU 路改移动已缓存的真窗。
+本类别是**修复效果的观测面**：每轮开/关动画结束（含中途打断）恰一行，
+DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`：
+
+- `open|close frames=<n> maxFrame=<ms>ms|na firstShow=<ms>ms|na`——
+  `frames`＝消费的 advance 拍数（0.3 秒 @60fps 期望约 18±，PENDING 中
+  打断＝0）；`maxFrame`＝帧样本最大值（首拍＝调用差、其后逐拍差）；
+  `firstShow`＝调用动画到首帧显示的差。无样本段渲染 `na`。
+- 判读：换包后 maxFrame 应回落到帧预算内（一帧 16.7ms@60fps，首建
+  k 倍缓存的那一拍允许高——第一帧协议有意把它吃在近零 alpha 的一帧里，
+  期望形态＝firstShow 偏大但动画过程 maxFrame 平稳）；若起步仍吞帧
+  （firstShow/首样本大）或过程仍有大 maxFrame，按行内数字定位是首建
+  缓存还是逐帧重画。html5 软件路不接本类别（原版 Move 照走）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

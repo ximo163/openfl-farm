@@ -5196,3 +5196,23 @@
   addItem ← 4 窗 12 页签），不追就是漏；rg 字面外的反射通道
   （DisplayUtil.setEnabled 的 Reflect.setProperty "filters"）要单独
   排查有没有活调用方（本例：无，死代码）。
+
+## 2026-12-29 · #442 implement（弹窗动画真窗化）
+
+- **Haxe 的 `private` 是类私有，不是 AS3 的 internal/模块私有**：同文件
+  的伴随类（`PopUpRealMove.hx` 文件级 private class `PopUpRealMoveHandle`）
+  访问主类的 private 静态（PENDING_ALPHA/emitLine/forget）直接编译红
+  `Cannot access private field`——AS3 背景会默认同文件互通（internal 语义）
+  ，Haxe 的 private 只到本类+子类。怎么发现：implement 首轮
+  `haxe test.hxml` 编译红三处。防：跨类私有访问两条路——翻译类（不能
+  增公共 API）配 `@:allow(包.类)`（#7 lesson 先例）；shim 新代码可走
+  「协作面 public + 行注释登记为什么」（本单走这条，三个成员各带
+  「public 是句柄协作面」注）。判定核+句柄分两类写文件时，先把跨类要
+  碰的成员列出来再定可见性，别写完才被编译器点名。
+- **判定核/wiring 分层时，wire 侧收窄类型再收发**（scan_dyn_writes 的
+  规矩在 shim 里同样成立）：ADDED 捕获监听里 `e.target` 是 openfl
+  `Event.hx:742` 声明的 `Object`（= Dynamic）——不要顺手
+  `e.target.effect = …`（Dynamic 裸写，cpp 真闪退），先
+  `maybeSwapEffect(cast e.target, …)` 过类型闸、函数内
+  `Std.isOfType + cast` 收窄成 BaseWindow 再碰字段。本单的
+  scan_dyn_writes/scan_dyn_access 双扫零新增命中就是这条的验收面。

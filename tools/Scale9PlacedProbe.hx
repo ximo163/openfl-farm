@@ -161,7 +161,10 @@ class Scale9PlacedProbe {
 		} else {
 			clip.width = stretchTo;
 		}
-		clip.dispatchEvent(new openfl.events.Event(openfl.events.Event.ENTER_FRAME));
+		// #478 起离屏实例不再挂帧监听（登记只在舞台期间），手动派
+		// ENTER_FRAME 对离屏补偿实例不再收敛——改走 shim 提供的显式重排
+		// 入口（与 ENTER_FRAME 触发同一 relayout 数学，探针结果不变）
+		shim.Scale9Skin.relayoutNow(clip);
 		var winW = Math.ceil((isPortrait ? natW : stretchTo) * 1.2) + 4;
 		var winH = Math.ceil((isPortrait ? stretchTo : natH) * 1.2) + 4;
 		result.stretchTarget = stretchTo;

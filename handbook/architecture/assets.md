@@ -127,10 +127,25 @@
   实例幂等跑一次：scale9Grid 置 null 绕开坏链 → 素材天然尺寸整只栅格
   化 → 按 `Scale9Skin.layout()` 的九宫格**整数边界**切 9 张切片位图
   （按符号+栅格倍率 k 缓存，#229 起切/铺同源）→ 清空本体 graphics/摘
-  子件 → 换反缩放宿主 Sprite 挂切片；尺寸跟随
+  子件 → 换反缩放宿主 Sprite（模块私有子类 Scale9Host，**单实例补偿
+  状态长在宿主上**——见下 #478 条）挂切片；尺寸跟随
   由实例级 ENTER_FRAME + stage 级 RENDER priority -1000（晚于 qui
   delayCall 的 priority 0 延迟写，同帧收敛）驱动——**width/height 写后
-  不是当写即重排，无帧循环的探针要手动 dispatchEvent(ENTER_FRAME)**。
+  不是当写即重排，无帧循环的探针走 `Scale9Skin.relayoutNow(clip)`
+  显式收敛**（#478 起离屏实例不挂帧监听，手动 dispatchEvent
+  (ENTER_FRAME) 对离屏补偿实例不再有效）。
+  **#478（2026-12-29）登记只在舞台期间存活**：#107 以来的三处全局
+  登记（states/compensated 静态表 + 实例级 ENTER_FRAME 强引用）曾
+  永不清理，仓库等**会重建的列表**每开一次整批格子被钉死、内存
+  ~10 MB/次只涨不落（issue #478）。现在：补偿完成挂
+  ADDED_TO_STAGE/REMOVED_FROM_STAGE 静态监听；上舞台才登记
+  states/compensated + ENTER_FRAME 并**立即 relayout**（离屏期间改
+  的宽高加回舞台第一帧就是对的，不闪旧尺寸）；下舞台三处全摘。
+  重复补偿判据从 states.exists 换成形态判据（scale9Grid==null +
+  唯一子件是 Scale9Host）——离屏实例不在登记簿里也能认出已补偿。
+  离屏直绘消费者（TweenEffect.getSnap 快照、Scale9RenderProbe/
+  Scale9PlacedProbe 探针）用 relayoutNow 显式入口。防坑细则与
+  「为什么不能靠全局表」见 lessons 的 #478 条。
   #229（2026-12-14）两升级：①栅格化按设备倍率 k＝`PlayerBox.rasterScale()`
   （真机 ≈2.285，html5/桌面 860 窗口恒 1）出图、落屏反缩放 1/k——矢量
   皮肤不再 1x 栅格化后被舞台放大成低分辨率位图（真机窗口/页签发糊的

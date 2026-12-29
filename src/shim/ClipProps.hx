@@ -12,11 +12,34 @@ package shim;
  *
  * 这里用侧表（对象 → {字段名: 值}）在**所有目标**上给出同一语义：读写都走
  * 这一条通道，html5 冒烟测的就是真机跑的同一条代码路径。键是对象引用
- * （同对象多次挂值、不同对象互不串）。注意：侧表持强引用，预览期可接受；
- * 将来若有高频换素材的场景再考虑弱引用。
+ * （同对象多次挂值、不同对象互不串）。
+ *
+ * #478 起（2026-12-29，内存泄漏治理配套）：键的引用强度按目标分流——
+ * 侧表以显示对象为键，**不阻止回收**的存法才是对的：FriendItemRender
+ *（:280 起）和 CardsGameWindow（:519 起）会随列表反复重建瓦片，强引用
+ * 表把每个旧瓦片永久钉住（issue #478 同类检查）。
+ * - cpp（android 真机目标）：`haxe.ds.WeakMap`——hxcpp 的对象哈希支持弱
+ *   键（__object_hash_set 第四参 true，haxe std cpp/_std/haxe/ds/WeakMap
+ *   .hx），键被回收后条目随 GC 脱落；
+ * - html5/js：`js.lib.WeakMap`——JS 引擎原生弱键表，语义同上；
+ * - eval（单测目标）：haxe std 的 WeakMap 在 eval 未实现（haxe/ds/
+ *   WeakMap.hx 基体抛 NotImplementedException），**做不到的目标按 issue
+ *   #478 裁决保持原样**（Map 强引用）——eval 只在单测进程里跑、测试
+ *   进程短命，泄漏无实际影响；读写/覆盖/删除/存在性语义与弱键存法
+ *   逐值一致（行为不变量钉在 test/shim/ClipPropsSemanticsTest.hx）。
+ * 注意：值（字段表）里若存回键对象本身的引用（clip 的自引用属性），
+ * 弱键也救不了——与 Flash 动态属性的回收语义同族，不按泄漏治理。
  */
 class ClipProps {
+	#if cpp
+	static var table:haxe.ds.WeakMap<{}, Map<String, Dynamic>> = new haxe.ds.WeakMap();
+	#elseif js
+	// haxe 4.3.6 的 js.lib.WeakMap extern 只有值类型一个参数（键恒 {}）
+	static var table:js.lib.WeakMap<Map<String, Dynamic>> = new js.lib.WeakMap();
+	#else
+	// eval：haxe.ds.WeakMap 未实现（见类头），保持 #478 前的 Map 存法
 	static var table:Map<{}, Map<String, Dynamic>> = new Map();
+	#end
 
 	/** 挂值（同键覆写）。等价 AS3 的 `clip.name = value` 动态属性写。 */
 	public static function set(clip:Dynamic, name:String, value:Dynamic):Void {

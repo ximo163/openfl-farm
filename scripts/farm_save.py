@@ -1,5 +1,6 @@
 """Changes the test account of the farm backend on this runner, so that a test does not stop for want of gold.
 Usage: python3 scripts/farm_save.py show
+       (gold, yuanbao, level, what grows on each land, seeds, fruit, tools, young fish)
        python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10     any of them; the game restarts
        python3 scripts/farm_save.py set almost_level=6     a little experience short of level 6
        python3 scripts/farm_save.py set guide=0            the first-run guide and its tasks are over
@@ -94,10 +95,51 @@ def sql(text):
     return r.stdout.decode("utf-8", "replace").strip()
 
 
+def names(file, key):
+    """{number: name} of a table of the backend: "2"=> array("cId"=>2, ... "cName"=>"...")."""
+    path = SNAPSHOT.parent.parent / "deploy/QFarmFlash/source/core/config/nc" / file
+    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    return {int(m[1]): m[2] for m in re.finditer(r'^\s*"(\d+)"\s*=>\s*array\(.*?"' + key + r'"\s*=>\s*"([^"]*)"', text, re.M)}
+
+
+def counted(raw, names, plus=0):
+    """'白萝卜 2, 番茄 1' from {"2": 2, "6": 1}. PHP writes an empty list as [] and a list from 0 as [..]."""
+    try:
+        got = json.loads(raw) if raw not in ("", "NULL") else {}
+    except ValueError:
+        return "cannot be read"
+    pairs = got.items() if isinstance(got, dict) else enumerate(got)
+    return ", ".join(f"{names.get(int(k) + plus, k)} {v}" for k, v in pairs if v) or "nothing"
+
+
+def goods():
+    """What the account owns, by the database and not by the screen: [line]."""
+    raw = sql("SELECT IFNULL(status,''), IFNULL(package,''), IFNULL(fruit,''), IFNULL(tools,''), IFNULL(fish_package,'') FROM uchome_qqfarm_nc WHERE uid=1;")
+    lands, seeds, fruit, tools, fish = [p.replace("\\\\", "\\") for p in raw.split("\t")]
+    crops = names("cropstype.php", "cName")
+    try:
+        said = ", ".join(f"{i}:" + ("empty" if not int(d.get("a") or 0) else crops.get(int(d["a"]), str(d["a"])) + (" withered" if int(d["b"]) == 7 else ""))
+                         for i, d in enumerate(json.loads(lands)))
+    except (ValueError, TypeError, AttributeError):
+        said = "cannot be read"
+    return [f"lands (number:crop): {said}", f"seeds in the bag: {counted(seeds, crops)}", f"fruit in the warehouse: {counted(fruit, crops)}",
+            f"tools: {counted(tools, names('toolstype.php', 'tName'), 30000)}", f"young fish: {counted(fish, names('fishtype.php', 'crop_name'))}"]
+
+
+def note(lines):
+    """Keeps every printout with its time: the one who checks the report must see what the data was, not what was said about it."""
+    log = os.environ.get("ECR_ACTION_LOG")
+    if log:
+        with open(Path(log).parent / "saves.log", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%H:%M:%S ", time.gmtime()) + " | ".join(lines) + "\n")
+
+
 def show():
     gold, yb, exp = sql("SELECT u.money, u.yb, n.exp FROM uchome_qqfarm_user u JOIN uchome_qqfarm_nc n ON n.uid=u.uid WHERE u.uid=1;").split("\t")
     level = max(n for n in range(200) if needed(n) <= int(exp))
-    print(f"in the database: gold={gold} yuanbao={yb} level={level} experience={exp}")
+    lines = [f"in the database: gold={gold} yuanbao={yb} level={level} experience={exp}", *goods()]
+    print("\n".join(lines))
+    note(lines)
 
 
 def restart():

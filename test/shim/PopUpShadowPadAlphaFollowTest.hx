@@ -91,18 +91,19 @@ class PopUpShadowPadAlphaFollowTest {
 		Assert.isTrue(PopUpShadowPadRuntime.scanTree(layer, true, 1.0), "前置：垫层插入");
 		var pad = cast(layer.getChildAt(0), Sprite);
 		Assert.floatEquals(win.alpha, pad.alpha, 1e-9, "首扫即同相：垫层随近零起点插入、不抢先满强度");
-		PopUpRealMove.advance(1010); // t0=1010
+		PopUpRealMove.advance(1010); // prime 拍：只铺首帧渲染、不起表（// changed for #442 round 2：两拍制，见 PopUpRealMoveTest 类头）
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
-		Assert.floatEquals(win.alpha, pad.alpha, 1e-9, "首拍相位垫层同 alpha");
-		PopUpRealMove.advance(1160); // p=0.5
+		Assert.floatEquals(win.alpha, pad.alpha, 1e-9, "prime 相位垫层同 alpha——近零相位的窗口旁垫层不独留满强度");
+		PopUpRealMove.advance(1020); // 起表拍 t0=1020
+		PopUpRealMove.advance(1170); // p=0.5
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.floatEquals(win.alpha, pad.alpha, 1e-9, "半途相位垫层同 alpha——窗口爬到哪垫层跟到哪");
 		Assert.isTrue(pad.visible, "新动画真窗全程可见：#439 的显隐面恒稳，跟随面全在 alpha");
-		PopUpRealMove.advance(1310); // p=1 → 完成
+		PopUpRealMove.advance(1320); // p=1 → 完成
 		Assert.floatEquals(1, win.alpha, 1e-9, "窗口归满 alpha");
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.floatEquals(1, pad.alpha, 1e-9, "垫层随窗口归满——开窗收尾无残影");
-		assertDrain(["open frames=3 maxFrame=150ms firstShow=10ms"], "联动用例同样把动画推到完成并取空行池（隔离卫生，PopUpRealMoveTest 类头同款）");
+		assertDrain(["open frames=4 maxFrame=150ms firstShow=20ms"], "联动用例同样把动画推到完成并取空行池（隔离卫生，PopUpRealMoveTest 类头同款）");
 	}
 
 	// —— 真链联动：关窗动画垫层随之淡下、窗口摘树后垫层照旧剪除 ——
@@ -113,15 +114,16 @@ class PopUpShadowPadAlphaFollowTest {
 		win.effect = PopUpRealMove;
 		PopUpRealMove.pinClock(1000);
 		layer.addPopUp(win, layer);
-		PopUpRealMove.advance(1010);
-		PopUpRealMove.advance(1160);
-		PopUpRealMove.advance(1310); // 开窗完成（布景）
+		PopUpRealMove.advance(1010); // prime 拍（// changed for #442 round 2：两拍制）
+		PopUpRealMove.advance(1020); // 起表拍
+		PopUpRealMove.advance(1170);
+		PopUpRealMove.advance(1320); // 开窗完成（布景）
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.equals(1, countPads(layer), "前置：开窗完成后垫层在场");
 		PopUpRealMove.pinClock(5000);
 		layer.removePopUp(win); // 真关窗链：EffectManager.Out → PopUpRealMove.Out PENDING
 		Assert.equals(layer, win.parent, "前置：动画期间窗口仍在树上（垫层载体不剪）");
-		PopUpRealMove.advance(5010); // t0
+		PopUpRealMove.advance(5010); // 关窗首拍即起表（无 prime——起步态就是已渲染已缓存的可见态，见 PopUpRealMoveTest 类头）
 		PopUpRealMove.advance(5160); // p=0.5 → win.alpha=0.25
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		var pad = cast(layer.getChildAt(0), Sprite);
@@ -133,7 +135,7 @@ class PopUpShadowPadAlphaFollowTest {
 		Assert.equals(0, countPads(layer), "窗口摘树后垫层照旧剪除（pruneOrphanPads 判据不动，#439 契约不破）");
 		Assert.equals(0, layer.numChildren, "层内无残留");
 		assertDrain([
-			"open frames=3 maxFrame=150ms firstShow=10ms",
+			"open frames=4 maxFrame=150ms firstShow=20ms",
 			"close frames=3 maxFrame=150ms firstShow=10ms"
 		], "开→关两轮各恰一行、按完成顺序");
 	}

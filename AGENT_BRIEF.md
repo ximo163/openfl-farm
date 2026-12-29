@@ -10,8 +10,8 @@ verifiably. Play the persona honestly (patience, skills, goal), but stay a teste
 ## Tools (only these)
 Android
 - See the screen: `python3 scripts/android/screen.py results/<persona> <NN>` (NN = 01, 02...).
-  Read the PNG it writes, then the element list (centres in real pixels).
-- Tap: `adb shell input tap X Y` - Swipe/scroll: `adb shell input swipe X1 Y1 X2 Y2 400`
+  Read the PNG it writes, then the element list with their centres.
+- Tap at the position you read on that PNG, unchanged: `adb shell input tap X Y` - Swipe/scroll: `adb shell input swipe X1 Y1 X2 Y2 400`
 - Back: `adb shell input keyevent KEYCODE_BACK` - Type: `python3 scripts/android/type.py "text"`
 iOS
 - See the screen: `python3 scripts/ios/screen.py results/<persona> <NN>` (positions in points).

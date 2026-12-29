@@ -53,6 +53,7 @@ bash scripts/sync-legacy-assets.sh
 sed -i 's#</project>#<architecture exclude="armv7" /><architecture exclude="arm64" /></project>#' Project.xml
 grep -q 'architecture exclude="arm64"' Project.xml || { echo "::error::could not limit the architectures in Project.xml"; exit 1; }
 mkdir -p ~/.gradle && printf '\norg.gradle.jvmargs=-Xmx4g\n' >> ~/.gradle/gradle.properties   # packaging a debug library this large
+bash scripts/stamp-version.sh stamp   # #453
 haxelib run openfl build Project.xml android -debug -x86_64
 
 echo "== [7/7] 归位产物 =="
@@ -60,5 +61,6 @@ apk=$(find export/android -name '*.apk' -type f | head -1)
 [ -n "$apk" ] || { echo "::error::export/android 下没找到 APK"; exit 1; }
 abis=$(unzip -l "$apk" | grep -oE 'lib/[^/]+/libApplicationMain' | cut -d/ -f2 | sort -u | tr '\n' ' ')
 [ "$abis" = "x86_64 " ] || { echo "::error::expected an x86_64-only APK, got: $abis"; exit 1; }
+bash scripts/stamp-version.sh check "$apk"
 cp "$apk" farm-debug.apk
 echo "farm APK ready: $(pwd)/farm-debug.apk"

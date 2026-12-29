@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import a11y  # noqa: E402
+from android import farm_log  # noqa: E402
 import color_filter  # noqa: E402
 import ecr_trace  # noqa: E402
 import progress  # noqa: E402
@@ -139,13 +140,18 @@ def main(argv=None):
              and ("ActivityManager" not in x or "ANR in" in x)]
     if lines:
         print("ERRORS SINCE LAST SCREENSHOT:\n" + "\n".join(lines[-15:]))
+    own = farm_log.crashes(os.environ.get("APP_ID", ""))   # the game ends by itself: Android logs no crash
+    known = {p.get("id") for n in progress.read(os.environ.get("PROGRESS_LOG")) for p in n.get("problems") or []}
+    for c, p in zip(own, farm_log.problems(own)):
+        if p["id"] not in known:
+            print("THE GAME CRASHED SINCE LAST SCREENSHOT: " + "\n".join([c["error"], *c["stack"][:12]]))
     parts = state(root)
     if parts and not texts(root):
         try:
             parts.append(("look", look(out, nn)))
         except Exception:  # comparing must never break seeing the screen
             pass
-    warning = progress.note(nn, parts, texts(root), check, progress.android_problems(crash, os.environ.get("APP_ID", "")))
+    warning = progress.note(nn, parts, texts(root), check, progress.android_problems(crash, os.environ.get("APP_ID", "")) + farm_log.problems(own))
     if warning:
         print(warning)
 

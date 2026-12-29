@@ -57,6 +57,10 @@ on:
       block_hosts:
         description: Hosts the app must not reach during tests (analytics, ads), space-separated
         default: "app.posthog.com eu.i.posthog.com us.i.posthog.com graph.facebook.com api.mixpanel.com api2.amplitude.com"
+      monkey_minutes:
+        description: "Android: after the agent, tap all over the game at random for this many minutes and report what crashes, with no model. 0 = off"
+        type: number
+        default: 10
       record_video:
         description: Record each phone's screen (encrypted with the results)
         type: boolean
@@ -402,6 +406,7 @@ jobs:
           START_AT: ${{ vars.START_AT }}
           TEST_ACCOUNT: ${{ inputs.replay_traces == '' && secrets.TEST_ACCOUNT || '' }}
           RECORD_VIDEO: ${{ inputs.record_video }}
+          MONKEY_MINUTES: ${{ inputs.monkey_minutes }}
           REPLAY_PATH: ${{ inputs.replay_path }}
           MAP: ${{ inputs.map }}
           REPLAY_TRACES: ${{ inputs.replay_traces }}

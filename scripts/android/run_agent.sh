@@ -127,7 +127,7 @@ export ECR_REAL_ADB
 # The app under test writes the text this agent reads, so a tool grant is a trust boundary.
 # Read is the files the briefs name (not the workspace: .git/config holds a token), writes stay
 # in results/. No `cat`: Read covers the same files.
-ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(python3 scripts/android/clip.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(test_account.md),Read(results/**),Write(./results/**),Edit(./results/**)"
+ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(python3 scripts/android/clip.py:*),Bash(python3 scripts/farm_save.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(test_account.md),Read(results/**),Write(./results/**),Edit(./results/**)"
 SETTINGS="Device: ${DEVICE}, font scale x${FONT_SCALE:-1.0}, theme ${THEME:-light}${A11Y}, language $LOCALE."
 # shellcheck source=scripts/tester_env.sh
 source scripts/tester_env.sh
@@ -221,6 +221,10 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
   for d in "results/$PERSONA" "results/$PERSONA"/map-* "results/$PERSONA/agent"; do
     [ -f "$d/trace.json" ] && { python3 scripts/ecr_replay.py "$d" --ecr .ecr --persona "$PERSONA" || true; }   # never fails the run
   done
+fi
+# Taps nobody chose, once the agent is done: it must not see what the monkey finds
+if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
+  python3 scripts/android/monkey.py "results/$PERSONA/monkey" --app-id "$APP_ID" --minutes "$MONKEY_MINUTES" 2> "results/$PERSONA/monkey-errors.txt" || echo "monkey: stopped by an error, see monkey-errors.txt"
 fi
 echo "Agent finished (exit $CODE), $(find "results/$PERSONA" -type f | wc -l) files"
 # 7. What the run proves, and the exit code when FAIL_ON asks for one (docs/ci.md).

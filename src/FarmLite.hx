@@ -32,6 +32,7 @@ import openfl.text.TextFormat;
 import openfl.text.TextFormatAlign;
 import report.EventRecorder;
 import shim.As3;
+import shim.BootProgress;
 import shim.BootRetry;
 import shim.DiagLog;
 import shim.QQOutlets;
@@ -102,6 +103,7 @@ class FarmLite extends Sprite {
 		this._text.y = 200;
 		addChild(this._text);
 		BootRetry.install(this); // PORT-NOTE: issue #185 启动重试 shim 挂载（提示层+看门狗），不改原版行为
+		BootProgress.install(this); // PORT-NOTE: issue #474 启动进度 shim 挂载（android-only 进度画面），不改原版行为
 		this.setup();
 		this.boot();
 	}
@@ -138,6 +140,7 @@ class FarmLite extends Sprite {
 		this._indexTime = Std.int(getTimer() - (this._timeStamp + 200));
 		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "onIndexPageSuccess ok ms=" + this._indexTime); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		EventRecorder.recordSueecssEvent(EventRecorder.HF_CGI_ENTER, this._indexTime, "mync.php?mod=user&act=run");
+		BootProgress.notifyPlayerDataComplete(); // PORT-NOTE: issue #474 启动进度 shim 钩子（mync CGI 成功路径，guardBootCallback 内代际安全），不改原版行为
 		this.checkStart();
 	}
 
@@ -204,13 +207,18 @@ class FarmLite extends Sprite {
 		this._liteModel = new FarmLiteModel(this._bootData);
 		this._liteUI = new FarmLiteView(this._liteModel);
 		addChild(this._liteUI);
+		BootProgress.notifyStage2Start(); // PORT-NOTE: issue #474 启动进度 shim 钩子（阶段二起跑；addChild 之后同帧内把进度画面顶回最上层），不改原版行为
 		loader = new CmdLoadFile();
 		CommandManager.getInstance().run(loader, {
 			"addon": this._settings.addonConfigUrl,
 			"res1": this._settings.replaceAppImg(materialUrl(0)),
 			"res2": this._settings.replaceAppImg(materialUrl(1)),
 			"water": this._settings.replaceAppImg(materialUrl(2)),
-			"main": this._settings.replaceAppImg(mainUrl())
+			"main": this._settings.replaceAppImg(mainUrl()),
+			// PORT-NOTE: issue #474 启动进度 shim 的逐文件完成观察口——原版机制
+			//（CmdLoadFile.as:74-76 存 params.dispatcher、:29-31 转发每个 LoaderEvent），
+			// 非 String 值不被当文件加载，android 之外的目返 null 走原版分支，零改变
+			"dispatcher": BootProgress.fileEventDispatcher()
 		}, guardBootCallback(epoch, this.onMainLoaded), guardBootCallback(epoch, this.onMainFailed));
 		this._timeStamp = getTimer();
 		timeout = 10 * 1000;
@@ -400,6 +408,7 @@ class FarmLite extends Sprite {
 			return;
 		}
 		BootRetry.notifyBootStart(); // PORT-NOTE: issue #185 启动重试 shim 钩子（两道早退闸之后才武装看门狗），不改原版行为
+		BootProgress.notifyBootStart(); // PORT-NOTE: issue #474 启动进度 shim 钩子（两道早退闸之后——早退是原版正常出口不盖进度画面），不改原版行为
 		DiagLog.log(DiagLog.LEVEL_INFO, DiagLog.CAT_LIFECYCLE, "boot"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		As3.setTimeout(function():Void {
 			if (epoch != this._bootEpoch) {
@@ -425,7 +434,11 @@ class FarmLite extends Sprite {
 		CommandManager.getInstance().run(load_files, {
 			"load_main": mainXMLUrl,
 			"lite_ui": uiResUrl,
-			"config_data": this._settings.dataConfigUrl
+			"config_data": this._settings.dataConfigUrl,
+			// PORT-NOTE: issue #474 启动进度 shim 的逐文件完成观察口——原版机制
+			//（CmdLoadFile.as:74-76 存 params.dispatcher、:29-31 转发每个 LoaderEvent），
+			// 非 String 值不被当文件加载，android 之外的目返 null 走原版分支，零改变
+			"dispatcher": BootProgress.fileEventDispatcher()
 		}, guardBootCallback(epoch, this.onFilesLoadCompleted), guardBootCallback(epoch, this.onFilesLoadFailed));
 		this._timeStamp = getTimer();
 		timeout = 7 * 1000;
@@ -455,6 +468,7 @@ class FarmLite extends Sprite {
 		this._liteModel = null;
 		addChild(main);
 		Reflect.callMethod(main, Reflect.field(main, "startGame"), [this._bootData]);
+		BootProgress.notifyMainStarted(); // PORT-NOTE: issue #474 启动进度 shim 钩子（主程序起跑+场景装配完成；addChild 之后同帧内把进度画面顶回最上层），不改原版行为
 		BootRetry.notifySceneReady(); // PORT-NOTE: issue #185 启动重试 shim 钩子（场景装配完成解除看门狗），不改原版行为
 		As3.setTimeout(function():Void {
 			removeChild(this._liteUI);

@@ -1522,6 +1522,18 @@ class TestMain {
 		// 持原文必红；引擎钉板带空规则原文必抛（openfl 修好时绿转红、提醒
 		// 恢复原文）；RedUpWindow/ShopView 两段同文样式文字正常解析不受影响。
 		runner.addCase(new module.messages.widgets.ProfileCostTest());
+		// issue #474（write-tests 阶段，对 stub 失败）：[启动进度] 进入游戏时
+		// 显示进度条和正在加载的内容，取代白屏——BootProgressModel 纯状态机
+		// 契约：URL→项目表（全 URL/相对/版本漂移形态、未知忽略、重复计一次）、
+		// 任意完成顺序只增不减全完成=100、文案选取（已起跑未完成里权最大、
+		// 同权表序先者、空档 fallback「正在布置农场」）与 3 秒「（已等 N 秒）」
+		// 后缀（时长自所属阶段起跑计）、重试归零+旧代际忽略（onFileComplete
+		// 是唯一挂在 guardBootCallback 之外的挂点）、移除时机九则（双条件下一
+		// 帧、bg 失败两序、sceneReady 后 5s 兜底、移除后不复活、终态）、IDLE
+		// 早退路径不盖、bgCoverRect 铺满居中裁切几何表（2340/2400/1920×1080、
+		// 4:3、超宽分支）。显示层（android-only 盖板、进度条绘制、JNI
+		// hideBootCover 交接）归 implement 的 src/shim/BootProgress.hx + CI/真机。
+		runner.addCase(new shim.BootProgressModelTest());
 		Report.create(runner);
 		runner.run();
 	}

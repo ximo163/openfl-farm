@@ -36,8 +36,11 @@ on:
         description: Branch, tag or SHA of the app repo (empty = default branch)
         default: ""
       brief:
-        description: Agent brief file
-        default: briefs/farm-smoke.md
+        description: "Agent brief file. none = no agent and no model: only the repeated and the random taps"
+        default: briefs/farm.md
+      focus:
+        description: "briefs/farm.md only: feature areas to test, as letters of briefs/farm/features.md (B,D). Empty = the next ones in turn"
+        default: ""
       bug_report:
         description: "Bug to reproduce instead of exploring: an issue (owner/repo#123 or its URL) or the steps as text. Agents follow it: read it first"
         default: ""
@@ -54,6 +57,10 @@ on:
       block_hosts:
         description: Hosts the app must not reach during tests (analytics, ads), space-separated
         default: "app.posthog.com eu.i.posthog.com us.i.posthog.com graph.facebook.com api.mixpanel.com api2.amplitude.com"
+      monkey_minutes:
+        description: "Android: after the agent, tap all over the game at random for this many minutes and report what crashes, with no model. 0 = off. Every cell of the screen once takes about 20"
+        type: number
+        default: 25
       record_video:
         description: Record each phone's screen (encrypted with the results)
         type: boolean
@@ -241,7 +248,8 @@ jobs:
   android:
     needs: [plan, build-android]
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    permissions: { contents: read, actions: read, issues: write }   # issues: the last step only gets the token
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       max-parallel: 10   # model usage: see "Costs and limits" in the README
@@ -267,6 +275,13 @@ jobs:
           bash ci/legacy-backend-up.sh
           echo "后端就绪：宿主 http://127.0.0.1:8089（模拟器内为 http://10.0.2.2:8089）"
       - run: pip install -q pillow && npm install -g --silent @anthropic-ai/claude-code
+      - name: 生成这一轮的测试范围（briefs/farm.md 用：轮到的功能区、最近改过的需求、未修清单）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOCUS: ${{ inputs.focus }}
+        run: python3 scripts/farm_brief.py --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_NUMBER" --focus "$FOCUS"
+      - name: ffmpeg（scripts/android/clip.py 抽帧用）
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
       - name: Codex CLI (model codex:<model>)
         if: startsWith(inputs.model, 'codex')
         run: npm install -g --silent @openai/codex@0.174.0   # pinned: permission profiles are in beta
@@ -392,6 +407,7 @@ jobs:
           START_AT: ${{ vars.START_AT }}
           TEST_ACCOUNT: ${{ inputs.replay_traces == '' && secrets.TEST_ACCOUNT || '' }}
           RECORD_VIDEO: ${{ inputs.record_video }}
+          MONKEY_MINUTES: ${{ inputs.monkey_minutes }}
           REPLAY_PATH: ${{ inputs.replay_path }}
           MAP: ${{ inputs.map }}
           REPLAY_TRACES: ${{ inputs.replay_traces }}
@@ -422,6 +438,13 @@ jobs:
       - name: Restore the workflow's own scripts
         if: always()
         run: git checkout -- scripts results_public.pem
+      - name: 把核实过的问题提成 issue（仓库变量 FILE_ISSUES：off / open / ready）
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERSONA: ${{ matrix.persona }}
+          MODE: ${{ vars.FILE_ISSUES || 'off' }}
+        run: python3 scripts/file_findings.py "results/$PERSONA" --repo "$GITHUB_REPOSITORY" --mode "$MODE" --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       - name: Encrypt results
         if: always()
         run: bash scripts/encrypt_results.sh "${{ matrix.persona }}"

@@ -161,6 +161,38 @@
       "ported": "两处计时器调用位（CommonData.hx set_serverTime / get_serverTime）改读 shim.ServerTimeClock.getTimer——未 pin 时逐值直通 openfl.Lib.getTimer，生产行为零差、唯一可观察差异只在测试 pin 之后；调用行保持原调用形态（PORT-NOTE 落 import 行，#245 同位先例）",
       "why": "非零定点锚的确定性（#354 同族残余）：计时器读数随真实钟整秒走，锚定与读数之间的窗跨秒边界即红；注入面让被测路径不再碰真实钟。受控值状态挂产品可见代码（#56 规矩，tools/ 类不进生产构建）。出处：src/shim/ServerTimeClock.hx 类头「deviations.json 登记型候选」节，事实照抄",
       "date": "2026-12-27"
+    },
+    {
+      "id": "touch-land-detail-tap",
+      "module": "port 层（src/shim/TouchInput.hx、TouchGestureModel.hx，issue #440），仅 android 生效",
+      "original": "鼠标悬停在地块上显示详情，移开即收起",
+      "ported": "轻点地块显示详情，抬起后保持，下一次点别处时收起；地块不再响应长按，拿着工具点地的动作照常执行",
+      "why": "触屏没有悬停；所有者 2026-12-28 提出改为点按显示（spec/interaction-map.json hover-detect 条同日修订）。出处：TouchInput.hx 类头「偏差候选点名」",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "popup-move-real-window",
+      "module": "port 层（src/shim/PopUpRealMove.hx、PopUpRealMoveRuntime.hx，issue #442），仅 GPU 渲染路（android）生效",
+      "original": "BaseWindow 族开关窗时先截一张快照、隐藏真窗口，移动并淡化快照（com/qzone/qui/effects/Move.as、TweenEffect.as）",
+      "ported": "直接移动并淡化真窗口，不截快照；时长 300ms、位移 30 像素、缓动与原版相同，动画期间不接受点击。html5 仍走原版 Move",
+      "why": "android 上快照由 CPU 重画整个窗口，起步吞帧、过程发糊、收尾画面突变（#442）。出处：PopUpRealMove.hx 类头「偏差候选」节",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "tile-icon-ready-no-delay",
+      "module": "商店、仓库、收获记录的格子（CropItem、CropItemVip、FishItem、PlantRenderItem、FishRenderItem、HistoryItem）+ shim.SymbolClass（issue #450）",
+      "original": "格子拿到数据后固定等 1 秒（setIconDelay，默认 1000）才去取图，等待时显示「加载中」",
+      "ported": "这张图在本次运行中已经载入过时当场显示，不等待；没载入过的仍按原版等待。卡片、水晶类型不变",
+      "why": "原版要联网取图，用延迟避免快速滚动时连发请求；移植版的图打包在安装包里、载入后常驻内存，再等没有意义（所有者 2026-12-29 要求）。出处：六个格子类的 PORT-NOTE",
+      "date": "2026-12-30"
+    },
+    {
+      "id": "android-boot-picture",
+      "module": "android 启动外壳（platform/android/MainActivity.java、Project.xml，PR #476）",
+      "original": "网页外壳先显示 module/loading2_v_3.swf 的进度条，再进入农场",
+      "ported": "点开图标后先显示系统启动画面，再显示一张启动图（assets/boot/bg.jpg，所有者提供），直到游戏画出画面；暂无进度条（#474 补）",
+      "why": "引擎启动期间画布是空白的，表现为白屏；图片由所有者 2026-12-29 指定",
+      "date": "2026-12-30"
     }
   ]
 }

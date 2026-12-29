@@ -1,7 +1,7 @@
 """Films the game starting, from the tap on its icon to the farm. No model.
 Usage: python3 scripts/android/boot.py <dir> --app-id ID [--seconds 20]
 Writes boot.mp4, boot-1.png, boot-2.png (frames in order, with their time) and report.md: how long the screen
-was blank (one colour all over) and how long until the farm was there, by the game's own log."""
+was blank (white or black all over, but for an icon) and how long until the farm was there, by the game's own log."""
 import argparse, re, subprocess, sys, time
 from pathlib import Path
 
@@ -10,14 +10,16 @@ import clip, farm_log  # noqa: E402
 
 
 def blank(video, count):
-    """[True when that frame is one colour all over] by a 32x18 grey copy of each frame."""
+    """[True when that frame is white or black but for an icon] by a 32x18 grey copy of each frame."""
     size = 32 * 18
     raw = clip.run("ffmpeg", "-v", "error", "-i", str(video), "-vf", "scale=32:18,format=gray", "-fps_mode", "passthrough",
                    "-f", "rawvideo", "-")
     out = []
     for i in range(min(count, len(raw) // size)):
         part = sorted(raw[i * size:(i + 1) * size])
-        out.append(part[int(size * .95)] - part[int(size * .05)] < 12)   # the status bar and a small icon do not count
+        middle = part[size // 2]
+        same = sum(abs(v - middle) < 10 for v in part) / size
+        out.append((middle >= 240 or middle <= 15) and same >= .85)   # the bar beside a camera cutout is 6%
     return out
 
 
@@ -31,6 +33,14 @@ def blank_seconds(times, flags, start, end):
     return total
 
 
+def rotate(on):
+    """Holds the whole phone, the home screen too, the way the game is: else the film keeps the upright size and
+    the game is a strip in the middle of it."""
+    for part in (("user-rotation", "lock" if on else "free", *(["1"] if on else [])),
+                 ("fixed-to-user-rotation", "enabled" if on else "default")):
+        subprocess.run(["adb", "shell", "cmd", "window", *part], capture_output=True, timeout=30)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("out")
@@ -42,7 +52,8 @@ def main(argv=None):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run(["adb", "shell", "am", "force-stop", a.app_id], timeout=60)
-    time.sleep(2)
+    rotate(True)
+    time.sleep(3)
 
     def do():
         at = subprocess.run(["adb", "shell", "date +%s%3N; monkey -p " + a.app_id + " -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1"],
@@ -52,7 +63,10 @@ def main(argv=None):
         return began, int(at[0]) / 1000 if at else 0
 
     video = out / "boot.mp4"
-    before, after, asked = clip.record(video, do, limit=60)
+    try:
+        before, after, asked = clip.record(video, do, limit=60)
+    finally:
+        rotate(False)
     times = clip.frame_times(video)
     start = max(0.0, before)
     log = farm_log.read(a.app_id, "cat $(ls files/diag/session-*.log | tail -n 1)")
@@ -70,7 +84,7 @@ def main(argv=None):
     (out / "report.md").write_text("\n".join([
         "# 启动过程", "", "模拟器比真手机慢，秒数只和以前的模拟器结果比。", "",
         f"- 点开图标到游戏代码开始运行：{said(when.get('code'))}", f"- 点开图标到农场出现：{said(when.get('farm'))}",
-        f"- 其中画面只有一种颜色（白屏、黑屏、纯色）：{empty:.1f} 秒", "- 过程见 boot-1.png、boot-2.png", ""]), encoding="utf-8")
+        f"- 其中白屏或黑屏：{empty:.1f} 秒", "- 过程见 boot-1.png、boot-2.png", ""]), encoding="utf-8")
     print(f"boot: farm after {farm:.1f} s, blank for {empty:.1f} s")
 
 

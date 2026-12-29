@@ -30,6 +30,7 @@ import mc.view.farm.toolBar.Tool_ShengChan;
 import mc.view.farm.toolBar.Tool_ShouHuoAll;
 import mc.view.farm.toolBar.Tool_Theft;
 import module.FarmApplication;
+import module.mainScene.farmLand.widgets.LandItemRender;
 import module.uitools.widgets.ToolBar as FarmToolBar;
 import module.warehouse.bag.PackItem;
 import openfl.display.DisplayObject;
@@ -164,6 +165,33 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 期间不触发长按 Tip」不靠冻结、由判据同源于容差自然成立。模型侧
  * inContentDrag 观察面保留为单测契约与未来观察位（本节喂养照常下生产
  * 无消费者）。
+ *
+ * —— #440 地块详情常显接线（spec hover-detect 条所有者 2026-12-28 修订，
+ * 判定核分叉登记在 TouchGestureModel 类头「#440 常显支」节）——
+ * 农场地块轻点即合成 over 调出详情、抬起后不消失，下一次任意按下合成 out
+ * 收起。接线裁决三条：
+ * (1) **喂判定核的 target 是渲染器本体不是命中叶子**：onTouchDown 经静态
+ *     解析 findLandInfoTarget 沿 parent 找非荒地 LandItemRender（waste 门
+ *     覆盖「荒地与扩建牌不适用」——扩建牌只挂 waste 渲染器），找到即以
+ *     本体 + persistentTarget=true 喂 m_model；命中叶子常是 __crop__ 作物
+ *     素材，收获/铲除后离树，记住叶子则收起用的 SynthOut 派不到
+ *     FarmLandsView 的 useCapture 监听、详情永远残留。审计（hitChainOf 的
+ *     候选 4 判据段 __crop__）与列表拖动核（宿主解析）仍喂原始命中叶子——
+ *     常显改写只作用在手势判定核，观测面与滚动面以真实命中面为准。
+ * (2) **离树兜底严格绑定按下批**：冲账 SynthOut 是按下产的唯一动作形态
+ *    （常显手势的 over 在抬起才产）——pump(fromDown=true) 只在 onTouchDown
+ *     末尾传，batch 内 SynthOut 的目标 stage==null（好友农场切换重建场景
+ *     树、逐层派发只停在离链子树内）时整发跳过、改调 FarmApplication.hideTip
+ *    （FarmApplication.hx:835，issue 兜底行）；抬起/移出的普通 SynthOut
+ *    （fromDown=false）行为一字不动。#321 场景层排除在 synthRoll 内对两条
+ *     派发支原样生效。
+ * (3) **派发与审计回报**：SynthOverPersistent 派发形态与 SynthOver 逐字同
+ *    （synthRoll(ROLL_OVER) + synthMouse(MOUSE_OVER)），唯一差异是审计回报
+ *     走 m_audit.onPersistentTipFired——#382 词表 tip=1 含义「配对 CLICK
+ *     会被吞」，常显不吞点击不得误记长按（tip=persist、不武装配对账，词表
+ *     登记在 TouchGestureAuditModel 类头）。onUp 结账在 pump 后的契约 (1)
+ *     对常显支同构成立（帧饿不适用——常显无到点判定，但回报次序不依赖
+ *     这个差异）。
  *
  * —— #382 手势审计接线（观测面，不改行为；判定核 shim.TouchGestureAuditModel）——
  * issue 现象（所有者 2026-12-25 真机，旧包）：选收获手后点地块无反应。四候选
@@ -324,7 +352,19 @@ class TouchInputRuntime {
 		}
 		m_lastX = param1.stageX;
 		m_lastY = param1.stageY;
-		m_model.onDown(param1.stageX, param1.stageY, param1.target, As3.getTimer());
+		// #440：点击常显目标解析——命中落在非荒地 LandItemRender 子树内时，
+		// 以渲染器**本体**（不是命中叶子）为 target 走常显支：叶子常是 __crop__
+		// 作物素材，收获/铲除后离树，记住叶子则收起用的 SynthOut 派不到
+		// FarmLandsView 的捕获监听、详情残留（spec 修订条「改为点击显示」；
+		// 解析规则与 waste 门见 findLandInfoTarget 头注）。审计与列表核仍喂
+		// 原始命中叶子——hitChainOf 的候选 4 判据段（__crop__）与宿主解析都
+		// 以真实命中面为准，常显改写只作用在手势判定核
+		var landTarget:LandItemRender = findLandInfoTarget(param1.target);
+		if (landTarget != null) {
+			m_model.onDown(param1.stageX, param1.stageY, landTarget, As3.getTimer(), true);
+		} else {
+			m_model.onDown(param1.stageX, param1.stageY, param1.target, As3.getTimer());
+		}
 		// #382：审计喂入（与 m_model 同一份事件流的镜像 + 按下命中链；观测面
 		// 不改行为——吞灭判定仍在本类 onTouchClick 的两核 consume）
 		m_audit.onDown(param1.stageX, param1.stageY, hitChainOf(param1.target), As3.getTimer());
@@ -334,7 +374,9 @@ class TouchInputRuntime {
 		m_listScroll.onDown(param1.stageX, param1.stageY, param1.target);
 		beginListScrollWrite(param1.target);
 		m_gestureActive = true;
-		pump();
+		// #440：按下收账标记——本批动作里若含 held 冲账的 SynthOut（按下产的
+		// 唯一动作形态），离树目标走 hideTip 兜底（pump 头注结构不变量）
+		pump(true);
 	}
 
 	// 移动：喂模型（容差/移出判定），MOUSE_MOVE 本身放行（拖动滚动、Tip 跟随）
@@ -435,6 +477,51 @@ class TouchInputRuntime {
 			var pos:Float = TouchListScrollModel.clampContentPosition(m_scrollStartPos, delta, m_scrollMaxPos, m_scrollPageSize);
 			m_scrollBar.scrollPosition = As3.intOf(pos);
 		}
+	}
+
+	// —— #440 地块详情常显目标解析（契约见 test/shim/TouchLandInfoWiringTest.hx）——
+
+	/** 触摸按下命中是否落在「点击常显目标」上、落在哪个（// issue #440）。
+	 *
+	 * 从命中叶子沿 parent 往根走，找到 module.mainScene.farmLand.widgets.
+	 * LandItemRender 即它是常显目标本体：轻点地块调出详情（LandInfoTip）、
+	 * 抬起后不消失，下一次在任意位置按下时先合成 out 收起（spec/
+	 * interaction-map.json hover-detect 条所有者修订原文）。三个硬语义：
+	 * - 返回的是 LandItemRender **本体**，不是命中的叶子——地块上常被命中的
+	 *   是作物剪辑 `__crop__`，收获/铲除后叶子离树，若记住叶子，收起用的
+	 *   SynthOut 就派不到 FarmLandsView 的 useCapture 监听（FarmLandsView.
+	 *   hx:248-249），详情残留；
+	 * - 荒地与扩建牌不适用：LandItemRender.waste == true 的渲染器返回
+	 *   null（spec 修订条原文「荒地与扩建牌不适用本例外」——扩建牌只挂在
+	 *   waste 渲染器上，FarmLandsView.hx:763-773，waste 门天然覆盖）。waste
+	 *   判据读 get_waste 惰性字段（LandItemRender.hx:86-90）；
+	 * - 离树的渲染器按结构解析不受影响（walk 只看 parent 链——切场景后整
+	 *   棵子树离树时由 wiring 的 stage==null 兜底走 FarmApplication.hideTip
+	 *   （// issue #440 兜底行），本函数不掺和显示判断。
+	 * 非显示目标/null 是防御位（拦截链上 target 恒为显示对象，单测喂令牌
+	 * 走 null 支）。命中链上没有 LandItemRender → null（普通手势原样）。 */
+	public static function findLandInfoTarget(hit:Dynamic):LandItemRender {
+		// 非显示目标/null 防御位（拦截链上 target 恒为显示对象，单测喂令牌走
+		// 本支——hitChainOf 同款型检先行纪律，不盲转）
+		if (!Std.isOfType(hit, DisplayObject)) {
+			return null;
+		}
+		var node:DisplayObject = cast(hit, DisplayObject);
+		while (node != null) {
+			if (Std.isOfType(node, LandItemRender)) {
+				var render:LandItemRender = cast(node, LandItemRender);
+				// 荒地与扩建牌不适用（spec 修订条原文——扩建牌只挂 waste 渲染
+				// 器，waste 门天然覆盖）。waste 是强类型存取器读（get_waste，
+				// LandItemRender.hx:86-90），不走 Dynamic 裸读；渲染器不嵌套
+				//（FarmLandsView 逐格平铺），首个命中即结论
+				if (render.waste) {
+					return null;
+				}
+				return render;
+			}
+			node = node.parent;
+		}
+		return null;
 	}
 
 	// —— #382 手势审计接线（观测面，头注「#382 手势审计接线」节）——
@@ -572,8 +659,11 @@ class TouchInputRuntime {
 
 	// 喂完模型的统一收账：drainActions 按发生序派发。派发序对齐原生过渡
 	//（MOUSE_OUT → ROLL_OUT 们；ROLL_OVER 们 → MOUSE_OVER，openfl
-	// Stage.__onMouse 同序）
-	private function pump():Void {
+	// Stage.__onMouse 同序）。fromDown 标记本批动作泵自按下收账（onTouchDown
+	// 末尾）——#440 冲账 SynthOut 是按下产的**唯一**动作形态（常显手势的
+	// over 在抬起才产），兜底资格由这个结构不变量划出，普通抬起/移出的
+	// SynthOut 不落进兜底面
+	private function pump(fromDown:Bool = false):Void {
 		var actions:Array<TouchGestureAction> = m_model.drainActions();
 		if (actions.length == 0) {
 			return;
@@ -601,8 +691,35 @@ class TouchInputRuntime {
 					if (hit == null) {
 						continue;
 					}
+					// #440 兜底行：按下产的冲账 SynthOut（记住的常显目标）若离树
+					//（好友农场切换重建场景树），逐层派发只停在离链子树内、
+					// FarmLandsView 的捕获监听收不到——改调 FarmApplication.hideTip
+					//（FarmApplication.hx:835-839，内部判 farmView/tipCtrl 非空）
+					// 直接收详情，合成派发整发跳过（synthMouse 与 synthRoll 同弃——
+					// 离树派发本就无监听可达）。资格严格绑定按下批（fromDown——
+					// 头注结构不变量），抬起/移出的普通 SynthOut 行为一字不动
+					if (fromDown && hit.stage == null) {
+						if (m_app != null) {
+							m_app.hideTip();
+						}
+						continue;
+					}
 					synthMouse(hit, MouseEvent.MOUSE_OUT);
 					synthRoll(hit, MouseEvent.ROLL_OUT);
+				// #440 常显支的 over——派发形态与 SynthOver 逐字同
+				//（synthRoll(ROLL_OVER) + synthMouse(MOUSE_OVER)，#321 场景层
+				// 排除在 synthRoll 内原样生效），唯一差异是审计回报走
+				// m_audit.onPersistentTipFired：长按的 onTipFired 在 #382 词表
+				// 记 tip=1＝「配对 CLICK 会被吞」，常显不吞点击不得误记长按
+				//（tip=persist 词表见 TouchGestureAuditModel 类头）
+				case SynthOverPersistent(target):
+					m_audit.onPersistentTipFired();
+					var hit:InteractiveObject = asInteractive(target);
+					if (hit == null) {
+						continue;
+					}
+					synthRoll(hit, MouseEvent.ROLL_OVER);
+					synthMouse(hit, MouseEvent.MOUSE_OVER);
 			}
 		}
 		m_synthesizing = false;

@@ -11,7 +11,24 @@ android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out
   抬起或移出合成 out 收 Tip、普通点击（<500ms）不出 Tip 但抬起**必须补发
   out**（不残留）、**长按不能同时触发 CLICK**（长按地块看详情不得顺带
   收获/播种）。hover-detect 条原文「长按落在哪个子目标，就以该子目标为
-  target 合成 over/out（父级捕获监听照译后自然收到）」。
+  target 合成 over/out（父级捕获监听照译后自然收到）」。**#440 修订
+  （所有者 2026-12-28，hover-detect 条例外段）**：农场地块
+  （LandItemRender，作物详情 LandInfoTip）**不再响应长按，改为点击常显**
+  ——轻点即合成 over 调出详情、抬起后不消失；下一次在**任意位置**按下
+  合成 out 收起（点到另一块地则换成那块地的详情）；按住多久松开都算一次
+  点击（无 500ms 到点判定）；配对 CLICK **不吞**（收获/播种/铲地等工具
+  动作照常执行）；荒地与扩建牌不适用（waste 门——扩建牌只挂 waste 渲染
+  器，FarmLandsView.hx:763-773）。实现面：判定核分叉＝
+  TouchGestureModel.onDown 第 5 参 persistentTarget（独立指令构造
+  SynthOverPersistent——#382 审计词表 tip=1 含义「配对 CLICK 会被吞」，
+  常显不吞不得误记，手势行记 tip=persist、不武装配对账）；接线＝
+  TouchInputRuntime.findLandInfoTarget 沿 parent 解析**渲染器本体**（不是
+  命中叶子——__crop__ 叶子收获后离树，记叶子则收起的 SynthOut 派不到
+  FarmLandsView 捕获监听、详情残留）+ 离树兜底（冲账 SynthOut 目标
+  stage==null 时整发跳过、改调 FarmApplication.hideTip——严格绑定按下批，
+  普通 SynthOut 不动）。契约三测试：test/shim/TouchGesturePersistentTest.hx
+  （判定核）、TouchGestureAuditPersistentTest.hx（审计词表）、
+  TouchLandInfoWiringTest.hx（真实 FarmLayer/LandItemRender 全链）。
 - **hover-cursor**：不映射悬停——游戏自绘光标**常态隐藏**（农场 + 牧场
   两套），指尖不常驻工具图标。**所有者 2026-12-20 修订（#291，PR #288）**：
   #231 的整层隐藏连带吞掉了原版只由光标承载的**选中反馈与动作动画**
@@ -47,11 +64,11 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 
 | 件 | 职责 |
 |---|---|
-| `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut）+ 点击吞灭闸。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对） |
+| `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut/**#440 SynthOverPersistent**）+ 点击吞灭闸 + **#440 常显支**（onDown 第 5 参 persistentTarget：无到点判定/不武装吞灭/容差内抬起产常显 over 并记 held/下一次 onDown 唯一冲账口产 SynthOut(held)）。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对）+ `test/shim/TouchGesturePersistentTest.hx` 钉常显支（轻点生命周期/无到点判定/拖动取消/held 冲账纪律） |
 | `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+600ms 固定窗，族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
 | `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
-| `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表） |
+| `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。**#440 增量**：onPersistentTipFired 常显回报（wiring 泵出 SynthOverPersistent 时调）——手势行 tip 段三值 1/persist/0，常显**不武装配对账**（配对 CLICK 不被吞且可能不来，noPairedClick WARN 是长按候选 2 的判据面，常显冲出即假预警）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表）+ `test/shim/TouchGestureAuditPersistentTest.hx` 钉常显词表 |
 | `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
 | `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归） |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
@@ -472,6 +489,13 @@ ScrollBase 公共字段通道，令牌宿主机械上永远零写入——排除
 chainSegment 构造表 + 防御位（杂散 up/tip、延迟冲账）与 drainLines 拷贝
 语义；接线侧只落 DiagLog 不产单测受测面（观测面，无新行为），真机裁决
 路径归 issue #382 验收 3（装新包 → 复现 → diag-log.md:18 导出 → 四候选
-裁决）。
+裁决）。**#440 常显受测面三件**：`test/shim/TouchGesturePersistentTest.hx`
+钉判定核常显支（onDown 第 5 参——默认参数行为一字不动由既有
+TouchGestureModelTest 全绿保证）；`test/shim/TouchGestureAuditPersistentTest.hx`
+钉 tip=persist 词表与不武装配对账；`test/shim/TouchLandInfoWiringTest.hx`
+以 eval 替身 stage + **真实 LandItemRender**（eval 可构造——构造链全轻，
+issue 预备的「提取静态函数」后备仍按 issue 落地为 findLandInfoTarget 表
+驱动钉死）走「轻点作物叶 → 叶子离树 → 点别处收起 / 换地换显 / 荒地不走
+常显 / 渲染器离树走 hideTip 兜底 / 重按同块地先收再显」全链。
 给模型加行为先看测试文件头注的「归 implement 不进单测的面」清单——扩
 契约走新 issue 的 write-tests，不在本单测试里追加（test/** 只增不改）。

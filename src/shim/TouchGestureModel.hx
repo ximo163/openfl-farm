@@ -89,6 +89,32 @@ package shim;
  * 2026-12-08 裁决原文「按住不动约 500ms」）；「约」的实现化按 >= 判定
  * （恰 500ms 出 Tip——BootRetryModel 看门狗同款「setTimeout 到点即发」
  * 语义先例，src/shim/BootRetryModel.hx 类头）。
+ *
+ * —— #440 常显支（点击常显目标，spec hover-detect 条所有者 2026-12-28
+ * 修订：「农场地块……改为点击显示」）——
+ * onDown 的第 5 参 persistentTarget=true 时本手势走常显支，与长按支的分叉
+ * 全部由 spec 修订条原文驱动（契约钉死在 test/shim/TouchGesturePersistent
+ * Test.hx）：
+ * - 无 500ms 到点判定——「地块不再响应长按：按住多久松开都算一次点击」，
+ *   tick/onMove/onUp 入口的到点复检对常显手势整条不适用；
+ * - 不武装点击吞灭——「点击原有的工具动作（收获/播种/铲地等）照常执行，
+ *   不被吞掉」；
+ * - 容差内抬起 → 恰一条 SynthOverPersistent(target)，无配对 out——「抬起
+ *   后不消失」；目标本体记入 held；
+ * - 下一次 onDown（不论什么目标、常显与否）先为 held 冲账恰一条
+ *   SynthOut(held)——「下一次在任意位置按下时合成 out 收起（点到另一块地
+ *   则换成那块地的详情）」；冲账只一次，held 随之清空；
+ * - 移出容差 → CANCELLED（「按住地块后拖动｜算拖动，不显示详情」），取消
+ *   发生在出详情之前：无输出、不记 held、点击照常放行——与既有普通手势
+ *   出 Tip 前取消同形；
+ * - held 的冲账口唯一＝下一次 onDown：IDLE 下的杂散 move/up/tick 不冲账
+ *   （裁决登记，测试 test_held_survives_stray_idle_inputs_until_next_down
+ *   钉死）；重按同一块地也先冲账（判定核不做目标身份比较——「任意位置」
+ *   的字面读法）。
+ * 独立指令构造 SynthOverPersistent（不复用 SynthOver）的唯一理由：pump 是
+ * 全仓唯一的指令消费方，#382 审计把 SynthOver 记 tip=1（含义「配对 CLICK
+ * 会被吞」），常显不吞点击不得误记——构造分立，审计回报路才能分立
+ * （tip=persist，TouchGestureAuditModel.onPersistentTipFired）。
  */
 class TouchGestureModel {
 	/** 长按时长（spec/interaction-map.json hover-tip 条，所有者 2026-12-08
@@ -118,6 +144,14 @@ class TouchGestureModel {
 	// 本次手势的命中子目标（onDown 注入，over/out 全携它，见「目标钉死」节）
 	private var target:Dynamic;
 
+	// 本手势是否常显支（onDown 第 5 参注入，#440——true 时到点判定整条不
+	// 适用、抬起产 SynthOverPersistent、不武装吞灭）
+	private var persistent:Bool;
+
+	// 常显详情保持中的目标本体（#440——容差内抬起记入，下一次 onDown 冲账
+	// 恰一条 SynthOut 后清空；冲账口唯一＝onDown，杂散输入不冲）
+	private var held:Dynamic;
+
 	// 点击吞灭武装：仅 HOVER 态退出（抬起/移出）时置位，consumeClickSuppression
 	// 首查消费即清；下一次 onDown 清残留（类头「武装不泄漏」裁决）
 	private var armed:Bool;
@@ -132,12 +166,29 @@ class TouchGestureModel {
 		this.downY = 0;
 		this.downMs = 0;
 		this.target = null;
+		this.persistent = false;
+		this.held = null;
 		this.armed = false;
 		this.actions = [];
 	}
 
-	/** 触摸按下：target = 命中链上实际子目标（见类头输入节）。 */
-	public function onDown(x:Float, y:Float, target:Dynamic, timerMs:Int):Void {
+	/** 触摸按下：target = 命中链上实际子目标（见类头输入节）。
+	 *
+	 * persistentTarget = true（// issue #440，契约见 test/shim/
+	 * TouchGesturePersistentTest.hx 与类头「#440 常显支」节）：按下的是
+	 * 「点击常显目标」（农场地块 LandItemRender——spec/interaction-map.json
+	 * hover-detect 条所有者修订原文「农场地块……改为点击显示」）。
+	 * wiring 侧由 TouchInputRuntime.findLandInfoTarget 解析命中落在哪种目标
+	 * 上、以目标本体（不是命中叶子）喂进来，本模型不做树解析。 */
+	public function onDown(x:Float, y:Float, target:Dynamic, timerMs:Int, persistentTarget:Bool = false):Void {
+		// #440：held 冲账（唯一冲账口）——上一次常显轻点保持的详情目标，不论
+		// 本次按下的是什么目标（普通/常显、同一块地与否）都先收：恰一条
+		// SynthOut(held)，只一次（spec 修订条「下一次在任意位置按下时合成 out
+		// 收起」）。先于新手势入账——冲账动作按发生序排在最前
+		if (this.held != null) {
+			this.actions.push(SynthOut(this.held));
+			this.held = null;
+		}
 		// 旧手势残留的吞灭武装立即清除：武装严格绑定「本次抬起配对的下一次
 		// 点击」（类头 IDLE→PENDING 迁移语义，测试 test_tap_after_unconsumed_
 		// long_press_clicks_normally 钉死）
@@ -146,6 +197,7 @@ class TouchGestureModel {
 		this.downY = y;
 		this.downMs = timerMs;
 		this.target = target;
+		this.persistent = persistentTarget;
 		this.state = PENDING;
 	}
 
@@ -186,9 +238,19 @@ class TouchGestureModel {
 		this.checkDeadline(timerMs);
 		switch (this.state) {
 			case PENDING:
-				// 普通点击：补发一条 out（spec hover-tip「抬起后必须补发
-				// out——不得残留 Tip」）、点击放行
-				this.actions.push(SynthOut(this.target));
+				if (this.persistent) {
+					// #440 常显支：容差内抬起 = 一次轻点——恰一条常显 over
+					//（无配对 out，「抬起后不消失」）、目标本体记入 held 等下
+					// 一次 onDown 冲账；点击不吞（spec 修订条「照常执行，不被
+					// 吞掉」——armed 从头到尾不置位）。常显支无到点判定，
+					// 按住多久松开都落在本分支（「按住多久松开都算一次点击」）
+					this.actions.push(SynthOverPersistent(this.target));
+					this.held = this.target;
+				} else {
+					// 普通点击：补发一条 out（spec hover-tip「抬起后必须补发
+					// out——不得残留 Tip」）、点击放行
+					this.actions.push(SynthOut(this.target));
+				}
 				this.state = IDLE;
 			case HOVER:
 				this.actions.push(SynthOut(this.target));
@@ -210,9 +272,11 @@ class TouchGestureModel {
 
 	// 到点判定（各输入入口共用）：PENDING 下 t >= longPressMs 先发
 	// SynthOver 转 HOVER——「按住满 500ms 后松开绝不当点击放行」的机器面
-	//（spec 硬要求「长按不能同时触发 CLICK」，类头「为什么必须这样」节）
+	//（spec 硬要求「长按不能同时触发 CLICK」，类头「为什么必须这样」节）。
+	// #440：常显支无到点判定（spec 修订条「地块不再响应长按」）——按住多久
+	// 松开都算一次点击，任何入口都不为它补发任何东西
 	private function checkDeadline(timerMs:Int):Void {
-		if (this.state != PENDING) {
+		if (this.state != PENDING || this.persistent) {
 			return;
 		}
 		if (timerMs - this.downMs >= this.longPressMs) {
@@ -248,4 +312,13 @@ class TouchGestureModel {
 enum TouchGestureAction {
 	SynthOver(target:Dynamic);
 	SynthOut(target:Dynamic);
+	/** （// issue #440）常显支的 over——农场地块轻点调出详情。独立构造
+	 * 存在的唯一理由是让
+	 * pump 单点消费方能区分审计回报：#382 里 SynthOver 的手势行记 tip=1，
+	 * 含义「长按出过提示，配对 CLICK 会被吞」——常显不吞点击，不得误记
+	 * 长按（审计词表 tip=persist，见 TouchGestureAuditModel.onPersistentTip
+	 * Fired 契约）。派发形态与 SynthOver 逐字同（ROLL_OVER + MOUSE_OVER，
+	 * 捕获阶段必经）；target 恒为常显目标本体（不是命中叶子——叶子常在
+	 * 收获后离树，out 就派不到 FarmLandsView 的 useCapture 监听）。 */
+	SynthOverPersistent(target:Dynamic);
 }

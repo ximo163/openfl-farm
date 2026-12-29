@@ -54,9 +54,12 @@ package shim;
  * 手势记 down-up+时长+命中链」的要素，格式 agent 自决；期望值钉死在
  * test/shim/TouchGestureAuditModelTest.hx）——
  *  - 手势行（每次 onUp 一行）：`gesture down=(<xi>,<yi>) up=(<xu>,<yu>)
- *    dur=<ms>ms tip=<0|1> chain=<链>`。坐标 Std.int 截断（小数噪点无判据
- *    价值）；dur = 两 timerMs 差值（时钟由 wiring 喂 getTimer()，测试喂
- *    合成值——单测不读真实时间的既有纪律）。
+ *    dur=<ms>ms tip=<0|1|persist> chain=<链>`。坐标 Std.int 截断（小数噪点
+ *    无判据价值）；dur = 两 timerMs 差值（时钟由 wiring 喂 getTimer()，测试喂
+ *    合成值——单测不读真实时间的既有纪律）。#440 起 tip 段三值：1＝长按出
+ *    过提示（配对 CLICK 会被吞）；persist＝常显轻点（spec hover-detect
+ *    修订条的点击常显——不吞点击，不武装配对账，见 onPersistentTipFired）；
+ *    0＝无提示。
  *  - CLICK 行（每次 onClick 一行）：未吞 `click cursor=<名> chain=<链>`；
  *    被吞 `click swallowed src=<来源[+来源…]> cursor=<名> chain=<链>`。
  *    吞灭行必带 cursor 与链——issue 候选 3/4 的判据全在这两段上，只报
@@ -135,6 +138,11 @@ class TouchGestureAuditModel {
 
 	private var openTip:Bool;
 
+	// #440 常显回报标记（onPersistentTipFired 置位）：手势行 tip 段据此记
+	// persist（长按记 1）且不武装配对账——tip/persist 两词表互斥（产出面的
+	// 指令构造分立，wiring 泵出哪个回报哪个），两标记不会同时为真
+	private var openPersist:Bool;
+
 	private var openChain:Array<String>;
 
 	// —— 配对账（pending：Tip 手势已结、其配对 CLICK 未到；null＝无账）——
@@ -149,6 +157,7 @@ class TouchGestureAuditModel {
 		this.openY = 0;
 		this.openMs = 0;
 		this.openTip = false;
+		this.openPersist = false;
 		this.openChain = null;
 		this.pending = null;
 		this.lines = [];
@@ -165,6 +174,7 @@ class TouchGestureAuditModel {
 		this.openY = y;
 		this.openMs = timerMs;
 		this.openTip = false;
+		this.openPersist = false;
 		this.openChain = hitChain;
 	}
 
@@ -178,6 +188,30 @@ class TouchGestureAuditModel {
 		this.openTip = true;
 	}
 
+	/** 常显 Tip 已出的回报（wiring 在泵出 SynthOverPersistent 时调，// issue
+	 * #440，契约见 test/shim/TouchGestureAuditPersistentTest.hx）。
+	 *
+	 * 与 onTipFired 的分叉（#382 词表不失真——tip=1 的判据含义是「长按出过
+	 * 提示，配对 CLICK 会被吞」，常显手势恰恰不吞点击）：
+	 * - 手势行 tip 段记 `persist`（长按记 1）：常显轻点是值得注意的一次用户
+	 *   操作，行同级 INFO；
+	 * - **不武装配对账**（pending 恒 null）：常显手势的配对 CLICK 不被吞、
+	 *   照常执行工具动作（spec/interaction-map.json hover-detect 修订条原文
+	 *   「点击原有的工具动作（收获/播种/铲地等）照常执行，不被吞掉」），下一
+	 *   发 fed 事件不得因此冲出 noPairedClick——那行 WARN 属于长按（候选 2
+	 *   的前提形态），常显手势冲出来就是假预警、直接误导 #382 的四候选裁决；
+	 * - 配对 CLICK 到达 = 普通 DEBUG click 行（gestureSwallowed 恒 false）。
+	 *   类头「未吞的消费是静默的（原生不可达）」的登记自常显起过时：未吞
+	 *   的配对消费成为常态路径，静默照旧（行本就完整，无需增量）；
+	 * - 无 open 手势的杂散回报静默弃（防御位与 onTipFired 同形）。 */
+	public function onPersistentTipFired():Void {
+		if (!this.open) {
+			// 防御位与 onTipFired 同形：拦截链上无配对 down 的回报不可达，静默弃
+			return;
+		}
+		this.openPersist = true;
+	}
+
 	/** 抬起：手势行在此结账；dur=timerMs 与按下 timerMs 的差值。 */
 	public function onUp(x:Float, y:Float, timerMs:Int):Void {
 		if (!this.open) {
@@ -187,16 +221,22 @@ class TouchGestureAuditModel {
 			return;
 		}
 		var durMs:Int = timerMs - this.openMs;
-		// 坐标 Std.int 截断（小数噪点无判据价值）；Tip 手势 INFO、普通手势 DEBUG
+		// 坐标 Std.int 截断（小数噪点无判据价值）；Tip/常显手势 INFO、普通手势
+		// DEBUG。#440 词表：常显记 persist（不吞点击不得占用 tip=1），persist 优先
+		// 位只是防御性表达——产出面两构造分立，两标记生产上互斥
+		var tipWord:String = this.openPersist ? "persist" : (this.openTip ? "1" : "0");
 		this.lines.push({
-			level: this.openTip ? DiagLog.LEVEL_INFO : DiagLog.LEVEL_DEBUG,
+			level: (this.openTip || this.openPersist) ? DiagLog.LEVEL_INFO : DiagLog.LEVEL_DEBUG,
 			category: DiagLog.CAT_GESTURE,
 			message: "gesture down=(" + Std.int(this.openX) + "," + Std.int(this.openY)
 				+ ") up=(" + Std.int(x) + "," + Std.int(y) + ") dur=" + durMs + "ms tip="
-				+ (this.openTip ? 1 : 0) + " chain=" + renderChain(this.openChain)
+				+ tipWord + " chain=" + renderChain(this.openChain)
 		});
 		// Tip 手势的配对 CLICK 记账：等下一发 fed 事件冲账/消费（延迟冲账，
-		// 类头登记缺口——会话尾最后一笔可能永不冲，手势行已留痕）
+		// 类头登记缺口——会话尾最后一笔可能永不冲，手势行已留痕）。#440 常显
+		// 手势**不武装**（openPersist 不进本支）：配对 CLICK 不被吞且可能压根
+		// 不来，noPairedClick WARN 是长按（候选 2 前提形态）的判据面，常显
+		// 冲出来即假预警
 		if (this.openTip) {
 			this.pending = {downX: this.openX, downY: this.openY, upX: x, upY: y, durMs: durMs, chain: this.openChain};
 		}

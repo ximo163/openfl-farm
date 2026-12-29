@@ -22,6 +22,10 @@ base: main
 agent_dockerfile: agent.Dockerfile
 required_checks: [web-build, web-smoke]
 
+# 显式写空（2026-12-29）：不写的顶层键会从默认 pipeline.yaml 继承（编排器 #616），
+# main 一红，本流水线自己就先死在开工前检查上——正是上面说的「不能死在同一道闸上」。
+preflight: []
+
 # 本仓全部容器内存上限同值（所有者定规：行数/文件数/内存调整，同仓各 yml 一起
 # 同步；#181 OOMKilled 后 4096→8192，见 pipeline.yaml 注）。
 resources:
@@ -55,6 +59,9 @@ stages:
     # 继承，还原 #616 之前的独立语义（无分支保护基点；预算耗尽走 needs-human）。
     protect_since: ""
     on_exhausted: ""
+    # 显式写空（2026-12-29）：不写会从默认 pipeline.yaml 同名 implement 段继承 verify
+    # （编排器 #616）。main 红时那些检查必红，本阶段的写面又修不动它们，只会白烧 attempts。
+    verify: []
     # 合同层写面（且仅此）：.github/ 工作流 + 引用其数值的 handbook 行。
     # 修复不动源码/测试——那些归默认与 chore 流水线，本线只收「写面之外」的
     # 合同层（收进来的正是其它流水线都写不了的那批文件）。

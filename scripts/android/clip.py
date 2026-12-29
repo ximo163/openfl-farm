@@ -2,6 +2,7 @@
 Usage: python3 scripts/android/clip.py <dir> <NN> X Y [seconds]     tap X Y and record (default 3 s after the tap)
        python3 scripts/android/clip.py <dir> <NN> --hold X Y [seconds]   hold a finger on X Y for that long instead
        python3 scripts/android/clip.py <dir> <NN> --cut FROM TO     same clip, only FROM..TO ms after the tap
+X Y: as read on the pictures of screen.py.
 Writes <dir>/clips/<NN>.mp4 and contact sheets <dir>/clips/<NN>-1.png, -2.png: frames in order, each
 labelled with its time after the tap, a red ring where it landed. A screenshot shows one moment; this shows what happened between two.
 screenrecord writes one frame per change of the display, so the times also say how smooth the change was."""
@@ -11,6 +12,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import farm_log  # noqa: E402
 
+SCALE = int(os.environ.get("PICTURE_SCALE") or 1)   # the agent gives positions as it reads them on screen.py's smaller pictures
+
 REMOTE = "/data/local/tmp/ecr-clip.mp4"   # out of the shared storage: the app's gallery would show it
 PER_SHEET, SHEETS, WIDTH = 6, 2, 760
 
@@ -18,7 +21,7 @@ PER_SHEET, SHEETS, WIDTH = 6, 2, 760
 def adb(*a, real=False, timeout=60):
     """real: past the shim that notes the agent's taps (scripts/android/shim/adb)."""
     exe = os.environ.get("ECR_REAL_ADB", "adb") if real else "adb"
-    return subprocess.run([exe, *a], capture_output=True, timeout=timeout)
+    return subprocess.run([exe, *a], capture_output=True, timeout=timeout, env={**os.environ, "PICTURE_SCALE": "1"})   # already real pixels
 
 
 def run(*a):
@@ -161,7 +164,7 @@ def main(argv=None):
             sys.exit("--cut FROM TO needs a clip recorded before with the same number")
         kept = json.loads(memo.read_text())
         return sheets(video, out, nn, kept["tap"], kept["at"], float(args[3]), float(args[4]), kept.get("hold", False))
-    x, y = int(float(args[2])), int(float(args[3]))
+    x, y = int(float(args[2]) * SCALE), int(float(args[3]) * SCALE)
     seconds = min(max(float(args[4]) if len(args) > 4 else 3, 1), 10)
     out.mkdir(parents=True, exist_ok=True)
     w, h = screen_size()

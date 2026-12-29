@@ -1,6 +1,6 @@
 """Does a list of quick actions at the speed of a script, films them, and says what each tap hit.
 Usage: python3 scripts/android/steps.py <dir> <NN> "<step>; <step>; ..." [--times N]
-Steps, positions in real screen pixels:
+Steps, positions as read on the pictures of screen.py:
   tap X Y          hold X Y MS        drag X1 Y1 X2 Y2 MS       wait MS
   back             home MS (leaves the app for that long, then comes back)
   net off          net on             (cuts the phone's network; it is always put back at the end)
@@ -19,6 +19,7 @@ import clip  # noqa: E402
 import farm_log  # noqa: E402
 
 SHAPES = {"tap": 2, "hold": 3, "drag": 5, "wait": 1, "back": 0, "home": 1}
+PLACES = {"tap": 2, "hold": 2, "drag": 4}   # how many of the numbers are positions
 MOST_TIMES, MOST_SECONDS = 60, 170
 
 
@@ -30,7 +31,7 @@ def parse(text):
         if words[0] == "net" and words[1:] in (["off"], ["on"]):
             out.append(("net", words[1]))
         elif words[0] in SHAPES and len(words) - 1 == SHAPES[words[0]] and all(re.fullmatch(r"\d{1,5}", w) for w in words[1:]):
-            out.append((words[0], [int(w) for w in words[1:]]))
+            out.append((words[0], [int(w) * (clip.SCALE if i < PLACES.get(words[0], 0) else 1) for i, w in enumerate(words[1:])]))
         else:
             sys.exit(f"cannot read the step {part!r}\n\n{__doc__}")
     if not out:

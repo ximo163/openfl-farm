@@ -4,7 +4,7 @@ Taps: for every tap the game writes which control it hit. A picture cannot tell 
 import os, re, subprocess
 
 LINE = re.compile(r"^\[([^\]]+)\] \[ERROR\] \[crash\] (.*)$")
-CLICK = re.compile(r"\[gesture\] click (swallowed )?.*?chain=(\S+)")
+CLICK = re.compile(r"\[gesture\] click (swallowed )?.*?chain=(.+?)\s*$")
 
 
 def read(app_id, command):
@@ -51,6 +51,17 @@ def recent(app_id):
 def heard(app_id):
     """The lines of the taps and drags the game noted since it was last started."""
     return [x for x in read(app_id, "grep -h gesture $(ls files/diag/session-*.log | tail -n 1)").splitlines() if "[gesture] gesture down=" in x]
+
+
+def keep(app_id, path):
+    """Adds the taps the game noted to a file: the game keeps its last 5 logs only, and tests start it again and again."""
+    try:
+        old = set(open(path, encoding="utf-8").read().splitlines()) if os.path.exists(path) else set()
+        new = [x for x in read(app_id, "grep -h gesture files/diag/session-*.log").splitlines() if x and x not in old]
+        with open(path, "a", encoding="utf-8") as f:
+            f.writelines(x + "\n" for x in new)
+    except OSError:   # keeping notes must never stop a test
+        pass
 
 
 def after(before, now):

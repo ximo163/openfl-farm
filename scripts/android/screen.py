@@ -1,8 +1,10 @@
 """Screenshot of the emulator + list of visible elements.
 Usage: python3 scripts/android/screen.py <dir> <NN> [X Y W H]
-With X Y W H (real screen pixels) that part is also saved at full size as <dir>/zoom/<NN>.png.
+With X Y W H (as read on the picture) that part is also saved at full size as <dir>/zoom/<NN>.png.
 Saves <dir>/<NN>.png at HALF size (cheaper to read) and prints each element
-with its centre in REAL screen pixels, ready for `adb shell input tap X Y`.
+with its centre, ready for `adb shell input tap X Y`. When run_agent.sh sets PICTURE_SCALE=2, every
+position given and printed is one of the picture, and the adb shim turns taps into real pixels:
+a model that has to double each number forgets to.
 Also prints crashes logged since the previous call, and an accessibility check
 (controls with no name, touch targets under 48 dp) when the screen fails it."""
 import io, os, re, subprocess, sys
@@ -32,7 +34,7 @@ def parse_tree(xml):
     return (root, body) if root is not None else (None, "")
 
 
-def elements(root, w, h):
+def elements(root, w, h, scale=1):
     """Visible elements of a uiautomator tree, one formatted line each, in real screen pixels."""
     out = []
     for n in root.iter("node"):
@@ -49,7 +51,7 @@ def elements(root, w, h):
         if not (0 <= cx <= w and 0 <= cy <= h):
             continue
         kind = "field" if edit else ("button" if n.get("clickable") == "true" else "text")
-        out.append(f'- {kind} "{(text or desc)[:70]}" centre=({cx},{cy})')
+        out.append(f'- {kind} "{(text or desc)[:70]}" centre=({cx // scale},{cy // scale})')
     return out
 
 
@@ -99,9 +101,11 @@ def main(argv=None):
     img = color_filter.apply(Image.open(io.BytesIO(png)).convert("RGB"))
     w, h = img.size
     img.resize((w // 2, h // 2)).save(out / f"{nn}.png")
-    print(f"screenshot: {out}/{nn}.png (screen {w}x{h}; image is half size: multiply positions read on it by 2)")
+    scale = int(os.environ.get("PICTURE_SCALE") or 1)
+    print(f"screenshot: {out}/{nn}.png (" + (f"{w // 2}x{h // 2}: tap at the positions you read on it, change nothing)" if scale == 2
+                                            else f"screen {w}x{h}; image is half size: multiply positions read on it by 2)"))
     if len(args) == 6 and all(a.isdigit() for a in args[2:]):
-        x, y, zw, zh = map(int, args[2:])
+        x, y, zw, zh = (int(a) * scale for a in args[2:])
         (out / "zoom").mkdir(exist_ok=True)   # a folder of its own: look() compares whole screens
         img.crop((x, y, min(x + zw, w), min(y + zh, h))).save(out / "zoom" / f"{nn}.png")
         print(f"zoom: {out}/zoom/{nn}.png")
@@ -119,7 +123,7 @@ def main(argv=None):
                 f.write(f"0\tscreen\t{out / (nn + '.xml')}\t{w}\t{h}\n")
     except Exception:  # noting the screen must never break seeing it
         pass
-    listed = elements(root, w, h)
+    listed = elements(root, w, h, scale)
     for line in listed:
         print(line)
     check = None

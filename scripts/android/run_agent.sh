@@ -152,7 +152,7 @@ agent_run() {
       --allowed "$ALLOWED" --events results/agent-events.jsonl --prompt "$3" \
       > results/agent-output.json 2> results/agent-errors.txt
   else
-    PATH="$PWD/scripts/android/shim:$PATH" claude -p "$3" \
+    PICTURE_SCALE=2 PATH="$PWD/scripts/android/shim:$PATH" claude -p "$3" \
       --model "$1" --max-turns "$2" $BUDGET_ARGS --output-format json --tools "$AGENT_TOOLS" --allowedTools "$ALLOWED" --system-prompt "$AGENT_SYSTEM_PROMPT" \
       > results/agent-output.json 2> results/agent-errors.txt
   fi
@@ -225,6 +225,7 @@ if [ "${REPLAY_PATH:-false}" = true ]; then
     [ -f "$d/trace.json" ] && { python3 scripts/ecr_replay.py "$d" --ecr .ecr --persona "$PERSONA" || true; }   # never fails the run
   done
 fi
+python3 -c 'import sys; sys.path.insert(0, "scripts/android"); import farm_log; farm_log.keep(sys.argv[1], sys.argv[2])' "$APP_ID" "results/$PERSONA/taps.log"   # before the scripts below start the game many times
 # Tests with no model, once the agent is done: it must not see what they find
 if [ "${MONKEY_MINUTES:-0}" -gt 0 ] 2>/dev/null; then
   python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10 guide=0 history=1 >/dev/null || true   # nothing over the farm that a loop would hit
@@ -235,11 +236,10 @@ fi
 if [ -f briefs/judge.md ] && [ -f "results/$PERSONA/report.md" ] && [ "${AGENT_CLI:-claude}" = claude ]; then
   mkdir -p "results/$PERSONA/judge"
   [ ! -e "results/$PERSONA/judge/issues.json" ] || mv "results/$PERSONA/judge/issues.json" "results/$PERSONA/judge/not-from-the-judge.json"   # the tester may write in results/: only the judge's own list opens issues
-  python3 -c 'import sys; sys.path.insert(0, "scripts/android"); import farm_log; print(farm_log.read(sys.argv[1], "grep -h gesture files/diag/session-*.log"))' "$APP_ID" > "results/$PERSONA/taps.log"
   # shellcheck disable=SC2086
   claude -p "Read briefs/judge.md and do what it says. PERSONA=$PERSONA." --model "${MODEL:-sonnet}" --max-turns 200 $BUDGET_ARGS --output-format json \
-    --tools "Read,Write,Grep,Glob" --allowedTools "Read(briefs/**),Read(results/**),Read(src/**),Read(legacy/**),Read(spec/**),Read(handbook/**),Grep,Glob,Write(./results/$PERSONA/judge/**)" \
-    --system-prompt "$AGENT_SYSTEM_PROMPT" > results/judge-output.json 2> results/judge-errors.txt
+    --tools "Read,Write,Grep,Glob" --allowedTools "Read(briefs/**),Read(results/**),Read(src/**),Read(legacy/**),Read(spec/**),Read(handbook/**),Grep,Glob,Write(./results/$PERSONA/judge/**),Edit(./results/$PERSONA/judge/**)" \
+    --system-prompt "$AGENT_SYSTEM_PROMPT" > results/judge-output.json 2> results/judge-errors.txt < /dev/null
   python3 scripts/agent_status.py results/judge-output.json results/judge-errors.txt "$PERSONA judge" || true
 fi
 echo "Agent finished (exit $CODE), $(find "results/$PERSONA" -type f | wc -l) files"

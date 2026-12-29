@@ -44,6 +44,8 @@
 
 ## 多给的工具
 
+**所有坐标都直接用截图上读到的数，不要乘 2。** 录像拼图是缩小的，不要在上面量坐标。
+
 - **快速连续操作**：`python3 scripts/android/steps.py results/<persona> <NN> "tap X Y; wait 300; tap X Y" [--times N]`
   按人的速度一口气做完并录像，能连点、长按、拖动、断网、切到桌面，写法见 briefs/methods.md 和 `--help`。
 - **录一段**：`python3 scripts/android/clip.py results/<persona> <NN> X Y [秒数]`
@@ -55,7 +57,7 @@
   橙色线圈出的是玩家的手会挡住的地方，要给人看的内容不该落在里面。
   打开、关闭窗口和任何有动画的操作都用它；录完再用 screen.py 截一张，确认当前画面。
 - **放大看**：`python3 scripts/android/screen.py results/<persona> <NN> X Y 宽 高`
-  除整屏截图外，按原始清晰度另存一块（zoom/<NN>.png）。坐标和宽高都是真实屏幕像素。
+  除整屏截图外，按原始清晰度另存一块（zoom/<NN>.png）。坐标和宽高用你在整屏截图上读到的数，不要换算。
 - **改存档**：`python3 scripts/farm_save.py show` 看数据库里的金币、元宝、等级；
   `python3 scripts/farm_save.py set gold=200000 yuanbao=500 level=10` 改成你要的数（可以只写其中几个）；
   加上 `history=1` 就变成玩了几个月的账号：有收获记录、果实、种子、来访记录、留言；

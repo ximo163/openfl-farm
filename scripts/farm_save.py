@@ -104,6 +104,11 @@ def restart():
     app = os.environ.get("APP_ID", "com.qfarm.openflfarm")
     if not re.fullmatch(r"[A-Za-z0-9._]+", app):
         sys.exit("bad APP_ID")
+    notes = os.environ.get("ECR_ACTION_LOG")
+    if notes:   # an agent is testing: what its taps hit goes to the one who checks its report
+        sys.path.insert(0, str(Path(__file__).resolve().parent / "android"))
+        import farm_log
+        farm_log.keep(app, Path(notes).parent / "taps.log")
     subprocess.run(["adb", "shell", "am", "force-stop", app], timeout=60)
     time.sleep(1)
     subprocess.run(["adb", "shell", "monkey", "-p", app, "-c", "android.intent.category.LAUNCHER", "1"], capture_output=True, timeout=60)

@@ -24,8 +24,8 @@ import java.io.InputStream;
  */
 public class MainActivity extends org.haxe.lime.GameActivity {
 
-	// 游戏没有通知时，最多盖这么久
-	private static final int COVER_MS = 2500;
+	// 平时由游戏通知撤掉（hideBootCover）。这是游戏一直没通知时的兜底：太短，手机慢时会露出白底
+	private static final int COVER_MS = 15000;
 
 	private static MainActivity current;
 	private View cover;

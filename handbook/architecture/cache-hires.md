@@ -59,12 +59,16 @@ CacheHiRes.hx 类头「implement 阶段补记」）：引擎的矩阵分支
    - 无暴露：Scale9Skin/S9bmp 皮肤切件、ResourceManager（新载内容未入树）；
    - 无观察面：Debug.bitmap（LocalConnection shim 空体）；
    - 死码：DiyScene.makeMirror（原版 Master2 亦无调用方）；
-   - **暴露面 a（现行可达，瞬态）**：TweenEffect/Move.getSnap 过渡快照——
-     BaseWindow 构造链 effect=Move（TitleWindow 的 popUpEffect 原版即恒
-     null 未赋值，BaseWindow 后置赋值生效），PopUpLayer 关窗走
-     EffectManager.Out→Move.Out→getSnap，快照绘制于 shim 已缩放阴影在树
-     期间——**弹窗关闭过渡位图里阴影粗约 k 倍**（开窗不受影响：addPopUp
-     每次先重写未缩放滤镜再快照）。过场淡变短暂，属瞬态失真；
+   - **暴露面 a（现行可达，瞬态；#442 起 GPU 路对 BaseWindow 族已消除）**：
+     TweenEffect/Move.getSnap 过渡快照——BaseWindow 构造链 effect=Move
+     （TitleWindow 的 popUpEffect 原版即恒 null 未赋值，BaseWindow 后置
+     赋值生效），PopUpLayer 关窗走 EffectManager.Out→Move.Out→getSnap，
+     快照绘制于 shim 已缩放阴影在树期间——**弹窗关闭过渡位图里阴影粗
+     约 k 倍**（开窗不受影响：addPopUp 每次先重写未缩放滤镜再快照）。
+     过场淡变短暂，属瞬态失真。**#442（见
+     [popup-realmove.md](popup-realmove.md)）**：GPU 路（android）上
+     BaseWindow 族的开关动画改移动真窗、不再产生任何过渡快照，本条对
+     该族只剩历史意义；html5 软件路仍走原版 Move、本条照旧现行。
    - **暴露面 b（接线后即达）**：QuickShootController.buildPreview /
      ToolCommand.drawPic 农场/牧场场景翻拍——场景内悬停 glow 件
      （rollOverFilter 族 GlowFilter(…,10,10)，ProductContainer/
@@ -259,7 +263,9 @@ TextField backing ≈ 147KB，一窗十件 ≈ 1.5MB，对比背景缓存 16.5MB
 - **截获类产物滤镜偏粗**（`BitmapData.draw` 消费面——场景翻拍/过渡快照
   里的像素量纲滤镜比真实视觉粗约 k 倍）：**现行可达的一例**是
   BaseWindow 弹窗的关闭过渡（Move.Out 快照，见「随附坑」第 3 条暴露面 a）
-  ——关窗淡变位图里阴影粗约 k 倍，瞬态。普查逐件与其余暴露面评估见该
+  ——关窗淡变位图里阴影粗约 k 倍，瞬态；**#442 起 GPU 路该例已消除**
+  （开关动画不再走快照，见 [popup-realmove.md](popup-realmove.md)），
+  html5 软件路照旧。普查逐件与其余暴露面评估见该
   条；调查截获渲染回归（拍照合成、窗口过渡快照）时先读该条，不要往
   缓存密度方向查——路径不同源。
 - **k 在 install 时取一次**——旋转/分屏改变窗口尺寸不重新取值：与

@@ -180,6 +180,11 @@ class DiagLog {
 	// FarmLandsView/FarmLandModel 的汇聚点。// issue #383（原版没有此层
 	// ——平台胶水）。
 	public static final CAT_LANDPICK:String = "landpick";
+	// issue #442：GPU 路弹窗开关动画（shim.PopUpRealMove——快照动画换移动
+	// 真窗）每轮一行消费拍数/最长帧/调用到首显延迟的行类别；判定核在
+	// shim.PopUpRealMove，接线归 PopUpRealMoveRuntime。// issue #442（原版
+	// 没有此层——平台胶水）。
+	public static final CAT_POPUPMOVE:String = "popupmove";
 
 	// —— 落盘契约常量（裁决登记见类头）——
 	/** 每次启动一个会话文件，保留最近 SESSIONS_KEPT 个（含当前会话）。 */

@@ -451,7 +451,10 @@ class PopUpShadowPadRuntime {
 	 * 矩形以全强度独留屏幕（真机关窗残影）。开窗 Move.In 同构：快照
 	 * 淡入期间真窗 visible=false，垫层插入即不可见才不抢先出现。显隐
 	 * 由同步实现（不靠删建垫层——isCarrier/pruneOrphanPads 判据不动）；
-	 * 过渡期阴影由快照位图自带，垫层不做淡入淡出。
+	 * 过渡期阴影由快照位图自带，垫层不做淡入淡出。**#442 增补**：GPU 路
+	 * 开关窗动画改走 shim.PopUpRealMove 后真窗不再被 setSnap 藏起、全程
+	 * 可见且 alpha 随缓动爬升——垫层多了下面一面 alpha 跟随；软件路仍走
+	 * 原版 Move（真窗藏起、窗口 alpha 恒 1），该面退化成恒等写。
 	 */
 	public static function syncPad(pad:Sprite, popup:DisplayObject):Bool {
 		var sp = PopUpShadowPad.shadowParams();
@@ -463,6 +466,14 @@ class PopUpShadowPadRuntime {
 		// 同步隐藏，恢复可见时同步恢复——变化计入返回值、稳态幂等
 		if (pad.visible != popup.visible) {
 			pad.visible = popup.visible;
+			changed = true;
+		}
+		// alpha 跟随（// issue #442）：GPU 路开关窗动画（shim.PopUpRealMove）
+		// 真窗全程可见、alpha 自近零爬到 1——垫层若仍恒满 alpha，近零相位
+		// 的窗口旁 60% 黑矩形以全强度独留/抢先（#439 现象的 alpha 通道版）。
+		// 逐扫对齐窗口透明度、变化计入返回值、稳态幂等（恒等写无 churn）
+		if (pad.alpha != popup.alpha) {
+			pad.alpha = popup.alpha;
 			changed = true;
 		}
 		// 形状重画判据：记录上次尺寸进 ClipProps，变化才重画

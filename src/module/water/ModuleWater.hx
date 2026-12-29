@@ -82,6 +82,9 @@ class ModuleWater extends Module {
 	override private function onModuleLoadSuccess():Void {
 		var _loc1_:Class<Dynamic> = Utils.getClass("module.water.WaterController");
 		if (_loc1_ != null) {
+			if (this.m_container == null) {
+				this.m_container = app.farmView.getLayerByName(Consts.LAYER_SCENE_CONTENT);
+			}
 			// PORT-NOTE: 同 ModuleShop——外部 swf（pool_v_13）的 AS3 在
 			// openfl 下不执行，getClass 恒 null → _waterCtrl 保持 null（反射
 			// 失败即移植终态），「功能 swf 翻译」批次的接入点

@@ -1364,6 +1364,24 @@ class TestMain {
 		// 正确）、首扫 hidden 插入即隐、显隐变化计入变更返回（重扫幂等）、
 		// hidden 窗口离树后垫层照旧剪除
 		runner.addCase(new shim.PopUpShadowPadVisibilityTest());
+		// issue #442（write-tests 阶段，对 throw stub 失败；其中垫层
+		// alpha 手写面用例对现行 syncPad 即红）：[真机弹窗动画卡顿] GPU
+		// 渲染路上弹窗开关动画由移动快照改为移动真窗的契约三件——
+		// PopUpRealMove 动画语义（Move.In/Out 同形同义：300ms/30px 自
+		// TweenEffect.duration、Move.distance 直读不另抄、TweenLite
+		// easeOut 二次缓出；第一帧协议＝PENDING 近零 alpha>0、首拍
+		// advance 才起表；回调恰一次带原参数表（null 表零参调用）；
+		// complete 打断跳与自然完成同终态且幂等；动画期间点击屏蔽、
+		// 逐位复原原值；关窗收尾 alpha 恢复 1 保复用；诊断行 open/close
+		// frames/maxFrame/firstShow 每轮恰一行）；PopUpRealMoveRuntime
+		// 替换闸（GPU 路 + BaseWindow + 父级 PopUpLayer + effect==Move
+		// 四条全中才换——非 GPU/非 BaseWindow/null effect/非弹窗层
+		// 父级/已换幂等各自不换）；垫层 alpha 跟随（#442 真窗全程
+		// 可见后，跟随面从显隐（#439）扩到 alpha，含真 addPopUp/
+		// removePopUp 链逐帧联动与摘树剪除）
+		runner.addCase(new shim.PopUpRealMoveTest());
+		runner.addCase(new shim.PopUpRealMoveRuntimeTest());
+		runner.addCase(new shim.PopUpShadowPadAlphaFollowTest());
 		// issue #354（write-tests 阶段，对 stub 失败）：[flaky 测试]
 		// MainDataTest.test_getKey2_sha1_of_server_time 墙钟竞态收口——
 		// 期望值对定点 1700000000 求 SHA1 而 get_serverTime 非零分支随

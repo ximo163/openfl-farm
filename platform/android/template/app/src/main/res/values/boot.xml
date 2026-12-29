@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 点开图标到游戏画出第一帧之间的样子，见 platform/android/MainActivity.java -->
+<resources>
+	<color name="boot_sky">#57A8DF</color>
+	<style name="BootTheme" parent="@android:style/Theme.NoTitleBar">
+		<item name="android:windowBackground">@color/boot_sky</item>
+	</style>
+</resources>

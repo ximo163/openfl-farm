@@ -29,4 +29,15 @@
 
     <include path="libraries.xml" />
 
+    <!-- 启动图（所有者 2026-12-29 提供）。同一张图用两次：游戏里进度画面的底图（资产 id
+         boot/bg.jpg），和引擎画出第一帧之前盖住白屏的原生画面（platform/ 替换 lime 的
+         android 模板，直接读安装包里的这张图）。换图只换这一个文件，保持 2400×1080 左右。 -->
+    <section if="android" xmlns:android="http://schemas.android.com/apk/res/android">
+        <assets path="assets/boot" rename="boot" />
+        <template path="platform" />
+        <config type="android">
+            <application android:theme="@style/BootTheme" />
+        </config>
+    </section>
+
 </project>

@@ -18,17 +18,17 @@ import shim.As3;
  * model 合并排序），底部带 hover 下划线样式表的 Label（正文原版就置 ""）。
  */
 class ProfileCost extends Sprite {
-	// issue #473 样式常量 stub（write-tests 立此存照，值仍是反编译原文）：
-	// addText 传给 parseCSS 的样式文字（ProfileCost.as:141 逐字，含空规则
-	// a:link{}）。空规则在 openfl 9.5.2 上必抛空引用——CSSParser.getMatches
-	// 零匹配返回 null（openfl/text/_internal/CSSParser.hx:616），parseRules
-	// 不判空直接读 arr.length（:54）——android 上「个人信息」窗一开即闪退
-	// （Flash 的 parseCSS 接受空规则，原版没事）。implement 按 issue #473 把
-	// 值改为 "a:hover{text-decoration:underline;}"（空规则不带任何样式、去掉
-	// 后外观不变；加 // PORT-NOTE: 写明原文与 CSSParser.hx:54/:616 出处），
-	// 并让 addText 的 parseCSS 引用本常量——test/module/messages/widgets/
-	// ProfileCostTest 在改值前对原文必红。
-	public static final LINK_STYLE_CSS:String = "a:link{} a:hover{text-decoration:underline;}";
+	// issue #473 样式常量：addText 传给 parseCSS 的样式文字，测试直接引用。
+	// PORT-NOTE: 原文是 "a:link{} a:hover{text-decoration:underline;}"
+	// （ProfileCost.as:141 逐字），其中 a:link{} 是空规则——openfl 9.5.2 的
+	// CSSParser.getMatches 零匹配返回 null（openfl/text/_internal/
+	// CSSParser.hx:616），parseRules 不判空直接读 arr.length（:54）抛空引用，
+	// 没人接、android 整进程退出（点头像/消息图标开「个人信息」窗必闪退）；
+	// Flash 的 parseCSS 接受空规则，原版没事。空规则不带任何样式、去掉后
+	// 外观不变，故只留 a:hover{text-decoration:underline;}。openfl 将来
+	// 修好空规则时按 lessons「parseCSS 空规则」条恢复原文（引擎钉板用例
+	// 届时转红提醒）。
+	public static final LINK_STYLE_CSS:String = "a:hover{text-decoration:underline;}";
 
 	// ProfileCost.as:14
 	private var _aLipiList:TextArea;
@@ -153,7 +153,7 @@ class ProfileCost extends Sprite {
 		_loc1_.x = 2;
 		addChild(_loc1_);
 		var _loc2_:StyleSheet = new StyleSheet();
-		_loc2_.parseCSS("a:link{} a:hover{text-decoration:underline;}");
+		_loc2_.parseCSS(LINK_STYLE_CSS);
 		_loc1_.textField.styleSheet = _loc2_;
 	}
 }

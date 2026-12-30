@@ -36,12 +36,13 @@ def leak(samples, every=10):
     return round(rise) if rise >= STEP and ups * 3 >= (len(after) - 1) * 2 else None
 
 
-def slower(seconds, normal=None):
-    """What is wrong with the times of a loop, or None: slower at the end than at the start, or than it used to be."""
+def slower(seconds, normal=None, least=LOOK):
+    """What is wrong with the times of a loop, or None: slower at the end than at the start, or than it used to be.
+    least: a smaller difference in seconds is no slowness."""
     first, last = middle(seconds[1:6]), middle(seconds[-5:])
-    if len(seconds) >= 12 and last >= first * FACTOR and last - first >= LOOK:
+    if len(seconds) >= 12 and last >= first * FACTOR and last - first >= least:
         return f"越来越慢：{first} → {last} 秒"
-    if normal and len(seconds) >= 5 and middle(seconds) >= normal * FACTOR and middle(seconds) - normal >= LOOK:
+    if normal and len(seconds) >= 5 and middle(seconds) >= normal * FACTOR and middle(seconds) - normal >= least:
         return f"比平时慢：{middle(seconds)} 秒，平时约 {normal} 秒"
     return None
 

@@ -55,7 +55,9 @@ class PlantRenderItem extends BaseTileItem {
 	// PlantRenderItem.as:35-75
 	public function new() {
 		super();
+		var t0 = shim.Lap.now();
 		createBackground("ItemBg");
+		shim.Lap.add("new.bg", t0); t0 = shim.Lap.now();
 		this._amountText = new TextField();
 		this._amountText.defaultTextFormat = new TextFormat("embedFontA", 14, 39423, true, null, null, null, null, TextFormatAlign.CENTER);
 		this._amountText.embedFonts = true;
@@ -67,6 +69,7 @@ class PlantRenderItem extends BaseTileItem {
 		this._amountText.y = _bg.height;
 		this._amountText.text = "20";
 		addChild(this._amountText);
+		shim.Lap.add("new.text", t0); t0 = shim.Lap.now();
 		var _loc1_:Shape = new Shape();
 		_loc1_.graphics.beginFill(0, 0);
 		_loc1_.graphics.drawRect(0, 0, 10, 1);
@@ -80,6 +83,7 @@ class PlantRenderItem extends BaseTileItem {
 			this._lockIcon.addEventListener(MouseEvent.CLICK, this.onLockClicked, false, 0, true);
 			addChild(this._lockIcon);
 		}
+		shim.Lap.add("new.lock", t0); t0 = shim.Lap.now();
 		this._levelLabel = new Label("");
 		addChild(this._levelLabel);
 		this._levelLabel.textField.defaultTextFormat = new TextFormat("Verdana", 12, 233195);
@@ -87,6 +91,7 @@ class PlantRenderItem extends BaseTileItem {
 		this._levelLabel.x = 1;
 		this._levelLabel.y = AlignUtil.right(_bg.height, this._levelLabel.height) + 1;
 		this._setCropTime = -1;
+		shim.Lap.add("new.label", t0); t0 = shim.Lap.now();
 		// 原版不判空直用（VipSeedIcon 缺符号时此处即 NPE，照抄）
 		var vipMat:Dynamic = Utils.getMaterial("VipSeedIcon");
 		this._vipIcon = Std.isOfType(vipMat, MovieClip) ? cast(vipMat, MovieClip) : null;
@@ -94,10 +99,17 @@ class PlantRenderItem extends BaseTileItem {
 		this._vipIcon.y = 1;
 		this._vipIcon.scaleX = 0.6;
 		this._vipIcon.scaleY = 0.6;
+		shim.Lap.add("new.vip", t0);
 	}
 
 	// PlantRenderItem.as:77-105
 	private function onTimeout():Void {
+		var t0 = shim.Lap.now();
+		this.onTimeout2();
+		shim.Lap.add("picture", t0);
+	}
+
+	private function onTimeout2():Void {
 		var _loc1_:WarehouseCrop = null;
 		this.stopFrameTimer();
 		if (this._item != null && As3.hasProp(this._item, "_id")) {

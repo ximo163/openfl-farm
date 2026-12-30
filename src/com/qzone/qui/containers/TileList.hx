@@ -67,6 +67,7 @@ class TileList extends TileBase {
 		if (!As3.truthy(this.tileWidth) || !As3.truthy(this.tileHeight)) {
 			throw new Error("TileList 需要设置 tileWidth 和 tileHeight 数值。");
 		}
+		var t0 = shim.Lap.now();
 		removeAll();
 		if (this.content != null) {
 			while (this.content.numChildren > 0) {
@@ -85,7 +86,9 @@ class TileList extends TileBase {
 				if (this.groupInfo.length == 0
 					|| cast(this.groupInfo[_loc5_], Rectangle).y + cast(this.groupInfo[_loc5_], Rectangle).height
 					< this._scrollRect.y + this._scrollRect.height) {
+					var t1 = shim.Lap.now();
 					_loc6_ = Type.createInstance(this.itemRenderer, []);
+					shim.Lap.add("cellNew", t1);
 				} else {
 					_loc6_ = new Point();
 				}
@@ -112,8 +115,13 @@ class TileList extends TileBase {
 			this._childrenHeight = this.paddingV + _loc9_ * (_loc3_ + this.gapV) - this.gapV;
 		}
 		this.scrolled = true;
+		var t2 = shim.Lap.now();
 		this.layout();
+		shim.Lap.add("layout", t2);
 		this.onRebuildComplete();
+		shim.Lap.add("rebuild", t0);
+		shim.Lap.flush("rebuild n=" + (this._data == null ? 0 : this._data.length));
+		shim.Lap.watchFrames();
 	}
 
 	// :91-136
@@ -147,8 +155,10 @@ class TileList extends TileBase {
 						// 里保持写入时的 int 形态（:92 按 int 写入），+ 是数值加 → 取第 列+行×列数
 						// 个元素（行主序平铺）。Haxe 侧键落数字串，As3.intOf 转回 int、越界走
 						// As3.arrAt 的 undefined→null（PORT-NOTE 见类头）
+						var t3 = shim.Lap.now();
 						Reflect.setProperty(_loc1_, this.dataField,
 							As3.arrAt(this._data, As3.intOf(_loc2_) + _loc3_ * this.maxGrop));
+						shim.Lap.add("cellData", t3);
 						eventHandle(_loc1_);
 						this.content.addChild(_loc1_);
 					}

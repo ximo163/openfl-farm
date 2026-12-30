@@ -202,6 +202,7 @@ def main(argv=None):
     for i, (spec, how) in enumerate(todo):
         share = time.monotonic() + max(0, end - time.monotonic()) / (len(todo) - i)   # one slow window must not take all the time
         results.append(Loop(monkey.Phone(a.app_id)).run(spec, how, share, out))
+        farm_log.keep_sessions(a.app_id, out.parent / "sessions")
         by_the_game(results[-1], farm_log.read(a.app_id, "cat $(ls files/diag/session-*.log | tail -n 1)"))   # each loop starts the game anew
         if results[-1]["stopped"] not in (None, "out of time"):   # what the game was doing when it stopped answering
             log = subprocess.run(["adb", "shell", f"run-as {a.app_id} sh -c 'tail -n 400 files/diag/session-*.log'"], capture_output=True, timeout=60).stdout

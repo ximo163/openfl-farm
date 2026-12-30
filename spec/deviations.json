@@ -139,20 +139,12 @@
       "date": "2026-12-22"
     },
     {
-      "id": "popup-shadowpad-hard-edge",
-      "module": "PopUpShadowPadRuntime（弹窗阴影垫，issue #329 症状 2）",
-      "original": "Flash 原版弹窗阴影为 blur 5/5 柔边（Style.getShadowFilter 的 DropShadowFilter 外圈软阴影）",
-      "ported": "垫层是单层实体黑矩形（alpha=shadowParams.alpha 0.6、(3,3) 偏移），刻意不叠滤镜：垫层挂滤镜会重入 openfl 缓存管线吞影问题；边缘为硬边而非柔边",
-      "why": "柔边逼近（多次同心描边）太贵且走样，挂滤镜重入缓存吞影；裁决（2026-12-25）：阴影垫核心验收价值在板下压暗（overOpaque 合成色 236,241,242 落 PC 基准 ±5 内），边缘锐度差异不进验收硬行（出处：src/shim/PopUpShadowPadRuntime.hx 类头「垫层画法」第 4 条）",
-      "date": "2026-12-26"
-    },
-    {
-      "id": "popup-shadowpad-double-shadow",
-      "module": "PopUpShadowPadRuntime（弹窗阴影垫，issue #329 症状 2）",
-      "original": "原版弹窗右下只有一圈引擎软阴影",
-      "ported": "窗口自身的引擎滤镜不摘（摘了要改翻译类/制造窗口闪变）：GPU 路窗外全强度软阴影仍在，垫层 (3,3) 硬边矩形与之叠加——右下比原版略浓（软阴影+硬边垫组合）；板下方向不受影响（引擎阴影被 (1−板alpha) 衰减近零，板下压暗由垫层独撑，即修复本意）",
-      "why": "摘滤镜需改翻译类且制造窗口闪变；双重叠加只会更浓不会消失，验收钉「右下侧有与原版相当的阴影」，浓出程度归真机验收对照片核对（出处：类头「垫层画法」第 5 条 round 1 补披露）",
-      "date": "2026-12-26"
+      "id": "popup-board-opaque",
+      "module": "PopUpShadowPadRuntime（弹窗垫层，issue #451，取代 #329 的两条旧偏差 popup-shadowpad-hard-edge、popup-shadowpad-double-shadow），仅 GPU 渲染路（android）生效",
+      "original": "弹窗底板略透明（不透明度 234/255），后面垫着被阴影压暗的画面，能隐约看到下层内容",
+      "ported": "底板为 WindowBg 的窗口，在底板正下方垫一块不透明的灰（0x666666），四边向内收 4 像素，不外露。底板颜色为 236,241,242，与原版实测 236,241,244 相差不超过 2，但不再透出后面的内容。窗口外圈的柔和阴影仍由原版滤镜画；公告窗、下拉框等其他底板不垫",
+      "why": "android 的 GPU 渲染不画底板后面那部分阴影，底板会发白；#329 用半透明黑块补，露出硬黑边、压暗工具栏。改为视觉上不透明是所有者 2026-12-29 提出的方向。出处：PopUpShadowPadRuntime.hx 类头「垫层画法」第 5 条",
+      "date": "2026-12-31"
     },
     {
       "id": "servertimeclock-injection",
@@ -193,6 +185,30 @@
       "ported": "点开图标后先显示系统启动画面，再显示一张启动图（assets/boot/bg.jpg，所有者提供），游戏代码运行后换成同一张底图加进度条和正在加载的内容，直到农场背景出来；样式按 #474，不照搬原版",
       "why": "引擎启动期间画布是空白的，表现为白屏；图片和进度条由所有者 2026-12-29 指定",
       "date": "2026-12-30"
+    },
+    {
+      "id": "water-module-container-on-load",
+      "module": "module/water/ModuleWater.hx 的 onModuleLoadSuccess（issue #482）",
+      "original": "鱼塘素材联网下载，加载完成时主循环已经取到场景层，直接把鱼塘加进去",
+      "ported": "加载完成时若场景层还没取到，先用主循环里的同一句取一次，再创建鱼塘",
+      "why": "素材已打包在本地，加载会抢在主循环第一次执行之前完成，场景层为空，鱼塘整个不出现。出处：ModuleWater.hx 的 PORT-NOTE(#482)",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "pick-icon-on-output",
+      "module": "FarmLandModel（onReGetOutput 等产量回包处）、FarmLandsView.showPickIcon（issue #497）",
+      "original": "产量返回后只刷新地块；「可摘」星星要等鼠标划过农田触发重新扫描才出现",
+      "ported": "成熟地块的产量返回后立即重新扫描并放出「可摘」星星。已有星星时不重放；手里拿着种子、化肥、道具或一键收获手时不换光标；切换农场或重新载入之前发出的请求，回来后不放星星（请求体多带 farmDataGen 一项，服务器不读）",
+      "why": "触屏没有鼠标划过，星星会很久不出现（所有者 2026-12-30 反馈）。出处：FarmLandModel.hx、FarmLandsView.hx 的 PORT-NOTE(issue #497)",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "water-stone-ring-not-clickable",
+      "module": "module/water/WaterPool.hx + shim.HitAreaBridge（issue #477）",
+      "original": "点在水面或石框图形上都算点中鱼塘",
+      "ported": "只有水面的实际形状算点中；石框最外缘约 14 像素的一圈点不中",
+      "why": "openfl 不把 mouseEnabled=false 的子图形上的点击算给父容器，由 HitAreaBridge 用一个形状补上，取水面。石框外缘不影响放鱼、喂食、捞鱼。出处：HitAreaBridge.hx 类头、#504 的判定",
+      "date": "2026-12-31"
     }
   ]
 }

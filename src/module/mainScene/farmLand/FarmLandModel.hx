@@ -1457,6 +1457,7 @@ class FarmLandModel extends EventDispatcher {
 			// EVENT_LAND_CHANGED 派发前，回包行先于监听器侧的重扫行
 			LandPickAuditModel.wireGetOutputResponse(_loc3_, As3.getTimer());
 			dispatchEvent(new CommonEvent(EVENT_LAND_CHANGED, {"index": _loc3_}));
+			this.showPickIcon();
 			EventRecorder.recordSueecssEvent("160880", null);
 		}
 	}

@@ -38,6 +38,55 @@ pool_v_13 走网络下载、必晚于主循环 tick，所以 `onModuleLoadSucces
 场景层」待人登记）：`onModuleLoadSuccess` 在创建控制器之前补与
 `onGameLoop` 同一句。
 
+## 水面点击接线（#477）
+
+原版 `createPool`（WaterPool.as:463-502）把 `_water`/`_pool`/`_stone`/
+`_matureFlag` 全设 `mouseEnabled = false`，CLICK/MOUSE_MOVE/MOUSE_OUT/
+MOUSE_OVER 四个监听挂 WaterPool 自己身上——Flash 里子剪辑失鼠标时，点在
+它图形上的事件以父容器为目标，原版就靠这个工作。openfl 9.5.2 的
+`DisplayObjectContainer.__hitTest` 按
+`interactive || (mouseEnabled && !hitTest)` 过滤子件，mouseEnabled=false
+的 MovieClip（图形=内嵌 Shape，Shape 恒非交互）**整片图形不参与检测**，
+点击穿透到背景：鱼塘开通后水面完全点不中（放鱼/喂食/捞网全失灵，
+2026-12-29 自动测试发现）。
+
+接线（PORT-NOTE(#477)，createPool 里 `_water` 落树后一行）：
+`HitAreaBridge.wire(this, this._water)`（src/shim/HitAreaBridge.hx）。桥内
+是 openfl 的 `Sprite.hitArea`——它与 Flash 语义不同、恰好是这里要的形状：
+
+- 先照常测子件：木牌（WaterOpenBoard）、成熟旗内容、鱼等交互子件照常
+  优先命中，目标不变；
+- 子件全 miss 才回退按 hitArea（`_water`）图形判命中，且压栈的是
+  hitObject（WaterPool）而非 hitArea 本身——事件目标与 Flash 一致；
+- 命中域只在水面实际形状上（WaterLand3 素材：8,39 起 443×228，鱼群活动
+  区 72..374×60..218 全在内）。**与 Flash 的已知收窄**：石框圈
+  （StoneFrame1：-6,19 起 472×258 的外圈约 14px 环带）Flash 里点中也算
+  WaterPool（会走 onClick，持鱼苗点框圈也能放鱼），接线后穿透给背景——
+  issue #477 验收明确钉「命中范围是水面实际形状」，收窄是合同要求的；
+- openfl 的 hitArea 回退闸只在 `hitArea.mouseEnabled == false` 时启用，
+  wire 显式钉住（原版本来就设了 false）。
+
+**onClickMatureFlag 的注意**（别当死代码删）：Flash 里挂 `_matureFlag` 的
+CLICK 监听其实可达——旗子符号（HarvestFishFlag #49）内嵌一个未具名 sprite
+（char#36），`mouseChildren` 缺省 true，Flash 里点它以它为目标、冒泡到
+`_matureFlag` 触发监听。openfl 里同一处被 `_matureFlag.mouseEnabled=false`
+的过滤挡死（与本 issue 根因同型、深一层）。接线后旗子区域的点击经水面
+hitArea 以 WaterPool 为目标走 onClick：捞网/一键捞按点找鱼，而旗子每帧贴
+在它的鱼头上（:422-426），点旗子=点中那条鱼，`model.harvest` 收敛同结果
+（onClickMatureFlag 走绑定鱼 `harvest(id,true)`、onClick 走点测
+`harvest(id,canHarvest)`，成熟旗恒 canHarvest）。仅剩理论分歧：鱼群重叠
+时点测可能选中另一条——不动它（一行接线预算已给 `_water`，如要逐字复刻
+旗子路径属后续事项）。
+
+同坑普查（#477 实现轮全仓做过，fatal 模式=「监听挂父容器、父命中域全靠
+mouseEnabled=false 的**时间轴符号**子件图形」）：WaterPool._water 是唯一
+fatal 实例。其余 mouseEnabled=false 全数分流：自绘图形的 Sprite（仓库格
+ItemBg、MainCommand 浮窗）openfl 仍参与检测由父认领（与 Flash 同）；
+TextField 失鼠标两引擎一致不命中；双标志（mouseChildren 一并 false）的
+装饰件（气泡/角标/箭头/浮层）两引擎同为点击穿透；行/瓦件的底皮符号
+（List_Item、seedsRender、按钮皮）缺省可交互照常承载命中；不可用态按钮
+（分页/卖出/已售完）属状态开关。详见 lessons #477 实现轮条目。
+
 ## 类与职责
 
 - `WaterController`：MSG_SHOW_POOLINFO（PoolInfoWindow）/MSG_SHOW_

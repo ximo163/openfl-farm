@@ -51,7 +51,7 @@ import utest.Assert;
  */
 class LocalSwfLoaderTest {
 	// 库 id 经 URL 尾段映射（LocalSwfLoader.libraryIdForUrl：module/ 后尾段
-	// 文件名去 .swf）；用商店真 URL 形态——nc_main.php:15
+	// 文件名去 .swf）；用商店真 URL 形态——nc_main.php:16
 	// `<module name="Shop Module" url="$url/module/ui/shop_v_7.swf" />`
 	static inline var SHOP_URL:String = "http://x.com/module/ui/shop_v_7.swf";
 

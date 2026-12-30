@@ -30,10 +30,10 @@ import utest.Assert;
  * - Module.as:46-62（onDownloadSuccess：`_loading = false`、`_loaded = true`、
  *   `_loadEvent != null` 时把触发事件按原 type/data 重新派发给 app——控制器
  *   装配好后「重放那次点击」，窗口才开）；
- * - legacy/decompiled/main3_v_221/scripts/module/FarmApplication.as:941-945
+ * - legacy/decompiled/main3_v_221/scripts/module/FarmApplication.as:1039-1040
  *   （商店注册 loadLater([Consts.MSG_SHOW_SHOP, …], null)，触发事件是
  *   MSG_SHOW_SHOP）；
- * - nc_main.php:15（`<module name="Shop Module" url="$url/module/ui/
+ * - nc_main.php:16（`<module name="Shop Module" url="$url/module/ui/
  *   shop_v_7.swf" />`——name "Shop Module" 解析出的 URL 尾段即 shop_v_7，
  *   libraries.xml:16 预载库）。
  *
@@ -79,7 +79,7 @@ class ModuleTriggerRedispatchTest {
 		Settings.getInstance().loadLocalSettings({config_url: CONFIG_KEY});
 		var res:Resource = new Resource();
 		res.url = CONFIG_KEY;
-		// nc_main.php:15 商店行形状（$url 展开成任意主机不影响尾段映射）
+		// nc_main.php:16 商店行形状（$url 展开成任意主机不影响尾段映射）
 		res.data = '<?xml version="1.0" encoding="utf-8" ?><data><moduleList>'
 			+ '<module name="Shop Module" url="' + SHOP_URL + '" />' + '</moduleList></data>';
 		var rm:ResourceManager = ResourceManager.gi();
@@ -98,7 +98,7 @@ class ModuleTriggerRedispatchTest {
 		};
 		app = new FarmApplication();
 		probe = new ShopTriggerProbeModule(app);
-		// FarmApplication.as:941-945 同款注册：容器传 null、触发事件含
+		// FarmApplication.as:1039-1040 同款注册：容器传 null、触发事件含
 		// MSG_SHOW_SHOP
 		probe.loadLater([Consts.MSG_SHOW_SHOP], null);
 	}
@@ -107,9 +107,11 @@ class ModuleTriggerRedispatchTest {
 		LocalSwfLoader.libraryLoader = null;
 		CommonData.rslManager = savedRsl;
 		var rm:ResourceManager = ResourceManager.gi();
-		// 不用 removeResource：它对 Resource 实例 Reflect 调用不存在的方法
-		// destroy（ResourceManager.as:209-215 的原版动态调用，eval 上会抛）——
-		// 直接复原字典（弱键字典新建形状照抄 ctor）
+		// 不用 removeResource：它对 Resource 实例调用不存在的方法 destroy
+		// （原版 ResourceManager.as:197-207 removeResource，_loc2_.destroy()
+		// 在 :202 动态调用——Resource 是 dynamic class、没有该方法；移植侧
+		// 是 Reflect.callMethod，eval 上会抛）——直接复原字典（弱键字典新建
+		// 形状照抄 ctor）
 		rm._dataList = savedDataList;
 		Settings.getInstance().loadLocalSettings(null);
 	}
@@ -130,7 +132,7 @@ class ModuleTriggerRedispatchTest {
 		LocalSwfLoader.pumpDeferred();
 		// 重新派发恰好一次（Module.as:60-62：_loadEvent 按原 type/data 重放）
 		Assert.equals(2, seen);
-		// _loading 复位（Module.as:52）——重开现场的真机形态是 _loading 卡
+		// _loading 复位（Module.as:55）——重开现场的真机形态是 _loading 卡
 		// true 不再清（issue #470【原因】节尾），修复后必须在完成时落 false
 		Assert.isFalse(probe._loading);
 		Assert.isTrue(probe.loaded);
@@ -140,8 +142,10 @@ class ModuleTriggerRedispatchTest {
 	}
 
 	// issue #470 模块面 2：连着派发两次触发事件，只加载一次，窗口只打开
-	// 一次（重新派发恰好一次；第二击被 Module.as:119 的 _loading 门吞掉，
-	// requestFile 不二次发起）。
+	// 一次（重新派发恰好一次；第二击到不了 onLoadModuleFile——首击处理里
+	// Module.as:138 已把本类型触发监听从 app 摘除，requestFile 不被二次
+	// 调起；_loading 门（Module.as:116-118）拦的是加载中仍挂着的其它触发
+	// 类型的再派发）。
 	public function test_back_to_back_triggers_load_once_and_redispatch_once() {
 		var seen:Int = 0;
 		app.addEventListener(Consts.MSG_SHOW_SHOP, function(e:Event) {
@@ -149,12 +153,15 @@ class ModuleTriggerRedispatchTest {
 		});
 		app.dispatchEvent(new CommonEvent(Consts.MSG_SHOW_SHOP, null));
 		// 第二击紧跟着到达：计数到 2（监听器对每次真实派发都计——用户的两击
-		// 都在内），但 _loading 已 true（Module.as:141），onLoadModuleFile
-		// 首行即返（Module.as:118-120）——第二击不产生新的加载
+		// 都在内）。第二击不产生新的加载——首击处理里 Module.as:138 已把本类型
+		// 触发监听从 app 摘除，onLoadModuleFile 压根收不到它；此时 _loading
+		// 已 true（Module.as:139），门（Module.as:116-118）只对仍挂着的其它
+		// 触发类型生效
 		app.dispatchEvent(new CommonEvent(Consts.MSG_SHOW_SHOP, null));
 		Assert.equals(2, seen);
-		// 只加载一次：RSLManager.requestFile 的 url 缓存拼回调（RSLManager.as
-		// :182-200）+ _loading 门双重保证，取库通道全程只进一次
+		// 只加载一次：第二击已无触发监听（上注），requestFile 不被二次调起。
+		// url 缓存拼回调（RSLManager.as:182-200）与 _loading 门
+		// （Module.as:116-118）是「加载中再发起」形态的后续防线，本用例不涉
 		Assert.equals(1, libraryLoads);
 		// 加载完成后：窗口只打开一次＝重新派发恰好一次（计数 2 点击 + 1 重放）
 		LocalSwfLoader.pumpDeferred();

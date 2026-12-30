@@ -287,6 +287,23 @@ import openfl.display.Stage;
  *   显示对象，走常规 cacheBitmap 滤镜路径）；判定随之弃「filters 非空
  *   ⇔ 本层高亮」的身份式，改参数级 indexOfGlow（与牧场同形，游戏侧
  *   无 GlowFilter(0xFFFF00,…) 写入方——src/ 全树 grep，无串扰）。
+ *   // changed for #452（适用面收窄）：黄色 TOOL_GLOW 自本单起只服务
+ *   农场工具栏钮态与牧场钮两写点——背包格高亮换专用滤镜（下条）。
+ * - 背包格子选中高亮样式 = GlowFilter(0xFF6600, 1, 8, 8, 6, 1, true) 单件
+ *   滤镜（// issue #452 逐字指定——现象 1「背包里点了种子高亮不明显」）：
+ *   (1) 橙色 0xFF6600 是游戏里价格文字的颜色（RedUpWindow 的价格文案
+ *   同色系），在白色格子与透出草地的绿色背包底板上都清楚——黄边
+ *   （#321 沿用工具栏同款 TOOL_GLOW）贴绿色底板对比弱，模拟器截图里
+ *   只剩一条细黄线，正是现象 1 根因；(2) inner = true 画在格子里面——
+ *   向外发散会染到相邻格子（#437 之前所有者报过的问题），内侧发光
+ *   约 3 单位宽不越界；(3) blur 8/8、strength 6 比 TOOL_GLOW 的 6/3
+ *   明显更宽的边。**识别必须同改**（issue 指令原文）：背包写点的识别
+ *   换 indexOfBagGlow 按新滤镜参数认——只换滤镜不改识别，复扫认不出
+ *   自己加的高亮、每 10 帧叠一枚并指数叠乘，重现 #437 闪退；识别仍不
+ *   比 blurX/blurY（CacheHiRes 把 8 乘成 8k），读取仍走
+ *   CacheHiResRuntime.baseFiltersFor。写入实现（BAG_GLOW 常量与
+ *   indexOfBagGlow）在 TouchInputRuntime，串扰核实（0xFF6600 无其他
+ *   GlowFilter 写入方）与「互不误认」两判据分流登记在其头注。
  *
  * —— 实现参数登记（issue #231：移动容差是 agent 自决项）——
  * TOLERANCE_PX = 12 逻辑舞台单位。推导：android 上逻辑视口重映射为
@@ -323,19 +340,25 @@ import openfl.display.Stage;
  *
  * —— 实现参数登记（issue #321 农场固定窗自决项，取值与理由）——
  *
- * - FARM_NO_SEGMENT_WINDOW_MS = 600：农场无动作段光标
+ * - FARM_NO_SEGMENT_WINDOW_MS = 250（// changed for #452）：农场无动作段光标
  *  （CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL——外层纯代码 MovieClip 恒 1
  *   帧的固定窗族，族规则见 TouchCursorFeedbackModel 类头「固定窗族」节）
- *   的固定显示窗口。取值：issue 原文「时长沿用牧场的 600ms」——与
+ *   的固定显示窗口。#321 初值 600：issue 原文「时长沿用牧场的 600ms」——与
  *   PASTURE_NO_SEGMENT_WINDOW_MS 同值同推导（对齐最长真实动作段的量级、
- *   与人类可辨闪光下限拉开距离、不像「光标卡住」）；农场最长动作段
- *   CursorWater ≈1000ms > 600ms，无段闪显短于有段动画、观感仍是「点中了
- *   闪一下」。倒挂检查：600 < FLASH_TIMEOUT_MS 2000——模型契约「超时不
- *   抢固定窗」只在 window<=timeout 下有行为意义，注册值保证之
- *  （test/shim/TouchCursorFixedWindowTest.hx 头注同款要求）。族内
- *   CursorTool 的动作段在内层素材剪辑（CursorTool2<id> 十二件
- *   frameCount=10 @24fps≈417ms < 600ms）：播完即收优先于固定窗、不被窗口
- *   截断；段卡死时由超时兜底（帧迹分流，模型类头）。
+ *   与人类可辨闪光下限拉开距离、不像「光标卡住」）。**#452 收紧到 250**：
+ *   issue #452 现象 2「播种时种子图消失得慢」（所有者 2026-12-29 真机
+ *   反馈）——600ms≈14 帧@24fps 对「点地后种子图闪一下」拖沓；250ms≈6 帧
+ *   仍看得清是什么种子（与人类可辨闪光下限 ~100ms 拉开量级，#292 同一判据
+ *   面）又不再拖着。牧场 PASTURE_NO_SEGMENT_WINDOW_MS 不动（issue 原文——
+ *   #292 推导未变：对齐 CursorClearBB ≈625ms 量级）；有动作段的光标
+ *  （锄头/浇水/化肥等）仍是播完再收、不受本窗影响（族规则「播完优先于
+ *   固定窗」逐字不变）。倒挂检查：250 < FLASH_TIMEOUT_MS 2000——模型契约
+ *   「超时不抢固定窗」只在 window<=timeout 下有行为意义，注册值保证之
+ *  （test/shim/TouchCursorFixedWindowRegisteredTest.hx 钉注册值本体与接线）。
+ *   族内 CursorTool 的动作段在内层素材剪辑（CursorTool2<id> 十二件
+ *   frameCount=10 @24fps≈417ms > 250ms）：播完即收优先于固定窗、不被窗口
+ *   截断（417ms 动作段照播全程——帧离开过 1 即脱离固定窗分支）；段卡死时
+ *   由超时兜底（帧迹分流，模型类头）。
  *
  * —— 实现参数登记（issue #324 列表内容拖动：无新增常量，登记复用面）——
  * 内容拖动 onset 的容差复用 TOLERANCE_PX = 12（issue 原文「沿用
@@ -370,8 +393,10 @@ class TouchInput {
 	/** 农场无动作段光标的固定显示窗口（毫秒，// issue #321 根因 2——
 	 * CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL 外层纯代码 MovieClip 恒 1 帧，
 	 * #291 的「帧回 1 即收层」对这两名在 CLICK 后首帧即收、闪显不可见）。
-	 * 取值推导见类头「#321 实现参数登记」节。 */
-	public static final FARM_NO_SEGMENT_WINDOW_MS:Int = 600;
+	 * // changed for #452：600 → 250（issue #452 现象 2「播种时种子图消失得
+	 * 慢」——所有者真机反馈 600ms≈14 帧@24fps 太拖沓，收紧到 250ms≈6 帧
+	 * 仍是清晰的「点中了闪一下」）。取值推导见类头「#321 实现参数登记」节。 */
+	public static final FARM_NO_SEGMENT_WINDOW_MS:Int = 250;
 
 	// install 幂等闸（RefreshButton.install 同款模式；接线本体在
 	// TouchInputRuntime，重复 install 由此挡、多实例不接二线）

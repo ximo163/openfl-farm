@@ -1,4 +1,4 @@
-# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382，port 层有意偏差）
+# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452，port 层有意偏差）
 
 android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out 与 click 天然
 成对；android 上 lime 把触摸合成鼠标事件（`SDL_TOUCH_MOUSE_EVENTS`）后**按下
@@ -42,10 +42,12 @@ android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out
   修两处接线缺陷 + 补两个反馈面**：合成 ROLL_OUT 不再派给场景层
   （FarmLayer/RollCollection——见下「#321 接线缺陷」节）；种子/道具光标
   （CURSOR_STYLE_CROPSEED/CURSOR_STYLE_TOOL，外层纯代码 MovieClip 恒 1 帧）
-  补固定显示窗口 FARM_NO_SEGMENT_WINDOW_MS=600ms（按牧场同款帧迹分流）；
+  补固定显示窗口 FARM_NO_SEGMENT_WINDOW_MS（按牧场同款帧迹分流——#321
+  初值 600ms，// changed for #452 收紧到 250ms，见「实现参数」节）；
   工具栏按钮高亮改写按钮**显示态**（SimpleButton 本体 filters 永不上屏，
   openfl 渲染器证据见 TouchInputRuntime 类头）；背包选中种子加格子高亮
-  （判据＝`_type + "," + _cId` 与 `CursorControl.cursorArgument` 相等）。
+  （判据＝`_type + "," + _cId` 与 `CursorControl.cursorArgument` 相等——
+  // changed for #452 滤镜换橙色内侧发光 BAG_GLOW，见「实现参数」节）。
 - **#324 列表内容拖动**（所有者 2026-12-23 直接提出，issue 正文即批准
   依据）：原版 qui 列表只响应滚动条拖拽与滚轮，触屏没有滚轮、按住商店/
   仓库内容区拖动没有反应。补第二条滚动通道：按下沿父链找**最近的可见
@@ -65,7 +67,7 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 | 件 | 职责 |
 |---|---|
 | `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut/**#440 SynthOverPersistent**）+ 点击吞灭闸 + **#440 常显支**（onDown 第 5 参 persistentTarget：无到点判定/不武装吞灭/容差内抬起产常显 over 并记 held/下一次 onDown 唯一冲账口产 SynthOut(held)）。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对）+ `test/shim/TouchGesturePersistentTest.hx` 钉常显支（轻点生命周期/无到点判定/拖动取消/held 冲账纪律） |
-| `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+600ms 固定窗，族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
+| `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+构造注入的固定窗（注册值 250ms，// changed for #452——模型本身不持数值、窗值由 wiring 注），族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
 | `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
 | `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。**#440 增量**：onPersistentTipFired 常显回报（wiring 泵出 SynthOverPersistent 时调）——手势行 tip 段三值 1/persist/0，常显**不武装配对账**（配对 CLICK 不被吞且可能不来，noPairedClick WARN 是长按候选 2 的判据面，常显冲出即假预警）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表）+ `test/shim/TouchGestureAuditPersistentTest.hx` 钉常显词表 |
@@ -272,15 +274,34 @@ openfl 原生 over/out 的派发通道是**不对称的**（`Stage.__onMouse`）
 - `TouchInput.FLASH_TIMEOUT_MS = 2000`（#291）：瞬显窗口超时安全网——农场
   已注册光标剪辑第 1 帧帧脚本全是 `stop()`（最长动作段 CursorWater 24 帧
   @24fps≈1000ms，swf.xml:60226），帧正常时帧回 1 即收，2 倍余量只兜病态。
-- `TouchInput.FARM_NO_SEGMENT_WINDOW_MS = 600`（#321）：农场无动作段光标
-  （固定窗族 CROPSEED/TOOL）的固定显示窗口——issue 原文「时长沿用牧场的
-  600ms」，与 PASTURE_NO_SEGMENT_WINDOW_MS 同值同推导；倒挂检查
-  600 < FLASH_TIMEOUT_MS 2000（模型契约「超时不抢固定窗」的注册值保证）。
-  全段推导在 `TouchInput.hx` 类头「#321 实现参数登记」节。
+- `TouchInput.FARM_NO_SEGMENT_WINDOW_MS = 250`（// changed for #452）：农场
+  无动作段光标（固定窗族 CROPSEED/TOOL）的固定显示窗口。#321 初值 600
+  （issue 原文「时长沿用牧场的 600ms」）；#452 收紧到 250——现象 2「播种时
+  种子图消失得慢」（所有者 2026-12-29 真机：600ms≈14 帧@24fps 拖沓；
+  250ms≈6 帧看得清是什么种子又不拖着）。牧场 PASTURE_NO_SEGMENT_WINDOW_MS
+  不动；有动作段的光标（锄头/浇水/化肥等）仍是播完再收、不受本窗影响
+  （族规则「播完优先于固定窗」逐字不变——CursorTool 内层动作段 ≈417ms >
+  250ms 照播全程）。倒挂检查 250 < FLASH_TIMEOUT_MS 2000（模型契约「超时
+  不抢固定窗」的注册值保证）。全段推导在 `TouchInput.hx` 类头「#321 实现
+  参数登记」节；注册值本体与接线钉在
+  `test/shim/TouchCursorFixedWindowRegisteredTest.hx`。
 - 工具栏按钮高亮 = `GlowFilter(0xFFFF00, 1, 6, 6, 3, 1)` 单件黄辉光滤镜：
   取值与理由登记在 `TouchInput.hx` 类头「实现参数登记」节；#321 起农场
   写按钮**显示态**不写按钮本体（openfl SimpleButton 渲染器绕过本体
-  filters，证据链在 TouchInputRuntime 类头）。
+  filters，证据链在 TouchInputRuntime 类头）。// changed for #452：黄色
+  TOOL_GLOW 只服务农场工具栏钮态与牧场钮两写点。
+- 背包格子选中高亮 = `GlowFilter(0xFF6600, 1, 8, 8, 6, 1, true)` 单件橙色
+  **内侧**发光滤镜（// issue #452 逐字指定——现象 1「背包里点了种子高亮
+  不明显」：#321 沿用工具栏同款黄边，贴在透出草地的绿色背包底板上对比弱，
+  模拟器截图只剩一条细黄线）。橙色是游戏里价格文字的颜色，在白格与绿底
+  上都清楚；inner=true 画在格子里面——向外发散会染到相邻格子（#437 之前
+  所有者报过的问题），内侧约 3 单位宽不越界；blur 8/strength 6 比
+  TOOL_GLOW 的 6/3 明显更宽。**识别与写入同改**（issue 指令原文）：背包
+  写点用 `indexOfBagGlow` 按橙色参数认（只换滤镜不改识别＝复扫认不出自己
+  每 10 帧叠一枚，#437 复发形态）；仍不比 blurX/blurY（CacheHiRes 把 8
+  乘成 8k）、读取仍走 `CacheHiResRuntime.baseFiltersFor`；黄色 TOOL_GLOW
+  形不被背包判据认作本层高亮、橙色形不被工具栏/牧场判据认作本层高亮
+  （「互不误认」两方向，契约钉在 `test/shim/TouchBagGlowStyleTest.hx`）。
 - `#324 内容拖动 onset 容差＝复用 TOLERANCE_PX = 12`（issue 原文「沿用
   TOLERANCE_PX = 12」，无新增常量）：复用是**行为要求**不是省参数——判定
   核与长按链的移出容差必须同源同值，onset 判据 |v| 严格超 12 时长按链的

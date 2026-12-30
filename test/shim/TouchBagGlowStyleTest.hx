@@ -50,10 +50,12 @@ import utest.Assert;
  *
  * 覆盖面分派（issue #452 测试节逐条的去处）：
  * - 第 1 条「反复复扫：高亮始终只有一枚，参数不变（k > 1）」与第 2 条
- *   「换选另一格」：issue 指令在 TouchGlowCacheHiResTest **现有写法上**覆盖
- *   新滤镜——该文件背包面四用例的「黄色、strength 3、blur 6」断言改新参数
- *   并注明 // changed for #452（含 20 轮稳态/换选移位/可缩放滤镜不叠乘/
- *   k=1 基值），本文件**不重复**那组写法；
+ *   「换选另一格」：新样式的参数钉在本文件测试 5/6/7（20 轮稳态 + 8k
+ *   对账/换选移位/k=1 基值 8）。issue 指令原指定在 TouchGlowCacheHiResTest
+ *   现有写法上原地改新参数——与流水线「旧测试保持绿」核验冲突（原地改
+ *   后旧用例在未修复实现上即红），按规则改为：旧用例移除对旧样式的断言、
+ *   只留样式无关的 #437 回归不变量（GlowFilter 总件数、blur 跨轮恒定），
+ *   新行为进新用例（本组）；
  * - 第 3 条「格子上同时有悬停滤镜时，增删高亮不影响它」：本文件测试 1
  *  （悬停滤镜用真锚——宿主 ListItemRenderer 的悬停写入方，
  *   ListItemRenderer.hx:151/:165 写 Style 滤镜，Style.getRollOverFilter
@@ -69,15 +71,16 @@ import utest.Assert;
  *   同一 indexOfGlow 调用族——工具栏方向钉住即钉住该判据面的两写点）。
  *
  * 期望值出处：新滤镜 8 参数逐字 // issue #452「GlowFilter(0xFF6600, 1, 8,
- * 8, 6, 1, true)」（第 8 参 knockout 七参构造缺省 false）；k = 2340/1024
+ * 8, 6, 1, true)」（第 8 参 knockout 七参构造缺省 false）；18.28125 =
+ * 8 × k（新滤镜 blur 8 × CacheHiRes 缩放表）；k = 2340/1024
  *（// issue #437 真机密度，PlayerBox.rasterScale() 同公式）；TOOL_GLOW 原样
  * 参数 TouchInputRuntime.hx:230。250 注册窗在 TouchCursorFixedWindow
  * RegisteredTest 钉，不在此文件。
  *
  * 红/绿纪律（现状 = 旧黄色 TOOL_GLOW 直接加在背包格上）：
- * - 红（现状必红，issue 修复面）：测试 1（悬停共在——橙计数恒 0）与
+ * - 红（现状必红，issue 修复面）：测试 1（悬停共在——橙计数恒 0）、
  *   测试 2（背包侧探针——现状黄色判据恰把种入件认作自己人，选中短路不
- *   补加、摘除反伤种入件）；
+ *   补加、摘除反伤种入件）、测试 5/6/7（新样式参数钉——橙计数恒 0）；
  * - 恒绿回归钉（修复前后都必须绿）：测试 3（工具栏钮态黄色稳态，防
  *   #452 波及工具栏）与测试 4（工具栏侧探针——现状黄色判据本就不认
  *   橙色，全绿；钉住防 implement 把识别改成两形皆认的宽判据）。
@@ -151,6 +154,21 @@ class TouchBagGlowStyleTest {
 		var found:GlowFilter = null;
 		for (filter in obj.filters) {
 			if (isToolGlowShaped(filter)) {
+				if (found != null) {
+					return null;
+				}
+				found = cast(filter, GlowFilter);
+			}
+		}
+		return found;
+	}
+
+	// 恰好一件橙色（背包新样式）辉光时取它，零件/多件回 null——新样式
+	// 参数钉用；多件即缺陷态，交给 count 断言报红
+	private static function theBagGlow(obj:DisplayObject):GlowFilter {
+		var found:GlowFilter = null;
+		for (filter in obj.filters) {
+			if (isBagGlowShaped(filter)) {
 				if (found != null) {
 					return null;
 				}
@@ -469,5 +487,108 @@ class TouchBagGlowStyleTest {
 		rig.ctrl.setCursor(Consts.CURSOR_STYLE_ARROW, "");
 		Assert.equals(0, toolGlowCount(bar.states[0]), "换回箭头：黄色被摘除");
 		Assert.equals(1, bagGlowCount(bar.states[0]), "种入的橙色仍在（不是本层的高亮，摘不得）");
+	}
+
+	// —— issue #452 测试节第 1 条：新样式参数逐项 + 20 轮稳态（k > 1）——
+
+	// 「选中一格后反复复扫：高亮始终只有一枚，参数不变」。旧样式的同款
+	// 20 轮组合原在 TouchGlowCacheHiResTest 测试节 1——#452 有意改变背包
+	// 格高亮样式，该用例的样式断言已移除、只留样式无关的 #437 回归不变量
+	// （流水线规则：新行为断言进新用例，不进旧用例）；新样式的参数钉在
+	// 本用例。选中走真机写点形态（MyBagView.onChildClick 的 setCursor 第二
+	// 参，TouchInputRuntime.hx:1021-1030 注链）。对现状红：选中写的是旧
+	// 黄色 TOOL_GLOW，橙形计数恒 0
+	public function test_bag_cell_new_style_stays_single_at_device_rate() {
+		var rig = buildFarmRig();
+		var cellA = makeCell(rig.bag, 1, 2);
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var cache = new CacheHiResRuntime(rig.stage, K);
+		rig.ctrl.setCursor(Consts.CURSOR_STYLE_CROPSEED, "1,2");
+		Assert.equals(1, bagGlowCount(cellA), "选中即加一枚背包新样式高亮（橙形）");
+		var glow = theBagGlow(cellA);
+		if (glow != null) {
+			// 新滤镜 8 参数逐项（// issue #452 逐字：GlowFilter(0xFF6600, 1,
+			// 8, 8, 6, 1, true)，第 8 参 knockout 七参构造缺省 false）——
+			// 写入即未缩放的基值（CacheHiRes 首扫前的观察面）
+			Assert.equals(0xFF6600, glow.color, "基值 color：橙 0xFF6600（游戏里价格文字的颜色，在白色格子与透出草地的绿色底板上都清楚——黄边对比弱是现象 1 根因）");
+			Assert.floatEquals(1.0, glow.alpha, 1e-9, "基值 alpha 1");
+			Assert.floatEquals(8.0, glow.blurX, 1e-9, "基值 blur 8（比原 TOOL_GLOW 的 6 明显更宽）");
+			Assert.floatEquals(8.0, glow.blurY, 1e-9, "基值 blurY 8");
+			Assert.floatEquals(6.0, glow.strength, 1e-9, "基值 strength 6（原 3——更醒目）");
+			Assert.equals(1, glow.quality, "基值 quality 1");
+			Assert.isTrue(glow.inner, "基值 inner true——画在格子里面：向外发散会染到相邻格子，这正是 #437 之前所有者报过的问题");
+			Assert.isFalse(glow.knockout, "基值 knockout false（七参构造缺省）");
+		}
+		for (round in 0...20) {
+			sweepRound(rig.stage, cache);
+			Assert.equals(1, bagGlowCount(cellA), "背包格第 " + (round + 1) + " 轮：橙形高亮恒一件（识别必须按新滤镜参数认——只换滤镜不改识别，复扫每 10 帧叠一枚并指数叠乘，#437 复发形态）");
+			var steady = theBagGlow(cellA);
+			if (steady != null) {
+				Assert.floatEquals(18.28125, steady.blurX, 1e-6, "背包格第 " + (round + 1) + " 轮：blurX 恒为 8k = 18.28125（8 × 2340/1024，新滤镜 blur 8 × 缩放表），不再翻倍");
+				Assert.floatEquals(18.28125, steady.blurY, 1e-6, "背包格第 " + (round + 1) + " 轮：blurY 恒为 8k = 18.28125");
+				Assert.isTrue(steady.inner, "背包格第 " + (round + 1) + " 轮：inner 恒 true（CacheHiRes 只乘 blur，其余参数逐项复制不丢）");
+				Assert.floatEquals(6.0, steady.strength, 1e-9, "背包格第 " + (round + 1) + " 轮：strength 恒 6（不在缩放表）");
+			}
+		}
+	}
+
+	// —— issue #452 测试节第 2 条：换选移位（新样式）——
+
+	// 「换选另一格：旧格的高亮被移除，新格有且只有一枚」——新样式参数下的
+	// 同款钉。旧样式款原在 TouchGlowCacheHiResTest 测试节 2，现只留样式
+	// 无关不变量；新样式钉在本用例。换选前先跑一轮——辉光缩放到位（8k）
+	// 后摘除才是缺陷路径：识别若比 blur 会认不出 8k ≠ 8 的自己人，幂等
+	// 短路一件都摘不掉（#437「取消选中失灵」面在新样式下的复发形态）。
+	// 对现状红：写的是旧黄色，橙形计数恒 0
+	public function test_bag_cell_selection_switch_moves_new_style_glow() {
+		var rig = buildFarmRig();
+		var cellA = makeCell(rig.bag, 1, 2);
+		var cellB = makeCell(rig.bag, 1, 3);
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var cache = new CacheHiResRuntime(rig.stage, K);
+		rig.ctrl.setCursor(Consts.CURSOR_STYLE_CROPSEED, "1,2");
+		sweepRound(rig.stage, cache);
+		rig.ctrl.setCursor(Consts.CURSOR_STYLE_CROPSEED, "1,3");
+		sweepRound(rig.stage, cache);
+		Assert.equals(0, bagGlowCount(cellA), "换选后旧格橙形高亮必须被摘除（对已缩放 blur 8k 的识别——不得比 blur）");
+		Assert.equals(1, bagGlowCount(cellB), "新格恰好一枚橙形高亮");
+		var glowB = theBagGlow(cellB);
+		if (glowB != null) {
+			Assert.floatEquals(18.28125, glowB.blurX, 1e-6, "新格 blur = 8k = 18.28125（8 × 2340/1024）");
+			Assert.isTrue(glowB.inner, "新格 inner true——换选重加仍是新滤镜参数");
+		}
+		// 继续复扫：旧格不回弹、新格不叠乘
+		sweepRound(rig.stage, cache);
+		sweepRound(rig.stage, cache);
+		Assert.equals(0, bagGlowCount(cellA), "后续复扫旧格橙形不回弹");
+		Assert.equals(1, bagGlowCount(cellB), "换选后第 3 轮：新格橙形恒一件");
+		var steady = theBagGlow(cellB);
+		if (steady != null) {
+			Assert.floatEquals(18.28125, steady.blurX, 1e-6, "换选后第 3 轮：blurX 恒 8k，不再翻倍");
+		}
+	}
+
+	// —— issue #452 测试节第 1 条的 k=1 基值面 ——
+
+	// 「k = 1 时高亮保持写入基值」在新样式下的表述：k=1 时 CacheHiRes 密度
+	// 门零介入（CacheHiRes.densityFor/shouldIntercept，tick 早退连扫描都不
+	// 走），blur 恒等于写入基值 8。旧样式款（基值 6）原在 TouchGlowCache
+	// HiResTest 测试节 6，现只留样式无关的「blur 恒基值」不变量；新样式的
+	// 绝对基值钉在本用例。对现状红：写的是旧黄色，橙形计数恒 0
+	public function test_bag_cell_new_style_base_blur_at_k1() {
+		var rig = buildFarmRig();
+		var cellA = makeCell(rig.bag, 1, 2);
+		var runtime = new TouchInputRuntime(rig.stage, rig.app);
+		var cache = new CacheHiResRuntime(rig.stage, 1.0);
+		rig.ctrl.setCursor(Consts.CURSOR_STYLE_CROPSEED, "1,2");
+		for (round in 0...20) {
+			sweepRound(rig.stage, cache);
+			Assert.equals(1, bagGlowCount(cellA), "k=1 第 " + (round + 1) + " 轮：橙形高亮恒一件");
+			var glow = theBagGlow(cellA);
+			if (glow != null) {
+				Assert.floatEquals(8.0, glow.blurX, 1e-9, "k=1 第 " + (round + 1) + " 轮：blur 保持新滤镜基值 8（零介入——不缩放也不重写）");
+				Assert.floatEquals(8.0, glow.blurY, 1e-9, "k=1 第 " + (round + 1) + " 轮：blurY 保持基值 8");
+			}
+		}
 	}
 }

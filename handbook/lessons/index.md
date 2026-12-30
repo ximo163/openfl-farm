@@ -5438,3 +5438,67 @@
   出来（tools/DumpWindowBgPath.hx 逐记录回放 + 分段 fillStyle/lineStyle 选择）
   再算，别拿端点距当半径用圆弧公式。二次贝塞尔的中点定理：t=0.5 的点是
   「控制点与弦中点的中点」——控制点压到角心时整条弧贴在角平分线附近。
+
+## 2026-12-30 · #477 write-tests（eval 命中退化与 hitArea 语义差、utest 数组断言）
+
+- **eval 的 `Graphics.__hitTest` 不做形状精确命中，一律退化为外接矩形**：
+  shapeFlag=true 的精确路径只在 js-html5（CanvasGraphics）与 lime_cffi
+  （CairoGraphics）两个实现分支里（openfl 9.5.2 Graphics.hx:1692），eval
+  两者都不是——椭圆角点（图形外、外接矩形内）在 eval 也命中。防：eval 上
+  「水面实际形状 vs 外接矩形」的像素级曲线精确性**不可证**，测试只能钉
+  bbox 层契约（命中域不空/不大/跟随变换/不换目标）；精确性由 html5/cpp
+  引擎路径承担，CI 画面比对兜底。写曲线命中测试前先把这条退化写进测试
+  类头，别像 probe 那样先怀疑实现错了。
+- **openfl 的 `Sprite.hitArea` 与 Flash 语义不同但正好是本任务要的**：
+  Flash 的 hitArea **替换**容器全部命中判定；openfl 先测子件、子件全miss
+  才回退测 hitArea（Sprite.__hitTestHitArea，且把 hitObject 而非 hitArea
+  本身压栈）——所以交互子件（木牌/成熟旗内容）照常优先命中、容器区域
+  其余部分不命中、命中目标是容器自己。写契约时别把 Flash 的「hitArea
+  吞掉一切」当预期。另：openfl 过滤式命中
+  `interactive || (mouseEnabled && !hitTest)` 里 Shape 恒非交互——
+  mouseEnabled=false 的 MovieClip 内嵌 Shape 时**整片图形不参与检测**
+  （#477 根因），不是「子件失能父件兜底」。
+- **utest `Assert.equals` 是 `==` 引用等值，数组/对象一律失败**：拿字面量
+  数组 `[2]` 对录到的调用表必红，不是实现错了。数组深比较用
+  `Assert.same`（递归结构比较）或拆长度+逐元素断言。
+- **`Type.resolveClass`（= ApplicationDomain.getDefinition）在 eval 只找得到
+  编译期可达的类**：生产链走字符串反射构造（WaterPool.createPool 的
+  `getDefinition("WaterLand3")`）的素材 shim 类，测试必须写一行静态锚
+  `static var anchorX:Class<Dynamic> = X;` 把它编进程序，否则
+  hasDefinition 恒 false、createPool 静默建空剪辑（与 #451「反射专用类
+  被 new 后打破别的测试前提」是同一枚硬币的两面：可达性是编译期属性，
+  测试引用即改变）。
+
+## 2026-12-30 · #477 implement（mouseEnabled=false 命中分歧的精确边界、水面接线选型与全仓普查）
+
+- **fatal 模式比「mouseEnabled=false」窄得多——按图形的宿主形态分流**：
+  openfl 里失鼠标子件是否还参与检测，取决于图形长在哪。自绘图形的 Sprite
+  （`graphics.drawRect` 一族，如仓库格底皮 ItemBg、MainCommand 三处浮窗
+  `mouseChildren=false`+自绘 Sprite）**照常命中**——`Sprite.__hitTest` 不看
+  mouseEnabled 就测自身 `__graphics`，只是不把自己压栈，父容器认领（与
+  Flash「点击算给父」同结果）。TextField 失鼠标两引擎一致不命中。真正整片
+  蒸发的是**时间轴符号 MovieClip**（图形=内嵌 Shape 子件，Shape 恒非交互，
+  `DisplayObjectContainer.__hitTest` 的 `interactive || (mouseEnabled &&
+  !hitTest)` 过滤用的是**中间件自己的** mouseEnabled=false）：WaterPool._water
+  是全仓唯一 fatal 实例。普查时别见 mouseEnabled=false 就报——先问图形
+  宿主是哪一类。
+- **水面接线选型：openfl 的 Sprite.hitArea，弃「透明可点垫层」**。垫层方案要
+  往显示树塞原版没有的显示对象，画面对拍门禁面无谓扩大；hitArea 一个属性
+  原语到位且语义正合适（子件优先→全 miss 才按 hitArea 图形→压栈 hitObject
+  即容器自己）。**openfl 特有启用闸**：`Sprite.__hitTestHitArea` 只在
+  `hitArea.mouseEnabled == false` 时才回退（mouseEnabled=true 直接 return
+  false、静默失效），Flash 对 hitArea 自身的 mouseEnabled 不敏感——
+  HitAreaBridge.wire 显式钉 `shapeSource.mouseEnabled = false`，既是
+  「点击算给父」语义的前提（形状源本就是禁鼠标子件），也满足这道闸。
+- **与 Flash 的已知收窄要写进 PR 别藏**：Flash 里点在石框圈（StoneFrame1
+  外圈 ~14px 环带）也算 WaterPool（持鱼苗点框圈同样放鱼）；接线后命中域
+  钉在水面实际形状上（issue #477 验收原文），框圈点击穿透给背景。合同
+  要求的收窄，不是 bug——但 diff 里不写，下一个人会当回归报上来。
+- **挂失鼠标剪辑的监听未必是死代码——看符号里有没有嵌套 sprite**：
+  WaterPool 的 onClickMatureFlag 挂在 `mouseEnabled=false` 的 `_matureFlag`
+  上，粗看不可达；但旗子符号 HarvestFishFlag(#49) 内嵌一个未具名 sprite
+  (char#36)，Flash 里它是点击目标、事件冒泡照样触发监听。openfl 里被
+  `_matureFlag.mouseEnabled=false` 挡死（根因同型、深一层）。接线后旗子
+  区域经水面 hitArea 落回 onClick 路径，旗子每帧贴着自己的鱼——点测与
+  绑定鱼 harvest 收敛同结果。判这类「死代码」前先用 dump 工具看符号的
+  PlaceObject 序列，别只看反编译脚本。

@@ -24,6 +24,7 @@ import openfl.utils.Timer;
 import module.GameGuide;
 import shim.As3;
 import shim.ClipProps;
+import shim.HitAreaBridge;
 import shim.LocalSwfLoader;
 
 /**
@@ -437,6 +438,12 @@ class WaterPool extends PoolMap {
 		this._water.cacheAsBitmap = true;
 		this._water.mouseEnabled = false;
 		addChildAt(this._water, _loc1_++);
+		// PORT-NOTE(#477): Flash 把 mouseEnabled=false 子件图形上的点击算给父容器
+		//（监听就挂在本类上，原版靠这个工作），openfl 的
+		// DisplayObjectContainer.__hitTest 按 `interactive || (mouseEnabled &&
+		// !hitTest)` 过滤子件——_water 图形整片不参与检测，点击穿透到背景。
+		// 命中桥经 Sprite.hitArea 补齐（见 src/shim/HitAreaBridge.hx）
+		HitAreaBridge.wire(this, this._water);
 		if (_pool != null) {
 			_pool.x = 229;
 			_pool.y = 42;

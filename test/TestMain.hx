@@ -1620,6 +1620,15 @@ class TestMain {
 		// 重写」）
 		runner.addCase(new shim.TouchBagGlowStyleTest());
 		runner.addCase(new shim.TouchCursorFixedWindowRegisteredTest());
+		// issue #459（write-tests 阶段，对实现前状态失败）：[装饰不显示]
+		// 预览和购买装饰后农场画面没变化——734 个装饰素材只打包了 4 个。
+		// DecorAssetReconcileTest 钉对账门：nc_data.php item_info asset_id.m
+		// 全量装饰 swf ↔ libraries.xml 声明 + legacy-assets.txt 同步行、
+		// 部署包缺失两件（diy/627/669）豁免精确、库 id 全局唯一；
+		// shim.LocalSwfLoaderIdTest 钉消歧映射：装饰 diy_ 前缀、装饰/看板/
+		// 鲜花三族同号互异、board_/snd1_/snd2_ 等现有映射不变
+		runner.addCase(new DecorAssetReconcileTest());
+		runner.addCase(new shim.LocalSwfLoaderIdTest());
 		Report.create(runner);
 		runner.run();
 	}

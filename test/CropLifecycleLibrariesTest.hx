@@ -126,8 +126,10 @@ class CropLifecycleLibrariesTest {
 		}
 	}
 
-	// 不变式 4：看板 URL 消歧为 board_1，且不与装饰背景库名（diy/1.swf → "1"）
-	// 相撞——撞库不 404、装错图，只能靠这条不变式钉住。
+	// 不变式 4：看板 URL 消歧为 board_1，且不与装饰背景库名（diy/1.swf 的
+	// 映射 id）相撞——撞库不 404、装错图，只能靠这条不变式钉住。
+	// // changed for #459: 注释更新——diy/1.swf 的映射 id 由裸数字 "1" 改名
+	// diy_1（装饰消歧加前缀）；断言本身是对两边 id 取值的互异判定，未受影响。
 	public function test_board_url_maps_to_disambiguated_library() {
 		Assert.equals(BOARD_ID, LocalSwfLoader.libraryIdForUrl(BOARD_URL), 'url=${BOARD_URL}');
 		Assert.notEquals(LocalSwfLoader.libraryIdForUrl(BOARD_URL),

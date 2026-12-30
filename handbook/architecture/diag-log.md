@@ -175,6 +175,22 @@ mature>0 WARN 放置行 + getOutput req/rsp 行在场；放置失败＝同形放
 （net 计时键同款先例），FarmLandsView/FarmLandModel 两类共用一本
 getOutput 配对账。真机复现与导出归所有者侧（采集命令同页首）。
 
+#497 结案修订（2026-12-30 implement，行格式本身未动）：根因已坐实——
+产量回包只更新地块数据，移动端没有任何触发口（PC 靠鼠标划过农田的
+ROLL_OVER 补偿链顺带重扫，触屏无鼠标移动），与上述三候选（hitTest 闸/
+瓦片空早退/网络轮迟到）是并列的另一独立缺口；#497 起回包后成熟地立即
+派发重扫（机制与新门见 [farmscene.md](farmscene.md)「收获提醒什么时候
+放」节）。判读新基线：健康时序 `getOutput rsp land=<i>` 之后紧跟
+`pickCall` 与 `pickPlaced count=1`（rsp → 重扫 → 放置逐行在案，
+`test/module/mainScene/farmLand/FarmLandPickReminderTest` 行序钉死）。
+两条新增判读注意：①**被压掉的重扫没有 pickCall 行**——已有提醒时
+回包触发的重扫整段跳过（扫描没发生，行序里就不该有它）；rsp 行之后
+无 pickCall 不一定是故障，先看该行之前是否已有 count=1（去重闸在
+工作），同一 rsp 前若无 count=1 且成熟地在场才是「回包后无扫描」的
+故障形态；②count=1 的「懒建失败同形」盲区不变（上段），且放置行
+之后 star 的移动恒不在审计面——多回包到达时的去重是靠整段跳过
+达成的，本来就没有 moveTo 可记。
+
 ## 弹窗动画行（#442，真机开关窗卡顿的判据面）
 
 所有者真机反馈「弹窗开关动画卡顿」（起步吞帧/过程发糊/收尾骤清晰顿一下/

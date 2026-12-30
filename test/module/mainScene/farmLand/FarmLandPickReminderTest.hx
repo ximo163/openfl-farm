@@ -367,6 +367,40 @@ class FarmLandPickReminderTest {
 		Assert.equals(6, w.spy.moves[0], "扫描序列优先：6 先于 1（:487 序列）");
 	}
 
+	// issue #497 测试清单第三条后半：「初始化时已有一块有产量……之后的
+	// 回包不改变它」的直钉。fixture：land6 入场即产量已知（扫描序槽位 2，
+	// 星标落 6）；land3 成熟零产出（扫描序槽位 1——排在 6 **前面**）。
+	// land3 回包后 naive 重扫会把星标从 6 滑到 3（3 是此时扫描序里首个
+	// 命中）。契约：星标恒 6、moveTo 总数恒 1。修复前绿（无重扫机制即
+	// 无滑动）——本用例是不许放错地方的护网，负半「提醒至少会出现」
+	// 由 test_first_regetoutput_response_triggers_rescan_and_places 等
+	// 主链用例的红担保（与验收 2 的 test_second_response_never_replaces
+	// 互补：那里首场放置由回包触发，这里由入场扫描触发，已放置判定对
+	// 两条路径须一视同仁）
+	public function test_response_after_init_placement_never_moves_reminder() {
+		var w = makeWorld(1, 1);
+		loadFarm(w, [3]); // land3 成熟零产出，入场扫描闸不过
+		// land6 直接钉产量已知态（test_scan_places_immediately 同款手法）
+		var land6:FarmLand = w.model.m_farmlandData[6];
+		land6._cId = 2;
+		land6._plantTime = NOW - MATURE_AGE;
+		land6._cropStatus = 6;
+		land6._step = 5;
+		land6._output = 32;
+		land6._left = 26;
+		land6._min = 10;
+		w.view.showPickIcon(true);
+		Assert.equals(1, w.spy.moves.length, "前提：入场扫描已放置");
+		Assert.equals(6, w.spy.moves[0], "前提：落在产量已知的 6");
+		fireReGetOutput(w, 3);
+		var land3:FarmLand = w.model.m_farmlandData[3];
+		Assert.equals(26, land3._left, "回包数据照样落（产量刷新不受已放置状态限制）");
+		Assert.equals(1, w.spy.moves.length,
+			"已放置状态下回包不得重扫重放——moveTo 恒 1 // issue #497 测试清单第三条「之后的回包不改变它」");
+		Assert.equals(6, w.spy.moves[0], "星标恒在首次放置的 6，不得滑向扫描序更靠前的 3");
+		Assert.equals(1, w.spy.plays, "起播不重复");
+	}
+
 	// issue #497 验收 4：局中成熟（growLoop 轮询链）——onGetOutput 回包
 	// 同样必须触发重扫。fixture：land2 在种（_step 2 生长期），其余空地；
 	// 回包 copyFrom 重算 _step → 5（成熟）。修复前红同主链。onGetOutput
@@ -412,8 +446,14 @@ class FarmLandPickReminderTest {
 
 	// issue #497 验收 3 正臂：空手（null/""）或箭头光标时，回包触发的扫描
 	// 按既有规则换收获手（自访农场非一键窗口 → HAND，
-	// FarmLandController.as:415-422）。已持 HAND/ONEHAND 的保持不动（既有
-	// 例外同臂钉）。修复前红在星标放置
+	// FarmLandController.as:415-422）。已持 HAND 保持不动是既有例外
+	//（:415-416 else 分支豁免 HAND/HOE）；已持 ONEHAND 的「保持」不是
+	// 既有规则——else 分支不豁免 ONEHAND，照搬 setHandCursor 会把它换成
+	// HAND。issue 验收 3 的白名单（「空、箭头、收获手、一键收获手才允许
+	// 切换」）只圈定可切换面、未指名 ONEHAND 的去向，本用例把「保持」
+	// 钉为实现选择（// issue #497：贴合验收 3 不夺玩家手中工具之意——
+	// 一键手本身就是收获手变体，换掉它没有收获场景收益）。修复前红在
+	// 星标放置
 	public function test_response_scan_with_arrow_or_empty_switches_to_harvest_hand() {
 		var cases = [
 			{preset: null, expect: Consts.CURSOR_STYLE_HAND, label: "空光标 null"},
@@ -449,7 +489,12 @@ class FarmLandPickReminderTest {
 		Assert.equals(0, w.spy.moves.length, "健康模式不得放置（:505 健康闸）// issue #497 验收 4");
 		Assert.equals(0, w.spy.plays, "无起播");
 		// 对照臂：同 fixture 非健康模式必放——证明上面的零是健康闸的贡献，
-		// 不是夹具失效
+		// 不是夹具失效。healthModeValid 是进程级单例字段（Session.as:24），
+		// 构造链（FarmApplication/FarmStage/CursorControl 或 pinSession/loadFarm）
+		// 无人触碰，不复位就会从第一臂漏进对照臂：候选闸 :456 恒挡、对照臂
+		// 永远放不了——utest 的 setup() 只在用例边界跑一次，臂间不跑
+		Session.getInstance().healthModeValid = false;
+		Session.getInstance().currentFarmHealthModeValid = false;
 		var w2 = makeWorld(1, 1);
 		loadFarm(w2, [3]);
 		fireReGetOutput(w2, 3);

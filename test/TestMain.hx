@@ -1601,6 +1601,22 @@ class TestMain {
 		// _loading 落 false + 二连击只加载一次只开窗一次
 		runner.addCase(new shim.LocalSwfLoaderTest());
 		runner.addCase(new framework.base.ModuleTriggerRedispatchTest());
+		// issue #452（write-tests 阶段，对未修复实现失败）：[触屏播种手感]
+		// 两块——现象 1「背包选中种子的高亮不明显」：TouchGlowCacheHiResTest
+		// 背包面四用例按 issue 指令改新滤镜参数（橙色 0xFF6600/内侧/blur 8/
+		// strength 6，20 轮稳态/换选移位/可缩放滤镜不叠乘/k=1 基值，断言注明
+		// // changed for #452——识别仍不比 blur、仍走 baseFiltersFor，#437 防线
+		// 在新滤镜下不变）；TouchBagGlowStyleTest 补四面：悬停滤镜共在（游戏侧
+		// ColorMatrix 提亮真锚，增删高亮不碰它）、「互不误认」两方向机器面探针
+		// （种入黄形背包识别不得认错/种入橙形工具栏识别不得认错）、农场工具栏
+		// 钮态黄色 TOOL_GLOW 恒绿钉（牧场半边由该文件测试节 4 未动钉住）——
+		// 测试 1/2 对现状红、测试 3/4 恒绿回归钉。现象 2「种子图消失得慢」：
+		// TouchCursorFixedWindowRegisteredTest 钉注册值与接线（FARM_NO_SEGMENT_
+		// WINDOW_MS = 250 红面/牧场 600 不动/倒挂保证/runtime 喂注册值）——
+		// 固定窗收层规则与动作段播完规则由 TouchCursorFixedWindowTest 注入值
+		// 既有测试钉死（issue 原文「不用重写」）
+		runner.addCase(new shim.TouchBagGlowStyleTest());
+		runner.addCase(new shim.TouchCursorFixedWindowRegisteredTest());
 		Report.create(runner);
 		runner.run();
 	}

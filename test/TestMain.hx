@@ -1553,6 +1553,15 @@ class TestMain {
 		// 4:3、超宽分支）。显示层（android-only 盖板、进度条绘制、JNI
 		// hideBootCover 交接）归 implement 的 src/shim/BootProgress.hx + CI/真机。
 		runner.addCase(new shim.BootProgressModelTest());
+		// issue #470（write-tests 阶段，对未修复实现失败）：[点击丢失] 重开
+		// 游戏后第一次点商店没反应——素材已预载时 lime Future.onComplete 立即
+		// 回调，Module.onLoadModuleFile 的 _loadEvent/_loading 还没记下。
+		// LocalSwfLoaderTest 钉 shim 契约：已载入素材的完成/失败不在 load()
+		// 返回前通知、泵后恰好一次、未载入不额外推迟、LoadForensics 终态保留；
+		// ModuleTriggerRedispatchTest 钉模块面：MSG_SHOW_SHOP 重派恰好一次 +
+		// _loading 落 false + 二连击只加载一次只开窗一次
+		runner.addCase(new shim.LocalSwfLoaderTest());
+		runner.addCase(new framework.base.ModuleTriggerRedispatchTest());
 		Report.create(runner);
 		runner.run();
 	}

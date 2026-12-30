@@ -23,6 +23,33 @@ import openfl.system.LoaderContext;
  * URL 仍走父类原始网络路径。
  */
 class LocalSwfLoader extends Loader {
+	// issue #470（write-tests 阶段的接缝声明，deferral 逻辑本体归 implement
+	// 原地填充——本阶段只立测试可编译的最小契约，不改 load() 任何行为）：
+	//
+	// 素材已载入时 lime Future.onComplete 对已完成结果**立即回调**（lime
+	// Future.hx：if (isComplete) listener(value)），而原版 Flash Loader.load()
+	// 的约定是 COMPLETE 绝不早于 load() 返回——Module.onLoadModuleFile 依赖
+	// 这个顺序（requestFile 返回之后才记 _loadEvent/_loading，
+	// Module.as:137-142）。本类须保证完成与失败都不在 load() 返回前通知。
+	//
+	// - libraryLoader：取库通道的注入面（ServerTimeClock 先例）。eval 单测里
+	//   Assets.loadLibrary 整体是死路（lime Assets.hx loadLibrary 的实现体
+	//   全在 #if tools 分支里，eval 测试编译不带 tools——注册过的库也永不
+	//   派发完成，容器内实测），测试借本缝喂可控 Future；null（生产缺省）时
+	//   语义 = 走 Assets.loadLibrary，生产行为零差。
+	// - pumpDeferred()：「load() 返回前已到的完成/失败通知」被推迟后的执行
+	//   泵——生产的每帧推进器与测试都经它推进（Scale9Skin.relayoutNow 先例：
+	//   无帧循环的环境走显式收敛入口）。write-tests 阶段是 throw stub；
+	//   implement 填充「执行推迟队列」并接每帧驱动。
+	/** 取库注入缝：null = 生产通道（Assets.loadLibrary）；测试替换为可控
+	 * Future 假件后用例收尾必须复位 null。 */
+	public static var libraryLoader:String->lime.app.Future<openfl.utils.AssetLibrary> = null;
+
+	/** 执行自上次泵以来被推迟的完成/失败通知（throw stub，implement 填充）。 */
+	public static function pumpDeferred():Void {
+		throw new openfl.errors.Error("not implemented");
+	}
+
 	public function new() {
 		super();
 	}

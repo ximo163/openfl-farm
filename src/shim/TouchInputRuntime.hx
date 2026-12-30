@@ -94,7 +94,8 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 或取件失败无内层归 0 哨兵（固定窗族内 0 是中性读数，模型类头裁决）。
  * CursorCropSeed 不走内层读：外层恒 1 → 固定窗族的「帧从未离 1」分支，
  * 正是根因 2 要修的「种子光标无显示窗口」。窗口注册值与推导在 TouchInput
- * 头注（FARM_NO_SEGMENT_WINDOW_MS=600）。
+ * 头注（FARM_NO_SEGMENT_WINDOW_MS——// changed for #452：600 → 250，
+ * 种子图闪显 250ms≈6 帧@24fps 即收，所有者真机反馈 600ms 拖沓）。
  *
  * —— #321 验收第 3/4 条：工具栏高亮真渲染面 + 背包格子高亮 ——
  * 农场工具栏高亮改写按钮的三个显示态（upState/overState/downState），不写
@@ -112,20 +113,28 @@ import shim.TouchGestureModel.TouchGestureAction;
  * TouchCursorFeedbackModel.bagCellMatches（写入处 MyBagView.onChildClick
  * 的同一公式）；高亮/去高亮随复扫重施 + SET_CURSOR 即施（换选即换格、
  * 换光标即全灭——参数串失配的机器面），列表重建格子对重施不敏感。
- * 辉光增删走参数级 indexOfGlow 只动本层那一件：背包格子的宿主
+ * 辉光增删走参数级识别只动本层那一件：背包格子的宿主
  * ListItemRenderer 有游戏侧滤镜写入方（onRollOver/onRollOut 写 Style 的
  * 悬停滤镜，ListItemRenderer.hx:150-151/:167-168），「filters 非空 ⇔ 本层
  * 高亮」会误伤——牧场 ToolBase 置灰滤镜的同款处理。
+ * // changed for #452：背包格滤镜从 TOOL_GLOW 换成专用的 BAG_GLOW
+ *（GlowFilter(0xFF6600, 1, 8, 8, 6, 1, true)，橙色内侧发光——黄边在透出
+ * 草地的背包底板上对比弱是 issue #452 现象 1「看不出选中了哪一格」的根因），
+ * 识别同步换 indexOfBagGlow 按新滤镜参数认（issue 指令原文「识别函数必须
+ * 一起改」——只换滤镜不改识别，复扫认不出自己加的高亮每 10 帧叠一枚，
+ * #437 复发形态）；工具栏钮态与牧场钮仍用 TOOL_GLOW 与 indexOfGlow 不动，
+ * 两判据互不认对方的形（「互不误认」的机器面）。
  *
  * —— #437 辉光识别与基值读取（k>1 与 CacheHiRes 的互咬修复）——
  * 三写点（背包格 applyBagCellGlow / 农场钮态 applyButtonStateGlow /
  * 牧场钮 applyPastureHighlightIn）在 android 与 CacheHiResRuntime 的缩放
- * 互相打架：indexOfGlow 认 blur 6/6 而 CacheHiRes 已把 blur 乘 k——复扫
+ * 互相打架：识别认 blur 6/6 而 CacheHiRes 已把 blur 乘 k——复扫
  * 认不出自己的辉光每 10 帧再叠一枚，写回的整组签名变化又让 CacheHiRes
  * 整组再乘 k，指数叠乘到 blur 1952/缓存 ≈3.4GB 闪退（缺陷链与修复
- * 要求见 // issue #437）。修复两件：indexOfGlow 只比 CacheHiRes 不缩放的
- * 参数（color/alpha/strength/quality/inner/knockout，不含 blur）；读取面
- * 走 CacheHiResRuntime.baseFiltersFor 取未缩放基值——写回的整组恒是
+ * 要求见 // issue #437）。修复两件：识别只比 CacheHiRes 不缩放的
+ * 参数（color/alpha/strength/quality/inner/knockout，不含 blur——#452 起
+ * 背包格由 indexOfBagGlow 按橙色参数走同款纪律，工具栏/牧场走 indexOfGlow）；
+ * 读取面走 CacheHiResRuntime.baseFiltersFor 取未缩放基值——写回的整组恒是
  * 基值，CacheHiRes 按新基值重缩放一次即幂等（k=1 时入口回 obj.filters
  * 当前值，行为不变）。
  *
@@ -226,8 +235,22 @@ class TouchInputRuntime {
 
 	// 工具栏按钮高亮滤镜（样式登记在 TouchInput.hx 类头「实现参数登记」节；
 	// setter 内 clone，复用单件安全——openfl DisplayObject.set_filters 逐件
-	// clone 后入 __filters）
+	// clone 后入 __filters）。// changed for #452：只服务农场工具栏钮态与
+	// 牧场钮两写点——背包格自 #452 起换用 BAG_GLOW，黄边在透出草地的背包
+	// 底板上对比弱（issue #452 现象 1）
 	private static final TOOL_GLOW:BitmapFilter = new GlowFilter(0xFFFF00, 1, 6, 6, 3, 1);
+
+	// 背包格子选中高亮滤镜（// issue #452 逐字指定：GlowFilter(0xFF6600, 1,
+	// 8, 8, 6, 1, true)——橙色是游戏里价格文字的颜色，在白色格子与透出草地
+	// 的绿色底板上都清楚；inner=true 画在格子里面，向外发散会染到相邻格子
+	//（#437 之前所有者报过的问题），内侧发光不越界；blur 8/strength 6 比
+	// TOOL_GLOW 的 6/3 明显更宽）。只落背包格一写点（applyBagCellGlow）——
+	// 工具栏与牧场钮继续用 TOOL_GLOW 不动（issue 原文）。识别走 indexOfBagGlow
+	// 按同款参数认（只换滤镜不改识别＝复扫认不出自己每 10 帧叠一枚，#437
+	// 复发形态）；全仓核实 0xFF6600 无其他 GlowFilter 写入方（src/ 全树
+	// grep——0xFF6600 仅以字体颜色串出现在 RedUpWindow 的价格文案，无滤镜
+	// 写入），参数同形即本层所施不误伤
+	private static final BAG_GLOW:BitmapFilter = new GlowFilter(0xFF6600, 1, 8, 8, 6, 1, true);
 
 	private var m_app:FarmApplication;
 
@@ -1032,10 +1055,17 @@ class TouchInputRuntime {
 	// 背包格子的高亮对账（#321 第 3 项）：data 按 Std.isOfType(BagItem) 强转
 	// 读 _type/_cId（ListItemRenderer.data 是 Dynamic——空 data（列表重建中的
 	// 占位格）不匹配不报错；强转后是实体 Int 字段，不走 Dynamic 裸读），判据＝
-	// TouchCursorFeedbackModel.bagCellMatches。辉光增删走参数级 indexOfGlow
-	// 只动本层那一件：宿主 ListItemRenderer 的悬停滤镜是游戏侧写入方
+	// TouchCursorFeedbackModel.bagCellMatches。辉光增删走参数级识别只动本层
+	// 那一件：宿主 ListItemRenderer 的悬停滤镜是游戏侧写入方
 	//（ListItemRenderer.hx:150-151/:167-168），身份式判定会误伤——牧场
 	// ToolBase 置灰滤镜的同款处理；幂等短路，复扫不反复触发重光栅化。
+	// // changed for #452：滤镜换 BAG_GLOW、识别换 indexOfBagGlow（橙色内侧
+	// 发光取代黄色外描边——黄边在透出草地的背包底板上对比弱，issue #452
+	// 现象 1「看不出选中了哪一格」）；写入与识别必须同改，否则复扫认不出
+	// 自己加的高亮、每 10 帧叠一枚并指数叠乘（#437 复发形态——issue 指令
+	// 原文）。格上出现的黄色 TOOL_GLOW 形滤镜**不是**本层高亮（生产无向
+	// 背包格写黄色的写入方，串扰面核实见 indexOfGlow 头注）——识别不认它、
+	// 摘除不伤它，增删照旧只动橙色那一件。
 	// #437 修复要求 2：读取面走 CacheHiResRuntime.baseFiltersFor 取**未缩放
 	// 基值**——直接读 item.filters 在 android（k>1）拿到的是 CacheHiRes
 	// 缩放过的值，写回后签名变化会让它把整组（含宿主悬停滤镜）再乘一次 k，
@@ -1048,13 +1078,13 @@ class TouchInputRuntime {
 			matches = TouchCursorFeedbackModel.bagCellMatches(bagItem._type, bagItem._cId, cursorArgument);
 		}
 		var filters:Array<BitmapFilter> = CacheHiResRuntime.baseFiltersFor(m_stage, item);
-		var glowIndex:Int = indexOfGlow(filters);
+		var glowIndex:Int = indexOfBagGlow(filters);
 		if (matches == (glowIndex >= 0)) {
 			return;
 		}
 		if (matches) {
 			var next:Array<BitmapFilter> = filters == null ? [] : filters.copy();
-			next.push(TOOL_GLOW);
+			next.push(BAG_GLOW);
 			item.filters = next;
 		} else {
 			var next2:Array<BitmapFilter> = filters.copy();
@@ -1220,7 +1250,11 @@ class TouchInputRuntime {
 	// GlowFilter 写入方仅本类 TOOL_GLOW 一处——最近邻 Utils.hx:21 的
 	// GlowFilter(0xFFFF00,1,6,6,**4**,1)（stroke 用）strength 4 ≠ 3 且
 	// 只挂鱼塘 FishMover；census 时间轴族无 0xFFFF00 行（16777113 等
-	// 近值均不同色）——不误伤
+	// 近值均不同色）——不误伤。// changed for #452：本判据只服务农场工具
+	// 栏钮态与牧场钮两写点——背包格改走 indexOfBagGlow 的橙色判据，**两个
+	// 判据互不认对方的形**（背包侧不认黄＝选中有橙必补加/摘除不伤黄件；
+	// 工具栏侧不认橙＝照加黄件/摘除不伤橙件，「互不误认」的机器面，契约
+	// 钉在 test/shim/TouchBagGlowStyleTest.hx 测试 2/4）
 	private function indexOfGlow(filters:Array<BitmapFilter>):Int {
 		if (filters == null) {
 			return -1;
@@ -1232,6 +1266,33 @@ class TouchInputRuntime {
 				var glow:GlowFilter = cast(filter, GlowFilter);
 				if (glow.color == 0xFFFF00 && glow.alpha == 1 && glow.strength == 3 && glow.quality == 1
 					&& glow.inner == false && glow.knockout == false) {
+					return i;
+				}
+			}
+			i++;
+		}
+		return -1;
+	}
+
+	// 背包格高亮的参数级识别（// issue #452）：按 BAG_GLOW 的参数认——
+	// 0xFF6600/alpha 1/strength 6/quality 1/inner true/knockout false。
+	// 与 indexOfGlow 同款纪律**只比 CacheHiRes 不缩放的参数**：blur 8 在
+	// android 已被 ×k 成 8k≈18.28，连 blur 比会认不出自己加的高亮（复扫
+	// 每 10 帧叠一枚并整组指数叠乘，#437 复发形态）；换选摘除同因失效。
+	// 识别不认黄色 TOOL_GLOW 形——格上若出现黄色滤镜它不是本层所施（生产
+	// 无向背包格写黄色的写入方，串扰面核实见 indexOfGlow 头注），判「无
+	// 高亮」照加橙色、摘除时只摘橙色那一件不伤黄件
+	private function indexOfBagGlow(filters:Array<BitmapFilter>):Int {
+		if (filters == null) {
+			return -1;
+		}
+		var i:Int = 0;
+		while (i < filters.length) {
+			var filter:BitmapFilter = filters[i];
+			if (Std.isOfType(filter, GlowFilter)) {
+				var glow:GlowFilter = cast(filter, GlowFilter);
+				if (glow.color == 0xFF6600 && glow.alpha == 1 && glow.strength == 6 && glow.quality == 1
+					&& glow.inner == true && glow.knockout == false) {
 					return i;
 				}
 			}

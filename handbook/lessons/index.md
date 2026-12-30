@@ -5502,3 +5502,17 @@
   区域经水面 hitArea 落回 onClick 路径，旗子每帧贴着自己的鱼——点测与
   绑定鱼 harvest 收敛同结果。判这类「死代码」前先用 dump 工具看符号的
   PlaceObject 序列，别只看反编译脚本。
+
+## 2026-12-30 · #459 write-tests（eval 测试读 MB 级 legacy 文本禁 matchedRight 循环：对账门 4 用例 ×49 秒冲破 5 分钟验收门）
+
+- **`EReg.matchedRight()` 逐次推进是大文本上的 O(n²)**：matchedRight 每次
+  把余串整段复制一份，对 990 KB 的 nc_data.php 扫 5920 行 `<asset>` 实测
+  一次 48.9 秒（haxe --interp 同机对拍：按字面量 split 后逐片锚定匹配
+  38 ms，~1300 倍）。write-tests attempt 1 栽在这里：四个对账用例各提取
+  一遍 ≈196 秒，叠加 ~200 秒的既有套件基线，`haxe test.hxml` 5 分钟验收
+  门超时整轮报废——测试逻辑全对，死在遍历形状上。防：凡测试要「读配置
+  对账」，先看文本尺寸再选遍历；大文本一律单遍 `split(字面量)` + 逐片
+  锚定判式（等价性依据：分隔字面量含引号就不可能落在 `[^"]+` 值域内部，
+  切片点要么恰是匹配起点、要么是本就会被跳过的出现处，见
+  test/DecorAssetReconcileTest.hx assetTable 注释），提取结果加进程内
+  静态缓存让同一轮多用例共用一次。

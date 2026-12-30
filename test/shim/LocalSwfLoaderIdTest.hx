@@ -50,7 +50,11 @@ class LocalSwfLoaderIdTest {
 			{url: "http://x/module/ui/farm/diy/3.swf", id: "diy_3", why: "栅栏 木桩栅栏（item 3 → asset 951）"},
 			{url: "http://x/module/ui/farm/diy/4.swf", id: "diy_4", why: "狗屋 茅草狗屋（item 4 → asset 954）"},
 			// issue #459 现象节的私人天台预览件——预览加载 module/ui/farm/diy/989.swf
-			{url: "http://x/module/ui/farm/diy/989.swf", id: "diy_989", why: "item 24 绿色木狗窝同族件（issue #459 现象行 989.swf）"},
+			//（nc_data.php:7515 item 989 私人天台（type 1）→ asset 26879（:2244）
+			// → $url/module/ui/farm/diy/989.swf；write-tests 普查核实引用链。注意
+			// 不是 item 24 绿色木狗窝——它的 asset_id.m 恰为 989，是资产表 id 与
+			// 文件名撞号的巧合，不指向本 swf）
+			{url: "http://x/module/ui/farm/diy/989.swf", id: "diy_989", why: "item 989 私人天台（issue #459 现象：预览加载 989.swf）"},
 			// 豁免件：无文件不入库，但映射形状照样受消歧约束（配置引用链还在，
 			// 哪天文件补回来直接按此 id 入库）
 			{url: "http://x/module/ui/farm/diy/627.swf", id: "diy_627", why: "item 627 粉笔栅栏（部署包缺文件，豁免登记）"}

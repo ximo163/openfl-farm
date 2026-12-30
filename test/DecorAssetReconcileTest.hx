@@ -93,14 +93,23 @@ class DecorAssetReconcileTest {
 	// 必须得出同一结论）
 
 	/** assets 表：asset id → src（nc_data.php:48-5971 `<asset id src/>` 行；
-	 * 表内有一处 id 重复（947 两行同 src，配置原文如此），后写覆盖同值无害。 */
+	 * 表内有一处 id 重复（947 两行同 src，配置原文如此），后写覆盖同值无害。
+	 * 单遍：按字面量切开后逐片锚定匹配，不逐次 matchedRight——eval 的
+	 * matchedRight 每次把余串整段复制一份，5920 行 × 990 KB 文本实测一次
+	 * 要 49 秒（write-tests attempt 1 `haxe test.hxml` 5 分钟超时的根因，
+	 * 本类四个用例各调一次），切片版同机实测 38 ms。判式与全文扫描逐字
+	 * 等价：字面量 `<asset id="` 含引号，匹配体内部唯一可能容纳它的区域是
+	 * `[^"]+` 值域，而值域排斥引号——切片点要么恰是某匹配的起点、要么是
+	 * 原本就会被跳过的出现处；文档序遍历两侧一致，947 重复键的末写覆盖也
+	 * 一致（对拍核实 0 值差）。 */
 	static function assetTable(text:String):Map<String, String> {
 		var table:Map<String, String> = new Map<String, String>();
-		var re:EReg = new EReg('<asset id="([0-9]+)" src="([^"]+)"/>', "");
-		var rest:String = text;
-		while (re.match(rest)) {
-			table.set(re.matched(1), re.matched(2));
-			rest = re.matchedRight();
+		var re:EReg = new EReg('^([0-9]+)" src="([^"]+)"/>', "");
+		var pieces:Array<String> = text.split('<asset id="');
+		for (i in 1...pieces.length) {
+			if (re.match(pieces[i])) {
+				table.set(re.matched(1), re.matched(2));
+			}
 		}
 		return table;
 	}
@@ -120,8 +129,16 @@ class DecorAssetReconcileTest {
 
 	/** item_info 各条 asset_id.m 经 assets 表解出的 .swf src 集
 	 *（`$url/` 前缀剥成部署相对路径，按 src 去重——item 853 配置重复两条
-	 * 引同一 swf，去重后与 issue #459 普查的 734 一致）。 */
+	 * 引同一 swf，去重后与 issue #459 普查的 734 一致）。
+	 * 进程内缓存：nc_data.php 是只读 legacy，四个对账用例共用一次提取
+	 *（含上面 assetTable 的切片修复，提取全程 ~0.1 秒；调用方只读不改动，
+	 * 不缓存则是同一份工作白做四遍）。 */
+	static var swfsCache:Array<String> = null;
+
 	static function decorSwfs():Array<String> {
+		if (swfsCache != null) {
+			return swfsCache;
+		}
 		var text:String = File.getContent(NC_DATA);
 		var table:Map<String, String> = assetTable(text);
 		var seen:Map<String, Bool> = new Map<String, Bool>();
@@ -149,6 +166,7 @@ class DecorAssetReconcileTest {
 				out.push(rel);
 			}
 		}
+		swfsCache = out;
 		return out;
 	}
 

@@ -92,6 +92,13 @@ class TestMain {
 		// issue #478：ClipProps 弱键存法迁移的行为不变门——读写/覆盖/删除/
 		// 存在性/对象隔离语义钉死（全绿门：迁移前后必须同值，红了即回归）
 		runner.addCase(new shim.ClipPropsSemanticsTest());
+		// issue #477：水面命中桥 shim.HitAreaBridge 的引擎层契约（write-tests
+		// 阶段，对 stub 失败）——复现件（父容器 CLICK 监听 + 子 MovieClip
+		// mouseEnabled=false 内嵌图形 Shape）：接线后水面图形上命中以容器为
+		// 目标（栈顶=容器）、命中域=形状源图形区域（不外溢到容器整幅/石框、
+		// 跟随形状源变换）、交互子件（木牌）照常为命中目标、单次点击监听
+		// 恰好触发一次；未接线对照（穿透前提，len=0）修复前后皆绿
+		runner.addCase(new shim.HitAreaBridgeTest());
 		// issue #18：farm-basic 收尾（write-tests 阶段，对 stub 失败）——
 		// DateTimeUtils 时间格式化/同日/闰年、HtmlUtil 转义与双字节长度、
 		// ImageSizeUtil 适配矩形数学（含 param4→height 原版笔误）、Payment
@@ -201,6 +208,15 @@ class TestMain {
 		// initialze 反射调用/SimpleFactory null 类
 		runner.addCase(new module.water.WaterModelTest());
 		runner.addCase(new module.water.FishMoverTest());
+		// issue #477：水面点击接线的显示树集成契约（write-tests 阶段，
+		// 对未接线实现失败）——WaterPool 真树（createPool 反射装配 +
+		// 水面图形注入）经命中解析 → 目标派发 → onClick 光标分流全链：
+		// 开通状态点水面命中栈顶=WaterPool 且 onClick 恰好一次；鱼苗光标
+		// 走放鱼（grow）、捞网走单捞（harvest）、一键捞走 harvestAll、
+		// 鱼食走喂食（feed）各分支恰好一次；箭头光标不触任何分支（反假阳
+		// 门）；水面图形之外不命中不触操作（命中域不外溢）；交互子件
+		//（木牌）照常为命中目标、pool 在冒泡链内
+		runner.addCase(new module.water.WaterPoolHitWiringTest());
 		runner.addCase(new common.cache.ObjectPoolTest());
 		// issue #38：decorate 功能 swf 翻译（write-tests 阶段，对 stub 失败）——
 		// DecorateModel 纯逻辑：装载门位（loadItems dirty/loading 双闸 +

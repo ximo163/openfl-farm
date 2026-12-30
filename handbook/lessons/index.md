@@ -5438,3 +5438,33 @@
   出来（tools/DumpWindowBgPath.hx 逐记录回放 + 分段 fillStyle/lineStyle 选择）
   再算，别拿端点距当半径用圆弧公式。二次贝塞尔的中点定理：t=0.5 的点是
   「控制点与弦中点的中点」——控制点压到角心时整条弧贴在角平分线附近。
+
+## 2026-12-30 · #477 write-tests（eval 命中退化与 hitArea 语义差、utest 数组断言）
+
+- **eval 的 `Graphics.__hitTest` 不做形状精确命中，一律退化为外接矩形**：
+  shapeFlag=true 的精确路径只在 js-html5（CanvasGraphics）与 lime_cffi
+  （CairoGraphics）两个实现分支里（openfl 9.5.2 Graphics.hx:1692），eval
+  两者都不是——椭圆角点（图形外、外接矩形内）在 eval 也命中。防：eval 上
+  「水面实际形状 vs 外接矩形」的像素级曲线精确性**不可证**，测试只能钉
+  bbox 层契约（命中域不空/不大/跟随变换/不换目标）；精确性由 html5/cpp
+  引擎路径承担，CI 画面比对兜底。写曲线命中测试前先把这条退化写进测试
+  类头，别像 probe 那样先怀疑实现错了。
+- **openfl 的 `Sprite.hitArea` 与 Flash 语义不同但正好是本任务要的**：
+  Flash 的 hitArea **替换**容器全部命中判定；openfl 先测子件、子件全miss
+  才回退测 hitArea（Sprite.__hitTestHitArea，且把 hitObject 而非 hitArea
+  本身压栈）——所以交互子件（木牌/成熟旗内容）照常优先命中、容器区域
+  其余部分不命中、命中目标是容器自己。写契约时别把 Flash 的「hitArea
+  吞掉一切」当预期。另：openfl 过滤式命中
+  `interactive || (mouseEnabled && !hitTest)` 里 Shape 恒非交互——
+  mouseEnabled=false 的 MovieClip 内嵌 Shape 时**整片图形不参与检测**
+  （#477 根因），不是「子件失能父件兜底」。
+- **utest `Assert.equals` 是 `==` 引用等值，数组/对象一律失败**：拿字面量
+  数组 `[2]` 对录到的调用表必红，不是实现错了。数组深比较用
+  `Assert.same`（递归结构比较）或拆长度+逐元素断言。
+- **`Type.resolveClass`（= ApplicationDomain.getDefinition）在 eval 只找得到
+  编译期可达的类**：生产链走字符串反射构造（WaterPool.createPool 的
+  `getDefinition("WaterLand3")`）的素材 shim 类，测试必须写一行静态锚
+  `static var anchorX:Class<Dynamic> = X;` 把它编进程序，否则
+  hasDefinition 恒 false、createPool 静默建空剪辑（与 #451「反射专用类
+  被 new 后打破别的测试前提」是同一枚硬币的两面：可达性是编译期属性，
+  测试引用即改变）。

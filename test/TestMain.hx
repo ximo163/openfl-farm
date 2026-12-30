@@ -149,6 +149,12 @@ class TestMain {
 		runner.addCase(new module.shop.ModuleShopTest());
 		runner.addCase(new module.warehouse.ModuleWarehouseTest());
 		runner.addCase(new module.water.ModuleWaterTest());
+		// issue #482：鱼塘容器时序（write-tests 阶段，对未修复实现失败）
+		// ——注册容器 null（FarmApplication.as:1055）+ 主循环补位
+		//（ModuleWater.as:38-56）与加载成功（:75-92）的先后顺序：加载成功
+		// 抢在首个 tick 前时 view 也必须挂上场景层；正常顺序结果相同
+		//（view 只加一次、占位移除）；成功后再 tick 不重建占位
+		runner.addCase(new module.water.ModuleWaterContainerTest());
 		runner.addCase(new module.decorate.ModuleDecorateTest());
 		runner.addCase(new module.mainScene.npc.widgets.DogFoodWindowTest());
 		// issue #35：shop 功能 swf 翻译（write-tests 阶段，对 stub 失败）——

@@ -59,6 +59,46 @@ legacy 出处：`decompiled main3 module/mainScene/farmLand/`。
   （FarmLandsView.hx:464-465），此崩点先达、#410 两处收不到，功能路径
   语句序零变化）、`LandTalkTip`（NPC 对话气泡）、`Wasteland`（荒地块）。
 
+### 收获提醒（LandPickIcon 星标）什么时候放（#497 implement 补齐移动端缺口）
+
+扫描与放置本体是 `FarmLandsView.showPickIcon`（FarmLandsView.as:458-542，
+候选/偷取/产量/健康/新手引导各闸都在这一口，不动它）。**触发口**原版有
+三条，照翻一个没少：入场 `onDataInitialized` 三门闸后；收获成功链
+（收获至零/偷/垦地，model 私有 `showPickIcon()`）与飘字收尾
+`onHarvestData` 尾；控制器各调用位——其中 PC 补偿路径（鼠标划过农田
+ROLL_OVER → MSG_SET_LAND_CURSOR → `onSetLandCursor` → showPickIcon）
+其实是 PC 上星标的主刷新源：鼠标随便动一动就重扫一遍。触屏没有鼠标移动，
+产量回包后没有任何触发口（原版同款缺口——`onReGetOutput`/
+`onGetOutput` copyFrom 后只派 `EVENT_LAND_CHANGED`，FarmLandModel.as
+:1690-1711/:1908-1934），成熟地星标长时间不出现（#497 现象）。
+
+#497 起第四条触发口（偏差候选「产量返回后立即放收获提醒」由人登记）：
+`FarmLandModel` 两个产量处理器在 copyFrom + `EVENT_LAND_CHANGED` 之后，
+该地块成熟（`_step==5`）且回包属当前数据槽时派发 `EVENT_SHOW_PICK_ICON`
+（载荷 `fromOutput`），`onShowPickIcon` 解出后走 showPickIcon 第三参。
+为什么要在回包后重扫：移动端没有任何「顺带刷新」通道，数据到达处就是
+唯一且最早的正确时刻（后端拒收 `_left<1` 的收获，产量未知时不能提前放，
+所以恰在回包后而不是更早）。配套三处移植层新机制（全标 PORT-NOTE）：
+
+- **陈旧判定**（`isGetOutputResponseForCurrentFarm`）：响应本体
+  `{farmlandIndex,status}` 不带身份，身份载体是**请求体**（Command.finish
+  把 buildRequest 的 `__body` 挂在响应事件上）——ownerId 比对抓切农场，
+  `farmDataGen` 代际戳抓同农场重载（`buildCommonPostParams` 随请求带出、
+  `setUserFarmData` 每换数据槽 +1；后端 farmlandstatus 按 mod/act 白名单
+  消费、多余键忽略）。切农场/重载前的在途回包到期不派发。
+- **已有提醒不重放**（`FarmLandsView.m_pickIconPlaced`，放置/扫描失败/
+  健康移除/onDataInitialized 入口四个口维持）：fromOutput 且已放置时整个
+  跳过（不扫描、不动光标、不留 pickCall 行）——多块地的回包先后到达，
+  星标不来回滑。入场扫描/收获后重扫等非回包路径不受此限，原行为照旧。
+- **手持工具不抢光标**（`canSwitchCursorOnOutputScan`）：fromOutput 且要
+  放星标时，光标为空/箭头/收获手才放行 `setHandCursor`；拿种子/化肥/道具
+  只放星标不换光标。一键收获手刻意不放行——`setHandCursor` 的自访非
+  一键窗口分支不豁免它，放行会被换成普通收获手，「已持一键手保持原样」是
+  本 issue 定下的实现选择（白名单「可切换面」未指名其去向）。健康模式/
+  新手引导/访客判定全留在 showPickIcon 既有闸里，模型层不做。
+- 审计行序与判读见 [diag-log.md](diag-log.md)「收获提醒审计行」节
+  #497 结案段。
+
 ## background（`src/module/mainScene/background/`）
 
 legacy 出处：同目录 background/。装饰槽位模型 + 场景背景屏。

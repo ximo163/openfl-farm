@@ -77,6 +77,13 @@ class FarmLandModel extends EventDispatcher {
 	private var m_allFailedLostTimes:Int = 0; // AS3 int 默认值
 	private var firstHelpExpFull:Bool = true;
 
+	// PORT-NOTE(issue #497): 原版无此字段——农场数据代际号。setUserFarmData
+	// 每换一次数据槽（切农场/重载都走这里）+1；buildCommonPostParams 把它随
+	// 请求体带出（键 farmDataGen），onReGetOutput/onGetOutput 凭它识别
+	//「数据槽换过之后才回来的陈旧回包」——为什么需要见 onReGetOutput 处
+	// PORT-NOTE。偏差候选「产量返回后立即放收获提醒」的登记项之一。
+	private var m_farmDataGeneration:Int = 0;
+
 	// FarmLandModel.as:105-121
 	public function new(param1:IEventDispatcher = null) {
 		super(param1);
@@ -270,6 +277,12 @@ class FarmLandModel extends EventDispatcher {
 			"tName": _loc4_,
 			"fName": _loc5_
 		};
+		// PORT-NOTE(issue #497): 原版无此键——请求体加代际戳（响应本体
+		// {farmlandIndex,status} 不带身份，身份只能随请求体走：Command.finish
+		// 把 buildRequest 的 __body 挂在响应事件上）。后端 farmlandstatus 只按
+		// mod/act 白名单消费、多余键忽略，请求参数凭空多一个键无副作用。消费方
+		// 见 isGetOutputResponseForCurrentFarm。
+		Reflect.setField(_loc6_, "farmDataGen", this.m_farmDataGeneration);
 		if (_loc2_.friendKeys != null && Reflect.hasField(_loc2_.friendKeys, Std.string(_loc3_)) == true) {
 			Reflect.setField(_loc6_, "fkey", Reflect.field(_loc2_.friendKeys, Std.string(_loc3_)));
 		}
@@ -903,6 +916,10 @@ class FarmLandModel extends EventDispatcher {
 
 	// FarmLandModel.as:1066-1071（初始化入口）
 	public function setUserFarmData(param1:Array<Dynamic>):Void {
+		// PORT-NOTE(issue #497): 原版无此行——数据槽换一次代际 +1：切农场与
+		// 同农场重载都从这过，旧槽在途的产量回包凭请求体里的 farmDataGen
+		// 判陈旧（onReGetOutput 处 PORT-NOTE），迟到回包不得在新农场上放星标
+		this.m_farmDataGeneration++;
 		this.m_farmlandData = param1;
 		dispatchEvent(new CommonEvent(EVENT_INITIALZED, this.m_farmlandData));
 		this.reGetOutput();
@@ -1437,6 +1454,33 @@ class FarmLandModel extends EventDispatcher {
 		this.setQQBrowserAlarm();
 	}
 
+	// PORT-NOTE(issue #497): 原版无此方法——产量回包的陈旧判定（偏差候选
+	//「产量返回后立即放收获提醒」的登记项之一）。原版产量回包不触发重扫，
+	// 也就无需知道回包属于哪个农场；重扫一旦加上，验收 5「切农场或重载后，
+	// 之前发出的回包不得放提醒」就必须先判身份。身份载体只能取请求体
+	//（Command.finish 把 buildRequest 的 __body 挂在响应事件上）：ownerId
+	// 抓「切农场」，代际戳 farmDataGen 抓「同农场重载」（重载前后 ownerId
+	// 不变）。请求体缺键/事件体缺失按陈旧处理＝修复前行为（不放星标），
+	// 失败方向安全。
+	private function isGetOutputResponseForCurrentFarm(param1:CommandEvent):Bool {
+		if (param1 == null || param1.body == null) {
+			return false;
+		}
+		var _loc1_:Dynamic = Reflect.field(param1.body, "__body");
+		if (_loc1_ == null) {
+			return false;
+		}
+		var _loc2_:Session = Session.getInstance();
+		var _loc3_:UInt = _loc2_.currentUser != null ? _loc2_.currentUser._uId : 0;
+		if (Reflect.field(_loc1_, "ownerId") != _loc3_) {
+			return false;
+		}
+		if (As3.intOf(Reflect.field(_loc1_, "farmDataGen")) != this.m_farmDataGeneration) {
+			return false;
+		}
+		return true;
+	}
+
 	// FarmLandModel.as:1690-1711
 	private function onReGetOutput(param1:CommandEvent):Void {
 		var _loc3_:Int = 0;
@@ -1457,6 +1501,20 @@ class FarmLandModel extends EventDispatcher {
 			// EVENT_LAND_CHANGED 派发前，回包行先于监听器侧的重扫行
 			LandPickAuditModel.wireGetOutputResponse(_loc3_, As3.getTimer());
 			dispatchEvent(new CommonEvent(EVENT_LAND_CHANGED, {"index": _loc3_}));
+			// PORT-NOTE(issue #497): 原版无此段——产量回包后立即触发重扫放
+			// 收获提醒（偏差候选「产量返回后立即放收获提醒」，登记由人做）。
+			// 原版这层状态靠 PC 鼠标划过农田顺带刷新（FarmLayer ROLL_OVER →
+			// MSG_SET_LAND_CURSOR → FarmLandController.onSetLandCursor →
+			// showPickIcon），触屏没有鼠标移动，成熟地的可摘星标在产量返回后
+			// 长时间不出现——本 issue 现象本身。只在此地成熟（copyFrom 已重算
+			// _step）且回包属当前数据槽时派发，沿用既有重扫通道
+			// EVENT_SHOW_PICK_ICON；载荷 fromOutput 让视图侧走「已有提醒不
+			// 重放、不抢手中工具」两条新门（FarmLandsView.showPickIcon 处
+			// PORT-NOTE）。健康模式/新手引导/访客判定不在模型层做——全留在
+			// showPickIcon 既有闸里。
+			if (_loc4_._step == 5 && this.isGetOutputResponseForCurrentFarm(param1)) {
+				dispatchEvent(new CommonEvent(EVENT_SHOW_PICK_ICON, {"fromOutput": true}));
+			}
 			EventRecorder.recordSueecssEvent("160880", null);
 		}
 	}
@@ -1636,6 +1694,12 @@ class FarmLandModel extends EventDispatcher {
 			}
 			_loc4_.copyFrom(Reflect.field(_loc2_, "status"));
 			dispatchEvent(new CommonEvent(EVENT_LAND_CHANGED, {"index": _loc3_}));
+			// PORT-NOTE(issue #497): 原版无此段——growLoop 单块成熟轮询的回包
+			// 同样立即触发重扫（原版同样只靠鼠标移动补偿，见 onReGetOutput 处
+			// PORT-NOTE）；判定/载荷/闸门同彼处。
+			if (_loc4_._step == 5 && this.isGetOutputResponseForCurrentFarm(param1)) {
+				dispatchEvent(new CommonEvent(EVENT_SHOW_PICK_ICON, {"fromOutput": true}));
+			}
 			this.reGetOutput();
 			EventRecorder.recordSueecssEvent("160879", null);
 		}

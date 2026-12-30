@@ -61,6 +61,15 @@ class FarmLandsView extends Sprite {
 	// FarmLandsView.as:39
 	private var m_pickIcon:LandPickIcon;
 
+	// PORT-NOTE(issue #497): 原版无此字段——星标「当前是否已放置」记号。
+	// 产量回包触发的重扫（showPickIcon 第三参）在已有提醒时整体跳过：多块
+	// 成熟地的回包先后到达，重放会让星标在地块间来回滑（验收 2）。放置
+	// （moveTo+play）/扫描失败收尾/健康模式移除/换农场数据（onDataInitialized
+	// 入口）四个口维持它，见对应行 PORT-NOTE。非回包路径（入场扫描、鼠标
+	// 移动补偿、收获后重扫）不受此记号限制——原行为照旧。偏差候选「产量
+	// 返回后立即放收获提醒」的登记项之一。
+	private var m_pickIconPlaced:Bool = false;
+
 	// FarmLandsView.as:41
 	private var m_currentItem:LandItemRender;
 
@@ -417,7 +426,19 @@ class FarmLandsView extends Sprite {
 	}
 
 	// FarmLandsView.as:458-542
-	public function showPickIcon(param1:Bool, param2:Bool = false):Void {
+	// PORT-NOTE(issue #497): 第三参 param3＝产量回包触发的重扫（载荷标记由
+	// FarmLandModel onReGetOutput/onGetOutput 派发、onShowPickIcon 解出）——
+	// 原版无此参，原版产量回包后没有任何重扫，星标靠 PC 鼠标划过农田顺带
+	// 带出（触屏没有鼠标移动，本 issue 现象）。回包路径比入场/补偿路径多
+	// 两条门：已有提醒不重扫（防星标在地块间来回滑，验收 2）、手持工具不
+	// 换光标（验收 3）；缺省 false 时一切照旧。
+	public function showPickIcon(param1:Bool, param2:Bool = false, param3:Bool = false):Void {
+		// PORT-NOTE(issue #497): 原版无此门——已有提醒时回包触发的重扫整个
+		// 跳过（不扫描、不动星标、不动光标；被压掉的重扫也不留 pickCall 行
+		//——扫描没发生，行序里就不该有它）
+		if (param3 == true && this.m_pickIconPlaced == true) {
+			return;
+		}
 		var _loc15_:Dynamic = null;
 		var _loc3_:Session = Session.getInstance();
 		// PORT-NOTE: 诊断打点，不改行为（// issue #383）——showPickIcon 入口
@@ -430,6 +451,9 @@ class FarmLandsView extends Sprite {
 				if (this.m_pickIcon != null) {
 					this.m_pickIcon.remove();
 				}
+				// PORT-NOTE(issue #497): 原版无此行——健康模式移除即星标不在场，
+				// 放置记号随之清（见字段声明处）
+				this.m_pickIconPlaced = false;
 			}
 		}
 		var _loc4_:Bool = false;
@@ -464,6 +488,9 @@ class FarmLandsView extends Sprite {
 							this.m_pickIcon.moveTo(_loc11_);
 							this.m_pickIcon.play();
 							_loc7_ = true;
+							// PORT-NOTE(issue #497): 原版无此行——星标已放置记号
+							//（回包重扫的去重闸，见字段声明处）
+							this.m_pickIconPlaced = true;
 							// PORT-NOTE: 诊断打点，不改行为（// issue #383）——扫描
 							// 放置结果（count=1：m_pickIcon 已 moveTo+play；mature 为
 							// 前缀计数，类头登记）。层名喂 this 的名/类名——挂载父即
@@ -472,7 +499,16 @@ class FarmLandsView extends Sprite {
 							// 行序先于监听器侧可能的重入打点
 							LandPickAuditModel.wirePickIconPlaced(1, auditMature, this.name, Type.getClassName(Type.getClass(this)));
 							if (_loc3_.m_welcomeMode == false) {
-								this.m_controller.setHandCursor();
+								// PORT-NOTE(issue #497): 原版此处无条件换收获手——
+								// 回包触发的重扫先过「手持工具不抢」门：光标为空/箭头/
+								// 收获手才放行（验收 3：拿种子/化肥/道具时只放星标，
+								// 不换光标）。一键收获手刻意不放行：setHandCursor 的
+								// else 分支不豁免它、放行会被换成 HAND，违背「不夺玩家
+								// 手中工具」——已持一键手保持原样（展开见
+								// canSwitchCursorOnOutputScan）
+								if (param3 == false || this.canSwitchCursorOnOutputScan() == true) {
+									this.m_controller.setHandCursor();
+								}
 							}
 							this.m_controller.module.app.dispatchEvent(new CommonEvent(Consts.MSG_LAND_CAN_PICK, {
 								"uId": _loc8_,
@@ -498,6 +534,9 @@ class FarmLandsView extends Sprite {
 		//（count=0：无成熟可摘地挂上，mature 为全量计数——count=0 且
 		// mature>0 即 WARN「该在而不在」，数据晚到/放置失败的判据段）
 		LandPickAuditModel.wirePickIconPlaced(0, auditMature, null, null);
+		// PORT-NOTE(issue #497): 原版无此行——扫描跑完未放置＝星标不在场，
+		// 放置记号随之清（见字段声明处）
+		this.m_pickIconPlaced = false;
 		if (this.m_pickIcon != null && _loc7_ == false) {
 			this.m_pickIcon.stop();
 		}
@@ -512,6 +551,31 @@ class FarmLandsView extends Sprite {
 				"check": true
 			}));
 		}
+	}
+
+	// PORT-NOTE(issue #497): 原版无此方法——回包触发的重扫放星标时的光标
+	// 放行判定：当前光标是空（null/""，刚入场尚未装）/箭头/收获手才允许
+	// setHandCursor（issue 验收 3 白名单「空、箭头、收获手、一键收获手」的
+	// 落地）。一键收获手刻意不在放行面：setHandCursor（FarmLandController
+	// :377-393）的一键/访客分支虽豁免它，自访非一键窗口的 else 分支不豁免
+	//——放行会把玩家手里的一键手换成普通收获手，白名单圈的是「可切换面」
+	// 而非「切换后的去向」，已持一键手保持原样是本 issue 定下的实现选择。
+	// 铲子/种子/化肥/道具/农药等工具光标放行面之外即保持原样＝验收 3 的
+	//「不抢玩家手中的工具」（其中铲子本就被 setHandCursor 豁免，行为同
+	// 既有规则）。
+	private function canSwitchCursorOnOutputScan():Bool {
+		var _loc1_:CursorControl = null;
+		if (this.m_controller.module != null && this.m_controller.module.app != null) {
+			_loc1_ = this.m_controller.module.app.farmView.cursorCtrl;
+		}
+		if (_loc1_ == null) {
+			return false;
+		}
+		var _loc2_:String = _loc1_.name;
+		if (_loc2_ == null || _loc2_ == "") {
+			return true;
+		}
+		return _loc2_ == Consts.CURSOR_STYLE_ARROW || _loc2_ == Consts.CURSOR_STYLE_HAND;
 	}
 
 	// FarmLandsView.as:544-589
@@ -612,7 +676,17 @@ class FarmLandsView extends Sprite {
 			var _loc2d:Dynamic = Reflect.field(param1.data, "healthMode");
 			_loc2_ = Std.isOfType(_loc2d, Bool) ? _loc2d : false;
 		}
-		this.showPickIcon(_loc2_);
+		// PORT-NOTE(issue #497): 原版无此段——回包触发通道的载荷标记
+		//（FarmLandModel onReGetOutput/onGetOutput 派发时带 fromOutput），
+		// 解析口径与 healthMode 同款（`as Boolean` → 非 Boolean 得 false）；
+		// 原有载荷不带此键 → false，旧调用方（model.showPickIcon() 等）行为
+		// 照旧
+		var _loc3_:Bool = false;
+		if (param1 != null && param1.data != null && Reflect.hasField(param1.data, "fromOutput") && Reflect.field(param1.data, "fromOutput") != null) {
+			var _loc3d:Dynamic = Reflect.field(param1.data, "fromOutput");
+			_loc3_ = Std.isOfType(_loc3d, Bool) ? _loc3d : false;
+		}
+		this.showPickIcon(_loc2_, false, _loc3_);
 	}
 
 	// FarmLandsView.as:651-726（"end" 事件由升级动画（RedUp.swf）主时间轴末帧
@@ -731,6 +805,10 @@ class FarmLandsView extends Sprite {
 
 	// FarmLandsView.as:778-835
 	private function onDataInitialized(param1:CommonEvent):Void {
+		// PORT-NOTE(issue #497): 原版无此行——农场数据换槽（切农场/重载都
+		// 从 setUserFarmData 走到这）即翻篇：上一槽的星标放置记号不再代表
+		// 当下画面，先复位，新槽的回包重扫才放得进；本方法的三个门槛不动
+		this.m_pickIconPlaced = false;
 		var _loc9_:Bool = false;
 		var _loc10_:String = null;
 		if (param1 == null || param1.data == null) {

@@ -26,6 +26,18 @@ getDefinition 反射 WaterLand3/StoneFrame1 建池。
 之前没有解引用点所以一直缺位——动 CommonData.applicationDomain 相关
 加载链时先看它是不是 null。
 
+**容器谁补、什么时候补（#482）**：注册时容器传 null
+（`loadLater([MSG_LOAD_WATER], null)`，FarmApplication.as:1055），
+平时只有 `onGameLoop` 的控制器空位支补（ModuleWater.as:38-40 取
+LAYER_SCENE_CONTENT，且主循环首 tick 被 `m_idleRun` 跳过）。原版
+pool_v_13 走网络下载、必晚于主循环 tick，所以 `onModuleLoadSuccess`
+跑到时容器恒已补好；素材本地化后加载会抢在首个 tick 之前完成，
+`WaterController.initialze` 的 `m_module.container != null` 守卫
+（WaterController.as:390）静默跳过 addChild，鱼塘整个不出现、
+会话内不恢复。修法（PORT-NOTE，偏差候选「鱼塘模块加载完成时补取
+场景层」待人登记）：`onModuleLoadSuccess` 在创建控制器之前补与
+`onGameLoop` 同一句。
+
 ## 类与职责
 
 - `WaterController`：MSG_SHOW_POOLINFO（PoolInfoWindow）/MSG_SHOW_

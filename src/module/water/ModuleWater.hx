@@ -80,6 +80,18 @@ class ModuleWater extends Module {
 
 	// ModuleWater.as:75-92
 	override private function onModuleLoadSuccess():Void {
+		// PORT-NOTE(#482): 原版素材走网络下载，onModuleLoadSuccess 必晚于
+		// 主循环第一次 tick（onGameLoop 已把 m_container 补成场景层），容器
+		// 恒非空。移植后素材本地化，500ms 的 MSG_LOAD_WATER（FarmApplication
+		// startup 末尾）触发的加载抢在主循环下一次 tick（首 tick 还被
+		// m_idleRun 跳过）之前完成，m_container 还是 null →
+		// WaterController.initialze 静默跳过 addChild，鱼塘永不出现。
+		// 在创建控制器之前补取场景层（与 onGameLoop 同一句）。
+		// 偏差候选「鱼塘模块加载完成时补取场景层」：原文无此段，由人登记
+		// spec/deviations.json（agent 不写 spec/）。// issue #482
+		if (this.m_container == null) {
+			this.m_container = app.farmView.getLayerByName(Consts.LAYER_SCENE_CONTENT);
+		}
 		var _loc1_:Class<Dynamic> = Utils.getClass("module.water.WaterController");
 		if (_loc1_ != null) {
 			// PORT-NOTE: 同 ModuleShop——外部 swf（pool_v_13）的 AS3 在

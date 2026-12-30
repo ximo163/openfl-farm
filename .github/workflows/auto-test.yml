@@ -6,6 +6,12 @@ name: auto-test
 on:
   schedule:
     - cron: "17 18 * * *"   # 北京时间 02:17；不排整点：GitHub 整点拥挤，会延迟甚至丢掉定时任务
+  # 备用：定时在本仓库从没触发过（2026-12-31 核对，两晚都没有 schedule 记录）。
+  # 北京时间 02:00–08:00 之间，main 的安卓包构建成功后也来看一次；一晚最多一轮。
+  workflow_run:
+    workflows: [android]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +20,10 @@ permissions:
 
 jobs:
   start:
-    if: vars.AUTO_TEST == 'on' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.AUTO_TEST == 'on' &&
+       (github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -23,6 +32,14 @@ jobs:
       - name: main 有变化才测
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && [ "$(date -u +%H)" -lt 18 ]; then
+            echo "不在 02:00–08:00（北京时间），跳过"; exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            night=$(date -u -d '18 hours ago' +%Y-%m-%dT18:00:00Z)   # 最近一个北京时间 02:00
+            done_tonight=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent-testers.yml --branch main --created ">=$night" --limit 1 --json databaseId --jq length)
+            [ "$done_tonight" = 0 ] || { echo "今晚已经跑过一轮，跳过"; exit 0; }
+          fi
           busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent-testers.yml --limit 20 --json status --jq '[.[]|select(.status!="completed")]|length')
           [ "$busy" = 0 ] || { echo "已有一轮在跑，跳过"; exit 0; }
           last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow agent-testers.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // ""')

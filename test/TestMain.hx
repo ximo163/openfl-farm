@@ -794,6 +794,17 @@ class TestMain {
 		// HarvestAnimation.as:55-64，对现行基线即绿的回归护网）
 		runner.addCase(new module.mainScene.farmLand.FarmLandsViewHarvestFloatTest());
 		runner.addCase(new module.mainScene.farmLand.FarmLandsViewSharePlaneTest()); // issue #264（见上）
+		// issue #497（write-tests 阶段，对修复前实现失败——onReGetOutput/
+		// onGetOutput 从不触发重扫，星标只靠 PC 鼠标移动碰巧带出）：产量
+		// 回包后重扫放收获提醒的集成契约——首块回包触发 EVENT_SHOW_PICK_ICON
+		// 重扫并落第一块可摘地、第二块回包已放置则永不重放（扫序对抗：
+		// land3 先回、land0 扫序在前）、种子/化肥/农药/铲子在手只放星标
+		// 不抢工具、空手/箭头按既有规则换收获手、健康模式/welcomeMode/
+		// 好友农场既有规则不被动、切农场/重载两场景陈旧回包不触发（请求
+		// 体经 buildCommonPostParams 现场戳取保持机制中立，对照臂身份吻合
+		// 正常触发）、getOutput rsp→pickCall→pickPlaced 审计行序；初始化
+		// 零产量扫描不放（禁忌下界）与产量已知当场放置两条现状即绿护网
+		runner.addCase(new module.mainScene.farmLand.FarmLandPickReminderTest());
 		runner.addCase(new framework.layers.FloatingLayerTest());
 		runner.addCase(new HarvestBurstCurveContractTest());
 		// issue #112（write-tests 阶段，除注明外对现状失败）：收获附属动画

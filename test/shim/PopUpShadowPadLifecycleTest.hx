@@ -55,6 +55,13 @@ import utest.Assert;
  *   （ToolTip.hx:81 的真实挂法）、父级用真 ToolTipLayer 实例
  *   （ToolTipLayer.hx:140-141 `addChild(this._toolTip)` 同构）。甄别面
  *   要的是**父容器身份**，不是载体类型：父级是哪个类决定垫不垫。
+ *
+ * —— write-tests 回炉（// issue #451）——
+ *
+ * #451 起垫层启用条件在父容器身份之上再加「底板皮肤是 WindowBg」
+ * （issue 要做什么 3），本文件替身 CloseSyncWindow 补 WindowBg 皮肤
+ * （// changed for #451 注）——生命周期/父容器甄别契约全数保留不受
+ * 影响；皮肤甄别的新契约与负例在 PopUpShadowPadOpaqueTest。
  */
 class PopUpShadowPadLifecycleTest {
 	public function new() {}
@@ -188,11 +195,27 @@ class PopUpShadowPadLifecycleTest {
  * EffectManager 补间链不进——本套只测开关窗后的树形态，不关心动画。
  * 真窗口形状：替身必须能过 As3.hasProp/propOf 的存取器探测两关。
  */
+// changed for #451: 替身补 WindowBg 底板皮肤（板内容画板事实 0xF8FDFF、
+// 234/255——PopUpShadowPad.boardFill，真 WindowBg 子 shape #551 同值）
+// ——#451 起垫层只对「底板皮肤是 WindowBg」的窗口启用（issue 要做什么
+// 3），无皮肤替身不再命中新甄别、本套生命周期用例全部失靶。皮肤照
+// Panel.setSkin 的真实形态挂 child 0（Panel.hx:157-158）。
+// test_nonmodal_popup_is_still_a_carrier 的甄别锚继续成立（钉父容器
+// 身份、不靠 modal 兄弟）；真 ComboBox 下拉是 List（ComboBox.hx:50
+// _dropdwon:List）、底板皮肤非 WindowBg，按 #451 规则不再垫（issue
+// 「下拉框等不垫」）——那面的机器面在 PopUpShadowPadOpaqueTest 的
+// 负例，本替身不替真下拉表态。
 private class CloseSyncWindow extends Sprite {
 	public var disableAnimation(get, never):Bool;
 
 	public function new() {
 		super();
+		var skin = new WindowBg();
+		var board = PopUpShadowPad.boardFill();
+		skin.graphics.beginFill(board.color, board.alpha);
+		skin.graphics.drawRect(0, 0, 300, 200);
+		skin.graphics.endFill();
+		addChildAt(skin, 0);
 	}
 
 	private function get_disableAnimation():Bool {

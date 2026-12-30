@@ -49,6 +49,16 @@ import utest.Assert;
  * #439）；alpha 跟随语义——// issue #442（平台胶水，原版无此物）；动画
  * 相位值——PopUpRealMove 契约（easeOutQuad，TweenLite.as:183-186）。
  * 受控钟/合成拍/不读真实时间的纪律声明同 PopUpRealMoveTest 类头。
+ *
+ * —— write-tests 回炉（// issue #451）——
+ *
+ * #451 改垫层画法（不透明灰、只垫底板皮肤范围、皮肤甄别 WindowBg），
+ * 本文件四处手术（各 // changed for #451 注）：替身 CloseSyncWindow 补
+ * WindowBg 皮肤；手写面尾部「窗位 + 偏移 3」两行几何断言作废（偏移
+ * 已去，几何新契约在 PopUpShadowPadOpaqueTest）；真链联动面补 eval
+ * 皮肤修零边界（giveEvalBoardBounds，见其头注——不修则 #451 落地后
+ * 垫层对零边界皮肤恒不插入、联动面无从断言）。alpha 跟随语义（#442）
+ * 全数保留、不受 #451 影响。
  */
 class PopUpShadowPadAlphaFollowTest {
 	public function new() {}
@@ -56,8 +66,10 @@ class PopUpShadowPadAlphaFollowTest {
 	// —— 手写 alpha 的跟随面（对现行实现即红：syncPad 不写 alpha）——
 
 	// 窗口半透明在屏的形态（PopUpRealMove 动画期间真窗的常态）：垫层必须
-	// 同 alpha，且计入变更返回；稳态重扫幂等（防每帧重触发的 churn）；
-	// 几何不因 alpha 面破坏（#439 的位置同步原样）
+	// 同 alpha，且计入变更返回；稳态重扫幂等（防每帧重触发的 churn）。
+	// changed for #451: 尾部两行「垫层 x/y = 窗位 + 偏移 3」几何断言作废
+	// ——(3,3) 偏移已去、垫层改按底板皮肤范围落位（几何新契约在
+	// PopUpShadowPadOpaqueTest），本套只钉 alpha 面
 	public function test_pad_alpha_follows_window_alpha() {
 		var layer = makeLayer();
 		var win = new CloseSyncWindow();
@@ -72,8 +84,6 @@ class PopUpShadowPadAlphaFollowTest {
 		Assert.floatEquals(0.5, pad.alpha, 1e-9, "垫层透明度跟随窗口 alpha——不以满强度抢先/独留（issue 根因的 alpha 通道版）");
 		Assert.isTrue(changed, "alpha 变化计入「是否有变更」返回（#439 显隐同款契约面）");
 		Assert.isFalse(PopUpShadowPadRuntime.scanTree(layer, true, 1.0), "稳态重扫幂等——alpha 同步不每帧重触发");
-		Assert.floatEquals(53, pad.x, 1e-9, "几何不破坏：垫层 x = 窗 50 + 偏移 3");
-		Assert.floatEquals(33, pad.y, 1e-9, "几何不破坏：垫层 y = 窗 30 + 偏移 3");
 	}
 
 	// —— 真链联动：开窗动画逐帧推、垫层逐相位同 alpha（对 throw stub 红）——
@@ -87,6 +97,7 @@ class PopUpShadowPadAlphaFollowTest {
 		win.effect = PopUpRealMove; // 接入面换好的形态（maybeSwapEffect 的产物，eval 不接 ADDED 挂点故手动预置）
 		PopUpRealMove.pinClock(1000);
 		layer.addPopUp(win, layer); // 挂阴影（PopUpLayer.hx:112）→ EffectManager.In → PopUpRealMove.In PENDING
+		giveEvalBoardBounds(win); // changed for #451: 修好 eval 的零边界皮肤（机制见该助手头注）
 		Assert.isTrue(win.alpha > 0 && win.alpha < 1, "前置：动画 PENDING，真窗近零 alpha 在屏");
 		Assert.isTrue(PopUpShadowPadRuntime.scanTree(layer, true, 1.0), "前置：垫层插入");
 		var pad = cast(layer.getChildAt(0), Sprite);
@@ -114,6 +125,7 @@ class PopUpShadowPadAlphaFollowTest {
 		win.effect = PopUpRealMove;
 		PopUpRealMove.pinClock(1000);
 		layer.addPopUp(win, layer);
+		giveEvalBoardBounds(win); // changed for #451: 修好 eval 的零边界皮肤（机制见该助手头注）
 		PopUpRealMove.advance(1010); // prime 拍（// changed for #442 round 2：两拍制）
 		PopUpRealMove.advance(1020); // 起表拍
 		PopUpRealMove.advance(1170);
@@ -150,6 +162,27 @@ class PopUpShadowPadAlphaFollowTest {
 		return n;
 	}
 
+	// changed for #451: eval 无库——BaseWindow 的 WindowBg 皮肤（ctor 链
+	// Panel.setSkin 创建、TitleWindow.hx:46 默认尺寸 300×200 触发
+	// Panel.setSize）零边界，而 setSize 把 _width/_height 写 _skin.width
+	// 时（Panel.hx:92）openfl 按 width/bounds(=0) 除算缩放，探针实证
+	// scaleX/scaleY = Infinity、皮肤 bounds 全 NaN。#451 垫层改按底板
+	// 皮肤实际范围落位后，零边界皮肤恒命中「底板过小不画」、垫层永不
+	// 插入，本套真链联动面无从断言——往皮肤里画一块 300×200 的板并把
+	// Infinity 缩放归一。真机上皮肤内容来自 swf 库、尺寸由 setSize 写
+	// _skin.width/_height（Panel.hx:89-99），本修只为让 eval 场景具备
+	// 可测的皮肤范围，不改被测行为。
+	static function giveEvalBoardBounds(win:BaseWindow):Void {
+		Assert.isTrue(Std.isOfType(win.getChildAt(0), WindowBg), "前置：child0 是 WindowBg 底板皮肤（Panel.setSkin addChildAt(_,0)，BaseWindow.hx:36 defaultSkin）");
+		var skin:Sprite = cast win.getChildAt(0);
+		skin.scaleX = 1;
+		skin.scaleY = 1;
+		var board = PopUpShadowPad.boardFill();
+		skin.graphics.beginFill(board.color, board.alpha);
+		skin.graphics.drawRect(0, 0, 300, 200);
+		skin.graphics.endFill();
+	}
+
 	// PopUpShadowPadLifecycleTest.makeLayer 逐字同款（issue #138 容器内实证
 	// 的 eval 陷阱两件：stage 物理字段补钉 + get_root 钉活）
 	static function makeLayer():PopUpLayer {
@@ -181,11 +214,22 @@ class PopUpShadowPadAlphaFollowTest {
  * 手写 alpha 用例只关心垫层跟随面。替身必须能过 As3.hasProp/propOf 的
  * 存取器探测两关。
  */
+// changed for #451: 替身补 WindowBg 底板皮肤（板内容画板事实 0xF8FDFF、
+// 234/255——PopUpShadowPad.boardFill，真 WindowBg 子 shape #551 同值）
+// ——#451 起垫层只对「底板皮肤是 WindowBg」的窗口启用（issue 要做什么
+// 3），无皮肤替身不再命中新甄别、本套手写 alpha 跟随全部失靶。皮肤照
+// Panel.setSkin 的真实形态挂 child 0（Panel.hx:157-158）。
 private class CloseSyncWindow extends Sprite {
 	public var disableAnimation(get, never):Bool;
 
 	public function new() {
 		super();
+		var skin = new WindowBg();
+		var board = PopUpShadowPad.boardFill();
+		skin.graphics.beginFill(board.color, board.alpha);
+		skin.graphics.drawRect(0, 0, 300, 200);
+		skin.graphics.endFill();
+		addChildAt(skin, 0);
 	}
 
 	private function get_disableAnimation():Bool {

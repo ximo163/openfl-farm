@@ -5402,3 +5402,39 @@
   ownerId、同农场重载用代际戳，机制见 farmscene.md 收获提醒节）。顺带通道
   的候选清单也别漏：滚轮/右键在 interaction-map 里另有映射，但 ROLL_OVER
   是最隐蔽的——它不在任何显式交互表上，却常是 PC 的事实刷新节拍。
+
+## 2026-12-30 · #451 write-tests（测试直接 new 一个「反射专用」类，会把别的测试的「反射找不到」前提打破）
+
+- **eval 的 `ApplicationDomain.hasDefinition` 只看得见已编译进程序的模块，而
+  Haxe 只编译从入口可达的模块——测试代码一写 `new 某类()`，这个类就进了程序、
+  `Type.resolveClass`/`hasDefinition` 从此非空；原版靠「字符串反射 + 定义不在
+  就走缺省」写的类，测试里永远不能直接 new**：PostWindowBG 只被字符串反射取用
+  （PostWindow.hx:65 `Utils.getClass("PostWindowBG")` → ResourceManager.hx:120
+  `ApplicationDomain.currentDomain.hasDefinition`），base 程序里无直接引用 →
+  模块不被编译 → hasDefinition 为 null → PostWindow 构造器的皮肤守卫走缺省
+  分支，PostWindowTest 正是拿这个当前提（其类头「测试环境无库加载」注）。
+  #451 给垫层写「非 WindowBg 皮肤不垫」负例时直接 `new PostWindowBG()`，
+  模块被编进程序、hasDefinition 非空、守卫落地——PostWindowTest 五断言齐红
+  （margins 10/10/35/10 + `_defaultSkin=false`，即 PostWindow.hx:66-71 的
+  落地分支值）。**注册顺序救不了**：PostWindowTest 在 TestMain:274、新套件
+  在 1423，红照样发生——可达性是编译期属性，程序一起动 resolveClass 就找得
+  到，与运行先后无关。防：负例选**已被翻译代码直接引用、本来就可达**的真类
+  （本例换 PanelSkin——Panel.hx:64 经 PanelDefaultSkin 静态表直接引用），或
+  裸 Sprite 替身；动不了的语义用注释钉住去向（公告 PostWindowBG 的甄别结论
+  归 implement 按 issue 裁决写明，不由负例替它表态）。反向也成立：看到没改
+  过的既有套件莫名红，先查自己这轮有没有新引用「只被字符串反射取用」的类。
+
+## 2026-12-30 · #451 implement（控制点在角心的二次贝塞尔圆角：弧深远比半径直觉浅，「视觉最小收幅」要按真路径算不能按圆弧近似）
+
+- **SWF 素材的圆角常用「控制点 = 角心」的二次贝塞尔弧（端点在邻边内侧），
+  这类弧的实际凸出深度 ≈ 端点距/4，而不是圆弧直觉的「半径 r 处弧深
+  (1−1/√2)r ≈ 0.29r」**——char#551 WindowBg 的顶角：端点 (0,8.75)/(8.8,0)、
+  控制点角心 (0,0)，按「半径 8.8 圆弧」直觉弧最深点在距角心 8.8/√2≈6.2
+  处、对角线穿越 ≈6.2px；真路径（二次贝塞尔 t=0.5 处 = 端点中点与控制点
+  的中点）对角线穿越只有 ≈2.2px（最深 3.1px），差了 2 倍。垫层「收进圆角
+  内不外露」的几何最小收幅按圆弧近似算出来是 ~9px、按真路径是 ~3px——
+  错用近似会把垫层收得过多（板下四角出现 6px 宽的透底条，验收恰好挂掉）。
+  防：凡是「按素材视觉边界收/扩」的几何推导，先把 shape 的笔迹真路径回放
+  出来（tools/DumpWindowBgPath.hx 逐记录回放 + 分段 fillStyle/lineStyle 选择）
+  再算，别拿端点距当半径用圆弧公式。二次贝塞尔的中点定理：t=0.5 的点是
+  「控制点与弦中点的中点」——控制点压到角心时整条弧贴在角平分线附近。

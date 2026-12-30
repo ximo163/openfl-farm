@@ -46,41 +46,57 @@ import openfl.filters.DropShadowFilter;
  * 修复成立的结构性前提。垫层自身**不再挂滤镜**（避免又被缓存管线
  * 吞掉），而是用同参数**预计算好的实体形状**直接画阴影。
  *
- * **垫层画法（PR 登记）**：
- * 1. 形状 = 窗口外接矩形的圆角矩形，黑色（shadowParams.color = 0），
- *    alpha = shadowParams.alpha（0.6）；
- * 2. 位置 = 按 shadowOffset（5px/45° → (3,3)，Std.int 截断向零）相对
- *    窗口原点偏移——与引擎路 DropShadowFilter.__updateSize 同式，
- *    不出现两个落点；
- * 3. 尺寸 = 窗口实际宽高（pad 贴底板的投影轮廓）；
- * 4. 圆角/模糊边的等效：Flash 阴影的 blur 5/5 是柔和边。垫层用
- *    `graphics` 的多次同心描边逼近柔边太贵且走样——登记画法为**单层
- *    实体 + 引擎自身对该垫层再叠一次同参数 DropShadowFilter** 让边缘
- *    软化。但垫层挂滤镜会重入缓存吞影问题——故**不叠滤镜**，接受硬边
- *    阴影（验收只钉「两层弹窗最上层底色每通道 ≤5」与「右下侧有与原版
- *    相当的阴影」，硬边阴影在板下的压暗效果与原版一致，边缘锐度差异
- *    在容差外但不进验收硬行——登记为已知偏差，见 deviations 候选）。
+ * **垫层画法（PR 登记，2026-12-30 按 #451 重写——原 #329 画法
+ * 「黑@0.6、窗口原点+shadowOffset(3,3) 偏移、窗口外接盒宽高」已作废，
+ * 作废理由见文末 #451 节）**：
+ * 1. 形状 = 矩形，填充 0x666666（102,102,102）不透明（alpha = 1，
+ *    PopUpShadowPad.padFill——色彩学与出处见其函数头）：底板 0xF8FDFF
+ *    以 234/255 盖在灰 102 上合成 236,241,242（overOpaque 口径），与
+ *    PC 实测基准 236,241,244 每通道 ≤2、在 #329 验收带 ±5 内——效果
+ *    等同把底板调成不透明（板色不变），但不改素材、不碰标题栏/边框/
+ *    按钮。不透明让板色与后面画面无关：over 合成里背景项 (1−α)=0，
+ *    黑/白/绿背景同算一色（机器契约 PopUpShadowPadOpaqueTest.
+ *    test_board_composite_pinned_gray_independent_of_backdrop）。
+ * 2. 位置与尺寸 = 底板皮肤（skinOf 找到的 WindowBg 实例）视觉边界的
+ *    实际范围（`skin.getBounds(parent)`，父容器坐标——窗口移动、皮肤
+ *    被 setSize 缩放都同源跟随），**四边向内收 skinInset = 4px**；不再
+ *    用窗口原点/外接盒宽高，去掉 (3,3) 偏移——窗口自己的柔和阴影滤镜
+ *    不摘，外圈那一圈柔影由它负责。
+ * 3. 收幅依据（issue「取能藏住的最小值，依据写进类头」——素材事实
+ *    2026-12-30 format 3.7.0 直读 char#551 回放，tools/ 一次性取证）：
+ *    WindowBg 轮廓是顶角圆角、底角直角的矩形，描边 2px 不透明
+ *    (40,174,221@255) 跨轮廓 ±1px——直边上垫层即使贴边也被描边全遮，
+ *    绑定约束只在顶角豁口。顶角不是半径 8.8 的圆弧近似：控制点在角心
+ *    (0,0) 的二次贝塞尔弧（端点 (0,8.75)/(8.8,0)）向角内弯，对角线穿越
+ *    ≈(2.2,2.19)、最深处距角心 3.1px。豁口对角向不透明覆盖内缘 ≈ 距
+ *    角心 2.1px（弧深 3.1 − 描边半宽 1），加抗锯齿余量后几何最小收幅
+ *    ≈3px；取 4px——整数收口 + 余量，垫层角点（对角距 4.24 > 弧深
+ *    3.1）落进底板填充本体，完全不依赖描边带覆盖。Scale9Skin 补偿下
+ *    圆角/描边恒为素材逻辑像素、不随窗口缩放（角片固定轴 1.0）——
+ *    收幅是父容器坐标常量，不按皮肤缩放换算。
+ * 4. 底板过小时不画也不报错（issue 测试节 5）：收幅后宽高非正（或皮肤
+ *    边界退化/非有限）→ 不插垫层；已有垫层则清空 graphics（窗口缩到
+ *    过小不残画），宽高恢复正时重画。
+ * 5. **已知偏差（deviations 候选——登记型）**：
+ *    - **弹窗底板由半透明改为视觉上不透明**（issue #451 的方向，所有者
+ *      2026-12-29 原话「为什么不直接调整背景透明度来解决」）：原版底板
+ *      透出被阴影压暗的场景、叠层弹窗能隐约看到下层内容；垫层不透明后
+ *      板色不变但不再透任何内容（底板下恒垫灰）。这是本单的有意偏差，
+ *      也是它要解决的三条现象（硬黑边/工具栏压暗/透底显脏）的修法本体。
+ *    - 板心合成色 236,241,242 vs PC 实测基准 236,241,244：B 通道差 2
+ *      ——平底灰 102 的算术上限（B 至多 242.40，到不了 244；#329 验收带
+ *      ±5 内，机器契约钉 ±1 计算值 + ±5 基准对账两锚）。
+ *    - 垫层硬边（#329 起）与右下双重阴影（#329 round 1）两条旧偏差
+ *      **随旧画法作废**：垫层不再外露出皮肤边界，硬边无处可露；(3,3)
+ *      偏移去掉后右下不再有垫层与引擎软阴影的叠加面，窗口外圈只剩引擎
+ *      自己的柔影——与原版形态一致。
  *
- *    裁决（2026-12-25）：阴影垫的核心验收价值在**板下压暗**（色彩学），
- *    边缘柔化是次要视觉。用实体黑矩形 + alpha 0.6 在板下产生的合成色
- *    （overOpaque(102灰, 板, 234/255) = 236,241,242）已落在 PC 基准
- *    ±5 内。硬边是刻意简化——注意垫层**不在窗口的缓存纹理里**（同级
- *    前驱、直渲场景，见下「挂点选型」），这既是被缓存管线吞影的
- *    规避、也是 GPU 路修复成立的结构性前提：垫层 alpha 直叠场景，
- *    窗口缓存纹理再 alpha-over 盖上——板下压暗完全不经过
- *    CombineShader 的 (1-src.a) 衰减。右下外扩的 (3,3) 偏移提供
- *    「有阴影」的视觉证据。
- * 5. **已知偏差二条（PR 登记全文，deviations 候选——登记型）**：
- *    - 硬边：垫层是硬边矩形，Flash 原版是 blur 5/5 柔边（上文裁决）。
- *    - **右下双重阴影（round 1 补披露）**：窗口自己的引擎滤镜**不摘**
- *      （摘了要改翻译类/制造窗口闪变），GPU 路上它在窗口缓存纹理
- *      **外圈**仍全强度画软阴影（窗外 src.a=0，CombineShader 不过
- *      衰减）——垫层矩形在窗右下 (3,3) 偏移处与这圈引擎软阴影叠加，
- *      右下比原版**略浓**（原版只有一圈软阴影；修复后是软阴影+硬边
- *      垫的组合）。板下方向不受影响（引擎阴影被 (1−板alpha) 衰减到
- *      近零，板下压暗由垫层独撑——这正是修复的本意）。验收钉「右下
- *      侧有与原版相当的阴影」——双重叠加只会更浓不会消失，方向上
- *      安全；浓出程度在真机验收对照片里核对。
+ *    色彩学裁决（#329 2026-12-25 原裁决保留）：垫层的核心验收价值在
+ *    **板下压色**——注意垫层**不在窗口的缓存纹理里**（同级前驱、直渲
+ *    场景，见下「挂点选型」），这既是被缓存管线吞影的规避、也是 GPU
+ *    路修复成立的结构性前提：垫层 alpha 直叠场景，窗口缓存纹理再
+ *    alpha-over 盖上——板下垫色完全不经过 CombineShader 的 (1-src.a)
+ *    衰减。
  *
  * **为什么不碰遮罩**：issue 明示「遮罩不用改」——popUpModalColor/
  * popUpModalAlpha = 0xFFFFFF/0.15 两端取色已证一致。垫层只还原阴影
@@ -147,10 +163,48 @@ import openfl.filters.DropShadowFilter;
  *
  * 垫层跟随窗口显隐（syncPad 同步 visible）：关窗 Move.Out 的 0.3 秒
  * 里 TweenEffect.setSnap 把真窗设为 visible=false、换快照位图上浮
- * 淡出，窗口仍在树上、isCarrier 照样判真——不跟随显隐则 60% 黑
- * 矩形满强度独留屏幕；开窗 Move.In 同构（垫层插入即不可见才不
+ * 淡出，窗口仍在树上、isCarrier 照样判真——不跟随显隐则垫层矩形
+ * 满强度独留屏幕；开窗 Move.In 同构（垫层插入即不可见才不
  * 抢先出现）。实现只动 syncPad：isCarrier/pruneOrphanPads 判据不动、
  * 不靠删建垫层实现显隐；过渡期阴影由快照位图自带，不做淡入淡出。
+ *
+ * —— #451 增补（2026-12-30，真机弹窗阴影三现象：右下硬黑边/工具栏
+ * 被压暗/底板透底显脏）——
+ *
+ * 所有者裁决方向：「为什么不直接调整背景透明度来解决」——垫层改
+ * 不透明灰、只垫底板下面，效果等同底板不透明但不改素材。三条现象
+ * 与修法的对应：
+ *
+ * 1. **右下硬黑边**：旧画法垫层向右下偏移 (3,3)、尺寸取窗口外接盒——
+ *    露出来的就是硬黑边。修法：偏移去掉、垫层四边内收进皮肤边界，
+ *    无处可露；外圈柔影由窗口自己的 DropShadowFilter 负责（不摘）。
+ * 2. **公告窗下方工具栏被压暗**：公告窗 PostWindowBG 的花饰伸到原点
+ *    上方（b 列 y 自 −100 起，Scale9SkinTest.hx:130 原版事实）——旧
+ *    画法宽高取了窗口外接盒（花饰撑大）、位置却取窗口原点，垫层从
+ *    窗口下面多伸出一截正压工具栏。修法：垫层范围取**底板皮肤**的
+ *    实际边界——花饰不进皮肤边界，伸出子件与垫层无关（机器契约
+ *    test_pad_ignores_children_overhanging_origin）。
+ * 3. **底板透出后面的窗口和文字**：旧垫层黑@0.6 半透明，背景照样透
+ *    上来叠在板色里。修法：垫层不透明——板色与背景无关（结构性，
+ *    不是靠选色碰巧）。
+ *
+ * **甄别第三关（底板皮肤必须 WindowBg）折进 isCarrier**：垫层不透明
+ * 后会从其他皮肤的透明区域露出灰块（issue 要做什么 3 原文）——公告
+ * PostWindowBG 花饰大片透明、下拉框 ListSkin 等都不垫。折进 isCarrier
+ * 是要让 pruneOrphanPads 的判据（「上方邻居不再是载体」，一个字不动，
+ * issue 硬约束）对皮肤变化同样生效。
+ *
+ * **公告窗裁决（issue 要做什么 3：「公告窗的底板是不是需要同样处理，
+ * 由 agent 查 PostWindowBG 的填充后决定并写明」）**：2026-12-30 format
+ * 3.7.0 直读 char#151/146 回放——PostWindowBG 全部填充是**不透明**线性
+ * 渐变（五组 fill 的 stops 全 255/255：1A9CD0→83E2F3 蓝色 swoosh 族），
+ * 底板没有半透明填充，「透底发白」的病在公告窗不存在、不需要同样
+ * 处理；其花饰（y 自 −100 起的装饰区）大片透明，不透明灰垫层一旦垫
+ * 上反会从花饰透明区露出灰块——**不垫即是正确处置**，且这正是甄别
+ * 第三关存在的理由（issue 原文列举的同款结论，此处以素材事实复核
+ * 确认，非照抄）。公告窗现象 2（工具栏被压暗）的根除不靠给公告窗
+ * 垫层，而靠修法 2：公告窗不再被垫（旧画法垫了——黑@0.6 伸出界），
+ * 压暗随垫层消失。
  */
 class PopUpShadowPadRuntime {
 	/** 已垫标记的 ClipProps 键（侧表，避免 Dynamic 裸写——android cpp
@@ -272,18 +326,66 @@ class PopUpShadowPadRuntime {
 	 * 父级是 stage，都不垫。不按「modal 兄弟在场」结构特征甄别：
 	 * ComboBox.hx:251 非 modal 下拉仍是载体，PlaneWindow 反而带 modal 兄弟
 	 * （契约钉在 test/shim/PopUpShadowPadLifecycleTest）。
+	 *
+	 * **#451 增补第三关**：底板皮肤必须是 WindowBg（skinOf 非空）——垫层
+	 * 变成不透明灰后，会从其他皮肤的透明区域露出灰块（公告 PostWindowBG
+	 * 的花饰透明区、下拉框 ListSkin 等，issue 要做什么 3）。折进 isCarrier
+	 * 而不是另设闸门，是要让 pruneOrphanPads 的「上方邻居不再是载体」
+	 * 判据对它生效：窗口皮肤被换掉/摘掉（不会发生但防御面）时既有垫层
+	 * 按原判据自动剪除——判据本身一个字不动（issue 硬约束）。
 	 */
 	public static function isCarrier(obj:DisplayObject, k:Float):Bool {
 		if (obj == null) return false;
 		if (!isShadowedPopUpAtK(obj, k)) return false;
-		return Std.isOfType(obj.parent, PopUpLayer);
+		if (!Std.isOfType(obj.parent, PopUpLayer)) return false;
+		return skinOf(obj) != null;
+	}
+
+	/**
+	 * 底板皮肤查找（// issue #451）：弹窗直接子件里最底层的 WindowBg 实例，
+	 * 即 Panel.setSkin `addChildAt(_skin, 0)`（Panel.hx:157-158）挂的那枚。
+	 * 按「最低层 WindowBg」而不是钉死 child 0：子件堆叠后来可能变化（翻译
+	 * 类不动时皮肤恒在 0 层，但垫层契约要的是「底板皮肤」这个事实不是
+	 * 下标巧合）。只看直接子件——内容区里嵌套的 Panel/弹窗子件不混入。
+	 * 非 WindowBg 皮肤（公告 PostWindowBG、PanelSkin、ListSkin、裸 Sprite）
+	 * 返回 null → 不垫（issue 要做什么 3）。
+	 */
+	public static function skinOf(popup:DisplayObject):WindowBg {
+		if (!Std.isOfType(popup, DisplayObjectContainer)) return null;
+		var container:DisplayObjectContainer = cast popup;
+		for (i in 0...container.numChildren) {
+			var child = container.getChildAt(i);
+			if (Std.isOfType(child, WindowBg)) return cast child;
+		}
+		return null;
+	}
+
+	/**
+	 * 垫层的可画矩形（父容器坐标系）：底板皮肤视觉边界（getBounds 实际
+	 * 范围——位置与尺寸同源，花饰等伸出子件不进皮肤边界、窗口外接盒与
+	 * 之无关）四边内收 skinInset。皮肤缺位/边界非有限值（eval 零边界
+	 * 皮肤的 Infinity 缩放形态）/收幅后宽高不正，一律 null——不画。
+	 */
+	static function drawableRect(popup:DisplayObject):openfl.geom.Rectangle {
+		var skin = skinOf(popup);
+		if (skin == null) return null;
+		var parent = popup.parent;
+		if (parent == null) return null;
+		var sr = skin.getBounds(parent);
+		if (!Math.isFinite(sr.x) || !Math.isFinite(sr.y) || !Math.isFinite(sr.width) || !Math.isFinite(sr.height)) return null;
+		var inset = PopUpShadowPad.skinInset();
+		var iw = sr.width - inset * 2;
+		var ih = sr.height - inset * 2;
+		if (!(iw > 0) || !(ih > 0)) return null;
+		return new openfl.geom.Rectangle(sr.x + inset, sr.y + inset, iw, ih);
 	}
 
 	/**
 	 * 剪除 PopUpLayer 里的孤儿垫层：ensurePad 的插入不变式是「垫层紧随
 	 * 载体之下」，反之「上方邻居不再是载体」= 载体已离树/被删/摘了阴影
-	 * ——垫层当场 removeChild（不剪即每次关窗留一块 60% 黑的永久方块，
-	 * review-impl round 1 缺陷 1）。自愈面：双垫叠在一个载体下、垫层落
+	 * ——垫层当场 removeChild（不剪即每次关窗留一块垫层色的永久方块——
+	 * #329 时 60% 黑、#451 起不透明灰，review-impl round 1 缺陷 1）。
+	 * 自愈面：双垫叠在一个载体下、垫层落
 	 * 到非载体兄弟上面，同判据一并清掉。
 	 */
 	static function pruneOrphanPads(layer:DisplayObjectContainer, k:Float):Bool {
@@ -397,11 +499,18 @@ class PopUpShadowPadRuntime {
 		var parent = popup.parent;
 		if (parent == null) return false;
 		if (!Std.isOfType(parent, PopUpLayer)) return false;
+		// #451 第三关（与 isCarrier 同判据的函数级硬闸）：底板皮肤非
+		// WindowBg 一律不垫——不透明灰垫层会从其他皮肤的透明区域露出
+		if (skinOf(popup) == null) return false;
 		// 已垫过（同级前驱里有标记的垫层）→ 只同步几何
 		var existing = findPad(parent, popup);
 		if (existing != null) {
 			return syncPad(existing, popup);
 		}
+		// 底板过小（收幅后无正面积）时不插入垫层（issue #451 测试节 5
+		// 「不画，也不报错」的择形：不插比插空垫干净——层里不留无载体
+		// 功能的兄弟件）；窗口随后变大时下帧扫描自然插入
+		if (drawableRect(popup) == null) return false;
 		// 插入新垫层：同级前驱（窗口正下方）
 		var pad = makePad(popup);
 		var idx = parent.getChildIndex(popup);
@@ -423,9 +532,10 @@ class PopUpShadowPadRuntime {
 	}
 
 	/**
-	 * 造垫层 Sprite：黑色圆角矩形（同参数 color/alpha），尺寸随窗口。
-	 * 初始几何由 syncPad 落定。垫层 mouseEnabled/mouseChildren = false
-	 * ——纯视觉件，不吃触摸（否则挡住底下遮罩/场景的点击）。
+	 * 造垫层 Sprite：不透明灰矩形（padFill 0x666666@1），尺寸随底板皮肤
+	 * 范围四边内收。初始几何由 syncPad 落定。垫层 mouseEnabled/
+	 * mouseChildren = false——纯视觉件，不吃触摸（否则挡住底下遮罩/场景
+	 * 的点击）。
 	 */
 	public static function makePad(popup:DisplayObject):Sprite {
 		var pad = new Sprite();
@@ -435,10 +545,11 @@ class PopUpShadowPadRuntime {
 	}
 
 	/**
-	 * 同步垫层几何与显隐到窗口当前状态：位置 = 窗口位置 + shadowOffset
-	 * 偏移；形状 = 窗口宽高的黑矩形（alpha = shadowParams.alpha）；
-	 * 显隐 = 窗口 visible（// issue #439）。返回是否有实际变更（供测试
-	 * 观察幂性——重复同步应 false）。
+	 * 同步垫层几何与显隐到窗口当前状态：位置与形状 = 底板皮肤视觉边界
+	 * 四边内收 skinInset 的矩形（// issue #451——(3,3) 偏移与窗口外接盒
+	 * 宽高已作废）；填充 = 不透明灰 padFill；显隐 = 窗口 visible
+	 * （// issue #439）。返回是否有实际变更（供测试观察幂性——重复同步
+	 * 应 false）。
 	 *
 	 * 重画判据：窗口尺寸或位置变化才重画/移动。pad.x/pad.y 每次赋值
 	 * 是恒等写则无 churn——但 graphics 重画有成本，故仅尺寸变化时
@@ -447,8 +558,9 @@ class PopUpShadowPadRuntime {
 	 * **显隐跟随（#439）**：关窗走 Move.Out——TweenEffect.setSnap 把真
 	 * 窗口设为 visible=false、换快照位图用 0.3 秒上浮淡出，结束后才把
 	 * 窗口移出显示树。这 0.3 秒里窗口仍在树上、仍挂着阴影滤镜——
-	 * isCarrier 照样判真、垫层不会被剪除；若垫层不跟随显隐，60% 黑的
-	 * 矩形以全强度独留屏幕（真机关窗残影）。开窗 Move.In 同构：快照
+	 * isCarrier 照样判真、垫层不会被剪除；若垫层不跟随显隐，垫层色
+	 * 矩形以全强度独留屏幕（真机关窗残影——#439 观测时是 60% 黑，
+	 * #451 起为不透明灰）。开窗 Move.In 同构：快照
 	 * 淡入期间真窗 visible=false，垫层插入即不可见才不抢先出现。显隐
 	 * 由同步实现（不靠删建垫层——isCarrier/pruneOrphanPads 判据不动）；
 	 * 过渡期阴影由快照位图自带，垫层不做淡入淡出。**#442 增补**：GPU 路
@@ -457,10 +569,8 @@ class PopUpShadowPadRuntime {
 	 * 原版 Move（真窗藏起、窗口 alpha 恒 1），该面退化成恒等写。
 	 */
 	public static function syncPad(pad:Sprite, popup:DisplayObject):Bool {
-		var sp = PopUpShadowPad.shadowParams();
-		var off = PopUpShadowPad.shadowOffset(sp.distance, sp.angle);
-		var w = popup.width;
-		var h = popup.height;
+		var fill = PopUpShadowPad.padFill();
+		var rect = drawableRect(popup);
 		var changed = false;
 		// 显隐跟随（#439）：窗口 hidden（Move.In/Out 快照动画期间）垫层
 		// 同步隐藏，恢复可见时同步恢复——变化计入返回值、稳态幂等
@@ -470,19 +580,24 @@ class PopUpShadowPadRuntime {
 		}
 		// alpha 跟随（// issue #442）：GPU 路开关窗动画（shim.PopUpRealMove）
 		// 真窗全程可见、alpha 自近零爬到 1——垫层若仍恒满 alpha，近零相位
-		// 的窗口旁 60% 黑矩形以全强度独留/抢先（#439 现象的 alpha 通道版）。
+		// 的窗口旁灰矩形以全强度独留/抢先（#439 现象的 alpha 通道版）。
 		// 逐扫对齐窗口透明度、变化计入返回值、稳态幂等（恒等写无 churn）
 		if (pad.alpha != popup.alpha) {
 			pad.alpha = popup.alpha;
 			changed = true;
 		}
-		// 形状重画判据：记录上次尺寸进 ClipProps，变化才重画
+		// 形状重画判据（#451）：画出的宽高记进 ClipProps，变化才重画。
+		// rect null（皮肤缺位/边界退化/收幅后过小）= 清空不画——窗口缩到
+		// 过小后垫层不残画、也不报错（issue 测试节 5）；宽高回到正时
+		// 重画恢复
+		var w = rect == null ? 0.0 : rect.width;
+		var h = rect == null ? 0.0 : rect.height;
 		var lastW = ClipProps.get(pad, "w");
 		var lastH = ClipProps.get(pad, "h");
 		if (lastW != w || lastH != h) {
 			pad.graphics.clear();
 			if (w > 0 && h > 0) {
-				pad.graphics.beginFill(sp.color, sp.alpha);
+				pad.graphics.beginFill(fill.color, fill.alpha);
 				pad.graphics.drawRect(0, 0, w, h);
 				pad.graphics.endFill();
 			}
@@ -490,16 +605,18 @@ class PopUpShadowPadRuntime {
 			ClipProps.set(pad, "h", h);
 			changed = true;
 		}
-		// 位置 = 窗口位置 + 偏移（垫层与窗口同父级、同坐标系）
-		var nx = popup.x + off.x;
-		var ny = popup.y + off.y;
-		if (pad.x != nx) {
-			pad.x = nx;
-			changed = true;
-		}
-		if (pad.y != ny) {
-			pad.y = ny;
-			changed = true;
+		// 位置 = 皮肤范围四边内收后的左上角（垫层与窗口同父级、同坐标系，
+		// getBounds(parent) 直接给父容器坐标）——rect null 时保持原位不动
+		// （空画不可见，写 NaN 会把对象弄脏）
+		if (rect != null) {
+			if (pad.x != rect.x) {
+				pad.x = rect.x;
+				changed = true;
+			}
+			if (pad.y != rect.y) {
+				pad.y = rect.y;
+				changed = true;
+			}
 		}
 		return changed;
 	}

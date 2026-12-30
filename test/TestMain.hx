@@ -1421,6 +1421,18 @@ class TestMain {
 		runner.addCase(new shim.PopUpRealMoveTest());
 		runner.addCase(new shim.PopUpRealMoveRuntimeTest());
 		runner.addCase(new shim.PopUpShadowPadAlphaFollowTest());
+		// issue #451（write-tests 阶段，对现行 PopUpShadowPadRuntime 即红）：
+		// [真机弹窗阴影] 去掉右下硬黑边——底板改为视觉上不透明、垫层不再
+		// 外露的契约：垫层填充 = 不透明灰 0x666666（readGraphicsData 读回
+		// 接线层的实际 beginFill）；底板合成色 236,241,242 且与黑/白/绿背景
+		// 无关（#329 PC 基准 236,241,244 每通道 ≤5 对账——issue 行文的
+		// 244 是 PC 实测基准，平底灰 102 算法 B 至多 242.40）；垫层四边
+		// 严格内收于底板皮肤（Panel._skin 的 WindowBg 实例）实际范围、
+		// 移动/改尺寸/花饰伸出原点都不出界；皮肤非 WindowBg（公告
+		// PostWindowBG/裸 Sprite）不垫；底板过小不画不报错。既有面（载体
+		// 甄别/生命周期/显隐/alpha/软件路零干预）契约在各自套件不动，
+		// 替身窗补皮肤的 // changed for #451 手术散在那些文件里。
+		runner.addCase(new shim.PopUpShadowPadOpaqueTest());
 		// issue #354（write-tests 阶段，对 stub 失败）：[flaky 测试]
 		// MainDataTest.test_getKey2_sha1_of_server_time 墙钟竞态收口——
 		// 期望值对定点 1700000000 求 SHA1 而 get_serverTime 非零分支随

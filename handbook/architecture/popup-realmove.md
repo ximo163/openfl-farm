@@ -106,9 +106,9 @@ lessons 2026-12-29 round 2 条）：调用即 PENDING——alpha 置近零（**�
 - **阴影垫（#329/#439）**：原版动画期间真窗 visible=false，#439 让垫层
   跟随显隐；本实现真窗全程可见，显隐面退化成稳态恒真，跟随面转到
   **alpha**（`syncPad` 增补 `pad.alpha = popup.alpha`，变化计入返回值、
-  稳态幂等）——否则 0.3 秒里 60% 黑矩形以满强度抢先于近零 alpha 的窗口
-  出现。剪除判据（pruneOrphanPads）不动：关窗收尾 removedEffectEnd 摘
-  树后垫层照剪。
+  稳态幂等）——否则 0.3 秒里垫层矩形以满强度抢先于近零 alpha 的窗口
+  出现（#329 时是 60% 黑，#451 起是不透明灰，跟随契约不变）。剪除判据
+  （pruneOrphanPads）不动：关窗收尾 removedEffectEnd 摘树后垫层照剪。
 - **偏差候选（登记型）**：「弹窗动画由移动快照改为移动真窗口」——
   shim 类头已点名，spec/deviations.json 由人登记（agent 不写 spec/）。
 

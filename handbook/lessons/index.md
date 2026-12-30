@@ -5324,3 +5324,28 @@
   ADDED_TO_STAGE/REMOVED_FROM_STAGE 的触发条件是**父容器的 stage 非
   null**（DisplayObjectContainer.hx:250/:471——child.stage 为 null 且
   容器 stage 非 null 才派），挂在假舞台上的子树进出都会收到。
+
+## 2026-12-30 · #482 implement（鱼塘不出现：原版「网络必慢于主循环」的先后顺序，素材本地化后反过来）
+
+- **靠「加载走网络必慢于主循环」才成立的先后顺序，本地化后会反过来
+  ——加载成功回调里要用的状态，不能指望主循环/定时器已经补好**：
+  ModuleWater 注册时容器传 null（`loadLater([MSG_LOAD_WATER], null)`，
+  FarmApplication.as:1055），`m_container` 平时只由 `onGameLoop` 补
+  （ModuleWater.as:38-40；主循环首 tick 还被 `m_idleRun` 跳过，
+  FarmApplication.as:140-144），而 `WaterController.initialze` 的
+  `m_module.container != null` 守卫（WaterController.as:390）在容器空时
+  **静默跳过 addChild、无任何提示**。原版从网络下载 pool_v_13 必晚于
+  主循环，这条「主循环先到」恒成立；移植后素材本地化，启动 500ms 派
+  的 MSG_LOAD_WATER 加载抢在主循环下一次 tick 之前完成（启动头几帧
+  一帧可达几百毫秒，首 tick 与 500ms 触发同帧），容器还是 null →
+  鱼塘整个不出现、本次会话不恢复（模拟器连续重开 20 次中 14 次，
+  日志逐行相同且无错误——加载全成功，错的是挂层）。防：①「容器或状态
+  由主循环/定时器补、加载成功回调里直接用」的模块逐个过——农场侧
+  只有 ModuleWater 这一处（shop/decorate/quickshoot/freegift/
+  cardsgame 的控制器不碰 `m_module.container`，warehouse 的 loadLater
+  传的是实层，mainScene/uitools/friends/task 全是注册时同步
+  `load(container)`，都无竞态）；②牧场（`src/mc/` + Master2/Pasture）
+  是另一套组装架构——场景在 init 里同步建、MoudeLoader 加载只推
+  ApplicationDomain，无此模式。修法在 `onModuleLoadSuccess` 创建控制器
+  之前补取场景层（与 `onGameLoop` 同一句），标 PORT-NOTE、偏差候选
+  「鱼塘模块加载完成时补取场景层」由人登记 spec/deviations.json。

@@ -32,6 +32,16 @@ import utest.Assert;
  * 修复方向是把载体甄别收窄到「父容器确为 PopUpLayer」——裸 Sprite
  * 父级在新契约下不再命中，原断言形态会挡死甄别修复。甄别/生命周期
  * 的新契约在同 commit 的 PopUpShadowPadLifecycleTest。
+ *
+ * —— write-tests 回炉（// issue #451）——
+ *
+ * #451 改垫层画法（不透明灰 0x666666、只垫底板皮肤范围、皮肤甄别
+ * WindowBg），本文件随之两处手术（各 // changed for #451 注）：替身窗
+ * shadowedWindow 补 WindowBg 底板皮肤（无皮肤替身不再命中新甄别、本套
+ * 树测试全部失靶）；「垫层 = 窗位 + (3,3) 偏移」的几何断言全部作废
+ * （偏移已去，几何新契约在 PopUpShadowPadOpaqueTest）。本套剩余面
+ * （isShadowedPopUpAtK 识别 / 插入与幂等 / 软件路零干预 / syncPad 重画
+ * 判据）不受 #451 影响。
  */
 class PopUpShadowPadRuntimeTest {
 	public function new() {}
@@ -47,11 +57,20 @@ class PopUpShadowPadRuntimeTest {
 		return new PopUpLayer();
 	}
 
+	// changed for #451: 替身补 WindowBg 底板皮肤——#451 起垫层只对「底板
+	// 皮肤是 WindowBg」的窗口启用（issue 要做什么 3），原替身把板画在窗口
+	// 本体、无皮肤，新甄别下不再命中、本套树测试全部失靶。皮肤照
+	// Panel.setSkin 的真实形态挂 child 0（Panel.hx:157-158 addChildAt
+	// (_skin, 0)），板内容画板事实 0xF8FDFF、234/255（PopUpShadowPad
+	// .boardFill——真 WindowBg 子 shape #551 同值）。
 	static function shadowedWindow():Sprite {
 		var win = new Sprite();
-		win.graphics.beginFill(0xF8FDFF, 0.918);
-		win.graphics.drawRect(0, 0, 100, 70);
-		win.graphics.endFill();
+		var skin = new WindowBg();
+		var board = PopUpShadowPad.boardFill();
+		skin.graphics.beginFill(board.color, board.alpha);
+		skin.graphics.drawRect(0, 0, 300, 200);
+		skin.graphics.endFill();
+		win.addChildAt(skin, 0);
 		win.x = 50;
 		win.y = 30;
 		win.filters = [new DropShadowFilter(5, 45, 0, 0.6, 5, 5)];
@@ -114,9 +133,10 @@ class PopUpShadowPadRuntimeTest {
 		// 幂等：重扫不重复插入
 		var changed2 = PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.equals(3, layer.numChildren, "重扫不重复插入");
-		// 垫层位置 = 窗位置 + (3,3) 偏移
-		Assert.floatEquals(53, cast(pad, Sprite).x, 1e-9, "垫层 x = 窗 50 + 偏移 3");
-		Assert.floatEquals(33, cast(pad, Sprite).y, 1e-9, "垫层 y = 窗 30 + 偏移 3");
+		// changed for #451: 尾部「垫层 = 窗位 + (3,3) 偏移」两行断言作废
+		// ——(3,3) 偏移已去、垫层改按底板皮肤范围四边内收落位（issue 要做
+		// 什么 2），几何新契约在 PopUpShadowPadOpaqueTest.test_pad_rect_
+		// tucked_inside_skin_bounds
 	}
 
 	public function test_scanTree_software_zero_intervention() {
@@ -138,13 +158,20 @@ class PopUpShadowPadRuntimeTest {
 		var win = shadowedWindow();
 		layer.addChild(win);
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
-		var pad = cast(layer.getChildAt(0), Sprite);
-		Assert.floatEquals(53, pad.x, 1e-9, "插入时 x=53");
+		Assert.equals(2, layer.numChildren, "前置：垫层插入（垫+窗两件）");
+		var pad = layer.getChildAt(0);
+		Assert.isTrue(shim.ClipProps.has(pad, PopUpShadowPadRuntime.PAD_FLAG), "前置：窗正下方是带标记的垫层");
+		// changed for #451: 垫层几何从「窗口原点 + (3,3) 偏移」改为「底板
+		// 皮肤范围、四边内收」——53/83/63 三行窗位+偏移断言作废（偏移已
+		// 去，窗移后的几何新契约在 PopUpShadowPadOpaqueTest.test_pad_stays_
+		// inside_after_window_move_and_skin_resize）。本用例改钉树形态锚：
+		// 窗移后重扫不叠垫、垫层仍是窗的同级前驱。
 		win.x = 80;
 		win.y = 60;
 		PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
-		Assert.floatEquals(83, pad.x, 1e-9, "窗移后垫层跟随 x=83");
-		Assert.floatEquals(63, pad.y, 1e-9, "窗移后垫层跟随 y=63");
+		Assert.equals(2, layer.numChildren, "窗移后重扫不叠垫");
+		Assert.equals(1, layer.getChildIndex(win), "垫层仍紧随窗下（同级前驱）");
+		Assert.isTrue(shim.ClipProps.has(layer.getChildAt(0), PopUpShadowPadRuntime.PAD_FLAG), "垫层标记仍在位");
 	}
 
 	// —— ensurePad/syncPad 幂等细节 ——

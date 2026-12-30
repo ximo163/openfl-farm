@@ -5402,3 +5402,24 @@
   ownerId、同农场重载用代际戳，机制见 farmscene.md 收获提醒节）。顺带通道
   的候选清单也别漏：滚轮/右键在 interaction-map 里另有映射，但 ROLL_OVER
   是最隐蔽的——它不在任何显式交互表上，却常是 PC 的事实刷新节拍。
+
+## 2026-12-30 · #451 write-tests（测试直接 new 一个「反射专用」类，会把别的测试的「反射找不到」前提打破）
+
+- **eval 的 `ApplicationDomain.hasDefinition` 只看得见已编译进程序的模块，而
+  Haxe 只编译从入口可达的模块——测试代码一写 `new 某类()`，这个类就进了程序、
+  `Type.resolveClass`/`hasDefinition` 从此非空；原版靠「字符串反射 + 定义不在
+  就走缺省」写的类，测试里永远不能直接 new**：PostWindowBG 只被字符串反射取用
+  （PostWindow.hx:65 `Utils.getClass("PostWindowBG")` → ResourceManager.hx:120
+  `ApplicationDomain.currentDomain.hasDefinition`），base 程序里无直接引用 →
+  模块不被编译 → hasDefinition 为 null → PostWindow 构造器的皮肤守卫走缺省
+  分支，PostWindowTest 正是拿这个当前提（其类头「测试环境无库加载」注）。
+  #451 给垫层写「非 WindowBg 皮肤不垫」负例时直接 `new PostWindowBG()`，
+  模块被编进程序、hasDefinition 非空、守卫落地——PostWindowTest 五断言齐红
+  （margins 10/10/35/10 + `_defaultSkin=false`，即 PostWindow.hx:66-71 的
+  落地分支值）。**注册顺序救不了**：PostWindowTest 在 TestMain:274、新套件
+  在 1423，红照样发生——可达性是编译期属性，程序一起动 resolveClass 就找得
+  到，与运行先后无关。防：负例选**已被翻译代码直接引用、本来就可达**的真类
+  （本例换 PanelSkin——Panel.hx:64 经 PanelDefaultSkin 静态表直接引用），或
+  裸 Sprite 替身；动不了的语义用注释钉住去向（公告 PostWindowBG 的甄别结论
+  归 implement 按 issue 裁决写明，不由负例替它表态）。反向也成立：看到没改
+  过的既有套件莫名红，先查自己这轮有没有新引用「只被字符串反射取用」的类。

@@ -43,6 +43,15 @@ import utest.Assert;
  * 写 visible 复刻 TweenEffect.setSnap 的显隐形态，只测树形态不测动画。
  * scanTree 显式传 gpuPath=true（eval 无真 GPU 渲染器，靠显式 true 模拟
  * 真机路——scanTree 类头契约）。
+ *
+ * —— write-tests 回炉（// issue #451）——
+ *
+ * #451 改垫层画法（不透明灰、只垫底板皮肤范围、皮肤甄别 WindowBg），
+ * 本文件两处手术（各 // changed for #451 注）：替身 CloseSyncWindow 补
+ * WindowBg 底板皮肤（无皮肤替身不再命中新甄别、本套显隐跟随全部
+ * 失靶）；恢复用例尾部「窗位 + 偏移 3」两行几何断言作废（偏移已去，
+ * 几何新契约在 PopUpShadowPadOpaqueTest）。显隐跟随语义（#439）全数
+ * 保留、不受 #451 影响。
  */
 class PopUpShadowPadVisibilityTest {
 	public function new() {}
@@ -72,9 +81,11 @@ class PopUpShadowPadVisibilityTest {
 	// —— issue 契约 2：恢复可见时垫层同步恢复、几何正确 ——
 
 	// 恢复方向同样计入变更返回（issue「显隐变化计入函数的『是否有变更』
-	// 返回值」——双向）；几何断言钉 syncPad 只加显隐、不破坏既有位置同步：
-	// 偏移 (3,3) 出处 shadowOffset(5px/45°) Std.int 截断（PopUpShadowPadTest/
-	// PopUpShadowPadRuntimeTest 同值锚）
+	// 返回值」——双向）。
+	// changed for #451: 尾部两行「垫层 x/y = 窗位 + 偏移 3」的几何断言
+	// 作废——(3,3) 偏移已去、垫层改按底板皮肤范围四边内收落位（几何新
+	// 契约在 PopUpShadowPadOpaqueTest）；显隐/恢复面本套继续钉，不受
+	// #451 影响
 	public function test_pad_restored_when_window_visible_again() {
 		var layer = makeLayer();
 		var win = new CloseSyncWindow();
@@ -89,8 +100,6 @@ class PopUpShadowPadVisibilityTest {
 		var changed = PopUpShadowPadRuntime.scanTree(layer, true, 1.0);
 		Assert.isTrue(pad.visible, "窗口恢复可见后垫层同步恢复");
 		Assert.isTrue(changed, "恢复方向的显隐变化同样计入变更返回");
-		Assert.floatEquals(53, pad.x, 1e-9, "几何不破坏：垫层 x = 窗 50 + 偏移 3");
-		Assert.floatEquals(33, pad.y, 1e-9, "几何不破坏：垫层 y = 窗 30 + 偏移 3");
 	}
 
 	// —— issue 契约 3：首扫时窗口就不可见，垫层插入即不可见（修复前红）——
@@ -191,11 +200,22 @@ class PopUpShadowPadVisibilityTest {
  * 的显隐形态，只关心树形态不关心动画。替身必须能过 As3.hasProp/propOf
  * 的存取器探测两关。
  */
+// changed for #451: 替身补 WindowBg 底板皮肤（板内容画板事实 0xF8FDFF、
+// 234/255——PopUpShadowPad.boardFill，真 WindowBg 子 shape #551 同值）
+// ——#451 起垫层只对「底板皮肤是 WindowBg」的窗口启用（issue 要做什么
+// 3），无皮肤替身不再命中新甄别、本套显隐跟随全部失靶。皮肤照
+// Panel.setSkin 的真实形态挂 child 0（Panel.hx:157-158）。
 private class CloseSyncWindow extends Sprite {
 	public var disableAnimation(get, never):Bool;
 
 	public function new() {
 		super();
+		var skin = new WindowBg();
+		var board = PopUpShadowPad.boardFill();
+		skin.graphics.beginFill(board.color, board.alpha);
+		skin.graphics.drawRect(0, 0, 300, 200);
+		skin.graphics.endFill();
+		addChildAt(skin, 0);
 	}
 
 	private function get_disableAnimation():Bool {

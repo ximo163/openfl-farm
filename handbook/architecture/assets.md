@@ -52,6 +52,19 @@
   见 lessons #21 的 super 条目）。help.swf 引导是首个把 **loader 本身**
   addChild 的调用方，不挂内容就整屏空白（#21）；只读字段的调用方
   （RSLManager 等）不受挂载影响。
+- **完成通知绝不早于 load() 返回**（#470，Flash `Loader.load()` 约定的
+  shim 侧复原）：素材已预载/已被别处载入时，`Assets.loadLibrary` 返回的
+  Future 已完成，lime `Future.onComplete` 注册即同步回调——完成处理会抢在
+  `load()` 返回之前，调用方在 `requestFile` 返回后才记的状态全部丢在后面
+  （Module.onLoadModuleFile 的 `_loadEvent`：首击丢失、`_loading` 卡死，
+  重开后第一次点商店没反应）。LocalSwfLoader 把「load() 库分支执行期间
+  到达的完成/失败通知」全部推迟到**下一帧**执行（stage 一次性 ENTER_FRAME
+  泵，`#if !eval`；eval 单测走 `pumpDeferred()` 显式泵）；异步到达的（未
+  预载素材的正常路径）就地执行、不额外推迟。**新调用方照 Flash 语义写**
+  （监听先挂、content 只在 COMPLETE 里读）即可；「load() 之后马上有结果」
+  不可依赖——WaterGrayOpen 那种 load() 之后才挂 COMPLETE 监听的形态在
+  原版靠网络异步成立，修复前对已载入素材会整段丢失（监听挂上时 COMPLETE
+  已发完）。
 - **全量 html5 资产构建走微批工具**（#304，`python3 tools/microbuild.py`）：
   `haxelib run openfl build` 的冷资产转换在单 neko 进程里按资产累积内存
   （全量实测 8.7GB+swap 颠簸，8GB 容器顶死；generateClasses 每库滞留

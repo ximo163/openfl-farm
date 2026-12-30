@@ -23,6 +23,102 @@ import openfl.system.LoaderContext;
  * URL 仍走父类原始网络路径。
  */
 class LocalSwfLoader extends Loader {
+	// issue #470：Flash Loader.load() 的约定是 COMPLETE/IO_ERROR 绝不早于
+	// load() 返回（原版跨网络加载恒如此）；移植后取库走 lime Future，
+	// 素材已预载/已被别处载入时 Future 已完成，lime Future.onComplete 对
+	// 已完成结果注册即同步回调（lime 8.3.2 Future.hx:124-132 `if (isComplete)
+	// listener(value)`）——完成处理抢在 load() 返回之前，调用方在 load()
+	//（及其上层 requestFile）返回之后才记的状态就全部丢在后面：
+	// Module.onLoadModuleFile 先 requestFile 后记 _loadEvent/_loading
+	//（Module.as:137-142），同步完成时 _loadEvent 还是 null 不重派（首击
+	// 丢失）、_loading 又置 true 卡死——重开游戏后第一次点商店没反应
+	//（shop_v_7 是 libraries.xml 预载库，启动即载入，每次重开必中）。
+	//
+	// 修法：通知在 load() 库分支执行期间到达的（＝注册时同步回调）一律
+	// 推迟，load() 返回之后的下一帧执行；异步到达的（未预载素材的正常
+	// 路径，完成本来就晚于 load() 返回）就地执行、不额外推迟。
+	//
+	// - libraryLoader：取库通道的注入面（ServerTimeClock 先例）。eval 单测里
+	//   Assets.loadLibrary 整体是死路（lime Assets.hx loadLibrary 的实现体
+	//   全在 #if tools 分支里，eval 测试编译不带 tools——注册过的库也永不
+	//   派发完成，容器内实测），测试借本缝喂可控 Future；null（生产缺省）时
+	//   语义 = 走 Assets.loadLibrary，生产行为零差。
+	// - pumpDeferred()：推迟队列的执行泵。生产由 armFramePump 挂的 stage
+	//   一次性 ENTER_FRAME 驱动（「同一帧或下一帧」：监听在 load() 期间挂上，
+	//   下一次帧广播必然在 load() 返回、调用栈整个退完之后，24fps 下一帧
+	//   ≤42ms 不可感）；无帧循环的环境（eval 单测）走本显式入口
+	//   （Scale9Skin.relayoutNow 先例：无帧循环的环境走显式收敛入口）。
+	/** 取库注入缝：null = 生产通道（Assets.loadLibrary）；测试替换为可控
+	 * Future 假件后用例收尾必须复位 null。 */
+	public static var libraryLoader:String->lime.app.Future<openfl.utils.AssetLibrary> = null;
+
+	/** 被推迟的完成/失败通知（到达序执行；快照清空式泵出，见 pumpDeferred）。 */
+	private static var deferred:Array<Void->Void> = [];
+
+	/** load() 库分支执行中：通知在这个窗口里到达 = 同步完成，必须推迟。
+	 * 置位窗口内只跑 Future 注册（闭包只入队不跑用户代码），出不来异常；
+	 * 嵌套 load 时保存复原，窗口不互相污染。 */
+	private static var inLibraryLoad:Bool = false;
+
+	/** 执行自上次泵以来被推迟的完成/失败通知。 */
+	public static function pumpDeferred():Void {
+		if (deferred.length == 0) {
+			return;
+		}
+		// 快照清空再执行：执行中新推迟的（完成回调里再发起的加载）留待
+		// 下一泵（生产＝下一帧），与帧推进粒度一致；泵过的不再重放
+		var due:Array<Void->Void> = deferred;
+		deferred = [];
+		for (fn in due) {
+			fn();
+		}
+	}
+
+	// 推迟到 load() 返回之后执行；仍在 load() 库分支内（同步完成）的入队，
+	// 否则（异步到达）就地执行
+	private static function deferOrRun(fn:Void->Void):Void {
+		if (inLibraryLoad) {
+			deferred.push(fn);
+			#if !eval
+			armFramePump();
+			#end
+		} else {
+			fn();
+		}
+	}
+
+	#if !eval
+	// 生产每帧驱动：队列首次非空时挂 stage 一次性 ENTER_FRAME，下帧泵空。
+	// eval 单测无帧循环也不编译本段——泵只走 pumpDeferred 显式入口，
+	// 时序由测试逐句钉死
+	private static var framePumpArmed:Bool = false;
+
+	private static function armFramePump():Void {
+		if (framePumpArmed) {
+			return;
+		}
+		var stage = openfl.Lib.current != null ? openfl.Lib.current.stage : null;
+		if (stage == null) {
+			// 生产不可达：openfl 生成的 DocumentClass 先 current.addChild(this)
+			// 再 super()，根文档类构造器里 stage 已可用（FrameRateGlue 头注同
+			// 证），而预载库在 openfl preloader 阶段（DocumentClass 之前）完成
+			// ——任何走到 load() 的游戏代码 stage 都已在。真出现在这里＝无帧
+			// 可泵的环境，队列留给显式 pumpDeferred，不静默丢
+			return;
+		}
+		framePumpArmed = true;
+		var once:openfl.events.Event->Void = null;
+		once = function(param1:openfl.events.Event):Void {
+			// 先摘自再泵：泵内新推迟的项会在 deferOrRun 里重新挂监听，
+			// 等下一帧（见 pumpDeferred 快照语义）
+			stage.removeEventListener(openfl.events.Event.ENTER_FRAME, once);
+			framePumpArmed = false;
+			pumpDeferred();
+		};
+		stage.addEventListener(openfl.events.Event.ENTER_FRAME, once);
+	}
+	#end
+
 	public function new() {
 		super();
 	}
@@ -80,36 +176,49 @@ class LocalSwfLoader extends Loader {
 		// lime Future 上（Assets.loadLibrary → lime 派发链无 catch），异常不经
 		// LoaderInfo 钩子：经 guardNative 落 CAT_CRASH 后原样重抛（#274 闪退链
 		// 同族缝，模块 swf 加载完成回调里的异常此前零记录）。
-		Assets.loadLibrary(libraryId).onComplete(function(lib) {
-			DiagLog.guardNative(function() {
-				LoadForensics.recordEnd(libraryId);
-				var content = lib.getMovieClip("");
-				// contentLoaderInfo 上补齐 LoadManager.processFile 读取的字段
-				//（这些是 (default,null) 物理字段，各目标 Reflect 可写）
-				Reflect.setField(this.contentLoaderInfo, "url", request.url);
-				Reflect.setField(this.contentLoaderInfo, "applicationDomain", ApplicationDomain.currentDomain);
-				Reflect.setField(this.contentLoaderInfo, "bytesLoaded", 1);
-				Reflect.setField(this.contentLoaderInfo, "bytesTotal", 1);
-				// content 字段、显示树挂载、COMPLETE 派发全走 openfl 原生完成路径
-				//（Loader_onComplete：Loader.hx 的 content 装载段，内部 super.addChildAt
-				// (content, 0) 从 Loader 自己出发、上溯到 DisplayObjectContainer）。
-				// 不能在本子类里照抄 super.addChildAt：super 只上溯一层，这里命中的是
-				// Loader 自己的 #2069 覆写（Flash 同款禁令：Loader 不许 addChild），
-				// #21 attempt 2 的 CI web-smoke 就红在这（attachContent 抛
-				// openfl.errors.Error #2069 → __openflFarmReady 永不置位）。Haxe 没有
-				// super.super，经 @:access 调 openfl 的私有完成函数是唯一等价口。
-				// super 调用/私有访问不能落在闭包里（Haxe 限制），抽成员方法。
-				// openfl 版本耦合：Loader_onComplete 是 9.5.2 的私有函数名，升版若
-				// 改名会编译红在这里（shim 定位就是这类版本胶水）。
-				attachContent(content, libraryId);
+		// issue #470：闭包体经 deferOrRun——素材已载入时 Future 注册即同步
+		// 回调（见类头），同步到达的通知推迟到 load() 返回之后的下一帧
+		//（LoadForensics 终态与 COMPLETE/IO_ERROR 派发随推迟整体后移）；
+		// 异步到达的照旧就地执行。注入缝见类头 libraryLoader。
+		var future:lime.app.Future<openfl.utils.AssetLibrary> =
+			libraryLoader != null ? libraryLoader(libraryId) : Assets.loadLibrary(libraryId);
+		var prevInLoad:Bool = inLibraryLoad;
+		inLibraryLoad = true;
+		future.onComplete(function(lib) {
+			deferOrRun(function() {
+				DiagLog.guardNative(function() {
+					LoadForensics.recordEnd(libraryId);
+					var content = lib.getMovieClip("");
+					// contentLoaderInfo 上补齐 LoadManager.processFile 读取的字段
+					//（这些是 (default,null) 物理字段，各目标 Reflect 可写）
+					Reflect.setField(this.contentLoaderInfo, "url", request.url);
+					Reflect.setField(this.contentLoaderInfo, "applicationDomain", ApplicationDomain.currentDomain);
+					Reflect.setField(this.contentLoaderInfo, "bytesLoaded", 1);
+					Reflect.setField(this.contentLoaderInfo, "bytesTotal", 1);
+					// content 字段、显示树挂载、COMPLETE 派发全走 openfl 原生完成路径
+					//（Loader_onComplete：Loader.hx 的 content 装载段，内部 super.addChildAt
+					// (content, 0) 从 Loader 自己出发、上溯到 DisplayObjectContainer）。
+					// 不能在本子类里照抄 super.addChildAt：super 只上溯一层，这里命中的是
+					// Loader 自己的 #2069 覆写（Flash 同款禁令：Loader 不许 addChild），
+					// #21 attempt 2 的 CI web-smoke 就红在这（attachContent 抛
+					// openfl.errors.Error #2069 → __openflFarmReady 永不置位）。Haxe 没有
+					// super.super，经 @:access 调 openfl 的私有完成函数是唯一等价口。
+					// super 调用/私有访问不能落在闭包里（Haxe 限制），抽成员方法。
+					// openfl 版本耦合：Loader_onComplete 是 9.5.2 的私有函数名，升版若
+					// 改名会编译红在这里（shim 定位就是这类版本胶水）。
+					attachContent(content, libraryId);
+				});
 			});
 		}).onError(function(e) {
-			DiagLog.guardNative(function() {
-				// #211：加载报错也是注册表终态（与完成区分，报告侧能看出 IOError 路径）
-				LoadForensics.recordError(libraryId, e);
-				this.contentLoaderInfo.dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, Std.string(e)));
+			deferOrRun(function() {
+				DiagLog.guardNative(function() {
+					// #211：加载报错也是注册表终态（与完成区分，报告侧能看出 IOError 路径）
+					LoadForensics.recordError(libraryId, e);
+					this.contentLoaderInfo.dispatchEvent(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, Std.string(e)));
+				});
 			});
 		});
+		inLibraryLoad = prevInLoad;
 	}
 
 	// openfl 原生完成路径的落点（见上：super./@:access 不能出现在本地函数内）

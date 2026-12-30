@@ -5349,3 +5349,32 @@
   ApplicationDomain，无此模式。修法在 `onModuleLoadSuccess` 创建控制器
   之前补取场景层（与 `onGameLoop` 同一句），标 PORT-NOTE、偏差候选
   「鱼塘模块加载完成时补取场景层」由人登记 spec/deviations.json。
+
+## 2026-12-30 · #470 implement（点击丢失：本地素材会立即完成，原版按异步写的代码把回调之后才保存的状态丢了）
+
+- **本地素材会立即完成，原版代码按异步写，回调之后才保存的状态会丢**：
+  重开游戏后第一次点商店没反应、要点第二次（自动测试 5 次重开全中）。
+  机制：原版 `Loader.load()` 跨网络，COMPLETE/IO_ERROR **绝不早于 load() 返回**
+  是 Flash 契约，`Module.onLoadModuleFile` 按这个契约把 `_loadEvent/_loading`
+  记在 `requestFile` 返回**之后**（Module.as:137-142）；移植后 LocalSwfLoader 走
+  `Assets.loadLibrary`，shop_v_7 是 libraries.xml 预载库——Future 已完成，lime
+  `Future.onComplete` 对已完成结果**注册即同步回调**（lime 8.3.2 Future.hx:124-132），
+  完成处理抢在 load() 返回之前跑完：`_loadEvent` 还是 null 不重派（点击丢失），
+  `_loading` 又置 true 永不清（之后更没救）。同族三件套：#482 是「网络必慢于
+  主循环」反过来、#326 是 requestClass 命中分支同步回调（原版 miss）、
+  LoadManager 的 open-sync PORT-NOTE 是 openfl 连 Event.OPEN 都同步派发——
+  **「原版异步、移植同步」是本地化的一类系统性时序翻转，见加载回调先想一遍
+  「这条回调同步跑会读到什么」**。防：①状态在加载回调里用到的，必须在
+  `requestFile/load()` 返回前全部落位（照 Flash 契约写就对了）；
+  ②LocalSwfLoader 已把该契约在 shim 层复原（#470）：同步到达的完成/失败
+  通知推迟到下一帧（stage 一次性 ENTER_FRAME 泵，eval 单测走
+  `LocalSwfLoader.pumpDeferred()` 显式泵；异步到达的就地执行不推迟），
+  `LocalSwfLoaderTest`/`ModuleTriggerRedispatchTest` 钉契约——调用方不必
+  自设防线；③其余通道没人复原：`RSLManager.requestClass` 命中分支仍当场
+  回调（素材类编译期注册），「回调之后才保存状态」这个形状照样会坏——
+  审计见 #470 PR 说明；挂账的只有 WelcomeTaskWindow（`requestClass`
+  之后才落 `this._id`，回调开头 `this._id <= 0` 早退），经核**非现行
+  bug、只是形状隐患**：走到该处必因 getMaterial 刚才为 null，而两者
+  解析同走 `ApplicationDomain.currentDomain.hasDefinition`（Main.hx:242
+  赋值链），命中分支随之必然 miss、回调只能异步到达（届时 `_id` 已落
+  位）。已列范围外事项跟踪形状。

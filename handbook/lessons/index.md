@@ -5272,3 +5272,55 @@
   （test/module/messages/widgets/ProfileCostTest）转红提醒恢复原文。
   `src/` 里另两处 parseCSS（RedUpWindow.hx:648、ShopView.hx:398）规则都
   有内容、不受影响——再遇到新的 parseCSS 调用先查每条规则体非空。
+
+## 2026-12-29 · #478 implement（九宫格补偿登记生命周期：全局表只留舞台上的实例）
+
+- **以显示对象为键的全局表、ENTER_FRAME 监听都是强引用，列表格子会
+  不断重建——登记必须在 REMOVED_FROM_STAGE 时撤销**：Scale9Skin 的
+  states/compensated 静态表和实例级 ENTER_FRAME（openfl 把带帧监听
+  的对象推进静态 DisplayObject.__broadcastEvents，DisplayObject.hx
+  :1171-1186）#107 以来永不清理，前提是「皮肤/窗口实例长寿命，数量
+  有界」——这个前提对**会重建的列表**根本不成立：仓库每次打开
+  cropDirty 置真重新取数、TileList.rebuild 丢掉全部旧格子重 new 一批，
+  每格 createBackground("ItemBg") 各登记一次；旧格子从列表移除后，
+  ItemBg 仍是它的子件，**子件的 parent 指针把整个格子（文字、图标、
+  滤镜缓存位图）一起留住**——开关仓库一次约多占 10 MB（真机实测，
+  商店格子复用不重建所以不涨）。怎么发现：自动测试反复开关仓库内存
+  单调上涨、商店对照稳定；临时分支把登记改成舞台期间存活后 60 次开关
+  内存平稳。防：① 凡「以显示对象为键的静态表/数组 + 帧事件监听」
+  三件套，默认就是泄漏结构——只有「实例全集封闭有界」（皮肤符号
+  sliceCache 这类按符号名存的缓存）才配常驻；② 实例级状态长在实例
+  自己的子件树上（Scale9Host 宿主子类），不经过任何全局表，回收链
+  唯一通道是实例自身；③ 上下舞台用 ADDED_TO_STAGE/REMOVED_FROM_STAGE
+  静态监听驱动登记/清账（openfl 递归派发：祖先进出舞台时整个后代链
+  都收到，DisplayObjectContainer.__dispatchChildren），登记幂等、
+  监听 openfl 自身按 (listener,useCapture) 去重，20 次上下叠不出双份。
+- **「防重复补偿」的判据不能依赖登记簿**——离屏实例不在簿里，而
+  补偿改造是永久的（scale9Grid 已置 null、内容已换切片）。用形态
+  判据（scale9Grid==null + 唯一子件是宿主子类）而不是存在性判据；
+  判据要比「单子件 Sprite」严一格（宿主是模块私有子类），普通单子件
+  结构不误判。
+- **离屏改宽高的收敛链换轨后，直绘消费者全部要改用显式入口**：帧
+  广播对不在舞台上的对象也派发（Stage.hx:1344）这条曾是离屏实例的
+  兜底通道，登记收到舞台期间后兜底消失——ADDED_TO_STAGE 里的立即
+  relayout 兜住「离屏改宽高、回舞台首帧即新铺装」（比修复前还早半
+  帧收敛，原先进舞台后还要等一拍 ENTER_FRAME）；永远不上舞台的
+  BitmapData.draw 消费者（TweenEffect.getSnap 快照、探针）走
+  relayoutNow。排查顺序：先枚举「谁会在对象离屏时 draw 它」，再动
+  登记生命周期——Move.In/Out 快照的目标恒在屏（快照前刚 addChild），
+  不动；probe 类工具手动 dispatchEvent(ENTER_FRAME) 的全部换轨。
+- **ClipProps 侧表同款结构、同款修法（按目标分流）**：对象键侧表
+  换弱键——cpp 用 haxe.ds.WeakMap（hxcpp 对象哈希原生弱键）、js 用
+  js.lib.WeakMap（注意 haxe 4.3.6 的 extern 只有值类型一个参数，写
+  两个类型参数编译报 Too many type parameters）、eval 的 haxe 标准库
+  WeakMap 基体抛 NotImplementedException 未实现——做不到的目标按
+  issue 裁决保持 Map 存法（eval 只在短命单测进程里跑）。迁移时逐条
+  钉死读写/覆盖/删除/存在性/对象隔离的语义不变门再动手。
+- **eval 单测里垫舞台的手法**：Type.createEmptyInstance(Stage) 跳
+  ctor + Reflect 补钉 stage/__children/__uncaughtErrorEvents/window
+  四字段（window 恒 null → PlayerBox.rasterScale() 早退恒 k=1，切片
+  几何与 k=1 底表逐值一致），真 Sprite 当根容器挂上去（真 ctor 才带
+  全 __children/__removedChildren——removeChild 落 __removedChildren）。
+  ADDED_TO_STAGE/REMOVED_FROM_STAGE 的触发条件是**父容器的 stage 非
+  null**（DisplayObjectContainer.hx:250/:471——child.stage 为 null 且
+  容器 stage 非 null 才派），挂在假舞台上的子树进出都会收到。

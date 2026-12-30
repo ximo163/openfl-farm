@@ -172,11 +172,13 @@ class Scale9RenderProbe {
 			scaleY: clip.scaleY,
 			numChildren: clip.numChildren
 		};
-		// #107 补偿的重排由 ENTER_FRAME 驱动（真实游戏帧循环自动派发）；
-		// 探针无舞台无帧循环，手动派一帧。className 符号的 __createObject
-		// 内部就经 shim 构造器（Type.createInstance 解析链），补偿已接线，
-		// 无补偿实例上这是无操作
-		clip.dispatchEvent(new openfl.events.Event(openfl.events.Event.ENTER_FRAME));
+		// #107 补偿的重排在真实游戏里由帧循环驱动；探针无舞台无帧循环，
+		// 走 shim 的显式重排入口（issue #478：离屏实例不再挂 ENTER_FRAME
+		// 监听——登记只在舞台期间，手动派帧对离屏实例不再收敛；relayoutNow
+		// 与帧触发同一收敛数学，探针结果不变）。className 符号的
+		// __createObject 内部就经 shim 构造器（Type.createInstance 解析链），
+		// 补偿已接线，无补偿实例上这是无操作
+		shim.Scale9Skin.relayoutNow(clip);
 		// 固定窗口（目标尺寸的 1.2 倍）：crop 不跟对象缩放，scale9 拉伸的
 		// 全幅输出与「无九宫格硬拉/不拉伸」在占用栅格上可分辨
 		var scaledRaw = shootFixed(clip, Math.ceil(targetW * 1.2), Math.ceil(targetH * 1.2));
@@ -230,10 +232,11 @@ class Scale9RenderProbe {
 			scaleX: clip.scaleX,
 			scaleY: clip.scaleY
 		};
-		// #107 补偿的重排由 ENTER_FRAME/RENDER 驱动（真实游戏里帧循环
-		// 自动派发）；探针无舞台无帧循环，手动派一帧等价真实游戏在
-		// 渲染前的帧事件。无补偿的实例上这是无操作
-		clip.dispatchEvent(new openfl.events.Event(openfl.events.Event.ENTER_FRAME));
+		// #107 补偿的重排在真实游戏里由 ENTER_FRAME/RENDER 帧循环驱动；
+		// 探针无舞台无帧循环，走 shim 的显式重排入口（issue #478：离屏
+		// 实例不再挂帧监听，relayoutNow 与帧触发同一收敛数学）。无补偿
+		// 的实例上这是无操作
+		shim.Scale9Skin.relayoutNow(clip);
 		result.shot = analyze(shootFixed(clip, Math.ceil(targetW * 1.2), Math.ceil(targetH * 1.2)));
 		return result;
 	}

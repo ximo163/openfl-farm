@@ -60,16 +60,20 @@ import swf.exporters.animate.AnimateTimeline;
  *    落屏不重采样，中心双向拉伸，Flash scale9Grid 语义。重排后实例的
  *    unscaledWidth 不变（宿主反缩放把本体外型尺寸钉回素材天然宽），
  *    width setter 的 scaleX = value/unscaledWidth 稳定无漂移。
- * 3. 触发：实例级 Event.ENTER_FRAME 监听（openfl 广播对不在舞台上的对象
- *    也派发，Stage.hx:1344 `dispatcher.stage == null` 分支；构造期写下一
- *    帧渲染前即收敛）+ stage 级 Event.RENDER 低优先级监听——qui 的延迟写
- *    走 UIComponent.delayCall → stage 的 RENDER 监听 priority 0
- *    （UIComponent.hx:66-67,:159-160），openfl 广播数组跨对象按注册序
- *    派发、只有同挂在 stage 上 priority 排序才生效，故本补偿挂 stage 的
- *    priority -1000，保证同一 RENDER 广播内晚于一切延迟写、当帧渲染前
- *    完成重排。两路都是 scale 未变即 no-op 的廉价检查。
+ * 3. 触发：实例级 Event.ENTER_FRAME 监听 + stage 级 Event.RENDER 低优
+ *    先级监听——qui 的延迟写走 UIComponent.delayCall → stage 的 RENDER
+ *    监听 priority 0（UIComponent.hx:66-67,:159-160），openfl 广播数组
+ *    跨对象按注册序派发、只有同挂在 stage 上 priority 排序才生效，故本
+ *    补偿挂 stage 的 priority -1000，保证同一 RENDER 广播内晚于一切延
+ *    迟写、当帧渲染前完成重排。两路都是 scale 未变即 no-op 的廉价检查。
  *    残余边角（留档，游戏中无此写法）：别的对象 ENTER_FRAME 处理器里直写
  *    width 且其监听注册晚于皮肤构造时，迟一帧收敛。
+ *    #478 起（见下方专节）两路监听只在舞台期间存活——实例级 ENTER_FRAME
+ *    在 ADDED_TO_STAGE 挂、REMOVED_FROM_STAGE 摘；离屏改宽高不再有帧
+ *    广播兜底，回舞台的第一拍由 ADDED_TO_STAGE 里的立即 relayout 收敛
+ *   （加回舞台的第一帧就是对的，不闪旧尺寸）；离屏直绘消费者
+ *   （TweenEffect.getSnap 快照、Scale9RenderProbe 探针）走 relayoutNow
+ *    显式入口。
  * 4. 素材形态护栏：全部 58 枚 scale9 符号都是单帧、子件为 shape/位图/静态
  *    文本的纯装饰结构（data.json dump 实证，2026-11-30）；子件里出现
  *    MovieClip（可能嵌套动画剪辑）的符号不补偿，保持 openfl 原行为，不
@@ -109,22 +113,55 @@ import swf.exporters.animate.AnimateTimeline;
  * 等形态不碰，#107/#229 的原路径逐字节不变。测量半边的纯几何形态
  * （raw×矩阵 → AABB）单测钉在 placedChildBounds。
  *
+ * #478 重构（2026-12-29，登记生命周期——修复内存泄漏）：#107 以来三处
+ * 全局登记（states/compensated 静态表 + 实例级 ENTER_FRAME 监听——openfl
+ * 把带帧监听的对象推进静态 DisplayObject.__broadcastEvents，DisplayObject
+ * .hx:1171-1186 的强引用）在 compensate 时无条件登记、永不清理。类头
+ * 「皮肤/窗口实例长寿命，数量有界」的前提对**会重建的列表**不成立：仓库
+ * 每次打开 cropDirty 置真重新取数、TileList.rebuild 丢掉全部旧格子重
+ * new 一批 PlantRenderItem，每格 createBackground("ItemBg") 建一个带九
+ * 宫格的 ItemBg 登记一次——旧格子里的 ItemBg 经 parent 指针把整个格子
+ *（文字、图标、滤镜缓存位图）一起钉死，开关仓库一次约多占 10 MB（issue
+ * #478 用户报告与模拟器实测）。修正后**全局的表里只留正在舞台上的实例**：
+ * - 补偿完成时挂 ADDED_TO_STAGE/REMOVED_FROM_STAGE 两个静态监听；单实例
+ *   补偿状态（切片宿主 Scale9Host，见文件尾）就是挂在实例自己身上的唯一
+ *   子件——实例引用自己的状态、不经过全局表，实例不再被引用时整个格子
+ *   连带状态一起回收；
+ * - ADDED_TO_STAGE：登记进 states/compensated、挂 ENTER_FRAME，并立即
+ *   relayout 一次（离开舞台期间宽高可能被改过，加回舞台的第一帧必须
+ *   直接是新铺装，不得闪一帧旧尺寸）；补偿时已在舞台上的实例按同一步
+ *   直接处理；
+ * - REMOVED_FROM_STAGE：从 states/compensated 移除、摘掉 ENTER_FRAME
+ *  （openfl removeEventListener 在监听清零时把对象从 __broadcastEvents
+ *   移除，DisplayObject.hx:1406-1444）；
+ * - 防重复补偿不能再依赖 states.exists（离屏实例不在表里）：改用「实例
+ *   scale9Grid 已被置 null + 子件只剩一个 Scale9Host 宿主」判已补偿
+ *  （issue #478 指定的「单 Sprite 宿主」判据的严格化——宿主是模块私有
+ *   子类，普通 Sprite 单子件不误判）。
+ * 离屏改宽高不再有帧广播兜底（这正是泄漏根因的另一半：openfl 的帧广播
+ * 对不在舞台上的对象也派发，Stage.hx:1344）：离屏直绘消费者必须显式收
+ * 敛，见 relayoutNow 头注。sliceCache 按符号名存、数量有界（皮肤符号
+ * 全集有限），保留不动。
+ *
  * 坐标系全部是像素（px）：AnimateLibrary 装库时已把导出 data.json 的 twips
  * 值 ÷20 换成 px（AnimateLibrary.hx:742-743），运行时从实例上读到的
  * scale9Grid / width / height 均已是 px。
  */
 class Scale9Skin {
-	// 已补偿实例的状态表（对象键侧表，ClipProps 同款；强引用，皮肤实例
-	// 长寿命，预览期可接受）
-	private static var states:Map<{}, Scale9InstanceState> = new Map();
+	// 舞台期间登记簿（#478）：对象键侧表，键是补偿实例、值是它的切片宿
+	// 主 Scale9Host。**只存正在舞台上的实例**——ADDED_TO_STAGE 登记、
+	// REMOVED_FROM_STAGE 移除；离屏实例的回收链不被本表钉死（#478 前此表
+	// 是永不清理的强引用表，仓库格子每开一次整批钉死、~10 MB/次只涨不落）
+	private static var states:Map<MovieClip, Scale9Host> = new Map();
 
 	// 切片位图缓存：libraryId:symbolName → 行主序 9 张切片（匿名时间轴
 	// 子件用 父键/c<深度序号> 合成键——同一父符号同深度位的子件符号固定，
-	// 键正确；同符号第二只实例起零栅格化成本）
+	// 键正确；同符号第二只实例起零栅格化成本）。按符号名存、数量有界
+	//（皮肤符号全集有限），#478 保留不动
 	private static var sliceCache:Map<String, Array<BitmapData>> = new Map();
 
-	// 补偿过的全部实例（stage RENDER 广播时遍历重排；皮肤/窗口实例长寿
-	// 命，数量有界）
+	// 舞台上的全部补偿实例（stage RENDER 广播时遍历重排；与 states 同生
+	// 命周期——ADDED_TO_STAGE 进、REMOVED_FROM_STAGE 出）
 	private static var compensated:Array<MovieClip> = [];
 
 	private static var stageHooked:Bool = false;
@@ -520,7 +557,8 @@ class Scale9Skin {
 	}
 
 	// 后代扫描：子件里带 scale9Grid 的递归补偿。className'd 子件经自己
-	// 的 shim 构造器已进 states，这里幂等跳过；匿名子件用合成键进缓存
+	// 的 shim 构造器已补偿（isCompensated 形态判据），这里幂等跳过；
+	// 匿名子件用合成键进缓存
 	private static function compensateChildren(mc:MovieClip, key:String, depth:Int):Void {
 		if (depth > 4) {
 			return;
@@ -529,7 +567,7 @@ class Scale9Skin {
 			var child = mc.getChildAt(i);
 			if (Std.isOfType(child, MovieClip)) {
 				var cm:MovieClip = cast child;
-				if (!states.exists(cm)) {
+				if (!isCompensated(cm)) {
 					var childKey = key + "/c" + i;
 					compensateChildren(cm, childKey, depth + 1);
 					compensateSelf(cm, childKey);
@@ -538,9 +576,68 @@ class Scale9Skin {
 		}
 	}
 
+	// 已补偿形态判据（#478，issue 指定形态「scale9Grid 已被置 null + 子件
+	// 只剩一个 Sprite 宿主」的严格化）：states.exists 不能用——离屏实例
+	// 已不在登记簿里，而补偿改造是永久的（scale9Grid 已 null、原内容已
+	// 换切片）。子件必须是 Scale9Host（模块私有子类）而非任意 Sprite——
+	// 严格化防普通单子件 Sprite 误判（agent 自决的更稳妥办法，issue #478
+	// 授权并登记于此）。宿主被外部摘除（无任何调用方）时退化成普通
+	// scale9Grid==null 不重补偿——与 #478 前 states 形态下同一行为
+	private static function isCompensated(mc:MovieClip):Bool {
+		if (mc.scale9Grid != null) return false;
+		if (mc.numChildren != 1) return false;
+		return Std.isOfType(mc.getChildAt(0), Scale9Host);
+	}
+
+	// 切片宿主（已补偿形态的唯一子件）；不是已补偿形态返回 null
+	private static function hostOf(mc:MovieClip):Scale9Host {
+		if (!isCompensated(mc)) return null;
+		return cast mc.getChildAt(0);
+	}
+
+	// 上舞台登记（ADDED_TO_STAGE 与「补偿时已在舞台」两路共用）：登记簿
+	// 幂等（重复进不叠加），ENTER_FRAME 监听 openfl addEventListener 自身
+	// 按 (listener,useCapture) 去重（EventDispatcher.hx:220-222）。立即
+	// relayout 一次——离开舞台期间宽高可能被改过，加回舞台的第一帧必须
+	// 直接是新铺装（issue #478 硬需求），不能等下一拍帧广播闪一帧旧尺寸
+	private static function registerOnStage(mc:MovieClip):Void {
+		var host = hostOf(mc);
+		if (host == null) return;
+		if (!states.exists(mc)) {
+			states.set(mc, host);
+			compensated.push(mc);
+			mc.addEventListener(Event.ENTER_FRAME, onInstanceEnterFrame);
+		}
+		ensureStageHook();
+		relayout(mc, host);
+	}
+
+	// 下舞台清账：三处登记全部移除（登记表两项 + 帧监听——openfl
+	// removeEventListener 在监听清零后把实例从 __broadcastEvents 广播表
+	// 摘除，强引用链断）。未登记的实例上是幂等无操作
+	private static function unregisterFromStage(mc:MovieClip):Void {
+		states.remove(mc);
+		compensated.remove(mc);
+		mc.removeEventListener(Event.ENTER_FRAME, onInstanceEnterFrame);
+	}
+
+	// 静态监听（不换实例闭包——无状态、只按事件目标重查宿主，监听本身
+	// 不持实例引用，实例回收链唯一通道就是它自己的子件树）
+	private static function onInstanceAddedToStage(e:Event):Void {
+		if (Std.isOfType(e.target, MovieClip)) {
+			registerOnStage(cast(e.target, MovieClip));
+		}
+	}
+
+	private static function onInstanceRemovedFromStage(e:Event):Void {
+		if (Std.isOfType(e.target, MovieClip)) {
+			unregisterFromStage(cast(e.target, MovieClip));
+		}
+	}
+
 	// 本体补偿：scale9Grid 实例的结构改造（幂等；形态不合护栏的跳过）
 	private static function compensateSelf(mc:MovieClip, key:String):Void {
-		if (states.exists(mc)) return;
+		if (isCompensated(mc)) return;
 		if (mc.scale9Grid == null) return;
 		// 护栏：子件含 MovieClip（可能嵌套动画剪辑）的符号不补偿——栅格化
 		// 会冻结动画。实查 58 枚 scale9 符号全部 shape/位图/静态文本子件
@@ -605,41 +702,38 @@ class Scale9Skin {
 
 		// 结构改造：清空本体 graphics、摘全部子件（都是装饰 shape/位图/
 		// 静态文本，无脚本引用——copyFrom 后本体 graphics 才是主内容），
-		// 换反缩放宿主 + 9 切片位图
+		// 换反缩放宿主 + 9 切片位图。#478 起宿主是 Scale9Host（模块私有
+		// Sprite 子类）：单实例补偿状态的全部字段直接长在宿主上——实例
+		// 经自己的子件树引用自己的状态，不经过任何全局表，实例不再被引
+		// 用时连带宿主/切片位图引用一起回收
 		mc.graphics.clear();
 		while (mc.numChildren > 0) {
 			mc.removeChildAt(mc.numChildren - 1);
 		}
-		var host = new Sprite();
-		var bmps:Array<Bitmap> = [];
+		var host = new Scale9Host(grid, natW, natH, contentBounds.x, contentBounds.y, k);
 		for (i in 0...9) {
 			var bmp = new Bitmap(bitmaps[i]);
 			bmp.smoothing = true;
 			host.addChild(bmp);
-			bmps.push(bmp);
+			host.bmps.push(bmp);
 		}
 		mc.addChild(host);
 
-		var state:Scale9InstanceState = {
-			mc: mc,
-			host: host,
-			bmps: bmps,
-			grid: grid,
-			natW: natW,
-			natH: natH,
-			originX: contentBounds.x,
-			originY: contentBounds.y,
-			rasterScale: k,
-			lastSX: Math.NaN,
-			lastSY: Math.NaN
-		};
-		states.set(mc, state);
-		compensated.push(mc);
-		// 实例级 ENTER_FRAME：广播对不在舞台上的对象也派发（Stage.hx:1344），
-		// 构造期写在第一帧渲染前收敛；探针手动 dispatchEvent 同款入口
-		mc.addEventListener(Event.ENTER_FRAME, onInstanceEnterFrame);
-		ensureStageHook();
-		relayout(state);
+		// #478：挂上下舞台监听（静态函数——监听不持实例引用），登记表
+		// 项与实例级 ENTER_FRAME 只在舞台期间存活。补偿时已在舞台上的
+		// 实例（ADDED_TO_STAGE 不会再派）按同一步直接登记
+		mc.addEventListener(Event.ADDED_TO_STAGE, onInstanceAddedToStage);
+		mc.addEventListener(Event.REMOVED_FROM_STAGE, onInstanceRemovedFromStage);
+		if (mc.stage != null) {
+			registerOnStage(mc);
+		} else {
+			ensureStageHook();
+		}
+		// 初始铺装：切片位图宿主刚换上时 9 个 Bitmap 全在原点未落位，
+		// 立即按当前 scale 落位一次（初态恒等尺寸也在此定型）。构造期写
+		// width/height 的在屏实例由帧广播兜底，离屏改写的由 ADDED_TO_STAGE
+		// 的立即 relayout 兜住——首帧不闪旧尺寸
+		relayout(mc, host);
 	}
 
 	// 整只按 rasterScale 倍栅格化 + 九宫格切片（#229：位图分辨率随设备
@@ -684,36 +778,36 @@ class Scale9Skin {
 		return bitmaps;
 	}
 
-	// scale 变化驱动的重排（ENTER_FRAME/RENDER 两路共用）：目标尺寸 =
-	// scale × 素材天然尺寸（width setter 净效果），宿主反缩放使宿主内
-	// 坐标即最终像素坐标，切片按 layout() 的整数边界 dst 落位（#229 起
-	// 切/铺同源——落位边界就是切片位图的取整边界，无缝无叠）
-	private static function relayout(state:Scale9InstanceState):Void {
-		var mc = state.mc;
+	// scale 变化驱动的重排（ENTER_FRAME/RENDER/ADDED_TO_STAGE/relayoutNow
+	// 各路共用）：目标尺寸 = scale × 素材天然尺寸（width setter 净效果），
+	// 宿主反缩放使宿主内坐标即最终像素坐标，切片按 layout() 的整数边界
+	// dst 落位（#229 起切/铺同源——落位边界就是切片位图的取整边界，
+	// 无缝无叠）
+	private static function relayout(mc:MovieClip, host:Scale9Host):Void {
 		var sx = mc.scaleX;
 		var sy = mc.scaleY;
-		if (sx == state.lastSX && sy == state.lastSY) return;
-		state.lastSX = sx;
-		state.lastSY = sy;
+		if (sx == host.lastSX && sy == host.lastSY) return;
+		host.lastSX = sx;
+		host.lastSY = sy;
 
 		if (!Math.isFinite(sx) || !Math.isFinite(sy) || sx == 0 || sy == 0) {
 			// 异步绑定窗口里 width 写落在空剪辑上的 Infinity/NaN 商：藏起
 			// 宿主，写重放后下一帧自愈
-			state.host.visible = false;
+			host.visible = false;
 			return;
 		}
-		state.host.visible = true;
+		host.visible = true;
 
-		var targetW = state.natW * (sx < 0 ? -sx : sx);
-		var targetH = state.natH * (sy < 0 ? -sy : sy);
-		var k = state.rasterScale;
-		var li = layout(state.natW, state.natH, state.grid, targetW, targetH, state.originX, state.originY, k);
+		var targetW = host.natW * (sx < 0 ? -sx : sx);
+		var targetH = host.natH * (sy < 0 ? -sy : sy);
+		var k = host.rasterScale;
+		var li = layout(host.natW, host.natH, host.grid, targetW, targetH, host.originX, host.originY, k);
 		if (li == null) return;
 
-		state.host.scaleX = 1 / sx;
-		state.host.scaleY = 1 / sy;
+		host.scaleX = 1 / sx;
+		host.scaleY = 1 / sy;
 		for (i in 0...9) {
-			var bmp = state.bmps[i];
+			var bmp = host.bmps[i];
 			var d = li[i].dst;
 			// dst 已是内容坐标系（含 origin），直接落位；缩放 = layout 的
 			// 拉伸因子 ÷ k——切片位图按 k 倍栅格化（1 位图像素 = 1/k 逻辑
@@ -728,8 +822,8 @@ class Scale9Skin {
 
 	private static function onInstanceEnterFrame(e:Event):Void {
 		if (Std.isOfType(e.currentTarget, MovieClip)) {
-			var state = states.get(cast(e.currentTarget, MovieClip));
-			if (state != null) relayout(state);
+			var host = states.get(cast(e.currentTarget, MovieClip));
+			if (host != null) relayout(cast(e.currentTarget, MovieClip), host);
 		}
 		// stage 挂钩在首次补偿时可能还没 stage（启动早期构造的皮肤）——
 		// 帧事件里廉价重试，挂上一次即稳（布尔检查，无分配）
@@ -737,11 +831,14 @@ class Scale9Skin {
 	}
 
 	// stage 级 RENDER 兜底：qui delayCall 的延迟写同帧收敛（priority
-	// -1000 晚于 qui 的 priority 0 监听，见类头）
+	// -1000 晚于 qui 的 priority 0 监听，见类头）。#478：遍历快照副本
+	// 再逐只重查登记——重排本身不动父链，但同一 RENDER 广播里更优先
+	// 级的监听可能把实例摘离舞台（登记在派发中途被清），快照 + 重查
+	// 保证遍历既不边遍历边改同一数组、也不对已离屏实例做无用重排
 	private static function onStageRender(e:Event):Void {
-		for (mc in compensated) {
-			var state = states.get(mc);
-			if (state != null) relayout(state);
+		for (mc in compensated.copy()) {
+			var host = states.get(mc);
+			if (host != null) relayout(mc, host);
 		}
 	}
 
@@ -751,22 +848,53 @@ class Scale9Skin {
 		openfl.Lib.current.stage.addEventListener(Event.RENDER, onStageRender, false, -1000);
 		stageHooked = true;
 	}
+
+	// issue #478：补偿实例的显式重排入口——为什么需要：#478 起三处登记
+	// 只在舞台期间（下舞台即摘实例级 ENTER_FRAME 与 states/compensated
+	// 表项，见类头 #478 专节），离屏实例不再有帧广播兜底，离屏改宽高后
+	// 要直绘它的消费者必须显式收敛——com.qzone.qui.effects.TweenEffect
+	// .getSnap 的 BitmapData.draw 快照（TweenEffect.hx:40，Move.hx:28/:58
+	// 的位图快照）与 tools/Scale9RenderProbe.hx 的逐像素探针（原靠手动
+	// dispatchEvent(ENTER_FRAME)，探针结果不得变化）。契约：
+	// - 已补偿实例 → 按当前宽高立即重排（离屏、在屏皆可；与
+	//   relayout(mc, host) 同一收敛数学，scale 未变即 no-op，重复调用幂等）；
+	// - 未补偿实例 → 安全 no-op（不抛错、不加子件、不登记任何状态）。
+	// 实现形态：状态长在宿主（实例自己的唯一子件）上，离屏也能直查——
+	// 不依赖舞台期间的登记簿（离屏实例不在 states 里）。
+	public static function relayoutNow(mc:MovieClip):Void {
+		var host = hostOf(mc);
+		if (host != null) relayout(mc, host);
+	}
 }
 
-// 单实例补偿状态（模块内私有类型）：反缩放宿主、9 切片、素材参数（grid 保
-// 内容坐标系原样，layout() 内部自行对齐栅格）、栅格倍率（补偿时定值——与
-// 切片缓存同寿命，窗口尺寸事中变化不在覆盖，PlayerBox.install 同样一次性）
-// 与上次重排时的 scale（未变化即 no-op 的判据）
-private typedef Scale9InstanceState = {
-	mc:MovieClip,
-	host:Sprite,
-	bmps:Array<Bitmap>,
-	grid:Rectangle,
-	natW:Float,
-	natH:Float,
-	originX:Float,
-	originY:Float,
-	rasterScale:Float,
-	lastSX:Float,
-	lastSY:Float
+// 反缩放切片宿主（issue #478，模块私有 Sprite 子类）：补偿结构改造后实例
+// 的唯一子件，9 个 Bitmap 切片挂在它身上。**单实例补偿状态直接长在这个
+// 宿主上**（grid 保内容坐标系原样、素材参数、栅格倍率、上次重排时的
+// scale）——#478 前状态存全局 states 侧表（永不清理的强引用，内存泄漏
+// 本体）；现在实例经子件树引用自己的状态，不经全局表，实例不再被引用时
+// 宿主与状态连同实例一起回收。栅格倍率是补偿时定值（与切片缓存同寿命，
+// 窗口尺寸事中变化不在覆盖，PlayerBox.install 同样一次性）。
+// 它同时是「已补偿形态」的判据载体（isCompensated：scale9Grid==null +
+// 唯一子件是本类）——宿主被摘除则实例渲染回空剪辑，与 #478 前 states
+// 形态下摘除宿主的行为一致（无任何调用方会摘宿主，形态护栏）。
+private class Scale9Host extends Sprite {
+	public var bmps:Array<Bitmap> = [];
+	public var grid:Rectangle;
+	public var natW:Float;
+	public var natH:Float;
+	public var originX:Float;
+	public var originY:Float;
+	public var rasterScale:Float;
+	public var lastSX:Float = Math.NaN;
+	public var lastSY:Float = Math.NaN;
+
+	public function new(grid:Rectangle, natW:Float, natH:Float, originX:Float, originY:Float, rasterScale:Float) {
+		super();
+		this.grid = grid;
+		this.natW = natW;
+		this.natH = natH;
+		this.originX = originX;
+		this.originY = originY;
+		this.rasterScale = rasterScale;
+	}
 }

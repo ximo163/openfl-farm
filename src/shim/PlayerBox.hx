@@ -76,4 +76,29 @@ class PlayerBox {
 		return 1.0;
 		#end
 	}
+
+	/**
+	 * 重映射视口高的纯公式（// issue #461 write-tests 阶段的 throw stub，
+	 * 真身随 implement 原地填实；契约钉在 test/shim/PlayerBoxViewportTest.hx）。
+	 *
+	 * 为什么存在：issue #461 要做什么 3——键盘收起恢复全屏时「窗口大小如果
+	 * 确实变了又变回来，要保证画面缩放跟着恢复」。install 的重映射只在启动
+	 * 跑一遍（类头「旋转/分屏改窗口尺寸不在覆盖」）：若键盘弹出/收起引发
+	 * window resize 一去一回，收起的瞬间必须按**同一公式**重算逻辑视口——
+	 * 公式因此提成纯函数单源（install 与 implement 的 resize 恢复共用，
+	 * 不得抄第二份）。参数 windowW/windowH 是物理像素（window.width *
+	 * window.scale，与 install 同口径）。
+	 *
+	 * 规则（逐字提取自 install 现行实现，不得漂移）：
+	 * scale = windowW / Consts.SCENE_WIDTH；viewportH = Math.round(windowH /
+	 * scale)，上限 Consts.SCENE_HEIGHT（超出钉回）。windowW <= 860 不重映射
+	 * 的门在 install 调用侧，本函数只装公式本身。
+	 *
+	 * 窗口是否真的会变是 issue 标明未证实的数据缺口（日志落地前不知道）：
+	 * 若诊断证实窗口尺寸全程不变，resize 恢复接线可不落地（issue「没有变
+	 * 就不要动 PlayerBox」），本公式仍归 install 单源使用。
+	 */
+	public static function viewportHeightFor(windowW:Float, windowH:Float):Int {
+		throw new openfl.errors.Error("not implemented");
+	}
 }

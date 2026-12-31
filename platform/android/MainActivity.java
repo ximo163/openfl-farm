@@ -34,6 +34,7 @@ public class MainActivity extends org.haxe.lime.GameActivity {
 
 		super.onCreate (state);
 		current = this;
+		if (mSurface != null && android.os.Build.VERSION.SDK_INT >= 26) mSurface.setDefaultFocusHighlightEnabled (false);
 		if (!(mLayout instanceof RelativeLayout)) return;   // 本地库载入失败时 SDL 只弹提示，没有画布
 
 		Bitmap image;

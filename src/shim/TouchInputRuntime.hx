@@ -13,9 +13,13 @@ import com.qzone.qui.controls.scrollClasses.ScrollBase;
 import common.Consts;
 import common.view.cursor.CursorControl;
 import common.view.cursor.CursorTool;
+import common.view.tip.DiyMouseTip;
+import common.view.tip.LandInfoTip;
+import common.view.tip.MouseTip;
 import entities.BagItem;
 import events.CursorEvent;
 import framework.layers.FarmLayer;
+import framework.layers.TipLayer;
 import mc.control.ViewControl;
 import mc.events.CursorEvent as PastureCursorEvent;
 import mc.view.farm.RollCollection;
@@ -31,6 +35,7 @@ import mc.view.farm.toolBar.Tool_ShouHuoAll;
 import mc.view.farm.toolBar.Tool_Theft;
 import module.FarmApplication;
 import module.mainScene.farmLand.widgets.LandItemRender;
+import module.messages.widgets.HistoryItemTip;
 import module.uitools.widgets.ToolBar as FarmToolBar;
 import module.warehouse.bag.PackItem;
 import openfl.display.DisplayObject;
@@ -227,6 +232,66 @@ import shim.TouchGestureModel.TouchGestureAction;
  * 薄记面：eval 上 DiagLog 整体关停（ioOn=false），接线级测试构造本类零日志
  * 副作用；行落盘走 DEBUG 级过 DiagLog.debug 的 debugEnabled 开关（diag-log.md
  * 打点规则 4，吞灭/预警 WARN 不受开关管）。
+ *
+ * —— #462 长按提示摆放到手指左上方（spec/interaction-map.json hover-tip 条
+ * 所有者 2026-12-29 修订，判定核/纯函数 shim.TouchTipPlacement）——
+ * 桌面摆放公式「左缘指针左 5、顶边指针下 20」（// legacy/decompiled/
+ * main3_v_221/scripts/common/view/tip/MouseTip.as set_mX/set_mY）在真机上把
+ * 提示放进手指右下方——手掌正对位置（issue #462 所有者 2026-12-29 反馈）。
+ * TipLayer 与各个 Tip 类是翻译类不能改（issue 边界「只改 src/shim/」），接缝
+ * = EXIT_FRAME 帧钩子（PopUpShadowPadRuntime.install 先例——EffectManager/
+ * Timer/MOUSE_MOVE 的位置写在帧内落定，EXIT_FRAME 在帧末、同帧渲染之前，
+ * 改写后渲染看不到旧摆位——「首次可见位置不能闪一帧旧位置」的机器面）。
+ * 接线裁决五条：
+ * (1) **窗口＝长按合成 over 活跃期**（issue 原文「只在长按调出期间生效」）：
+ *     pump 泵出 SynthOver 即置位、泵出 SynthOut 即复位——合成 ROLL_OVER 把
+ *     提示链拉起（TipControl.show → TipLayer 300ms Timer）与该链的 ROLL_OUT
+ *     收尾（hideTip）都在窗口内，常显支 SynthOverPersistent 不置位（不是长按
+ *     手势）。穿透面如实登记：原生 ROLL_OVER 不可拦截（TouchInput.hx 类头
+ *     拦截设计第 1 条），按下瞬间的穿透提示（show 于长按到点前、窗口未开）
+ *     保持桌面摆位——它落在手指正下方被手掌整个挡住，issue 的现象与验收
+ *     （「信息在手指左上方，不被手挡住」）不受影响，严格照 issue 字面不收
+ *     编；长按到点后 onTipShow 整链 remove+重排，该瞬态随之消失。
+ * (2) **族判定＝类型白名单**（issue 原文「只管跟随手指的提示」）：MouseTip/
+ *     CropInfoTip/DiyMouseTip/HistoryItemTip 四类——框架 TipLayer 按 mX/mY
+ *     定位的那批，加载面逐类核实：MouseTip 装商店/仓库/背包/工具栏/牌类
+ *     （ShopView/WarehouseView/MyBagView/ToolBar/ToolBoxBar/CardsGameWindow/
+ *     NPCView/PersonInfo/UIController/GiftWindow 的 TIP_NAME_MOUSE 系），
+ *     CropInfoTip 装仓库作物详情（TIP_NAME_CROPINFO_MOUSE 系），DiyMouseTip
+ *     装装饰编辑悬停（DecorateView TIP_NAME_DIY_MOUSE），HistoryItemTip 装
+ *     成果/成鱼瓦片（TIP_NAME_PROFILE_HISTORY）。**LandInfoTip 显式排除**
+ *     （extends Tip 直支不继承 MouseTip——类型白名单本就不含它，显式判负
+ *     是继承链漂移的防御钉）：它已是左上摆放（mX−60/mY−120，LandInfoTip.
+ *     as:387-397）且自 #440 起轻点常显不挡手（issue 原文「保持不变」）。
+ *     牧场半边（mc/view/main/tip 族 + mc/view/farm/{animals,land} 提示族）
+ *     不在农场框架 TipLayer 链上（宿主是牧场自己的窗口/提示层），scope
+ *     外不触碰。判定核不放进 TouchTipPlacement（纯函数入参表是 issue
+ *     逐字枚举的，族知识是接线面的）——静态白名单 isFollowTip 在本类。
+ * (3) **发现通道＝TipLayer 类型扫描 + 子件遍历**：TipLayer 是翻译类无私有
+ *     面可读（m_tip 私有不碰）——子件即当前在显提示（TipLayer.as:72-88
+ *     getTip addChild + :51-58 remove 的结构不变量：任何时刻至多一个在显
+ *     提示是层子件，缓存副本移除不离子件表即不可能——removeChild 在
+ *     remove() 里逐字做了）。层缓存 + stage==null 即时作废（牧场层
+ *     findPastureLayer 同款纪律），缓存未命中期全树扫描每帧至多一次且
+ *     命中即终（生产层随 FarmStage 长存，扫描只在 boot 窗口重复）；
+ *     TipLayer 在 FarmStage 坐标系原点无变换（FarmStage 建层直挂、
+ *     PlayerBox 只动舞台逻辑尺寸不动树内变换——显示对象坐标全走舞台
+ *     逻辑单位，PlayerBox.hx 类头），层局部坐标 = 舞台逻辑坐标，摆放
+ *     输出直写子件 x/y 无需换算（桌面公式 mX−5/mY+20 直写 x/y 同一
+ *     坐标系前提，MouseTip.as:44-88）。
+ * (4) **改写＝喂实测宽高的纯函数输出**：TouchTipPlacement.place(
+ *     m_lastX, m_lastY, child.width, child.height, stageWidth, stageHeight)
+ *     ——触点即 m_lastX/m_lastY（合成事件坐标载体的同一份读数，长按手势
+ *     内 down/move 更新；抬起后不再喂，长按窗内恒是「手指当前/最后位置」）；
+ *     宽高读 child.width/height（eval TextField 量宽退化是 rig 事实不是
+ *     缺陷——真机 autosize 文本量宽真实，改写对拍同函数同输入逐位相等）。
+ *     每帧无条件重算重写：同值赋值幂等（openfl x/y setter 同值仍走赋值，
+ *     无重排脏标放大——每帧两写对静止手指是恒等写），移动跟随由「触点
+ *     更新 → 下一帧末重写」承载（spec「移动时跟随（同样的规则）」——
+ *     stageMove 的桌面写 mX/mY 同帧先落、帧末被改写覆盖，渲染只见新位）。
+ * (5) **html5/桌面不变**：install 目标闸（TouchInput.hx）保证本类只在
+ *     android 接线——帧钩子构造即挂但本类实例只存在于 android；eval 测试
+ *     直接构造走同一接线（TouchInputWiringTest 先例）。
  */
 class TouchInputRuntime {
 	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，推导见 TouchInput.hx
@@ -309,6 +374,14 @@ class TouchInputRuntime {
 
 	private var m_lastY:Float = 0;
 
+	// #462 长按提示摆放窗口：长按合成 over 活跃期为 true（pump 的 SynthOver
+	// 置位/SynthOut 复位，常显支不置位——类头「#462」节裁决 (1)）
+	private var m_tipFollowWindow:Bool = false;
+
+	// #462 TipLayer 缓存实例（发现通道见类头裁决 (3)——stage==null 即时作废，
+	// findPastureLayer 同款纪律）；缓存未命中期 EXIT_FRAME 每帧全树扫描一次
+	private var m_tipLayer:TipLayer = null;
+
 	// 光标层复扫倒计帧
 	private var m_sweepCountdown:Int = 0;
 
@@ -362,6 +435,14 @@ class TouchInputRuntime {
 		m_stage.addEventListener(MouseEvent.ROLL_OUT, onNativeHover, true, 1000);
 		// 心跳（长按到点判定 + 瞬显帧观察）+ 光标层周期复扫
 		m_stage.addEventListener(Event.ENTER_FRAME, onEnterFrame);
+		// #462：提示摆放改写帧钩子——EXIT_FRAME 在帧末、同帧渲染之前（TipLayer
+		// onTimer 的 Timer 回调与 stageMove 的 MOUSE_MOVE 都在帧事件外的输入/
+		// 定时器段落定，EXIT_FRAME 是它们之后、渲染之前的最后一个公开帧事件，
+		// PopUpShadowPadRuntime.install 先例）。priority 0：无其他 EXIT_FRAME
+		// 监听写提示位置（PopUpShadowPad 只动弹窗垫层），次序无依赖
+		m_stage.addEventListener(Event.EXIT_FRAME, onExitFrame);
+		m_tipFollowWindow = false;
+		m_tipLayer = null;
 		applyCursorLayers();
 	}
 
@@ -678,6 +759,95 @@ class TouchInputRuntime {
 		}
 	}
 
+	// —— #462 长按提示摆放改写（类头「#462」节逐条裁决）——
+
+	// EXIT_FRAME 帧钩子（构造即挂，类头裁决引言）：帧末、同帧渲染之前把在显
+	// 的跟随族提示改写到手指左上方——TipLayer 的桌面写（onTimer 的 mX/mY 装载
+	// 与 stageMove 的跟随写）在帧事件外的输入/定时器段落定，帧内任何写位都不
+	// 逃得过帧末改写（「首次可见位置不能闪一帧旧位置」的机器面）。窗口外整帧
+	// 零成本早退（单次布尔判）
+	private function onExitFrame(param1:Event):Void {
+		if (m_tipFollowWindow != true) {
+			return;
+		}
+		rewriteTipPlacement();
+	}
+
+	// 摆放改写本体（类头裁决 (3)/(4)）：TipLayer 子件即当前在显提示，跟随族
+	// 逐个按纯函数输出直写 x/y——触点即 m_lastX/m_lastY 的合成事件坐标载体
+	// 同一份读数；宽高读 child.width/height；舞台读数 stageWidth/stageHeight
+	// 是逻辑舞台单位（PlayerBox 重映射口径，与触点同坐标系）。每帧无条件重算
+	// 重写：静止手指下是恒等写（openfl x/y setter 幂等），移动跟随由「触点
+	// 更新 → 下一帧末重写」承载——帧内 stageMove 的桌面写先落、帧末被覆盖，
+	// 渲染只见新位
+	private function rewriteTipPlacement():Void {
+		var layer:TipLayer = findTipLayer();
+		if (layer == null) {
+			return;
+		}
+		var i:Int = 0;
+		while (i < layer.numChildren) {
+			var child:DisplayObject = layer.getChildAt(i);
+			if (isFollowTip(child)) {
+				var pos = TouchTipPlacement.place(m_lastX, m_lastY, child.width, child.height, m_stage.stageWidth, m_stage.stageHeight);
+				child.x = pos.x;
+				child.y = pos.y;
+			}
+			i++;
+		}
+	}
+
+	// TipLayer 发现通道（类头裁决 (3)）：缓存只读 + stage==null 即时作废
+	//（findPastureLayer 同款纪律），缓存未命中期递归扫全树——命中即终
+	//（生产层随 FarmStage 长存，重复扫描只在 boot 窗口）；本函数只在长按
+	// 窗内被帧钩子走，窗内每帧至多一次扫描的成本与一次渲染同量级
+	private function findTipLayer():TipLayer {
+		if (m_tipLayer != null && m_tipLayer.stage == null) {
+			// 即时作废：好友农场切换重建场景树后旧引用不能继续改写死树
+			m_tipLayer = null;
+		}
+		if (m_tipLayer == null) {
+			m_tipLayer = scanTipLayer(m_stage);
+		}
+		return m_tipLayer;
+	}
+
+	// 递归扫树找 TipLayer 实例（sweepScene 同款先见先得）；type-check 先
+	// 于 cast 不盲转
+	private function scanTipLayer(container:DisplayObjectContainer):TipLayer {
+		if (container == null) {
+			return null;
+		}
+		var i:Int = 0;
+		while (i < container.numChildren) {
+			var child:DisplayObject = container.getChildAt(i);
+			if (Std.isOfType(child, TipLayer)) {
+				return cast(child, TipLayer);
+			}
+			if (Std.isOfType(child, DisplayObjectContainer)) {
+				var nested:TipLayer = scanTipLayer(cast(child, DisplayObjectContainer));
+				if (nested != null) {
+					return nested;
+				}
+			}
+			i++;
+		}
+		return null;
+	}
+
+	// 跟随族白名单（类头裁决 (2)）：MouseTip/CropInfoTip（继承 MouseTip，
+	// 一次 isOfType 同覆）/DiyMouseTip/HistoryItemTip——框架 TipLayer 按
+	// mX/mY 定位的那批。LandInfoTip 显式判负：它 extends Tip 直支本就不
+	// 命中白名单，显式排除是继承链漂移的防御钉（issue 原文「保持不变」——
+	// mX−60/mY−120 已是左上摆放且 #440 轻点常显不挡手）。非显示对象/
+	// null 防御位（isOfType 对 null 恒 false 自然落 false）
+	private static function isFollowTip(child:DisplayObject):Bool {
+		if (child == null || Std.isOfType(child, LandInfoTip)) {
+			return false;
+		}
+		return Std.isOfType(child, MouseTip) || Std.isOfType(child, DiyMouseTip) || Std.isOfType(child, HistoryItemTip);
+	}
+
 	// —— 合成派发（模型指令 → 显示树事件）——
 
 	// 喂完模型的统一收账：drainActions 按发生序派发。派发序对齐原生过渡
@@ -703,6 +873,9 @@ class TouchInputRuntime {
 					// 已出」是 m_model 的判定结果，审计核只记账不重算 500ms；先回报
 					// 再判派发面，替身/非显示目标派不出去不影响记账）
 					m_audit.onTipFired();
+					// #462：长按摆放窗口开（类头裁决 (1)——置位先于派发，派发链
+					// 内若同步出提示（非 Timer 延时的直挂监听）也已覆窗）
+					m_tipFollowWindow = true;
 					var hit:InteractiveObject = asInteractive(target);
 					if (hit == null) {
 						continue;
@@ -710,6 +883,9 @@ class TouchInputRuntime {
 					synthRoll(hit, MouseEvent.ROLL_OVER);
 					synthMouse(hit, MouseEvent.MOUSE_OVER);
 				case SynthOut(target):
+					// #462：长按摆放窗口收（同批复位——hideTip 的 ROLL_OUT 链与
+					// 窗口同生共死；非长按手势的配对冲账复位恒 false 幂等无害）
+					m_tipFollowWindow = false;
 					var hit:InteractiveObject = asInteractive(target);
 					if (hit == null) {
 						continue;

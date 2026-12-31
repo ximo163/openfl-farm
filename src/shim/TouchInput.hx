@@ -64,6 +64,11 @@ import openfl.display.Stage;
  *   （ScrollBase.as:144-158 _MOUSE_WHEEL 写 thumbPosition），触屏无滚轮
  *   无悬停拖拽通道；判定核 TouchListScrollModel、接线 TouchInputRuntime
  *   头注「#324」节，spec/interaction-map.json 的条目由所有者合并后代登）。
+ * - 「长按提示改到手指左上方」（#462，hover-tip 条所有者 2026-12-29 修订
+ *   ——原版提示摆指针右下方（MouseTip.as set_mX/set_mY：左缘 mX−5、顶边
+ *   mY+20），触屏上那里正是手掌遮挡位；修订条已进 spec/interaction-map.json
+ *   本体（approved:true），本条登记摆放规则对原版桌面摆位的偏离事实。
+ *   判定核/纯函数 TouchTipPlacement、接线 TouchInputRuntime 头注「#462」节）。
  *
  * 目标闸：install() 体整段 #if android——html5/桌面编译进本类但从不激活，
  * 行为逐字节不变（web-smoke 与 T1 场景不漂移是本单验收线）。处理函数本体
@@ -373,6 +378,20 @@ import openfl.display.Stage;
  * TouchListScrollModelTest.hx），接线取法在 TouchInputRuntime 头注
  * 「#324 列表内容拖动接线」节（接线级契约 test/shim/
  * TouchListScrollWiringTest.hx）。
+ *
+ * —— 实现参数登记（issue #462 长按提示摆放）——
+ * 指尖净空 = TouchTipPlacement.CLEARANCE = **45** 逻辑舞台单位（// issue
+ * #462 实现方向原文「取值（45）登记在 TouchInput.hx 类头」——本条即登记
+ * 位）。出处不是自决项：spec/interaction-map.json hover-tip 条所有者
+ * 2026-12-29 修订原文「下边在手指上方至少 45 个逻辑单位」——规格数值
+ *（与 LONG_PRESS_MS=500 同性质）。45 单位 ≈ 6mm（TOLERANCE_PX 头注同
+ * 款换算口径：~2.29 物理px/单位 × 45 ≈ 103 物理px ≈ 6mm@420dpi），能避
+ * 开指尖。常量本体驻 TouchTipPlacement（摆放纯函数内部消费——入参表是
+ * issue 逐字枚举的不含净空参数），改写接线在 TouchInputRuntime 头注
+ * 「#462」节（EXIT_FRAME 帧钩子 + 长按窗 + 类型白名单 + TipLayer 子件
+ * 发现——逐条裁决与穿透面登记见彼），几何契约逐条在 TouchTipPlacement
+ * 类头（单测契约 test/shim/TouchTipPlacementTest.hx 表驱动 + 接线级
+ * test/shim/TouchTipPlacementWiringTest.hx）。
  */
 class TouchInput {
 	/** 移动容差（逻辑舞台单位，取值推导见类头「实现参数登记」节）。 */

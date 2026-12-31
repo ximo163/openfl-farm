@@ -90,8 +90,28 @@ class TouchTipPlacement {
 
 	/** 提示左上角坐标计算（契约见类头「几何契约」节）。入参单位：逻辑
 	 * 舞台坐标（手指 = 触点 stageX/stageY；宽高 = 提示显示对象的 width/
-	 * height；舞台 = stage.stageWidth/stageHeight）。 */
+	 * height；舞台 = stage.stageWidth/stageHeight）。
+	 *
+	 * 实现化（// issue #462 实现方向逐条落点）：
+	 * - 默认左上摆放：x = fingerX − tipWidth（右缘恰贴手指——「不超过」
+	 *   的等号边界），y = fingerY − 45 − tipHeight（下缘在手指上方恰 45）。
+	 * - 左边放不下（fingerX − tipWidth < 0）→ x = 0 贴屏幕左边，竖直约束
+	 *   不变（spec「贴屏幕左边、仍在手指上方」）。
+	 * - 上方放不下（fingerY − 45 − tipHeight < 0）→ y = 0 贴屏幕顶，
+	 *   水平改按「手指左侧」：x = fingerX − 45 − tipWidth（右缘离手指恰
+	 *   45），受舞台左缘钳制（x = 0——两条「贴住」同时放不下时的退化位，
+	 *   类头第 3 条）。宽高比舞台大时宽向贴左/高向贴顶自然溢出（类头
+	 *   第 5 条——几何不可能不设计）。 */
 	public static function place(fingerX:Float, fingerY:Float, tipWidth:Float, tipHeight:Float, stageWidth:Float, stageHeight:Float):{x:Float, y:Float} {
-		throw new openfl.errors.Error("not implemented");
+		// 上方放得下 ⇔ 默认左上的竖直约束可行（y+h ≤ fingerY−45 且 y ≥ 0
+		// 可兼得——y 取 fingerY−45−h 时 y ≥ 0 即此式）。宽/高溢出舞台时该
+		// 式直接判放不下、落贴边退化位（类头第 5 条——不另开分支）
+		if (fingerY - CLEARANCE - tipHeight >= 0) {
+			// 竖直：默认左上摆放（第 1 条）——下缘恰在手指上方 45
+			return {x: Math.max(0, fingerX - tipWidth), y: fingerY - CLEARANCE - tipHeight};
+		}
+		// 上方放不下（第 3 条）：放到手指左侧——右缘离手指 45、上边贴屏幕
+		// 顶；左缘钳 0 是两钳位同时触发的退化位（类头「左上角」用例）
+		return {x: Math.max(0, fingerX - CLEARANCE - tipWidth), y: 0};
 	}
 }

@@ -126,13 +126,13 @@ class HttpConnectionPoolTest {
 		Assert.equals(out.recorder2, reuse.loader, '$kind: 新请求的加载器不得被旧收尾清掉');
 
 		// ③ 新加载器的监听仍活着：COMPLETE 到达 → 新 RESULT 派发，载荷是
-		// 新回复（"r2"），且只有新回复（旧请求的 "r1" 已在复用前消费——
-		// result 变体 capture 含 r1 是第一次到达的正常派发）
-		if (kind == "result") {
-			Assert.equals(2, out.capture.length, '$kind: 旧 RESULT + 新 RESULT 各一次');
-		} else {
-			Assert.equals(1, out.capture.length, '$kind: 新请求的 RESULT 应能到达');
-		}
+		// 新回复（"r2"）。capture 恰为一条——"r1" 永远到不了 capture：
+		// capture 监听是在第一次 RESULT/FAULT **派发期间**才挂上的，而 openfl
+		// 9.5.2 的 addEventListener 遇活跃迭代器会 copy() 快照
+		// （openfl/events/EventDispatcher.hx:217-225），派发循环走遍的是快照，
+		// 派发中新挂的监听收不到本次在途事件——四个变体同此。本用例验收的是
+		// issue「测试」节第三条「新请求的回复能正常收到」，r1 的到达不属于它。
+		Assert.equals(1, out.capture.length, '$kind: 新请求的 RESULT 应能到达');
 		Assert.equals("r2", out.capture[out.capture.length - 1], '$kind: 新回复载荷');
 	}
 

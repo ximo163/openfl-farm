@@ -1678,6 +1678,19 @@ class TestMain {
 		runner.addCase(new shim.KeyboardRestoreModelTest());
 		runner.addCase(new shim.KeyboardRestoreLogTest());
 		runner.addCase(new shim.PlayerBoxViewportTest());
+		// issue #533（write-tests 阶段，对现行实现失败）：[画面闪动] 用过
+		// 输入框后状态栏闪一下——#461 给 KeyboardRestoreRuntime.restore()
+		// 加的「翻转恢复 window.fullscreen（先 false 再 true）」每次执行都
+		// 让系统状态栏露出 0.1~0.5 秒（模拟器六段录屏六次三闪），而它要修的
+		// 黑边其实在实体键盘按键后才出现、加不加它都在（#533 实测：键盘
+		// 弹出/收起全程窗口尺寸不变，恢复动作本不需要）。FullscreenWrite
+		// ScanTest 钉源码形状：src/ 全部 .hx 去注释后不得有对 .fullscreen/
+		// .displayState 的赋值（只匹配赋值不匹配 == 比较、扫 0 件判失败），
+		// 基线命中恰两笔＝restore() 的翻转两腿，#533 删掉即绿；全屏翻转的
+		// 症状只在真机可见，源码扫描是它唯一的机器面。KeyboardRestore
+		// Model/Log 与 PlayerBoxViewport 三测试一条不动（#483 要复用「输入
+		// 何时结束」判定，旧测试不许从报告里消失）。
+		runner.addCase(new shim.FullscreenWriteScanTest());
 		// issue #462（write-tests 阶段，对 throw stub / 无改写接线失败）：
 		// [触屏提示位置] 长按调出的提示放手指右下方被手挡住（所有者
 		// 2026-12-29 真机反馈）——需求源 spec/interaction-map.json hover-tip

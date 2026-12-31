@@ -5600,3 +5600,38 @@
   （两分支不相交，顺序安全；但别想当然 eval 会吃到 linux 的环境变量
   行为）。防：单测要镜像 android 生产路径的分派链，`#elseif (android || eval)`
   支排在 `#elseif linux` 前并实测验证（/tmp 一次 --interp 即证）。
+
+## 2026-12-31 · #461 implement（android 软键盘黑边：取证链怎么走；恢复腿 resize 落在门关之后；弃用回调不等于「还触发」）
+
+- **lime/SDL 的原生证据链不在 haxelib 里，分层取，一层都不能跳**：lime 8.3.2
+  的 haxelib 包只有 Haxe 源（backend 在 `src/lime/_internal/backend/`——
+  老资料说的 `src/lime/_backend/` 已不存在），C++ 不随 haxelib 交付，
+  要从 GitHub openfl/lime 对应 tag 拉 `project/src/backend/sdl/
+  SDLWindow.cpp`；随 ndll 交付的 Android `liblime-*.so` 用 strings 能
+  实证符号在不在（`lime_window_set_fullscreen`、SDL 版本串 2.28.7）；
+  SDL 源没有 `release-2.28.7` tag，用 libsdl-org/SDL 的 `SDL2` 分支。
+  r1 教训（评审证伪）：首轮链只核到 lime C++（`SDLWindow::SetFullscreen`
+  无早退）与 Java 模板两个端点就下「链上没有一层按已全屏短路」的结论——
+  早退恰恰在被跳过的中间层 `SDL_video.c`：`SDL_SetWindowFullscreen`
+  开头 `flags == (window->flags & FULLSCREEN_MASK)` 即 return 0，第二
+  个 episode 起「重申 =true」在 SDL 层静默 no-op、到不了 setWindowStyle
+  （lime 不检返回值、日志无信号），不完整的取证链差点被记成成功范例。
+  防：判「Haxe 侧重设有没有短路」必须把调用真正流经的**每一层**核到底
+  ——任何一层「已在目标态就早退」都会让 Haxe 侧重设失效，光读 lime
+  Haxe 源不够（NativeWindow 之下全是黑盒），lime C++ 与 Java 模板之间还
+  隔着 SDL_video.c / SDL_androidwindow.c 这些真早退所在层；对抗手法＝
+  **翻转状态再设回**（false→true，两腿各自越过等值检查），别信「重申同一
+  状态也有效」。
+- **跨 JNI 的 resize 常在触发它的代码返回之后才到 lime（下个事件泵）**：
+  全屏恢复的 Java 侧 sendCommand 在调用线程上等 surface 变化（最多
+  500ms），但 SDL 的 resize 事件要等下一次事件泵才进 lime——所以
+  「episode 门控的视口重算」会漏掉恢复腿自己的 resize（窗口已变回、
+  逻辑视口停在压矮值），#461 因此加了恢复后 3s 宽限。防：凡「原生
+  层主动改窗口/surface」的接线，别假设当帧同步收尾；resize 类收口
+  一律考虑「触发点已返回、事件后到」的形态（宽限期或独立的迟到窗口）。
+- **`setOnSystemUiVisibilityChangeListener` 在 Android 14 上不触发**：
+  SDL 模板自带的沉浸式恢复链（onSystemUiVisibilityChange → 2s 后重隐
+  系统栏）挂在这个 API 30 起弃用的回调上——弃用不等于「还能用」，新
+  平台上回调干脆不来，系统栏就此常驻（#461 黑边的无人恢复腿）。防：
+  依赖系统回调做恢复的模板代码，在新 API level 真机上要按「可能永远
+  不触发」设计（app 层要有独立的恢复通道，别把宝押在框架回调上）。

@@ -162,8 +162,8 @@ class DiagLog {
 	public static final LEVEL_WARN:String = "WARN";
 	public static final LEVEL_ERROR:String = "ERROR";
 
-	// —— 类别词表（issue #184「记什么」表的六类 + #382 手势审计一类：会话头/
-	// 未捕获异常/网络/素材/生命周期/trace/手势审计）——
+	// —— 类别词表（词表成员逐类在常量侧带 issue 注释登记；判读口径清单见
+	// handbook/architecture/diag-log.md「行格式与读法」节）——
 	public static final CAT_SESSION:String = "session";
 	public static final CAT_CRASH:String = "crash";
 	public static final CAT_NET:String = "net";
@@ -185,6 +185,11 @@ class DiagLog {
 	// shim.PopUpRealMove，接线归 PopUpRealMoveRuntime。// issue #442（原版
 	// 没有此层——平台胶水）。
 	public static final CAT_POPUPMOVE:String = "popupmove";
+	// issue #461：软键盘 episode 诊断（focusIn/focusOut/winResize 尺寸现场 +
+	// 恢复触发行）的行类别；判定核在 shim.KeyboardRestoreModel，行渲染单源在
+	// shim.KeyboardRestoreLog，接线归 KeyboardRestoreRuntime。// issue #461
+	//（原版没有此层——平台胶水）。
+	public static final CAT_KEYBOARD:String = "keyboard";
 
 	// —— 落盘契约常量（裁决登记见类头）——
 	/** 每次启动一个会话文件，保留最近 SESSIONS_KEPT 个（含当前会话）。 */

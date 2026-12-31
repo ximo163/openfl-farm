@@ -1649,6 +1649,28 @@ class TestMain {
 		// Loader 请求，取址步骤即单测面）
 		runner.addCase(new shim.ImgUrlBaseTest());
 		runner.addCase(new common.view.window.PostWindowImgUrlTest());
+		// issue #461（write-tests 阶段，对 throw stub 失败）：[android 键盘]
+		// 收起键盘后底部留黑边、工具栏被盖住一半——键盘弹出时系统退出全屏、
+		// 收起后没人重新进入（推断未证实，SDL 自带恢复依赖已弃用回调）。
+		// KeyboardRestoreModelTest 钉触发判定核（shim.KeyboardRestoreModel
+		// 状态机）：issue 测试节三条原文的实现化——失去焦点触发一次（防抖
+		// 到点恰一条、reason 记首信号）、连续切换输入框不重复触发（防抖窗
+		// 内 focusIn 取消、过时 out 忽略、慢切不取消）、没弹过键盘不触发
+		//（IDLE 全序列零输出），加 episode 独立性/双信号归因/drain 拷贝
+		// 语义机器面；防抖时长是 issue 未指定的 agent 自决项，构造注入、
+		// 测试不钉注册值。KeyboardRestoreLogTest 钉诊断行渲染单源（shim.
+		// KeyboardRestoreLog）：issue 要做什么 1 的 focusIn/focusOut/
+		// winResize 三行 + restore 行，窗口物理宽高 × 舞台逻辑宽高并排
+		//（win 不变而黑边在 = 全屏丢失；win 变过又变回 = PlayerBox 要跟
+		// 恢复——推断证实/证伪的判据读数）、类别 keyboard 与 DEBUG/INFO
+		// 级别词表。PlayerBoxViewportTest 钉视口重算纯公式（shim.PlayerBox.
+		// viewportHeightFor，install 现行实现的逐字提取单源）：2340×1080
+		// →473 实机读数、上限 SCENE_HEIGHT 钉回、压矮-恢复一去一回对照对。
+		// runtime 接线（事件采集/输入型过滤/恢复执行/android 闸/落盘）归
+		// implement，真机复测归所有者侧自动测试（issue 验收不阻塞合并）
+		runner.addCase(new shim.KeyboardRestoreModelTest());
+		runner.addCase(new shim.KeyboardRestoreLogTest());
+		runner.addCase(new shim.PlayerBoxViewportTest());
 		Report.create(runner);
 		runner.run();
 	}

@@ -87,6 +87,10 @@ httpStatusHandler）：**派发前捕获 `_urlLoader`，派发后比对**——�
 | FriendsModel.m_updateFriendCache | 非门禁 | 缓存记账位、不拦任何点击；下次发送无条件重置，无锁死面 |
 | MessageModel.m_costNM / m_costWS | 非门禁 | 两路到帐合并标记、不拦发送；重载页签即重置 |
 | MyBagView.m_bLoading | 能 | MyBagModel.onGetMyBagDataFailed 无条件 dispatch EVENT_LOADING false |
+| FarmApplication.m_requestUpgradeRed | 能 | onShowUpgradeRedWindow 发送后置位（:475，重入门 :470）；成功/失败回调首行无条件清（onUpgradeRedCondition :759 / onUpgradeRedConditionError :714——超时 FAULT 走后者），processNetException 亦清（:432） |
+| FarmApplication.m_backToHost | 能 | switchUser 回主页时置位并即发 reloadGameData（:242-243，切换模式位、非点击门）；失败回调 onReloadGameFailed 在 errorType 分支**之前**清 m_switchUser/m_backToHost（:583/:584——超时 VO getVOData 非 null 即达），onCheckRequestError 的 CMD_RELOAD_GAME_DATA 分支亦清（:449）；成功路径按位应用数据（:635/:640） |
+| CardsGameWindow._clickLocked | 能 | 翻牌点击置位（:351，getReward 前）；CardsGameModel.getReward 成败同传一个 onReward（CardsGameModel.hx:88）→ 超时走失败回调照派 CARDSGAME_LOADED（:122）→ 窗口 onReward 各路终点都清（:383/:405） |
+| Session.isExpLocked | 能 | 字段在 src/common/Session.hx:165、置清全在 OperationQueue：delayRequestNow 刷新 CLEAR_WEED/CLEAR_BUG 置位（:187/:198）；onOperateResponse 各早退路径含超时 errorType 路径清（:69/:76/:99），动画队列排空亦清（onProcessResponseTimer :243） |
 | FarmLiteModel._requesting | 判据不适用 | lite 预载走 CmdHttpRequest/HttpRequest 链——**这条链原版就没有超时机制**（URLLoader 裸挂），回包消失时 onFailed 永不触发、_requesting 永不复位（＝原版形态，#463 范围外，已立 followup） |
 
 ### eval/js 上事件载荷经 Dynamic 读是 null

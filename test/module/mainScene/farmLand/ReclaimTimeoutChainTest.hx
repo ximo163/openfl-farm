@@ -17,7 +17,7 @@ import utest.Assert;
  * 出处：
  * - issue #463（验收行为：超时兜底对每个请求有效 → 扩建点击恢复）
  * - legacy/decompiled/main3_v_221/scripts/module/mainScene/farmLand/
- *   FarmLandModel.as:581-585（nextReclaimCondition——m_reclaiming 置真门）
+ *   FarmLandModel.as:607-614（nextReclaimCondition——m_reclaiming 置真门）
  *   与 :1902-1906（onReclaimConditionFailed——失败回调清 m_reclaiming）
  *
  * 同类普查（issue「要做什么」3，src/module/ 的「等回复期间置真、收到回复
@@ -33,6 +33,9 @@ import utest.Assert;
  *   ——同前提自恢复。
  * 三者的共同前提都是「超时 FAULT 真的派发」——共享计时器被单个请求停掉
  * 时它不派发，本文件验的就是这条前提补好之后扩建链端到端恢复。
+ * 全量普查表（含 CardsGameWindow._clickLocked、Session.isExpLocked 等
+ * src/module/ 其余标记及各自超时恢复结论）在 handbook/architecture/net.md
+ * 「同类普查」节——上面三条只是本链路验证直接依赖的子集，不代替它。
  *
  * 链路驱动（全真件，只有传输层是替身）：
  * NetHelper.sendRequest → 真 Application.run（Application.hx:66-87 的
@@ -89,8 +92,8 @@ class ReclaimTimeoutChainTest {
 		var reclaimOp = new FakeSocketOp();
 		pool.free(reclaimOp);
 		var model = new FarmLandModel();
-		model.nextReclaimCondition(); // FarmLandModel.as:581-585
-		Assert.isTrue(model.m_reclaiming); // 等回复期间置真（:583）
+		model.nextReclaimCondition(); // FarmLandModel.as:607-614
+		Assert.isTrue(model.m_reclaiming); // 等回复期间置真（:609-611）
 
 		var loader1 = cast(reclaimOp._urlLoader, RecordingURLLoader);
 		Assert.equals(1, loader1.loads.length); // 请求已发出（不触网）

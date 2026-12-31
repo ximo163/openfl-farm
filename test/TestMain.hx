@@ -1713,6 +1713,25 @@ class TestMain {
 		// /html5 不变/牧场 scope 归 implement 不进单测的面
 		runner.addCase(new shim.TouchTipPlacementTest());
 		runner.addCase(new shim.TouchTipPlacementWiringTest());
+		// issue #465（write-tests 阶段，对 throw stub 失败）：[界面隐藏]
+		// android 隐藏好友侧边栏和刷新按钮（功能保留），点农场图标时一并
+		// 同步金币元宝。两件测试面：①RefreshButtonTest 追加的 #465 节
+		//（shim.RefreshButtonTest 已在 #143 块注册，同 case 内新增用例）
+		// 钉金币同步的第二个触发点——shouldArmBackfillOnSwitchUser 纯判定
+		// 表（载荷 null + 在家 + 在飞闸开三条件，农场图标 "farm" 分支派发
+		// 面 src/module/uitools/UIController.hx:271-273 与按钮在家点击同
+		// 频道同载荷；逐行对应 issue 测试节：在家图标触发武装、好友农场/
+		// Friend 载荷/__reload__ 载荷不武装、在飞判断同样覆盖）+
+		// onSwitchUserMessage 实例层端到端（金币、元宝等于服务器值、第二
+		// 次应答不再改、金币零差不挡元宝差、按钮自己点击的两处不重复处
+		// 理、在飞期间触发不能让好友账户的应答改错 host 的账）；
+		// ②AndroidHiddenUiTest 钉 android 隐藏面闭集（恰好友层
+		// LAYER_FRIEND + 刷新按钮本体名 "__refresh__" 两件判真，LAYER_
+		// TOPMOST 与其余十层与未知名全假——判定核/接线分离，#if android
+		// 接线与 html5 不变归 implement 与场景对拍面）。RefreshButtonTest/
+		// RefreshScenarioContractTest/RefreshMoneyScenarioContractTest
+		// 一条不动（issue 原文「原样通过」）
+		runner.addCase(new shim.AndroidHiddenUiTest());
 		Report.create(runner);
 		runner.run();
 	}

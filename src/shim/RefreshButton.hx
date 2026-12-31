@@ -72,6 +72,23 @@ import openfl.events.MouseEvent;
  *    钉死全序列）。好友农场分支点击不置标志（应答 user 块是好友账户，
  *    回填它会拿好友的钱改 host 的账）。
  *
+ * 农场图标同步金币（// issue #465，deviation 候选「点农场图标同步金币」
+ * 在本类头点名、由人登记，agent 不写 spec/；本条不限 android，html5 一
+ * 起生效）：顶栏农场图标的 "farm" 分支与在家点本按钮派发的是同一个
+ * MSG_SWITCH_USER + null（src/module/uitools/UIController.hx:271-273），
+ * 按钮在 android 上本体隐藏（AndroidHiddenUi）后在家的刷新触发面只剩图
+ * 标，而此前「待回填」标志只有按钮点击一个置位点——没人置标志，图标刷
+ * 新的金币/元宝不回填，#230 在 android 上等于失效。本类补挂第二个置位
+ * 点：监听 MSG_SWITCH_USER，按 shouldArmBackfillOnSwitchUser（在飞闸开 +
+ * 在家 + 载荷 null 三条件）武装标志；标志的消费与「只回填一次」语义复用
+ * #230 的 onGameDataReloaded，一处不改。载荷 null 的派发点不止图标一个
+ * （Session 狗/狗粮道具使用 Session.hx:287/:295、扩建成功 farmLand/
+ * FarmLandController.hx:291、狗买入 shop/ShopController.hx:111、免费装饰
+ * shop/widgets/BuyDiyWindow.hx:292、UIController decorate 回家分支
+ * :278）——按 issue 原文口径「载荷为 null 且当时在自己农场」判，不按派
+ * 发点白名单；好友列表行点击（FriendsView.hx:438）与 Main.hx:377
+ * express 的载荷是 Friend，不武装。
+ *
  * 显示面（本类即显示对象，持 List_Refresh_btn 符号实例）：
  *  - 挂到 Consts.LAYER_TOPMOST（UserChangingBar 同层，遮罩亮起期间点击被
  *    在飞闸兜住——按钮 z 序在遮罩之上，防护不靠遮罩挡输入，见 handbook/
@@ -258,6 +275,52 @@ class RefreshButton extends Sprite {
 		// _fb 是 Int 直译字段（Player.hx:37/:102），差值天然整数；
 		// updateHostAccount 入口对四参统一 As3.intOf 强制（Session.hx:334-337）
 		session.updateHostAccount(d, 0, data._user._fb - host._fb, 0);
+	}
+
+	// ---- issue #465（write-tests 立契约，throw stub，implement 原地填实；
+	// 契约钉死在 test/shim/RefreshButtonTest.hx 的 #465 节）----
+
+	// write-tests（// issue #465）钉下的决策纯函数：一条 MSG_SWITCH_USER 派发
+	// 是否武装「待回填」标志。三条件全真才武装（缺一即不武装）：
+	//  - 在飞闸开（inFlight==false）：重载在飞期间的触发是无效触发——#230
+	//    被闸吞掉的点击同款纪律（issue「重载进行中的重复点击不能让第二次
+	//    应答把金币改错（现有的在飞判断要同样覆盖）」）。置了会被先前发起
+	//    的那条重载的应答先消费：先前的重载若是去好友农场的导航，其应答
+	//    user 块是好友账户，而 m_backToHost 已被本触发的 switchUser(null)
+	//    覆写成 true（FarmApplication.hx:234-242），原版重载链把它按回家
+	//    分支处理（:640-649）、MSG_RELOAD_GAME_RESULT 照派（:677）——回填
+	//    它会把 host 的账改成好友的钱，闸门挡的正是这一笔。
+	//  - 在家（me==true）：从好友农场点图标回家的触发 me==false（currentUser
+	//    要到应答落地才换，FarmApplication.hx:675），与现在一致不置标志
+	//    （issue「从好友农场点图标回家时，me 为 false，不置标志，与现在
+	//    一致」）。
+	//  - 载荷为 null：Friend 载荷是去好友农场（好友列表行点击，
+	//    FriendsView.hx:438），{"__reload__":true} 是好友农场原地重进
+	//    （onRefreshClicked 好友农场分支，载荷字面 UserChangingBar.as:80），
+	//    都不是回家的全量重载；null = switchUser(null) 回家全量重载
+	//    （FarmApplication.hx:234-242）——顶栏农场图标 "farm" 分支
+	//    （UIController.hx:271-273）与本按钮在家点击发的都是它。
+	// 接线契约（单测钉不到、implement 承接）：inFlight 读到的必须是**派发前**
+	// 的闸值——本消息的监听要以高于 FarmApplication.onSwitchUser（优先级 0，
+	// FarmApplication.hx:963）的优先级注册，否则 onSwitchUser 的同步链
+	// （switchUser → reloadGameData → MSG_USER_SWITCH_FLAG showLoading:true，
+	// :828）先跑完、同优先级后注册的本监听读到的闸恒关，永远不武装
+	private static function shouldArmBackfillOnSwitchUser(inFlight:Bool, me:Bool, payload:Dynamic):Bool {
+		throw new openfl.errors.Error("not implemented");
+	}
+
+	// MSG_SWITCH_USER 监听（// issue #465）：按钮在 android 上本体隐藏后
+	//（AndroidHiddenUi），在家刷新的点击面只剩顶栏农场图标，而图标发的正是
+	// 本按钮在家分支的同款 MSG_SWITCH_USER + null（UIController.hx:271-273）
+	// ——本监听补齐「待回填」标志的第二个置位点，#230 的金币/元宝回填在按
+	// 钮隐藏后照常工作。经 m_app 注册（onAddedToStage，与 onUserSwitchFlag/
+	// onGameDataReloaded 同处；优先级要求见 shouldArmBackfillOnSwitchUser
+	// 注）。本按钮自己点击也派发本消息（onRefreshClicked 在家分支先武装再
+	// 派发）——两处武装同一个 Bool 标志幂等，「只回填一次」消费即清不变
+	// （issue「按钮自己点击时也会发这个消息，两处不能重复处理」）；android
+	// 的隐藏不摘监听，本监听正是隐藏后的金币同步通道
+	private function onSwitchUserMessage(param1:CommonEvent):Void {
+		throw new openfl.errors.Error("not implemented");
 	}
 
 }

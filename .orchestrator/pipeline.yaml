@@ -63,8 +63,8 @@ suites:
   # project.xml」（libraries.xml 被当工程解析成零 source）。顺序是文件系统
   # 实例相关的彩票，裸 build 此前一直是靠 runner 顺序的运气绿的。
   compile: { cmd: "haxelib run openfl build Project.xml html5", timeout: 10m }
-  # 单元测试：utest + eval 解释器，秒级。test.hxml 里失败时以非零退出码结束。
-  test: { cmd: "haxe test.hxml", timeout: 5m, junit: test-report.xml }
+  # 单元测试：utest + eval 解释器，容器里约 4 分钟。上限 15m（2026-12-31：5m 时机器稍慢就超，全队列被挡）。test.hxml 里失败时以非零退出码结束。
+  test: { cmd: "haxe test.hxml", timeout: 15m, junit: test-report.xml }
   # JSON 解析只许走 as3corelib 门面（宽松语义 + 串内控制字符消毒）：直连
   # haxe.Json.parse 在真后端数据上红 CI（#7 web-smoke 两轮），自编 fixture
   # 查不出来，这个 2 秒的 grep 在容器里就拦住。

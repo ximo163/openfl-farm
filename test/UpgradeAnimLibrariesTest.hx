@@ -56,7 +56,7 @@ class UpgradeAnimLibrariesTest {
 	public function test_redup_library_is_declared() {
 		var declared:Map<String, String> = new Map<String, String>();
 		try {
-			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
+			var project = support.LibrariesXml.root();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), library.get("path"));
 			}

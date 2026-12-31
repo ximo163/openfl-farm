@@ -1,7 +1,6 @@
 package shim;
 
 import sys.FileSystem;
-import sys.io.File;
 import utest.Assert;
 
 /**
@@ -440,80 +439,11 @@ class SymbolShimCoverageTest {
 	public function new() {}
 
 	// ---- 扫描器：注释/字符串感知的状态机 ----
-
-	// 剥掉行注释/块注释（字符串内容原样保留）。换行保留——行号按剥后文本数
-	// 与源文件一致。EReg 做不到「字符串外的注释」这个上下文，只能手写状态机。
-	static function stripComments(text:String):String {
-		var out = new StringBuf();
-		var i = 0;
-		var n = text.length;
-		var state = "code"; // code | line | block | dq | sq
-		while (i < n) {
-			var c = text.charAt(i);
-			if (state == "code") {
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "line";
-					i += 2;
-					continue;
-				}
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "*") {
-					state = "block";
-					i += 2;
-					continue;
-				}
-				if (c == "\"") {
-					state = "dq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				if (c == "'") {
-					state = "sq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				out.add(c);
-				i++;
-				continue;
-			}
-			if (state == "line") {
-				if (c == "\n") {
-					state = "code";
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			if (state == "block") {
-				if (c == "*" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "code";
-					i += 2;
-					continue;
-				}
-				if (c == "\n") {
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			// dq / sq：字符串内容原样拷贝（含转义对），只在配对引号处出串
-			if (c == "\\" && i + 1 < n) {
-				out.add(c);
-				out.add(text.charAt(i + 1));
-				i += 2;
-				continue;
-			}
-			out.add(c);
-			if (state == "dq" && c == "\"") {
-				state = "code";
-			} else if (state == "sq" && c == "'") {
-				state = "code";
-			}
-			i++;
-		}
-		return out.toString();
-	}
+	// changed for #526：stripComments 私有拷贝删除，改用 support.SrcScan
+	// 的共享单份（算法逐字相同——本文件这份就是当初的源拷贝之一）+
+	// strippedFile 进程内缓存；srcFiles/walkSrc、anchorSource 同并。
+	// scanLiterals/scanIndirectLiterals/lineOf/isAnchored 是本门的判定
+	// 逻辑，留在本类。
 
 	static function lineOf(text:String, pos:Int):Int {
 		var line = 1;
@@ -559,100 +489,10 @@ class SymbolShimCoverageTest {
 	// 名后 UI 文案）理论上会误报文案，仓内 2026-12-23 全量实测零实例，真
 	// 出现按白名单逐笔登记吸收。
 
-	// 词法单元：word（标识符/关键字）、str（字符串字面量内容）、num、sym
-	// （单字符标点；==/=>/!=/>=/<=/+=/-=/*=/&= 等 X= 复合符合并为一个 sym，
-	// 防把 `x == "a"` 的尾 `=` 误当赋值）。
-	static function tokenize(code:String):Array<{kind:String, val:String, line:Int}> {
-		var toks:Array<{kind:String, val:String, line:Int}> = [];
-		var i = 0;
-		var n = code.length;
-		var line = 1;
-		while (i < n) {
-			var c = code.charAt(i);
-			if (c == "\n") {
-				line++;
-				i++;
-				continue;
-			}
-			if (c == " " || c == "\t" || c == "\r") {
-				i++;
-				continue;
-			}
-			if (c == "\"" || c == "'") {
-				var q = c;
-				var j = i + 1;
-				var buf = new StringBuf();
-				while (j < n) {
-					var cc = code.charAt(j);
-					if (cc == "\\" && j + 1 < n) {
-						buf.add(cc);
-						buf.add(code.charAt(j + 1));
-						j += 2;
-						continue;
-					}
-					if (cc == q) {
-						break;
-					}
-					if (cc == "\n") {
-						line++;
-					}
-					buf.add(cc);
-					j++;
-				}
-				toks.push({kind: "str", val: buf.toString(), line: line});
-				i = j + 1;
-				continue;
-			}
-			var code0 = c.charCodeAt(0);
-			var isAlpha = (code0 >= 65 && code0 <= 90) || (code0 >= 97 && code0 <= 122) || c == "_" || c == "$";
-			var isDigit = code0 >= 48 && code0 <= 57;
-			if (isAlpha) {
-				var j = i;
-				while (j < n) {
-					var d = code.charAt(j);
-					var dc = d.charCodeAt(0);
-					if (!((dc >= 65 && dc <= 90) || (dc >= 97 && dc <= 122) || (dc >= 48 && dc <= 57) || d == "_" || d == "$")) {
-						break;
-					}
-					j++;
-				}
-				toks.push({kind: "word", val: code.substring(i, j), line: line});
-				i = j;
-				continue;
-			}
-			if (isDigit) {
-				var j = i;
-				while (j < n) {
-					var d = code.charAt(j);
-					var dc = d.charCodeAt(0);
-					if (!((dc >= 48 && dc <= 57) || (dc >= 97 && dc <= 122) || d == "." || d == "_")) {
-						break;
-					}
-					j++;
-				}
-				toks.push({kind: "num", val: code.substring(i, j), line: line});
-				i = j;
-				continue;
-			}
-			// X= 复合符整并（==/=>/!=/>=/<=/+=/-=/*=/%=/&=/|= 等），
-			// 单 `=` 保持独立——赋值检测靠它
-			if ((c == "=" || c == "!" || c == "<" || c == ">" || c == "+" || c == "-" || c == "*" || c == "/" || c == "%" || c == "&" || c == "|" || c == "^")
-				&& i + 1 < n && code.charAt(i + 1) == "=") {
-				toks.push({kind: "sym", val: c + "=", line: line});
-				i += 2;
-				continue;
-			}
-			if (c == "=" && i + 1 < n && code.charAt(i + 1) == ">") {
-				toks.push({kind: "sym", val: "=>", line: line});
-				i += 2;
-				continue;
-			}
-			toks.push({kind: "sym", val: c, line: line});
-			i++;
-		}
-		return toks;
-	}
-
+	// 词法器已并到 support.SrcScan.tokenize（changed for #526：单份共享
+	// 实现，逐 token 输出与这里原来的逐字拷贝完全一致——全 src 树前 30 大
+	// 文件逐 token 对拍零差异；`x == "a"` 的尾 `=` 不误当赋值等边界同钉在
+	// 共享版的实现注释里）。
 	static function isSym(tok:{kind:String, val:String, line:Int}, v:String):Bool {
 		return tok != null && tok.kind == "sym" && tok.val == v;
 	}
@@ -661,7 +501,7 @@ class SymbolShimCoverageTest {
 	// （赋值行是分流考证的证据锚点；调用点行由 scanAllLiterals 合并时取
 	// 首命中定）。
 	static function scanIndirectLiterals(code:String):Array<{lit:String, line:Int}> {
-		var toks = tokenize(code);
+		var toks = support.SrcScan.tokenize(code);
 		var hits:Array<{lit:String, line:Int}> = [];
 		var scopes:Array<Map<String, Array<{lit:String, line:Int}>>> = [new Map()];
 		var depthStack:Array<Int> = [0];
@@ -825,28 +665,9 @@ class SymbolShimCoverageTest {
 		return hits;
 	}
 
-	// src/ 下全部 .hx 路径（含 mc/wild 树——changed for #305：门扩面，
-	// includeMcWild 参数删除，// issue #305【要做什么】「includeMcWild 翻
-	// true 或删参」取删参——只剩字面量扫描面一处用过 false，翻 true 后
-	// 参数成死重），排序保证失败报告确定（readDirectory 的 fs 序不可依赖，
-	// SeedMaterialLibrariesTest.hx:69-70 同款）。
-	static function srcFiles():Array<String> {
-		var out:Array<String> = [];
-		walkSrc("src", out);
-		out.sort(function(a, b) return a < b ? -1 : (a > b ? 1 : 0));
-		return out;
-	}
-
-	static function walkSrc(dir:String, out:Array<String>):Void {
-		for (entry in FileSystem.readDirectory(dir)) {
-			var path = dir + "/" + entry;
-			if (FileSystem.isDirectory(path)) {
-				walkSrc(path, out);
-			} else if (StringTools.endsWith(entry, ".hx")) {
-				out.push(path);
-			}
-		}
-	}
+	// src/ 全树 .hx 枚举并到 support.SrcScan.srcFiles（changed for #526：
+	// 算法逐字相同，含 mc/wild 树——// issue #305 的扩面语义不变，排序
+	// 保证失败报告确定同款）。
 
 	// 扫描产物：字面量 → 首处 (path, line)（报告定位用；同名字面量多处调用
 	// 只需判一次覆盖）。changed for #305：扫 src/ 全树含 mc/wild（//
@@ -856,10 +677,20 @@ class SymbolShimCoverageTest {
 	// 的字面量，机制与枚举证据见该函数节注与类头「间接形态普查」节；间接
 	// 命中记的是赋值行——行本身就是「字面量 → 调用点」枚举的考证锚点，
 	// 同字面量直调命中在前时以直调行为准）。
+	// changed for #526：进程内缓存——本类三个用例各调一遍（全 src 树逐文件
+	// 剥注释+词法扫描一遍 eval 上约 18-20 秒，三遍 55+ 秒占全套件 1/4），
+	// src/ 在测试进程内是只读输入，扫一遍结果共享；返回的 Map 调用方只读。
+	// 剥注释走 support.SrcScan.strippedFile 的共享缓存（nativeMap 同通道
+	// 复用，全树只剥一遍）。
+	static var scanCache:Map<String, {path:String, line:Int}> = null;
+
 	static function scanAllLiterals():Map<String, {path:String, line:Int}> {
+		if (scanCache != null) {
+			return scanCache;
+		}
 		var result = new Map<String, {path:String, line:Int}>();
-		for (path in srcFiles()) {
-			var code = stripComments(File.getContent(path));
+		for (path in support.SrcScan.srcFiles()) {
+			var code = support.SrcScan.strippedFile(path);
 			for (hit in scanLiterals(code)) {
 				if (!result.exists(hit.lit)) {
 					result.set(hit.lit, {path: path, line: hit.line});
@@ -871,6 +702,7 @@ class SymbolShimCoverageTest {
 				}
 			}
 		}
+		scanCache = result;
 		return result;
 	}
 
@@ -879,13 +711,21 @@ class SymbolShimCoverageTest {
 	// 范围限制：wild.com.shell.WildShell 的 @:native("wild.com.Shell.WildShell")
 	// 大写包段钉名就靠它，issue #247 撞名裁决）。剥注释后取——注释里的
 	// @:native 引述不算。同名字面量首个文件胜出（仓内无撞名用例）。
+	// changed for #526：进程内缓存（主门与 hygiene 门各调一遍）；剥注释走
+	// support.SrcScan.strippedFile 共享缓存——scanAllLiterals 先跑时全树
+	// 已剥好，本函数正则匹配本身很快，缓存防的是重复匹配开销。
+	static var nativesCache:Map<String, String> = null;
+
 	static function nativeMap():Map<String, String> {
+		if (nativesCache != null) {
+			return nativesCache;
+		}
 		var map = new Map<String, String>();
 		var re = ~/@:native\(\s*"((?:[^"\\]|\\.)*)"\s*\)/;
-		for (path in srcFiles()) {
+		for (path in support.SrcScan.srcFiles()) {
 			var rel = path.substr("src/".length, path.length - "src/".length - ".hx".length);
 			var classpath = rel.split("/").join(".");
-			var code = stripComments(File.getContent(path));
+			var code = support.SrcScan.strippedFile(path);
 			if (re.match(code)) {
 				var literal = re.matched(1);
 				if (!map.exists(literal)) {
@@ -893,6 +733,7 @@ class SymbolShimCoverageTest {
 				}
 			}
 		}
+		nativesCache = map;
 		return map;
 	}
 
@@ -911,29 +752,10 @@ class SymbolShimCoverageTest {
 		return null;
 	}
 
-	// dce 锚的权威文本：src/shim/SymbolClass.hx（dceAnchor 表，:96 起）+
-	// src/shim/DceAnchor*.hx 分块（// issue #215：3918 条族锚并进单文件后
-	// cpp 巨型 TU 让 NDK clang 段错误，生长档族锚拆块，机制见
-	// CropStageLibrariesTest 类头）。剥注释后拼接——锚表分组注释里的类名
-	// 引述（如 Status_7 的「部署包无符号」说明）不许误判为锚条目。
-	static function anchorSource():String {
-		var buf = new StringBuf();
-		buf.add(stripComments(File.getContent("src/shim/SymbolClass.hx")));
-		buf.add("\n");
-		var chunks:Array<String> = [];
-		for (entry in FileSystem.readDirectory("src/shim")) {
-			if (StringTools.startsWith(entry, "DceAnchor") && StringTools.endsWith(entry, ".hx")) {
-				chunks.push(entry);
-			}
-		}
-		chunks.sort(function(a, b) return a < b ? -1 : (a > b ? 1 : 0));
-		for (entry in chunks) {
-			buf.add(stripComments(File.getContent("src/shim/" + entry)));
-			buf.add("\n");
-		}
-		return buf.toString();
-	}
-
+	// dce 锚文本并到 support.SrcScan.anchorSource（changed for #526：拼接
+	// 规则逐字相同——SymbolClass.hx + DceAnchor*.hx 排序分块、剥注释后拼接、
+	// 进程内缓存一份；锚表分组注释里的类名引述不许误判为锚条目的语义由
+	// 剥注释同保）。
 	static function isIdentChar(c:String):Bool {
 		if (c == "") {
 			return false;
@@ -1050,7 +872,7 @@ class SymbolShimCoverageTest {
 			+ "var e = setChildObjectByMaterialName(\"RealChild\");\n"
 			+ "var f = setMaterialByName(\"RealMat\");\n"
 			+ "var g = setChildObject(\"RealSetChild\");\n";
-		var hits = scanLiterals(stripComments(src));
+		var hits = scanLiterals(support.SrcScan.stripComments(src));
 		var names = new Map<String, Bool>();
 		for (h in hits) {
 			names.set(h.lit, true);
@@ -1065,7 +887,7 @@ class SymbolShimCoverageTest {
 		// 词法边界：xgetMaterial( 整词不符、前缀拼接的另一半（非字面量首参）
 		// 不入产物
 		var src2 = "var h = xgetMaterial(\"NotAMethod\");\nvar i = getMaterial(someVar);\n";
-		var hits2 = scanLiterals(stripComments(src2));
+		var hits2 = scanLiterals(support.SrcScan.stripComments(src2));
 		Assert.equals(0, hits2.length,
 			"xgetMaterial 整词边界与 getMaterial(someVar) 非字面量首参都不得命中");
 	}
@@ -1114,7 +936,7 @@ class SymbolShimCoverageTest {
 			+ "		getMaterial(obj.field);\n"
 			+ "	}\n"
 			+ "}\n";
-		var hits = scanIndirectLiterals(stripComments(src));
+		var hits = scanIndirectLiterals(support.SrcScan.stripComments(src));
 		var names = new Map<String, Bool>();
 		for (h in hits) {
 			names.set(h.lit, true);
@@ -1141,7 +963,7 @@ class SymbolShimCoverageTest {
 			+ "		trace(w);\n"
 			+ "	}\n"
 			+ "}\n";
-		var hits3 = scanIndirectLiterals(stripComments(src3));
+		var hits3 = scanIndirectLiterals(support.SrcScan.stripComments(src3));
 		var names3 = new Map<String, Bool>();
 		for (h in hits3) {
 			names3.set(h.lit, true);
@@ -1170,7 +992,7 @@ class SymbolShimCoverageTest {
 		var anchor:String = null;
 		try {
 			lits = scanAllLiterals();
-			anchor = anchorSource();
+			anchor = support.SrcScan.anchorSource();
 		} catch (e:Dynamic) {
 			Assert.fail('读不到 src/ 或锚文件（测试须从仓库根目录跑）：${e}');
 			return;
@@ -1221,7 +1043,7 @@ class SymbolShimCoverageTest {
 		var anchor:String = null;
 		try {
 			lits = scanAllLiterals();
-			anchor = anchorSource();
+			anchor = support.SrcScan.anchorSource();
 		} catch (e:Dynamic) {
 			Assert.fail('读不到 src/ 或锚文件（测试须从仓库根目录跑）：${e}');
 			return;

@@ -107,3 +107,33 @@ agent 收工自检可直接跑 `python3 tools/scan_test_stubs.py` /
 - **haxe 侧编译失败＝门退非零**（不区分「命中红」与「判式半边编不过
   红」）——失败方向一致：门跑不起来就是不放行。排查时先看输出里有没有
   `scan_test_stubs:`/`scan_module_paths:` 的说明行。
+
+## 全量扫描测试的性能纪律（issue #526，2026-12-31）
+
+`haxe test.hxml` 一度 4m07s（容器实测），instrument 逐用例计时后的大头不是
+测试多，而是**同一份逐字符处理被多个测试类各写一份私有拷贝、同一进程内
+反复重跑**：SymbolShimCoverageTest 三个用例各自对全 src 树剥注释+词法扫描
+一遍（63.7s 合计），FDogMaterialLibrariesTest 五个用例各自用 /g EReg.map
+重解 nc_data.php 的 asset 表（64.5s），DogFrameScriptCompensationTest 四个
+用例同病（46.6s）。纪律两条：
+
+- **全量扫 src/ 或同一份配置文件的测试，必须用 `test/support/` 的共享单份
+  + 进程内缓存，不要再写 per-test 私有拷贝**。现状落点：
+  `support/SrcScan.hx`（stripComments/tokenize/全树枚举/dce 锚文本拼接，
+  strippedFile 与 anchorSource 带缓存）、`support/NcAssets.hx`（nc_data.php
+  asset 表，切片法 + 缓存）。新扫描需求先往这两个类里加共享函数；确需
+  test-私有的判式（词表/白名单语义）留在测试类，机制共享。
+- **eval（--interp）上逐字符处理大文本非常慢，且没有捷径**。实测
+  （issue #526 PR 说明附数据）：900KB 文本逐字符状态机一遍约 5s，提速
+  全靠「同一进程只跑一遍」；indexOf/addSub 整段拷贝改写版逐字节等价
+  （2 万条 fuzz + 全 src 树零差异）但反而慢 2-5 倍——eval 的 native 调用
+  开销压过拷贝节省，解释器循环是硬地板。同理 EReg 的 /g map 扫大文本是
+  O(n·k)（matchedRight 余串复制，5920 行×990KB 实测 14s vs 切片法 38ms，
+  DecorAssetReconcileTest 头注有原始实测）——解析大配置文件先 split 再逐段
+  正则，别整文本 /g。
+
+合并共享时的等价举证要求（issue #526 定下的先例）：合并前先把各私有拷贝
+逐字节对拍（diff 零差异才允许合并），合并后共享实现与原版对全 src 树逐
+文件对拍零差异，数据写进 PR 说明。缓存的只读契约写在各类头注：src/ 与
+legacy/ 在测试进程内是只读输入，缓存不失效；若有测试自己改写被扫描文件
+再断言（当前不存在），它必须绕开缓存自己读。

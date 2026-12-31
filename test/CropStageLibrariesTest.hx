@@ -746,7 +746,7 @@ class CropStageLibrariesTest {
 		}
 		var declared = new Map<String, {path:String, preload:String}>();
 		try {
-			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
+			var project = support.LibrariesXml.root();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), {path: library.get("path"), preload: library.get("preload")});
 			}
@@ -885,7 +885,7 @@ class CropStageLibrariesTest {
 		var declared = new Map<String, {path:String, preload:String}>();
 		try {
 			manifest = File.getContent("assets/legacy-assets.txt");
-			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
+			var project = support.LibrariesXml.root();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), {path: library.get("path"), preload: library.get("preload")});
 			}

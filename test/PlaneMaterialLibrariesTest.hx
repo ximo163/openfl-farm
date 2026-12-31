@@ -226,7 +226,7 @@ class PlaneMaterialLibrariesTest {
 	public function test_plane_library_is_declared_with_matching_path_and_no_preload() {
 		var declared = new Map<String, {path:String, preload:String}>();
 		try {
-			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
+			var project = support.LibrariesXml.root();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), {path: library.get("path"), preload: library.get("preload")});
 			}
@@ -279,7 +279,7 @@ class PlaneMaterialLibrariesTest {
 	public function test_every_plane_shim_class_is_in_dce_anchor() {
 		var anchor:String;
 		try {
-			anchor = anchorSource();
+			anchor = support.SrcScan.anchorSource();
 		} catch (e:Dynamic) {
 			Assert.fail('读不到锚文件（测试须从仓库根目录跑）：${e}');
 			return;
@@ -333,28 +333,9 @@ class PlaneMaterialLibrariesTest {
 			"plane_v_0 无 char#0 文档类导出，根时间轴零脚本零登记");
 	}
 
-	// ---- dce 锚扫描的镜像工具（SymbolShimCoverageTest 私有不可复用，照
-	// FDogMaterialLibrariesTest 逐字镜像） ----
-
-	// dce 锚的权威文本：SymbolClass.hx + DceAnchor*.hx 分块拼接（剥注释——
-	// 分组注释里的类名引述不算锚条目）。
-	static function anchorSource():String {
-		var buf = new StringBuf();
-		buf.add(stripComments(File.getContent("src/shim/SymbolClass.hx")));
-		buf.add("\n");
-		var chunks:Array<String> = [];
-		for (entry in FileSystem.readDirectory("src/shim")) {
-			if (StringTools.startsWith(entry, "DceAnchor") && StringTools.endsWith(entry, ".hx")) {
-				chunks.push(entry);
-			}
-		}
-		chunks.sort(function(a, b) return a < b ? -1 : (a > b ? 1 : 0));
-		for (entry in chunks) {
-			buf.add(stripComments(File.getContent("src/shim/" + entry)));
-			buf.add("\n");
-		}
-		return buf.toString();
-	}
+	// ---- dce 锚扫描（changed for #526：anchorSource/stripComments 两份私有
+	// 镜像删除，改用 support.SrcScan 的共享单份 + 进程内缓存——拼接规则与
+	// 剥注释算法逐字相同） ----
 
 	// 类名在锚文本里作为「完整标识符」出现（前后字符都不是标识符字符）——
 	// 防子串误配（Task1 不许命中 Task10 内的子串，SymbolShimCoverageTest
@@ -379,79 +360,5 @@ class PlaneMaterialLibrariesTest {
 		}
 		var code = c.charCodeAt(0);
 		return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || c == "_" || c == "." || c == "$";
-	}
-
-	// 剥掉行注释/块注释（字符串内容原样保留，换行保留）。锚表分组注释会
-	// 引述类名，不剥会误判锚条目。
-	static function stripComments(text:String):String {
-		var out = new StringBuf();
-		var i = 0;
-		var n = text.length;
-		var state = "code"; // code | line | block | dq | sq
-		while (i < n) {
-			var c = text.charAt(i);
-			if (state == "code") {
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "line";
-					i += 2;
-					continue;
-				}
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "*") {
-					state = "block";
-					i += 2;
-					continue;
-				}
-				if (c == "\"") {
-					state = "dq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				if (c == "'") {
-					state = "sq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				out.add(c);
-				i++;
-				continue;
-			}
-			if (state == "line") {
-				if (c == "\n") {
-					state = "code";
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			if (state == "block") {
-				if (c == "*" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "code";
-					i += 2;
-					continue;
-				}
-				if (c == "\n") {
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			// dq / sq：字符串内容原样拷贝（含转义对），只在配对引号处出串
-			if (c == "\\" && i + 1 < n) {
-				out.add(c);
-				out.add(text.charAt(i + 1));
-				i += 2;
-				continue;
-			}
-			out.add(c);
-			if (state == "dq" && c == "\"") {
-				state = "code";
-			} else if (state == "sq" && c == "'") {
-				state = "code";
-			}
-			i++;
-		}
-		return out.toString();
 	}
 }

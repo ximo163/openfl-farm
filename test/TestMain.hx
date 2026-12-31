@@ -27,6 +27,9 @@ class TestMain {
 		// DiagLogCapture.hx 类头）
 		runner.addCase(new support.DiagLogCaptureInstallTest());
 		runner.addCase(new SanityTest()); // 保底用例：utest 把零用例运行当失败，main 必须绿
+		// issue #526：stripComments 共享单份的直接单元钉（行/块注释、串内 //、
+		// 转义引号、单引号串、未闭合块注释——合并前只有端到端间接覆盖）
+		runner.addCase(new support.SrcScanTest());
 		// issue #3：V2 预加载器（flashvar 解析、config URL、资源类型、
 		// useflag 开关/双条件门/加载队列状态机与进度公式）
 		runner.addCase(new common.SettingsTest());

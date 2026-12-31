@@ -103,14 +103,19 @@ class DogFrameScriptCompensationTest {
 	// Dog18b_v_1.swf 导出 Dog18）不影响符号键，键按档推不按文件名推）。
 	// 推导逻辑与 test/FDogMaterialLibrariesTest.hx enumerateDogFamily
 	// 同构（配置链同一份权威）。
+	// changed for #526：asset 表改用 support.NcAssets.assetTable() 的共享
+	// 切片法 + 进程内缓存——原来的 /g EReg.map 全文本扫法在 eval 上每次 14 秒
+	//（matchedRight 余串复制 O(n·k)，DecorAssetReconcileTest 头注有实测），
+	// 本类四个用例各调一遍（46.6s）；切片法与该正则逐条等价（NcAssets 头注
+	// 有论证）。键对枚举结果同进程内缓存一份（输入全是只读文件）。
+	static var keysCache:Array<{lib:String, sym:String, file:String, kind:String, num:String}> = null;
+
 	static function enumerateDogKeys():Array<{lib:String, sym:String, file:String, kind:String, num:String}> {
+		if (keysCache != null) {
+			return keysCache;
+		}
 		var text = File.getContent("legacy/deploy/QFarmFlash/source/core/source/xml/mod/nc_data.php");
-		var assets = new Map<String, String>();
-		var reAsset = ~/<asset id="(\d+)" src="([^"]+)"\/>/g;
-		reAsset.map(text, function(r:EReg):String {
-			assets.set(r.matched(1), r.matched(2));
-			return "";
-		});
+		var assets = support.NcAssets.assetTable();
 		var reDog = ~/<dog_info[^>]*>\s*<!\[CDATA\[([\s\S]*?)\]\]>/;
 		if (!reDog.match(text)) {
 			throw "dog_info CDATA 段不存在";
@@ -143,6 +148,7 @@ class DogFrameScriptCompensationTest {
 				});
 			}
 		}
+		keysCache = out;
 		return out;
 	}
 

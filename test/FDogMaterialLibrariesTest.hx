@@ -82,15 +82,20 @@ class FDogMaterialLibrariesTest {
 	// num 是 "FDog<num>" 的数字段；b/s 两档各自的库 id（swf 文件名去 .swf）、
 	// 导出符号名（= 反射键，dump_swf.php 实测）、legacy-assets.txt 行形态的
 	// 部署包相对路径。配置读不到/解不出即抛错，由各用例 catch 转失败断言。
+	// changed for #526：asset 表改走 support.NcAssets 的共享缓存（切片法——
+	// 原整文本 /g EReg.map 在 eval 上一次 14 秒，五个用例各调一遍占掉本类
+	// 64.5s 的九成，issue #526 计时实测；判式逐条等价，证据链见
+	// support/NcAssets.hx 头注），rows 结果进程内只算一次（nc_data.php 是
+	// 只读输入，消费方对 rows 只读不改）。
+	static var familyCache:Array<Dynamic> = null;
+
 	static function enumerateDogFamily():Array<Dynamic> {
+		if (familyCache != null) {
+			return familyCache;
+		}
 		var text = File.getContent(NC_DATA);
 		// asset 表：<asset id="5392" src="$url/module/ui/dogs/FDog1_v_1.swf"/>
-		var assets = new Map<String, String>();
-		var reAsset = ~/<asset id="(\d+)" src="([^"]+)"\/>/g;
-		reAsset.map(text, function(r:EReg):String {
-			assets.set(r.matched(1), r.matched(2));
-			return "";
-		});
+		var assets = support.NcAssets.assetTable();
 		// dog_info CDATA：{"dog_info": [ {"asset_id": {"b": "5392", "s": "5393"}, "id": "FDog1"}, …]}
 		var reDog = ~/<dog_info[^>]*>\s*<!\[CDATA\[([\s\S]*?)\]\]>/;
 		if (!reDog.match(text)) {
@@ -129,6 +134,7 @@ class FDogMaterialLibrariesTest {
 			var bn = Std.parseInt(b.num);
 			return an - bn;
 		});
+		familyCache = rows;
 		return rows;
 	}
 
@@ -221,7 +227,7 @@ class FDogMaterialLibrariesTest {
 		}
 		var declared = new Map<String, {path:String, preload:String}>();
 		try {
-			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
+			var project = support.LibrariesXml.root();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), {path: library.get("path"), preload: library.get("preload")});
 			}
@@ -312,7 +318,7 @@ class FDogMaterialLibrariesTest {
 		}
 		var anchor:String;
 		try {
-			anchor = anchorSource();
+			anchor = support.SrcScan.anchorSource();
 		} catch (e:Dynamic) {
 			Assert.fail('读不到锚文件（测试须从仓库根目录跑）：${e}');
 			return;
@@ -331,26 +337,9 @@ class FDogMaterialLibrariesTest {
 			+ headOf(noAnchor));
 	}
 
-	// dce 锚的权威文本：SymbolClass.hx + DceAnchor*.hx 分块拼接（剥注释——
-	// 分组注释里的类名引述不算锚条目）。SymbolShimCoverageTest.anchorSource
-	// 同款（私有不可复用，逐字镜像）。
-	static function anchorSource():String {
-		var buf = new StringBuf();
-		buf.add(stripComments(File.getContent("src/shim/SymbolClass.hx")));
-		buf.add("\n");
-		var chunks:Array<String> = [];
-		for (entry in FileSystem.readDirectory("src/shim")) {
-			if (StringTools.startsWith(entry, "DceAnchor") && StringTools.endsWith(entry, ".hx")) {
-				chunks.push(entry);
-			}
-		}
-		chunks.sort(function(a, b) return a < b ? -1 : (a > b ? 1 : 0));
-		for (entry in chunks) {
-			buf.add(stripComments(File.getContent("src/shim/" + entry)));
-			buf.add("\n");
-		}
-		return buf.toString();
-	}
+	// changed for #526：anchorSource/stripComments 两份私有拷贝删除，改用
+	// support.SrcScan 的共享单份 + 进程内缓存（原拷贝与共享版逐字相同，
+	// 见 test/support/SrcScan.hx 头注）。
 
 	// 类名在锚文本里作为「完整标识符」出现（前后字符都不是标识符字符）——
 	// FDog1 不许命中 FDog10/FDog100 的子串，Dog1 不许命中 Dog10 或 FDog1 的
@@ -376,79 +365,5 @@ class FDogMaterialLibrariesTest {
 		}
 		var code = c.charCodeAt(0);
 		return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || c == "_" || c == "." || c == "$";
-	}
-
-	// 剥掉行注释/块注释（字符串内容原样保留，换行保留）。SymbolShimCoverageTest
-	// 同款状态机逐字镜像（锚表分组注释会引述类名，不剥会误判锚条目）。
-	static function stripComments(text:String):String {
-		var out = new StringBuf();
-		var i = 0;
-		var n = text.length;
-		var state = "code"; // code | line | block | dq | sq
-		while (i < n) {
-			var c = text.charAt(i);
-			if (state == "code") {
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "line";
-					i += 2;
-					continue;
-				}
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "*") {
-					state = "block";
-					i += 2;
-					continue;
-				}
-				if (c == "\"") {
-					state = "dq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				if (c == "'") {
-					state = "sq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				out.add(c);
-				i++;
-				continue;
-			}
-			if (state == "line") {
-				if (c == "\n") {
-					state = "code";
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			if (state == "block") {
-				if (c == "*" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "code";
-					i += 2;
-					continue;
-				}
-				if (c == "\n") {
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			// dq / sq：字符串内容原样拷贝（含转义对），只在配对引号处出串
-			if (c == "\\" && i + 1 < n) {
-				out.add(c);
-				out.add(text.charAt(i + 1));
-				i += 2;
-				continue;
-			}
-			out.add(c);
-			if (state == "dq" && c == "\"") {
-				state = "code";
-			} else if (state == "sq" && c == "'") {
-				state = "code";
-			}
-			i++;
-		}
-		return out.toString();
 	}
 }

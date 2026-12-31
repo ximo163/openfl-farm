@@ -116,85 +116,16 @@ class ToolMaterialLibrariesTest {
 
 	// ---- _toolList 枚举（从 legacy/src 两侧表块解析，不抄死） ----
 
-	// 剥行注释/块注释（字符串内容原样保留）——锚表分组注释的类名引述不算
-	// 条目（PlaneMaterialLibrariesTest 同款镜像，SymbolShimCoverageTest 原版
-	// 私有不可复用）
-	static function stripComments(text:String):String {
-		var out = new StringBuf();
-		var i = 0;
-		var n = text.length;
-		var state = "code"; // code | line | block | dq | sq
-		while (i < n) {
-			var c = text.charAt(i);
-			if (state == "code") {
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "line";
-					i += 2;
-					continue;
-				}
-				if (c == "/" && i + 1 < n && text.charAt(i + 1) == "*") {
-					state = "block";
-					i += 2;
-					continue;
-				}
-				if (c == "\"") {
-					state = "dq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				if (c == "'") {
-					state = "sq";
-					out.add(c);
-					i++;
-					continue;
-				}
-				out.add(c);
-				i++;
-				continue;
-			}
-			if (state == "line") {
-				if (c == "\n") {
-					state = "code";
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			if (state == "block") {
-				if (c == "*" && i + 1 < n && text.charAt(i + 1) == "/") {
-					state = "code";
-					i += 2;
-					continue;
-				}
-				if (c == "\n") {
-					out.add(c);
-				}
-				i++;
-				continue;
-			}
-			if (c == "\\" && i + 1 < n) {
-				out.add(c);
-				out.add(text.charAt(i + 1));
-				i += 2;
-				continue;
-			}
-			out.add(c);
-			if (state == "dq" && c == "\"") {
-				state = "code";
-			} else if (state == "sq" && c == "'") {
-				state = "code";
-			}
-			i++;
-		}
-		return out.toString();
-	}
-
+	// changed for #526：stripComments 私有拷贝删除，改用 support.SrcScan
+	// 的共享单份 + strippedFile 进程内缓存（原拷贝与共享版逐字相同；
+	// parseToolList 同一文件被两个用例解析两次、shimVerdict 逐 shim 剥注释
+	// 此前全量重复，缓存后同文件只剥一遍——锚表分组注释的类名引述不算
+	// 条目的语义由剥注释同保）。
 	// 从源码里切出 _toolList 表块并解析 "id":"Name" 对。legacy AS3 形态
 	//（"1":"Fertilizer",）与 Haxe 形态（"1": "Fertilizer",）共用同一正则；
 	// 表块结束于 `};`。解析不出抛错，由用例 catch 转失败断言。
 	static function parseToolList(path:String):Map<String, String> {
-		var code = stripComments(File.getContent(path));
+		var code = support.SrcScan.strippedFile(path);
 		var start = code.indexOf("_toolList");
 		if (start == -1) {
 			throw '${path} 无 _toolList 标识符';
@@ -276,26 +207,9 @@ class ToolMaterialLibrariesTest {
 		return map;
 	}
 
-	// ---- dce 锚扫描的镜像工具（SymbolShimCoverageTest 私有不可复用，照
-	// PlaneMaterialLibrariesTest 逐字镜像） ----
-
-	static function anchorSource():String {
-		var buf = new StringBuf();
-		buf.add(stripComments(File.getContent("src/shim/SymbolClass.hx")));
-		buf.add("\n");
-		var chunks:Array<String> = [];
-		for (entry in FileSystem.readDirectory("src/shim")) {
-			if (StringTools.startsWith(entry, "DceAnchor") && StringTools.endsWith(entry, ".hx")) {
-				chunks.push(entry);
-			}
-		}
-		chunks.sort(function(a, b) return a < b ? -1 : (a > b ? 1 : 0));
-		for (entry in chunks) {
-			buf.add(stripComments(File.getContent("src/shim/" + entry)));
-			buf.add("\n");
-		}
-		return buf.toString();
-	}
+	// ---- dce 锚扫描（changed for #526：anchorSource 私有镜像删除，改用
+	// support.SrcScan.anchorSource 的共享单份 + 进程内缓存——拼接规则逐字
+	// 相同：SymbolClass.hx + DceAnchor*.hx 排序分块、剥注释后拼接） ----
 
 	static function isIdentChar(c:String):Bool {
 		if (c == "") {
@@ -327,7 +241,7 @@ class ToolMaterialLibrariesTest {
 			return "no-class";
 		}
 		var want = 'SymbolClass.bind(this, "${libraryId}", "${name}")';
-		if (stripComments(File.getContent(shim)).indexOf(want) == -1) {
+		if (support.SrcScan.strippedFile(shim).indexOf(want) == -1) {
 			return 'bad-bind（须含 ${want}）';
 		}
 		return null;
@@ -506,7 +420,7 @@ class ToolMaterialLibrariesTest {
 		var ids:Array<Int>;
 		try {
 			legacy = parseToolList(LEGACY_GETCROPID);
-			anchor = anchorSource();
+			anchor = support.SrcScan.anchorSource();
 			ids = enumerateWeaponIds();
 		} catch (e:Dynamic) {
 			Assert.fail('${e}');
@@ -543,7 +457,7 @@ class ToolMaterialLibrariesTest {
 	public function test_host_libraries_are_declared_and_synced() {
 		var declared = new Map<String, String>();
 		try {
-			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
+			var project = support.LibrariesXml.root();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), library.get("path"));
 			}

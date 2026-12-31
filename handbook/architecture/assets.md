@@ -76,6 +76,10 @@
   判据：zip.mtime 同时晚于源 swf 与 run.n）。**动了 legacy-assets.txt
   的任务本地验证构建前先跑它**，别裸 `openfl build` 撞冷磨。用法细节
   在工具文件头注释；后台长跑姿势见 lessons 2026-12-19 微批条。
+  **超时口径（#459，2026-12-31）**：手工跑必须带 `--timeout 1200`——
+  默认 300s 盖不住 diy/59 的本征 388-458s（转换病型最慢件），默认参数下
+  它每次超时按腐蚀轮白转 4 次、永远出不了差集（lessons 2026-12-31 补条；
+  CI 的 scripts/convert-swf.sh 已是 1200 同值）。
   **构建互斥（#359）**：microbuild 的 mutating 形全程持
   `tools/buildmutex.py` 锁（`export/html5/.build-mutex`，pid+starttime
   双锚陈锁自愈），扫描门（scan_dyn_access/scan_cpp_typer）自拉构建与
@@ -367,6 +371,101 @@ node 垫片无真 DOM canvas。**浏览器（html5 正式目标）不受影响**
 17 件无 grid 不触发、绑定干净；探针里见到这报错是环境伪影不是 shim 缺陷
 （2026-12-23 实证：库直 new 同符号、读 frames/children/width/height 全
 正常）。
+
+### 装饰素材全族（#459：734 件配置引用去重集，整根时间轴消费）
+
+装饰（DIY）素材的消费链与上面所有反射符号族**不同型**：
+`BackgroundModel.buildDecor`（BackgroundModel.as:174-218）逐槽调
+`GetCropID.idToDiyUrl2`（:81-108）——item_info 条目 asset_id.m 经 assets
+表解出整条 URL `$url/module/ui/farm/diy/<n>.swf`，经 RSLLoader 组加载
+**整个 swf 的根时间轴**（`getMovieClip("")` 根路径，不逐符号取件）——
+所以本族**没有 shim/dceAnchor 件套**，入库两件套只有 libraries.xml 声明 +
+legacy-assets.txt 行。#459 前只打包 4 件（diy/1-4），买/预览其余装饰画面
+不变（issue 现象本体）。
+
+- **入库域 = nc_data.php item_info 各条 asset_id.m 经 assets 表解出的
+  .swf src 去重集（734 件）**，不是目录枚举——部署目录里另有 30 件孤儿
+  swf（10/15/20/32/33/34/289-292/400-419）item_info 不再引用，无消费点
+  不入库（白占构建转换时间）。提取逻辑生成器（Python，
+  `tools/gen_decor_libs.py`）与对账门（Haxe，
+  `test/DecorAssetReconcileTest.hx`）**独立实现两份**——「对账」的意义
+  就是两份独立推导必须得出同一 734 件集。
+- **库 id 消歧 = `diy_<n>` 前缀**：裸数字文件名与 module/ui/flower/（20 件
+  同为纯数字）撞库——照 board_ 先例目录前缀消歧，旧四件 id="1".."4"
+  同批**改名** diy_1..diy_4（issue 原文「同步改……现有的 4 个 id」，
+  并存是撞库温床）。映射侧 `LocalSwfLoader.libraryIdForUrl` 的
+  `ui/farm/diy/` 特判必须排在 `diy/board/` 特判**后**（board 路径同含
+  diy/ 段，次序反了看板错配 diy_1）；flower 不加前缀（#459 只授权装饰
+  让出裸数字号段）。`test/shim/LocalSwfLoaderIdTest.hx` 钉三族同号互异
+  + board/snd1/snd2 既有映射不变。
+- **豁免五件**（生成器与对账门 EXEMPTIONS 同集，计数钉 5）：missing
+  627/669（部署包无文件，原版玩家同样 404——零保真债）、corrupt 265
+  （zlib adler32 校验错，732 件全量扫唯一一件）、pipeline 62/64（内嵌
+  JPEG 无 SOF/SOS 帧数据，exporter JPEG3 分支崩 Invalid field access
+  width——haxelib swf 3.4.0 只读不可修）。**diy/59 不是豁免件**：
+  write-tests visit 3 复核推翻「无限挂起」——不限时实测 388 秒转换成功
+  （exporter 超线性耗时病型，与 diy/1 同族，diy/1 单件 301.7s），慢 ≠
+  不可转换，「不要自行只打包一部分」禁止摘件；预算问题走 issue 保留的
+  BLOCKED 出口不走豁免。扩豁免必须重写对账门计数钉并附逐件转换实证。
+- **转换耗时病型**（#459 implement 实测，测量口径 lessons 2026-12-31
+  专条——wall 数被并发争用放大，结论一律以 rusage CPU 数为准）：
+  729 件 standalone **Σcpu 17.5min**（per-件 user+sys，争用无关）——
+  重件头部 diy/59 CPU 458.4s（write-tests 不限时 388s 同量级）、
+  diy/1 94.3s、diy/74 15.5s、diy/16 10.4s、diy/49 9.6s；最小件 CPU
+  0.38s（≈纯 neko VM 启动）。构建内嵌转换是 lime→swf handler 单进程
+  串行 in-process（AssetHelper.processLibraries 一次性
+  `haxelib run swf process`），无 per-件 VM 启动但有**内存累积劣化**
+  （microbuild.py 文档实证 4656 库 in-process 累积 8.7GB RSS，重件在
+  累积堆上更慢）。
+- **CI 预算面（2026-12-31 implement visit 2 复核，推翻 visit 1 的
+  BLOCKED 前提）**：visit 1 的「web-build 45+12.9~17.5 ≈ 57.9~62.5min
+  撞 60min 上限」模型两条前提都不成立——
+  1. **#518（main 已合）把 CI 转换改并行 + zip 级 sha1 缓存**
+     （`scripts/convert-swf.sh` → microbuild `-j nproc` 转进 ~/swf-zips，
+     actions/cache 键 `swf-zips-v1-hashFiles(libraries.xml,assets/legacy-assets.txt)`，
+     未变件按 sha1 跳转）。main 绿跑实测（run 52877339749）：构建步
+     9.5min（缓存命中近零转换）、单测 1.1min、T2/T3 双闸 ~23min
+     （固定成本大头）。装饰入库的首跑（cache miss 但 restore-keys 前缀
+     命中 main 缓存）：只有 729 件装饰 zip 需要新转，microbuild 并行
+     ~7min 量级（#518 实测 4656 件 7min）；装饰 zip 一转进缓存后所有
+     后续构建零成本。重跑（cache hit）web-build 估 35min 量级，远未撞
+     60min。
+  2. **串行退路（分支未合 main 的 web.yml 形态，无并行无缓存）**：
+     visit 1 的「45min 基线」高估——write-tests 两轮 CI（4658 库无装饰）
+     构建步实测 19m18s/19m36s（含串行转换），而全 job（build+test+T2
+     双闸）≈ 19.5+1+23+2 ≈ 45min。implement visit 1 的取消是**外部
+     取消**（构建步 cancelled at 25m55s，job 全程 26m52s——非 60min
+     超时），不构成预算证据。装饰块的声明顺序 = 串行转换顺序（堆随
+     已转库数劣化）——**装饰块整体移到 libraries.xml 最前 + 块内重件
+     （59/1/74/16/49）先转**（生成器 canonicalize 幂等维护，why 见
+     gen_decor_libs.py HEAVY_FIRST 头注）：重件在堆最小时转完，串行
+     增量成本压到 intrinsic（扣 VM 启动净 ~12min）量级而不是劣化放大
+     值，串行全 job 估 ~50min 上下、在帽内但无余量。串行退路因此是
+     「能过但紧」而不是「必撞帽」。
+  3. **T2 边际成本 ≈ 0**：装饰 730 件的 render-inputs/render-baseline
+     已随本单入库，指纹（swf sha1 + zip 内容 sha1 归一 + probe sha1）
+     命中即跳过重采，只留 ~1/32 canary 抽样的常数级成本。
+  结论：合并主流水线（并行+缓存）下预算充足；纯串行退路下紧但能过；
+  真正的不确定性在编排器推 PR 前是否把 main 合进分支（决定跑哪条
+  转换路径）——这是流水线结构性问题，不在本单写面。
+  本地验证构建前**必须先跑 microbuild**
+  预转换（见上文通用规则），裸 openfl build 在 729 件新增库上会串行
+  磨光超时。
+- **帧脚本面**：生成器内置 audit_frame_scripts（tag 流计 DoABC/DoAction/
+  DoInitAction + ShowFrame）全族走查：729 件里 381 件根时间轴多帧（无
+  脚本时靠结构推进零补偿义务——多帧 ≠ 要补偿），DoABC 命中仅两件——
+  diy/45 是五 op 空壳构造器（无行为可补，不登记），diy/213 文档类
+  frame1 是 bg_mc/mask_mc 的 cacheAsBitmap+mask 位图遮罩配对，走
+  `src/shim/Diy213MaskWiring.hx` 接线胶水路（why 见其头注：
+  FrameScriptCompensation 登记表原语通道没有声明存取器属性写形态，
+  扩枚举会破 PastureFrameScriptCompensationTest 对 FrameScriptAction
+  的穷尽式 switch——该测试 append-only 不可改）。
+- **T2 基线补采**：入库当轮必须
+  `node tools/RenderGate.mjs --update-baseline --only farm/diy`
+  （子串同时命中 `farm/diy/<n>.swf` 与 `farm/diy/board/1.swf`——
+  board 基线已存在，diff 只落新增装饰件）。
+- **看板（diy/board/）不在本族**：boards 段配置 35 条、部署目录 34 件，
+  当前只打包 board/1.swf——同型缺口归后续单（#459 明文只修装饰）。
 
 ### 牧场素材五族（#249：对账入库 + 帧脚本登记先行）
 

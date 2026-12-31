@@ -5502,3 +5502,83 @@
   区域经水面 hitArea 落回 onClick 路径，旗子每帧贴着自己的鱼——点测与
   绑定鱼 harvest 收敛同结果。判这类「死代码」前先用 dump 工具看符号的
   PlaceObject 序列，别只看反编译脚本。
+
+## 2026-12-30 · #459 write-tests（eval 测试读 MB 级 legacy 文本禁 matchedRight 循环：对账门 4 用例 ×49 秒冲破 5 分钟验收门）
+
+- **`EReg.matchedRight()` 逐次推进是大文本上的 O(n²)**：matchedRight 每次
+  把余串整段复制一份，对 990 KB 的 nc_data.php 扫 5920 行 `<asset>` 实测
+  一次 48.9 秒（haxe --interp 同机对拍：按字面量 split 后逐片锚定匹配
+  38 ms，~1300 倍）。write-tests attempt 1 栽在这里：四个对账用例各提取
+  一遍 ≈196 秒，叠加 ~200 秒的既有套件基线，`haxe test.hxml` 5 分钟验收
+  门超时整轮报废——测试逻辑全对，死在遍历形状上。防：凡测试要「读配置
+  对账」，先看文本尺寸再选遍历；大文本一律单遍 `split(字面量)` + 逐片
+  锚定判式（等价性依据：分隔字面量含引号就不可能落在 `[^"]+` 值域内部，
+  切片点要么恰是匹配起点、要么是本就会被跳过的出现处，见
+  test/DecorAssetReconcileTest.hx assetTable 注释），提取结果加进程内
+  静态缓存让同一轮多用例共用一次。
+
+## 2026-12-31 · #459 implement（转换耗时测量口径：超售并发 wall 是争用数；neko run.n 目录模式崩 max_string_size）
+
+- **超售并发实测的 per-件 wall 不能直接当转换成本**：write-tests visit 3 记
+  「728 件 5 并发实测 37 分钟、diy/1 单件 301.7s」——5 进程压 2 核（cgroup
+  cpu.max 200000/100000）是 2.5 倍超售，重件 wall 被争用放大近 3 倍。
+  implement 净室 -j2 重测同件 wall 113.3s，但 wall 仍带邻进程争用——
+  终值用 **os.wait4 rusage 的 user+sys CPU**（争用无关）：729 件
+  Σcpu 1052.7s（17.5min），diy/1 CPU 94.3s、diy/59 CPU 458.4s。
+  防：转换耗时结论必须写测量口径；超售实测只能当上界，预算裁决用
+  rusage CPU 数。
+- **neko run.n 单件 wall/cpu 含 ~0.4s VM 启动地板**（最小件 849B：wall
+  0.469s、CPU 0.38-0.45s），而构建内嵌转换是 lime→swf handler 单进程
+  串行 in-process（AssetHelper.processLibraries 一次性 `haxelib run swf
+  process`，无 per-件启动）——Σcpu 高估 CI 成本时按
+  Σcpu − N×启动CPU 扣下界（729 件扣 0.38s×729≈4.6min：17.5 →
+  12.9min），反方向的内存累积劣化（microbuild 文档实证 4656 库
+  in-process 8.7GB RSS）无法纯理论相抵，净成本区间只能这么报
+  （12.9~17.5min），精确单值只有实测在跑构建一途。
+- **`neko run.n process <目录>` 批量模式崩 `alloc.c(177) max_string_size`**
+  （微缩 3 件即现）——swf 3.4.0 Tools.hx 目录遍历路径在生产链路从未被
+  走过（lime 喂的是序列化工程文件走 processLibraries），逐件独立进程是
+  唯一可用调用形（microbuild.py 同款）。
+
+## 2026-12-31 · #459 implement visit 2（CI「取消」≠ 超时：cancel-in-progress 会掐死慢跑；声明顺序就是转换顺序——重件先转是预算杠杆）
+
+- **`concurrency: cancel-in-progress` 的 CI 取消不能当预算证据**：#459
+  implement visit 1 的 web-build 构建步在 25m55s 被 cancelled、job 全程
+  26m52s——远不及 60min timeout，是**外部取消**（同 ref 新 push 掐死旧跑，
+  或人工/编排器重推）。visit 1 拿它当「逼近上限」的 BLOCKED 证据链是
+  地基错。防：判 CI 时长证据先看 job 的 conclusion 是 `cancelled` 还是
+  `failure`/`timed_out`、再看超时阈值——`cancelled` 步的耗时对预算模型
+  零信息量（既非上界也非下界）。复核还要看分支 workflow 是否落后于
+  main（workflow 文件来自 pushed commit 自己）——分支没合 main 时跑的
+  是旧 workflow，拿新流水线的结构去解释旧流水线的行为是错配。
+- **libraries.xml 声明顺序 = 串行转换顺序 = 并行派单顺序，重件先转两头
+  受益**：lime AssetHelper.processLibraries 按文档序逐库 in-process 串行
+  转换，堆随已转库数单调劣化（4656 库累积 8.7GB RSS，microbuild.py 文档
+  实证）——同一件在堆大时转更慢，重排不等式（劣化因子单调增 ⇒ 重量级
+  降序总成本最低）决定**重件排最前**。microbuild 并行转换按同一文档序
+  派单：diy/59（388-458s 单件病型）若排在 4600+ 件之后才启动，单件即成
+  关键路径尾巴裸烧 6.5 分钟；排第一则第一秒开工、被长任掩蔽。#459
+  implement visit 2 把装饰块整体 canonicalize 到 libraries.xml 最前 +
+  块内重件（write-tests 转换普查 CPU top5）先转（生成器幂等维护）。
+  防：以后凡一次入库几十件以上的资产族，生成器都要做 canonical 排序
+  （重件先），别把「追加在 </project> 前」当默认——那个位置是串行
+  劣化最重、并行派单最晚的双重最差位。
+- **「45min 基线」要落到步级实测再外推**：main 绿跑步级实测（run
+  52877339749）：构建 9.5min（#518 并行+zip 缓存命中）、单测 1.1min、
+  **T2/T3 双闸 ~23min 是 web-build 固定成本大头**——转换优化到头，
+  60min 帽里装不装得下其实看双闸。write-tests 两轮（无装饰 4658 库
+  串行转换）构建步 19m18s/19m36s 一致——串行基线应该用这对数，
+  不是凭印象的 45min。防：预算模型每条输入都要能指到某次 run 的步级
+  时间戳（runs/jobs API 未认证可读），估数标「估」、实测标 run id。
+
+## 2026-12-31 · #459 implement visit 2 补（microbuild 默认 300s 超时 < diy/59 的 388s 本征转换时长：默认参数下它永远转不完）
+
+- **「转换慢件」与「单件转换超时」要对账**：diy/59 本征 388-458s（无争用
+  实测），microbuild 的 CONVERT_TIMEOUT_SEC=300（为 ZipGate 并行假超时
+  调的余量，不是按最慢件设的）——默认参数跑微批，diy/59 每次都 300s 被
+  杀、按腐蚀轮重转 4 次全烧完、最终报「损坏」或永远在差集里。CI 的
+  convert-swf.sh 已用 `--timeout 1200`（#518 落地时按 diy/59 实测调的），
+  本地手工跑 microbuild 也得带 `--timeout 1200`——默认 300 是「本仓
+  最慢件进来之前」时代的余量。防：以后再入库转换病型慢件，先看
+  CONVERT_TIMEOUT_SEC 盖不盖得住它；慢件名单（diy/59 388s、diy/1 94s
+  rusage）在 assets.md 装饰族节。

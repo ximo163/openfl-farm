@@ -531,6 +531,17 @@ class FrameScriptCompensation {
 			frame: 75,
 			actions: [RemoveSelf]
 		}
+		// issue #459 装饰素材族（diy/<n>.swf 729 件）帧级动作面全族清查
+		//（tools/gen_decor_libs.py audit_frame_scripts，tag 流走查）：
+		// 仅 diy/45/diy/213 带 DoABC。diy/45 的 45_fla.sprite2_2 构造器
+		// OThis/OScope/OConstructSuper/ORetVoid 五 op 空壳——空体不登记。
+		// diy/213 的文档类 1_fla.MainTimeline frame1 是 bg_mc/mask_mc 的
+		// cacheAsBitmap+mask 配对（位图遮罩）——不进本登记表，走
+		// help.swf 先例的接线胶水路（frame-scripts.md 例外二同款：
+		// shim/Diy213MaskWiring.hx + LocalSwfLoader.attachContent 按
+		// libraryId 挂载；登记表原语通道不适配声明存取器属性写，
+		// 扩枚举会破 PastureFrameScriptCompensationTest 的穷尽式
+		// switch——该测试 append-only 不可改）
 	];
 
 	/** issue #249 牧场素材族登记（1622 行）：机械生成于

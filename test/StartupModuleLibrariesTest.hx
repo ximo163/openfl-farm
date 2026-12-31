@@ -29,6 +29,13 @@ import utest.Assert;
  * 覆盖范围 = 启动窗口会请求的全部 module swf。懒加载模块（shop/decorate/
  * warehouse/loading2，nc_main.php:7/16-18）不在窗口内（implement 阶段 25s
  * node 冒烟确认未请求），其入库随各自模块片处理。
+ *
+ * // changed for #459: 表内 farm/diy/1.swf 行是装饰 swf，其库 id 随撞名消歧
+ * 由裸数字 "1" 改名 diy_1（module/ui/flower/ 同为数字文件名会撞库，改名
+ * 形状由 shim.LocalSwfLoaderIdTest 钉死）——该行不再硬编码行 id，期望库名
+ * 由 libraryIdForUrl 现推，修复前后都必须绿（implement 对 test/** 只增，
+ * 钉死改名前形态 = 修复后本文件永远红）。其余行 id 与 swf 文件名同形、
+ * 不受本单改名影响，仍按行 id 等值断言。
  */
 @:access(shim.LocalSwfLoader)
 class StartupModuleLibrariesTest {
@@ -53,7 +60,9 @@ class StartupModuleLibrariesTest {
 		{url: CORE_URL + "/module/ui/gifts_v_11.swf", id: "gifts_v_11"},
 		{url: CORE_URL + "/module/ui/pool_v_13.swf", id: "pool_v_13"},
 		// FarmLiteModel.as:207（相对 URL 形态）：背景默认 module/ui/farm/diy/1.swf
-		{url: "module/ui/farm/diy/1.swf", id: "1"},
+		// // changed for #459: 装饰行 id 随消歧改名（1 → diy_1），不硬编码——
+		// id=null 表示期望库名由 libraryIdForUrl 现推（见表头注释），修复前后都绿
+		{url: "module/ui/farm/diy/1.swf", id: null},
 		// nc_addon.php:81 beastLoaderUrl。启动窗口必发：Main.as:354 启动数据
 		// 到位即调 loadAsyncWildModule（:173），:188-190 无论 _beast 是否为空
 		// 都 loadWildShell（加载不受 param1 门控；FarmApplication.as:766-771
@@ -65,9 +74,17 @@ class StartupModuleLibrariesTest {
 
 	// 不变式 1：LocalSwfLoader.libraryIdForUrl 对启动窗口的全部 URL 都能给出
 	// 与 swf 文件名（去 .swf）一致的库名——相对/绝对两种形态都要能映射。
+	// // changed for #459: farm/diy/1.swf 行（id=null）不锁具体库名——装饰库
+	// id 随消歧改名（1 → diy_1），锁死改名前形态则修复后必红；该行只锁
+	// 「仍在映射域内」（映射落空 = 取库链不进本地化域，启动背景必然丢失），
+	// 改名后的 id 形状由 shim.LocalSwfLoaderIdTest 钉死。其余行照旧等值断言。
 	public function test_library_id_mapping_covers_startup_window_module_swf_urls() {
 		for (r in STARTUP_WINDOW) {
-			Assert.equals(r.id, LocalSwfLoader.libraryIdForUrl(r.url), 'url=${r.url}');
+			if (r.id == null) {
+				Assert.notNull(LocalSwfLoader.libraryIdForUrl(r.url), 'url=${r.url}');
+			} else {
+				Assert.equals(r.id, LocalSwfLoader.libraryIdForUrl(r.url), 'url=${r.url}');
+			}
 		}
 	}
 
@@ -103,8 +120,12 @@ class StartupModuleLibrariesTest {
 			return;
 		}
 		for (r in STARTUP_WINDOW) {
-			Assert.isTrue(declared.exists(r.id),
-				'libraries.xml 缺 <library id="${r.id}">：启动窗口会请求 ${r.url}，'
+			// // changed for #459: id=null 的行（farm/diy/1.swf）库名由映射现推
+			// ——断言「当时现行映射给出的库名必须已声明」对改名中性（"1" 与
+			// "diy_1" 都过），改名只落映射侧或只落声明侧都会红（错位当场发现）。
+			var id:String = r.id != null ? r.id : LocalSwfLoader.libraryIdForUrl(r.url);
+			Assert.isTrue(declared.exists(id),
+				'libraries.xml 缺 <library id="${id}">：启动窗口会请求 ${r.url}，'
 				+ '未入库的 module swf 在 html5 下发真实网络请求（冒烟静态服务器无此路径'
 				+ '→ console.error 404 → web-smoke FAIL）');
 		}

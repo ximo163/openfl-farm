@@ -107,3 +107,66 @@ Module.onLoadModuleFile → RSLManager.requestFile（nc_main.php:17 moduleList
   怪癖、boardArray 重标、selectBoard/selectDecorate 单飞与成败回包事件）。
 - `test/module/decorate/ModuleDecorateTest.hx`：壳行为 + eval getClass
   恒 null 前提。
+
+## 装饰素材入库（issue #459：734 件配置引用全量打包）
+
+装饰**素材**（区别于本页上面的 decorate_v_0 编辑窗模块）的消费链：
+`BackgroundModel.buildDecor`（BackgroundModel.as:174-218）逐槽调
+`GetCropID.idToDiyUrl2`（:81-108）——item_info 条目 asset_id.m 经 assets
+表解出 `$url/module/ui/farm/diy/<n>.swf` 整条 URL，经 RSLLoader 组加载
+**整个 swf 的根时间轴**（不逐符号取件——无 shim/dceAnchor 义务，
+issue #459「装饰是整个 swf 根时间轴，不需要逐个写符号类」）。#459 前只
+打包了 4 件（diy/1-4），买/预览其余装饰画面不变（issue 现象本体）。
+
+- **入库域 = nc_data.php item_info 各条 asset_id.m**（不是目录枚举：
+  目录里另有 30 件孤儿 swf 无消费点，打包白占转换时间）。734 件去重集
+  的提取逻辑在生成器（Python）与对账门（Haxe）里**独立实现两份**——
+  对账的意义就是两份独立推导必须得出同一结论。
+- **生成器 `tools/gen_decor_libs.py`**（幂等）：libraries.xml 声明
+  + legacy-assets.txt 行两件套（无 shim 件套）；库 id `diy_<n>`。装饰块
+  canonicalize 到 libraries.xml 最前、块内重件（59/1/74/16/49）先转——
+  声明顺序 = 串行转换顺序（堆劣化）= microbuild 并行派单顺序，预算面
+  见下；diy_1..diy_4 留在 V2/启动链叙事组原位（注释指涉对象）。内置
+  audit_frame_scripts 帧级动作面走查（tag 流计 DoABC/DoAction/DoInitAction
+  + ShowFrame），命中即红字列出让 agent 按 frame-scripts.md 裁决。
+- **库 id 消歧**：裸数字文件名与 module/ui/flower/（20 件同为纯数字）撞库
+  ——board_ 先例目录前缀消歧，装饰加 `diy_` 前缀（旧四件 id="1".."4"
+  同批**改名** diy_1..diy_4——并存是撞库温床，issue 原文「同步改……
+  现有的 4 个 id」）。映射侧 `LocalSwfLoader.libraryIdForUrl` 的 diy 特判
+  必须排在 board 特判**后**（diy/board/ 同含 diy/ 段，次序反了看板错配
+  diy_1）。flower 不加前缀（issue 只授权装饰让出裸数字号段）。
+- **豁免五件**（对账门 `test/DecorAssetReconcileTest.hx` EXEMPTIONS 与
+  生成器同集，计数钉 5——扩豁免必须重写钉并附逐件转换实证）：
+  missing 627/669（部署包无文件，原版同样 404）、corrupt 265（zlib
+  adler32 坏）、pipeline 62/64（内嵌 JPEG 无 SOF/SOS，exporter JPEG3
+  分支崩 Invalid field access width——haxelib swf 3.4.0 只读不可修）。
+  **diy/59 不是豁免件**：转换病型慢（CPU 实测 458s≈7.6 分钟，write-tests
+  不限时 388s 同量级）但可转换，「不要自行只打包一部分」禁止摘件；
+  构建时间预算问题走 issue 明文保留的 BLOCKED 出口，不走豁免。
+  **预算面（2026-12-31 implement visit 2 复核，推翻 visit 1 BLOCKED）**：
+  #518（main 已合）把 CI 转换改并行 + zip 级 sha1 缓存，main 绿跑实测
+  全 job 中 T2/T3 双闸 ~23min 才是固定成本大头，转换缓存命中后构建步
+  9.5min；装饰首跑只有 729 件新 zip 要转（并行 ~7min 量级），入库后
+  零边际成本，web-build 估 35min 量级远未撞 60min。串行退路（分支未
+  合 main 的旧 workflow）靠「装饰块移 libraries.xml 最前 + 重件先转」
+  （生成器 canonicalize 幂等维护）把增量压到 intrinsic ~12min，全 job
+  估 ~50min 紧但能过——visit 1 的取消是外部取消（非 60min 超时），
+  BLOCKED 前提不成立（证据与逐口径推导详见 architecture/assets.md
+  装饰族节）。
+- **对账门 `test/DecorAssetReconcileTest.hx`**（#459 write-tests）五条
+  不变式：提取锚 734、声明/清单逐件在册且每路径恰一条、豁免精确
+  （missing 集合 == 部署包缺失集合）、库 id 全局唯一。
+  `test/shim/LocalSwfLoaderIdTest.hx` 钉消歧映射：diy_ 前缀、装饰/看板/
+  鲜花三族同号互异、board/snd1/snd2 现有映射不变。
+- **diy/213 帧脚本接线**：全族 729 件里仅两件带 DoABC——diy/45 是
+  五 op 空壳（空体不补），diy/213 文档类 1_fla.MainTimeline frame1 是
+  bg_mc/mask_mc 的 cacheAsBitmap+mask 配对（位图遮罩）。走
+  `shim/Diy213MaskWiring` 接线胶水路（help.swf 先例，LocalSwfLoader.
+  attachContent 按 libraryId=="diy_213" 挂载），不进 FrameScriptCompensation
+  登记表——登记表原语没有声明存取器属性写形态，扩枚举会破
+  PastureFrameScriptCompensationTest 对 FrameScriptAction 的穷尽式
+  switch（该测试 append-only 不可改，lessons 有专条）。
+- **看板（diy/board/）不在本族**：boards 段配置（nc_data.php:5974-6014）
+  35 条，部署目录 34 件 swf，当前只打包 board/1.swf——与装饰同型的
+  「配置里有、包里没打包」缺口，#459 明文只修装饰，看板族归后续单。
+

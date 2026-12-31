@@ -131,7 +131,13 @@ class LocalSwfLoader extends Loader {
 	// 前缀消歧（libraries.xml 的 id="board_1" 同款）。例外二：mc/main/sound/
 	// animal/<1|2>/s<cId>.swf 幼仔叫声两声道文件名相同（ShopSeedWindow.
 	// onSoundClick/2 按声道目录拼 URL），同型撞名——加 snd1_/snd2_ 声道前缀
-	// 消歧（libraries.xml 的 id="snd1_s1001"/"snd2_s1001" 同款，#89）
+	// 消歧（libraries.xml 的 id="snd1_s1001"/"snd2_s1001" 同款，#89）。
+	// 例外三（#459）：ui/farm/diy/ 装饰素材全族 734 件入库后，纯数字文件名
+	// 与 module/ui/flower/ 的数字文件名撞库（flower/1.swf vs diy/1.swf，
+	// 部署包两目录逐文件核实全数字），装饰照 board_ 先例加 diy_ 前缀消歧
+	// （board 特判必须先于 diy 特判——diy/board/ 同含 diy/ 段，次序反了
+	// 看板会错配成 diy_1）；flower 不加前缀——#459 只授权装饰让出裸数字
+	// 号段，flower 的数字 id 由装饰让位后独占
 	private static function libraryIdForUrl(url:String):String {
 		if (url == null) {
 			return null;
@@ -149,6 +155,8 @@ class LocalSwfLoader extends Loader {
 		var id:String = filename.substr(0, filename.length - 4);
 		if (tail.indexOf("diy/board/") != -1) {
 			id = "board_" + id;
+		} else if (tail.indexOf("ui/farm/diy/") != -1) {
+			id = "diy_" + id;
 		}
 		if (tail.indexOf("sound/animal/1/") != -1) {
 			id = "snd1_" + id;
@@ -236,6 +244,11 @@ class LocalSwfLoader extends Loader {
 		// 残缺）。修复前置后，量测走到的都是补过洞的 range，告警 0。
 		if (libraryId == "help" && Std.isOfType(content, MovieClip)) {
 			HelpGuideWiring.attach(cast(content, MovieClip));
+		}
+		// #459 diy/213.swf 文档类帧脚本等价（位图遮罩配对）：与 help 同位、
+		// 同先于 Loader_onComplete，why 见 shim/Diy213MaskWiring.hx 头注
+		if (libraryId == "diy_213" && Std.isOfType(content, MovieClip)) {
+			Diy213MaskWiring.attach(cast(content, MovieClip));
 		}
 		Loader_onComplete(content);
 		// #58 帧脚本补偿（根时间轴场景）：getMovieClip("") 的根符号无

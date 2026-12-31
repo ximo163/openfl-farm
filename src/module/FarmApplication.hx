@@ -974,6 +974,12 @@ class FarmApplication extends Application implements IMsgCenter {
 		// PORT-UI: issue #120 —— port 层有意偏差的农场刷新悬浮按钮（原版无此
 		// UI），全部逻辑在 shim.RefreshButton，本行是唯一接线点
 		shim.RefreshButton.install(this);
+		// PORT-UI: issue #465 —— android 隐藏好友侧边栏层与刷新按钮本体
+		//（功能不动：模块照常加载、监听不动），全部逻辑在 shim.AndroidHiddenUi，
+		// 本行是唯一接线点；必须排在 RefreshButton.install 之后（按钮实例先
+		// 在 LAYER_TOPMOST 上存在才按名找得到）。install 体 #if android 闸，
+		// html5 不变
+		shim.AndroidHiddenUi.install(this);
 		// PORT-UI: issue #231 —— 触屏输入适配层（悬停→长按 500ms 出 Tip、
 		// 抬起补发 out 不残留、长按吞灭配对点击、光标层整层隐藏），spec/
 		// interaction-map.json 三条 approved 映射的唯一实现体，全部逻辑在

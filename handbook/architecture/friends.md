@@ -4,6 +4,20 @@
 点击行 → SwitchingUser 进好友农场，偷菜/浇水（scrounge）由此进入。
 #20 整片翻译，`decompiled main3_v_221/scripts/module/friend/`。
 
+**android 上整层隐藏（#465，所有者 2026-12-29）**：「好友和同学」侧边栏
+（收起时的竖条和展开后的面板）在 android 真机上看不见也点不到，**功能
+不动**——本模块照常加载、照常跑，只是宿主层 `Consts.LAYER_FRIEND` 整层
+`visible = false`（收起竖条与展开面板同层，一并隐掉；`visible = false`
+的对象 openfl 命中测试跳过，点不到）。实现在 `src/shim/AndroidHiddenUi.hx`
+（`#if android` 闸；html5 不隐——场景对拍与画面基线依赖侧边栏可见），
+接线点 `FarmApplication.startup` 末尾 `shim.AndroidHiddenUi.install(this)`
+一行。**本目录（module/friend）与 FarmStage 一行不改**。普查结论（#465
+实现时）：全 src 没有任何代码对好友层整层写 `visible`——visible 写入全在
+FriendsView 子件（open_btn/close_btn/loading/backEndButton）与其他模块的
+窗口/光标件上，整层翻转一次即稳定，不需要守护。好友农场的进出不受影响
+——侧边栏隐藏后只是没了入口 UI；`MSG_SWITCH_USER` 导航链本身不依赖
+侧边栏可见。
+
 ## 类与职责
 
 - `ModuleFriends`：模块壳（Module 形态，#7 约定）。字段名 `m_firendsCtrl`

@@ -1,9 +1,13 @@
 package shim;
 
+import common.Consts;
+import module.FarmApplication;
+
 /**
- * shim.AndroidHiddenUi —— android 界面隐藏面的判定核（// issue #465
- * write-tests 阶段立契约，throw stub，真身随 implement 原地填实；契约钉死
- * 在 test/shim/AndroidHiddenUiTest.hx）。
+ * shim.AndroidHiddenUi —— android 界面隐藏面的判定核与接线（// issue
+ * #465：write-tests 阶段立契约，implement 原地填实——shouldHide 闭集判
+ * 定 + install 的 #if android visible 翻转；契约钉死在
+ * test/shim/AndroidHiddenUiTest.hx）。
  *
  * 为什么存在（// issue #465，所有者 2026-12-29）：android 真机上右侧
  * 「好友和同学」侧边栏（收起时的竖条和展开后的面板）与右下角绿色圆形刷新
@@ -47,6 +51,53 @@ class AndroidHiddenUi {
 	 * LAYER_* 钉，FarmStage.hx:214 一系）。
 	 */
 	public static function shouldHide(param1:String):Bool {
-		throw new openfl.errors.Error("not implemented");
+		return param1 == Consts.LAYER_FRIEND || param1 == REFRESH_BUTTON_NAME;
+	}
+
+	/**
+	 * 挂载 hook（// issue #465 实现方向「只加一行」）：跟在
+	 * FarmApplication.startup 末尾 shim.RefreshButton.install(this) 旁
+	 *（必须在其后——按钮实例先在 LAYER_TOPMOST 上存在，本钩才找得到）。
+	 * 体整段 #if android（TouchInput.install 同款闸）：html5 编译进本类
+	 * 但从不激活，场景对拍/画面基线不漂移；处理函数不加闸，html5/eval
+	 * 构建替 android 挡常规类型错。两件隐藏逐字对应类头闭集：
+	 *  - 好友层整层 visible=false——收起态竖条与展开面板同层，一并隐掉；
+	 *    普查确认没有任何代码对该层写 visible（visible 写入全在
+	 *    FriendsView 子件/窗口/光标件上，PR 说明登记），翻转一次即稳定。
+	 *  - 刷新按钮本体按名隐——LAYER_TOPMOST 整层不隐（UserChangingBar
+	 *    转圈遮罩与 GameGuide 同层，整层隐了重载遮罩就没了）。
+	 * 隐藏判定经 shouldHide 单口路由：闭集表（AndroidHiddenUiTest）与
+	 * 接线同一判定源，闭集外任何名字进不来。
+	 */
+	public static function install(app:FarmApplication):Void {
+		#if android
+		applyHiddenUi(app);
+		#end
+	}
+
+	// 处理函数本体不加闸（TouchInput 同款纪律）：所有目标都参与类型检查，
+	// html5/eval 构建替 android 挡住常规类型错——闸内只剩一行调用的形状；
+	// android 专属面再由 cpp typer 全量扫描收口（tools/scan_cpp_typer.sh）。
+	// 两件隐藏逐字对应类头闭集，判定经 shouldHide 单口路由——闭集表
+	//（AndroidHiddenUiTest）与接线同一判定源，闭集外任何名字进不来
+	private static function applyHiddenUi(app:FarmApplication):Void {
+		if (app == null || app.farmView == null) {
+			return;
+		}
+		if (shouldHide(Consts.LAYER_FRIEND) == true) {
+			var friendLayer = app.farmView.getLayerByName(Consts.LAYER_FRIEND);
+			if (friendLayer != null) {
+				friendLayer.visible = false;
+			}
+		}
+		if (shouldHide(REFRESH_BUTTON_NAME) == true) {
+			var topLayer = app.farmView.getLayerByName(Consts.LAYER_TOPMOST);
+			if (topLayer != null) {
+				var button = topLayer.getChildByName(REFRESH_BUTTON_NAME);
+				if (button != null) {
+					button.visible = false;
+				}
+			}
+		}
 	}
 }

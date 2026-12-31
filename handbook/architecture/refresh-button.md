@@ -1,4 +1,4 @@
-# 农场刷新悬浮按钮（#143 / #120 / #230，port 层有意偏差）
+# 农场刷新悬浮按钮（#143 / #120 / #230 / #465，port 层有意偏差）
 
 游戏画面右下角的绿色圆箭头悬浮按钮：点一下不退出重进就把农场重载到服务器
 最新状态（好友使坏的草虫、浇水、服务器时间重对齐等）。**原版没有这个 UI**——
@@ -11,14 +11,22 @@
 原地重进好友家而非回家 / 刷新回填金币）由人在 `spec/deviations.json` 维护，
 agent 不写。
 
+**android 上按钮本体隐藏（#465，所有者 2026-12-29）**：`shim.AndroidHiddenUi`
+把本体（按名 `__refresh__`）设为 `visible = false`——看不见也点不到，
+**功能不动**：照常安装、监听全留（隐藏后它仍是金币同步通道，见下「点农场
+图标同步金币元宝」节）。html5 不隐（场景对拍与画面基线依赖可见）。细节与
+隐藏面闭集见 [friends.md](friends.md) 的 #465 节与 `src/shim/AndroidHiddenUi.hx`
+类头。
+
 ## 结构
 
 | 件 | 职责 |
 |---|---|
-| `src/shim/RefreshButton.hx` | 按钮本体（Sprite + List_Refresh_btn 符号子件，`name="__refresh__"`）：点击分支派发、在飞闸、刷新回填金币（#230）、位置锚定、`install` 幂等挂载 |
+| `src/shim/RefreshButton.hx` | 按钮本体（Sprite + List_Refresh_btn 符号子件，`name="__refresh__"`）：点击分支派发、在飞闸、刷新回填金币（#230）、MSG_SWITCH_USER 监听武装（#465）、位置锚定、`install` 幂等挂载 |
+| `src/shim/AndroidHiddenUi.hx` | android 界面隐藏面（#465）：`shouldHide` 闭集判定核（eval 可测）+ `install` 的 `#if android` visible 翻转接线（好友层整层 + 本按钮本体） |
 | `src/List_Refresh_btn.hx` | `farmui_full_v_40:List_Refresh_btn`（char#312 DefineSprite 单帧，24×24 绿圆箭头，好友栏刷新按钮同款图）的符号 shim——原版脚本类全空（`decompiled farmui_full_v_40/scripts/List_Refresh_btn.as`），无帧脚本可补 |
-| `src/module/FarmApplication.hx` startup | 唯一接线点（上面说的 `install` 一行） |
-| `tools/scenario.mjs` `clickRefresh` | 执行器原语：walk 显示树找 `name=="__refresh__"` 直点本体（ToolBar 直点同款模式） |
+| `src/module/FarmApplication.hx` startup | 两个接线点：`shim.RefreshButton.install(this)`（#120）+ 紧随其后的 `shim.AndroidHiddenUi.install(this)`（#465——**顺序契约**：必须先装按钮，AndroidHiddenUi 才按名找得到本体） |
+| `tools/scenario.mjs` `clickRefresh` | 执行器原语：walk 显示树找 `name=="__refresh__"` 直点本体（ToolBar 直点同款模式）。html5 专用——android 上本体隐藏后玩家点不到它，但场景对拍只在 html5 跑，不受影响 |
 | `tools/scenarios/refresh.json` | 对拍场景：enter→land4 种白萝卜→clickRefresh，钉「新 user/run 请求 + 服务器态覆盖本地种植」 |
 | `tools/scenarios/refresh-money.json` | 金币回填对拍场景（#230）：enter→开仓→全部卖出（金币本地增值）→clickRefresh，钉「hostMoney 0→3729→0 回落快照值」（3729 = 六件可卖果实乘和——夹具七件中胡萝卜被 nc_data.php:6022 isLock:"1" 锁仓排除，原版锁仓门顺带被钉）。**为什么不并进 refresh.json**：`RefreshScenarioContractTest` 钉死三步 enter→plant→refresh，而种植应答 echo 无 money 键（`farmlandstatus_planting.php:79`——种植耗种子不耗金币），三步形态下金币检查点恒真空转 |
 
@@ -98,6 +106,43 @@ nc_data 作物配置 `isLock:"1"` 锁仓排除（`source/xml/mod/nc_data.php:602
 ——原版「锁仓果实不进全部卖出」顺带被本场景钉住，首跑实测记录证实。
 诚实局限：nodeboot 静态 fixture 无服务器状态机，卖出后仓库重拉
 仍回 7 件夹具——只钉金币面不钉仓库内容面。
+
+## 点农场图标同步金币元宝（#465，不限 android——html5 一起生效）
+
+**为什么需要**：顶栏农场图标的 `"farm"` 分支与在家点本按钮派发的是同一个
+`MSG_SWITCH_USER + null`（`src/module/uitools/UIController.hx:271-273`）。
+#465 把按钮在 android 上隐藏后，在家刷新的触发面只剩农场图标，而「待回填」
+标志此前只有按钮点击一个置位点——没人置标志，图标刷新的金币/元宝不回填，
+#230 在 android 上等于失效。补挂第二个置位点（**两个触发点**：按钮点击 +
+MSG_SWITCH_USER 监听），全部在 shim，翻译类不动：
+
+- `RefreshButton` 经 `m_app` 监听 `MSG_SWITCH_USER`（`onAddedToStage`），
+  按 `shouldArmBackfillOnSwitchUser` 三条件武装：在飞闸开 + 在家
+  （`Session.me == true`）+ 载荷 null。三条件逐字对应 issue：从好友农场
+  点图标回家时 `me` 为 false（currentUser 到应答落地才换），不置标志；
+  载荷是 Friend（好友列表行点击去好友农场）或 `{"__reload__":true}`
+  （好友农场原地重进）都不是回家的全量重载，不置。
+- **优先级接线契约**：监听必须以高于 `FarmApplication.onSwitchUser`
+  （优先级 0）的优先级注册（实现取 1）——否则其同步链（switchUser →
+  reloadGameData → `MSG_USER_SWITCH_FLAG showLoading:true`）先跑完，
+  同优先级后注册的本监听读到的闸恒关、永远不武装。eval 单测直接调方法
+  钉不到这条，真接线的防错只在注册优先级。
+- 「两处不能重复处理」：按钮自己点击时先武装（#230 语义）再派发，同一条
+  派发也会流到自己的新监听——两处武装同一个 Bool 标志**幂等**，消费即清
+  的「只回填一次」不变。消费面一条不改，复用 #230 的 `onGameDataReloaded`
+  （金币 FB 同一次 `updateHostAccount` 调用同生共死——金币零差不挡元宝差）。
+- 载荷 null 的派发点不止图标一个（Session 狗/狗粮道具、扩建成功、狗买入、
+  免费装饰、UIController decorate 回家分支——`RefreshButton.hx` 类头列全）：
+  按 issue 原文口径「载荷为 null 且当时在自己农场」判，不按派发点白名单。
+- 在飞闸同样覆盖图标触发：重载进行中（`showLoading:true` 到 false 之间）
+  的触发是无效触发不置标志——否则先前发起的那条重载（若是去好友农场的
+  导航）的应答会先消费标志，而 `switchUser(null)` 已把 `m_backToHost`
+  覆写成 true、该应答按回家分支处理照派 MSG_RELOAD_GAME_RESULT，回填它
+  会把 host 的账改成好友的钱。单测
+  `test_switchUserDuringInFlightReloadCannotCorruptHostAccount` 钉死全序列。
+
+deviation 候选「点农场图标同步金币」在 `RefreshButton.hx` 类头点名，由人
+登记，agent 不写 spec/。
 
 ## 位置锚定约定
 

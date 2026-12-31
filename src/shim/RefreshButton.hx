@@ -203,6 +203,12 @@ class RefreshButton extends Sprite {
 		this.adjustPosition();
 		stage.addEventListener(Event.RESIZE, this.onStageResized);
 		this.m_app.addEventListener(Consts.MSG_USER_SWITCH_FLAG, this.onUserSwitchFlag);
+		// 优先级 1：必须排在 FarmApplication.onSwitchUser（优先级 0，
+		// FarmApplication.hx:963）之前——否则其同步链先派 MSG_USER_SWITCH_FLAG
+		// showLoading:true 把闸关掉，本监听读到的闸恒关、永远不武装（
+		// shouldArmBackfillOnSwitchUser 头注的接线契约）。同一优先位再补一条
+		// 无碍：本监听只读闸与载荷，不写派发链上的任何状态
+		this.m_app.addEventListener(Consts.MSG_SWITCH_USER, this.onSwitchUserMessage, false, 1);
 		this.m_app.addEventListener(Consts.MSG_RELOAD_GAME_RESULT, this.onGameDataReloaded, false, 0, true);
 	}
 
@@ -277,8 +283,8 @@ class RefreshButton extends Sprite {
 		session.updateHostAccount(d, 0, data._user._fb - host._fb, 0);
 	}
 
-	// ---- issue #465（write-tests 立契约，throw stub，implement 原地填实；
-	// 契约钉死在 test/shim/RefreshButtonTest.hx 的 #465 节）----
+	// ---- issue #465（write-tests 立契约、implement 原地填实；契约钉死在
+	// test/shim/RefreshButtonTest.hx 的 #465 节）----
 
 	// write-tests（// issue #465）钉下的决策纯函数：一条 MSG_SWITCH_USER 派发
 	// 是否武装「待回填」标志。三条件全真才武装（缺一即不武装）：
@@ -306,7 +312,10 @@ class RefreshButton extends Sprite {
 	// （switchUser → reloadGameData → MSG_USER_SWITCH_FLAG showLoading:true，
 	// :828）先跑完、同优先级后注册的本监听读到的闸恒关，永远不武装
 	private static function shouldArmBackfillOnSwitchUser(inFlight:Bool, me:Bool, payload:Dynamic):Bool {
-		throw new openfl.errors.Error("not implemented");
+		if (inFlight == true || me != true) {
+			return false;
+		}
+		return payload == null;
 	}
 
 	// MSG_SWITCH_USER 监听（// issue #465）：按钮在 android 上本体隐藏后
@@ -320,7 +329,9 @@ class RefreshButton extends Sprite {
 	// （issue「按钮自己点击时也会发这个消息，两处不能重复处理」）；android
 	// 的隐藏不摘监听，本监听正是隐藏后的金币同步通道
 	private function onSwitchUserMessage(param1:CommonEvent):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (shouldArmBackfillOnSwitchUser(this.m_reloadInFlight, Session.getInstance().me == true, param1 == null ? null : param1.data) == true) {
+			this.m_pendingMoneyBackfill = true;
+		}
 	}
 
 }

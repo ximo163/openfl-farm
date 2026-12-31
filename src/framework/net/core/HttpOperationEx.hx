@@ -46,7 +46,19 @@ class HttpOperationEx extends HttpOperation {
 		DiagLog.netEnd(param1.currentTarget); // PORT-NOTE: 诊断打点，不改行为（// issue #184）
 		if (m_isHandled == false) {
 			_loc2_ = Reflect.field(param1.currentTarget, "data");
+			// PORT-NOTE: 偏差候选「请求超时改为逐请求有效」的复用保护（issue #463
+			// 「防止回复处理时误伤新请求」）：RESULT 派发期间 CmdServiceRequest.destroy
+			// 会把本对象 free 回池（CmdServiceRequest.hx:114-122 在 onRequestSuccess/
+			// onRequestFailed 末尾同步执行），池复用链上借到同一个对象的新请求会
+			// open() 换加载器、send() 重置状态——派发前后 _urlLoader 不再是同一个
+			// 就说明本请求已不是对象的当前请求，后置的 m_isHandled 写回与 clearAll
+			// 必须跳过，否则会摘掉新请求的监听、关死新请求的去重门，新请求永远
+			// 没有回音。timerFn/ioerrorHandler/httpStatusHandler 同构
+			var loaderAtSettle:URLLoader = _urlLoader;
 			dispatchEvent(new RequestEvent(RequestEvent.RESULT, _loc2_));
+			if (_urlLoader != loaderAtSettle) {
+				return;
+			}
 			m_isHandled = true;
 		}
 		clearAll();
@@ -74,6 +86,12 @@ class HttpOperationEx extends HttpOperation {
 		m_requestNum = 0;
 		m_isHandled = false;
 		_timer.addEventListener(TimerEvent.TIMER, timerFn, false, 0, true);
+		// PORT-NOTE: 偏差候选「请求超时改为逐请求有效」（issue #463）：原版共享
+		// 静态 _timer 只在这里挂监听、不重启动——clearAll/httpStatusHandler 的
+		// _timer.stop() 一旦被任何一个请求的收尾触发，之后发出的所有请求都不再有
+		// 超时兜底。修复后每次发送都确保计时在走（openfl 与 Flash 的 start() 对
+		// 已在运行的计时器都是无操作，反复调无副作用）
+		_timer.start();
 	}
 
 	// HttpOperationEx.as:83-105
@@ -111,7 +129,12 @@ class HttpOperationEx extends HttpOperation {
 						"content": ""
 					};
 					DiagLog.netEnd(this._urlLoader, "timeout"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——须在 clearAll 置空 _urlLoader 前记录
+					// PORT-NOTE: 复用保护同 handleComplete（issue #463）
+					var loaderAtSettle:URLLoader = _urlLoader;
 					dispatchEvent(new RequestEvent(RequestEvent.FAULT, _loc3_));
+					if (_urlLoader != loaderAtSettle) {
+						return;
+					}
 					m_isHandled = true;
 				}
 				clearAll();
@@ -123,7 +146,12 @@ class HttpOperationEx extends HttpOperation {
 					"content": ""
 				};
 				DiagLog.netEnd(this._urlLoader, "timeout"); // PORT-NOTE: 诊断打点，不改行为（// issue #184）——须在 clearAll 置空 _urlLoader 前记录
+				// PORT-NOTE: 复用保护同 handleComplete（issue #463）
+				var loaderAtSettle:URLLoader = _urlLoader;
 				dispatchEvent(new RequestEvent(RequestEvent.FAULT, _loc3_));
+				if (_urlLoader != loaderAtSettle) {
+					return;
+				}
 				m_isHandled = true;
 			}
 			clearAll();
@@ -140,12 +168,25 @@ class HttpOperationEx extends HttpOperation {
 					"errorType": CommandDefs.HTTP_ERR_HTTPSTATUS,
 					"errorContent": param1.status
 				};
+				// PORT-NOTE: 复用保护同 handleComplete（issue #463）——本路径原版
+				// 不走 clearAll 而是自己摘监听/停表，复用期间这些收尾同样会误伤
+				// 新请求（摘掉新请求刚挂回去的计时监听、清掉新加载器），同闸跳过
+				var loaderAtSettle:URLLoader = _urlLoader;
 				dispatchEvent(new RequestEvent(RequestEvent.FAULT, _loc2_));
+				if (_urlLoader != loaderAtSettle) {
+					return;
+				}
 				m_isHandled = true;
 			}
 			if (_timer != null) {
-				_timer.stop();
+				// PORT-NOTE: 偏差候选「请求超时改为逐请求有效」（issue #463）：原版
+				// 先 _timer.stop() 再摘监听——共享静态计时器被单个请求的收尾停掉，
+				// 之后所有在等回复的请求再无超时。改为只摘本请求的监听，没有人再
+				// 等回复时才停表（先摘后判，次序与原版相反是判据成立的前提）
 				_timer.removeEventListener(TimerEvent.TIMER, timerFn);
+				if (_timer.hasEventListener(TimerEvent.TIMER) == false) {
+					_timer.stop();
+				}
 			}
 			if (_urlLoader != null) {
 				_urlLoader.removeEventListener(Event.COMPLETE, handleComplete);
@@ -166,8 +207,16 @@ class HttpOperationEx extends HttpOperation {
 	private function clearAll():Void {
 		close();
 		if (_timer != null) {
-			_timer.stop();
+			// PORT-NOTE: 偏差候选「请求超时改为逐请求有效」（issue #463）：原版
+			// 无条件 _timer.stop()——共享静态计时器被任何一个请求的收尾停掉，
+			// 之后所有在等回复的请求再无超时。改为只摘本请求的监听，没有人再等
+			// 回复时才停表（先摘后判，次序与原版相反是判据成立的前提）；
+			// hasEventListener 经 openfl Listener.match 的 Reflect.compareMethods
+			// 判同实例同方法（eval 实测成立），与 addEventListener 去重同通道
 			_timer.removeEventListener(TimerEvent.TIMER, timerFn);
+			if (_timer.hasEventListener(TimerEvent.TIMER) == false) {
+				_timer.stop();
+			}
 		}
 	}
 
@@ -180,7 +229,12 @@ class HttpOperationEx extends HttpOperation {
 				"errorType": CommandDefs.HTTP_ERR_IOERROR,
 				"errorContent": param1.text
 			};
+			// PORT-NOTE: 复用保护同 handleComplete（issue #463）
+			var loaderAtSettle:URLLoader = _urlLoader;
 			dispatchEvent(new RequestEvent(RequestEvent.FAULT, _loc2_));
+			if (_urlLoader != loaderAtSettle) {
+				return;
+			}
 			m_isHandled = true;
 		}
 		clearAll();

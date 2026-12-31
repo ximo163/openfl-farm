@@ -468,3 +468,15 @@ DefineSound（MP3 11025Hz 16bit mono）×1 + SymbolClass（`Sound_1_<cId>`/
 候选方向：swf 库补 DefineSound 导出、或 shim 通道按 id 直接播 MP3 字节），
 **不要自行发明播放通道**（R12 裁决口径）。MaterialLib 本体不在 Master2
 （mcloader_v_53 加载链提供，见 pasture spec 外部依赖节），属后续模块。
+
+## CI 里的 swf 转换：并行转、结果缓存
+
+openfl 构建自带的 swf 转换是单进程逐个转，几千个图库要十几分钟。CI 在构建前先跑
+`scripts/convert-swf.sh <export/html5 或 export/android>`：用 `tools/microbuild.py --convert-only` 并行转好，
+放进 `obj/libraries/`，构建时直接取用。
+
+- 结果存在 `~/swf-zips`，由 `web.yml`、`android.yml`、`agent-testers.yml` 用同一个缓存键共用；
+  键里是 `libraries.xml` 和 `assets/legacy-assets.txt` 的内容，变了会从最近一份开始，只转新增的。
+- swf 内容变了会重转（microbuild 按 sha1 判断）。
+- 换 swf 库的版本时，把三处缓存键的 `swf-zips-v1` 改成 `v2`，否则会继续用旧版本转出来的结果。
+- 实测（2026-12-31，4656 个图库，没有缓存时）：全部转完 7 分钟；html5 构建 20 → 7 分钟，android 34 → 21 分钟。

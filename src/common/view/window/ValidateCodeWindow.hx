@@ -91,13 +91,18 @@ class ValidateCodeWindow extends AddButtonWindow {
 		panelTitle.x = (this.width - panelTitle.width) * 0.5;
 	}
 
-	// ValidateCodeWindow.as:81-90
+	// ValidateCodeWindow.as:81-90。PORT-NOTE(img-url-base，// issue #460)：
+	// 原版 url 本身就是裸随机数相对串（ValidateCodeWindow.as:88
+	// `"" + Math.random()`——验证码服务端点缺失的原版 quirk，本部署照样
+	// 取不到图）；它仍是「相对」形态，原版靠 Flash 播放器按 swf 所在 URL
+	// 解析，android/cpp 无「源」。进网络前经 shim.ImgUrlBase.resolveForFetch
+	// 补基——与原版解析方向一致，不修复也不改变验证码取不到图的事实
 	private function imgRenew(param1:TextEvent):Void {
 		if (this.img_loader == null) {
 			return;
 		}
 		this.img_loader.unload();
-		this.imgrequest.url = Std.string(Math.random());
+		this.imgrequest.url = shim.ImgUrlBase.resolveForFetch(Std.string(Math.random()));
 		this.img_loader.load(this.imgrequest);
 	}
 

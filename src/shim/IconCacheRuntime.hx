@@ -60,8 +60,9 @@ import openfl.utils.ByteArray;
  *  - 相对（vipseeds 族形态）：补基 `<后端基址>/home/qqfarm/core/`——与
  *    CGI 的 *.php 改写同一部署事实（build.sh:40 source/core →
  *    www/home/qqfarm/core/；SwfUrlBase.CORE_BASE/AndroidBackend.CORE_PATH
- *    先例，本类 joinCore 是第四份拷贝）。**改写后缀门不同**：CGI 只认
- *    .php，图标是 .jpg/.png——本类判式只查「相对」（无 scheme/不以 /
+ *    先例）。// issue #460：补全规则单源移到 shim.ImgUrlBase，本类
+ *    委托，第四份拷贝已收编。**改写后缀门不同**：CGI 只认
+ *    .php，图标是 .jpg/.png——判式只查「相对」（无 scheme/不以 /
  *    或 # 开头），族命中已在 beginLoad 闸内滤过（非族相对 URL 到不了
  *    本函数）。
  *  android 基址：AndroidBackend.resolveBase（flashvar farm_backend 覆盖
@@ -163,61 +164,25 @@ class IconCacheRuntime {
 	 * 相对的按部署事实补基（android 默认/flashvar 基址，linux 冒烟
 	 * QFARM_BASE_URL 优先——类头「URL 解析基址」节）。url 为 null 原样
 	 * 透传（上游族闸已滤，防御而已）。
+	 * // issue #460：补全规则单源移到 shim.ImgUrlBase（isRelative/joinCore
+	 * 的私有拷贝一并收过去——ImgUrlBase.hx 类头），本函数薄委托。
 	 */
 	public static function resolveForFetch(url:String):String {
-		if (url == null) {
-			return url;
-		}
-		if (!isRelative(url)) {
-			return url;
-		}
-		#if linux
-		var envBase:String = SwfUrlBase.envBaseUrl();
-		if (envBase != null) {
-			return joinCore(envBase) + url;
-		}
-		#end
-		#if android
-		return joinCore(AndroidBackend.resolveBase(common.Settings.getInstance().allCfgData)) + url;
-		#end
-		// sys 其余目标（本地 cpp 调试）：无后端基址可裁决——原样透传，
-		// 取回失败走 failFetch 不落盘（退化原版，失效方向安全）
-		return url;
-	}
-
-	/** 相对 URL 判（与 SwfUrlBase.resolve/AndroidBackend.rebase 的「相对」半逐字同款：无 scheme、不以 / 开头、非锚点）。 */
-	static function isRelative(url:String):Bool {
-		if (url == null || url == "") {
-			return false;
-		}
-		var scheme:EReg = new EReg("^[a-zA-Z][a-zA-Z0-9+.-]*:", "");
-		if (scheme.match(url) || url.charAt(0) == "/" || url.charAt(0) == "#") {
-			return false;
-		}
-		return true;
+		return ImgUrlBase.resolveForFetch(url);
 	}
 
 	/** 绝对形态前缀的基址串集合（android/linux 冒烟两路裁决；无基址目标空表——双登记自然缺位）。 */
 	static function absolutePrefixesOf():Array<String> {
 		var bases:Array<String> = [];
 		#if android
-		bases.push(joinCore(AndroidBackend.resolveBase(common.Settings.getInstance().allCfgData)));
+		bases.push(ImgUrlBase.joinCore(AndroidBackend.resolveBase(common.Settings.getInstance().allCfgData)));
 		#elseif linux
 		var envBase:String = SwfUrlBase.envBaseUrl();
 		if (envBase != null) {
-			bases.push(joinCore(envBase));
+			bases.push(ImgUrlBase.joinCore(envBase));
 		}
 		#end
 		return bases;
-	}
-
-	/** base 尾部 / 容忍拼接（AndroidBackend.joinCore/SwfUrlBase.joinCore 同一部署事实的拷贝——build.sh:40 source/core → www/home/qqfarm/core/）；空基址回空串（调用方据此跳过登记/透传）。 */
-	static function joinCore(base:String):String {
-		if (base == null || base == "") {
-			return "";
-		}
-		var joined:String = base.charAt(base.length - 1) == "/" ? base : base + "/";
-		return joined + "home/qqfarm/core/";
 	}
 
 	/** 缓存目录全路径（尾带 /）；applicationStorageDirectory 不可得即 null。 */

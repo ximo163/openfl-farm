@@ -101,7 +101,14 @@ class FlowerCard extends BaseWindow {
 		this._parent = Reflect.field(super.data, "parent");
 		var _loc1_:Dynamic = Reflect.field(super.data, "flower");
 		if (As3.hasProp(_loc1_, "pic") && Reflect.field(_loc1_, "pic") != "") {
-			this._ld.load(new URLRequest(Reflect.field(_loc1_, "pic")));
+			// PORT-NOTE(img-url-base，// issue #460)：pic 是 flowerPath 拼的
+			// 相对串（flowerPath 后端原文 "module/ui/flower"——
+			// cgi_farm_getusercrop.php:38/user_received.php:19，WarehouseModel
+			// .as:1017/:1099 `_loc2_ + "/" + fId + ".gif"`）；原版靠 Flash
+			// 播放器按 swf 所在 URL 解析，android/cpp 的 lime/curl 无「源」
+			// 读不到。进网络前经 shim.ImgUrlBase.resolveForFetch 补成后端
+			// 完整地址；html5 原样透传（浏览器按页面基址，同原版语义）
+			this._ld.load(new URLRequest(shim.ImgUrlBase.resolveForFetch(Reflect.field(_loc1_, "pic"))));
 		}
 		this._txtMasterName.htmlText = Session.getInstance().host._userName;
 		this._txtFriendName.text = "好友：" + Reflect.field(_loc1_, "friendName");

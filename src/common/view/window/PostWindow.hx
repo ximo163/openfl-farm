@@ -8,12 +8,14 @@ import interfaces.IMsgCenter;
 import openfl.display.Loader;
 import openfl.display.MovieClip;
 import openfl.events.Event;
+import openfl.events.IOErrorEvent;
 import openfl.events.TextEvent;
 import openfl.net.URLRequest;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import report.EventRecorder;
 import shim.As3;
+import shim.ImgUrlBase;
 
 /**
  * common.view.window.PostWindow —— PostWindow.as 逐句对应（issue #45：
@@ -47,6 +49,10 @@ class PostWindow extends AddButtonWindow {
 
 	// PostWindow.as:32
 	private var _loader:Loader;
+
+	// // issue #460：imgUrl 形参留底（原版无此字段——失败诊断日志要照抄传入
+	// 地址，补全后的请求地址由 resolveImgUrl 重放；只服务 onImgError 打点）
+	private var _imgUrlParam:String = null;
 
 	// PostWindow.as:34（ctor :71 置 true；:101/:183 定尺寸分支）
 	private var _fixSize:Bool;
@@ -221,6 +227,7 @@ class PostWindow extends AddButtonWindow {
 		if (param1 == null || param1 == "") {
 			return param1;
 		}
+		this._imgUrlParam = param1;
 		if (this._loader == null) {
 			this._loader = new Loader();
 			this._loader.x = 0;
@@ -229,13 +236,46 @@ class PostWindow extends AddButtonWindow {
 			return param1;
 		}
 		this._loader.unload();
-		this._loader.load(new URLRequest(param1));
+		// PORT-NOTE(img-url-base，// issue #460)：原版 `load(new URLRequest(param1))`
+		// 的相对地址靠 Flash 播放器「按 swf 所在 URL 解析」（/home/qqfarm/core/，
+		// build.sh:40 部署事实）——android/cpp 的 lime/curl 没有「源」，相对图址
+		// （nc_addon.php:98 fishTutorial 原文 module/ui/fish_tutorial.jpg）读
+		// 本地文件必失败。进网络前经 resolveImgUrl（shim.ImgUrlBase 薄委托）补成
+		// 后端完整地址；html5 上 resolveForFetch 原样返回（浏览器按页面基址
+		// 解析，同原版语义），参数逐字不变
+		this._loader.load(new URLRequest(resolveImgUrl(param1)));
 		this._loader.contentLoaderInfo.addEventListener(Event.COMPLETE, this.onLoaded);
+		// PORT-NOTE(img-url-fail，// issue #460)：原版无失败处理——图不来时转圈
+		// 动画永转。这里只停动画 + 一行诊断日志（CAT_ASSET 通道，地址经
+		// sanitizeUrl 脱敏），不加新提示（issue「要做什么」3 原文边界）
+		this._loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, this.onImgError);
 		this.showLoadingAnimation();
 		if (this._postText != null) {
 			this._postText.htmlText = "";
 		}
 		return param1;
+	}
+
+	// // issue #460：set_imgUrl 的 `new URLRequest(param1)`（PostWindow.as:222）
+	// 取址步骤提成可单测函数——android/cpp 上 Loader 没有「swf 所在 URL」的基，相对图址
+	// （nc_addon.php:98 fishTutorial 原文 module/ui/fish_tutorial.jpg）取不到，
+	// 窗口空白且 onEffectEnd 按图幅 0×0 居中偏位；进网络前经
+	// shim.ImgUrlBase.resolveForFetch 补成后端完整地址（html5 原样——浏览器
+	// 按页面基址解析，同原版语义）。eval 无法观察 Loader 实际请求
+	// （issue 测试节原文），取址步骤即单测面，契约钉在
+	// test/common/view/window/PostWindowImgUrlTest.hx
+	private static function resolveImgUrl(param1:String):String {
+		return ImgUrlBase.resolveForFetch(param1);
+	}
+
+	// // issue #460：图片加载失败收口——原版无此处理器（PostWindow.as 只挂
+	// COMPLETE）。只停转圈动画 + 诊断日志一行（地址=传入形参与补全后两形态、
+	// 原因=IOErrorEvent.text，均过 sanitizeUrl 脱敏），不加新提示
+	private function onImgError(param1:IOErrorEvent):Void {
+		this.stopLoadingAnimation();
+		shim.DiagLog.log(shim.DiagLog.LEVEL_ERROR, shim.DiagLog.CAT_ASSET,
+			"PostWindow imgUrl load failed url=" + shim.DiagLog.sanitizeUrl(this._imgUrlParam)
+				+ " fetch=" + shim.DiagLog.sanitizeUrl(resolveImgUrl(this._imgUrlParam)) + " error=" + param1.text);
 	}
 
 	// PostWindow.as:231-235

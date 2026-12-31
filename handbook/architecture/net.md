@@ -54,3 +54,44 @@ cpp linux 冒烟（`tools/cpp-boot-smoke.sh`，#64）就是这条链的机器验
 QFARM_BASE_URL 指到 CI 后端，xvfb 起二进制走启动链，断言无 Invalid field
 /Uncaught exception/Called from。判定纯逻辑在 `tools/tools/BootSmokeVerdict.hx`
 （bash 只剩进程编排，与 CppTyperScan 同款分层）。
+
+## 图片的基址补全（#460，与 CGI 改写同族不同门）
+
+上面三处改写只认「相对的 *.php」——CGI 全部落点。图片（jpg/png/gif）
+是另一族：规则单源在 `src/shim/ImgUrlBase.hx`（自 IconCacheRuntime
+.resolveForFetch 提出，IconCacheRuntime 改委托，isRelative/joinCore 的私有
+拷贝收编）。判式只查「相对」（无 scheme、不以 / 或 # 开头），**无 .php
+后缀门**；拼到 `<base>/home/qqfarm/core/`（build.sh:40 同一部署事实）。
+`resolveForFetch(url)` 平台分派：html5 原样（浏览器按页面基址，同原版
+语义）；android/eval 走 AndroidBackend.resolveBase（flashvar farm_backend
+覆盖优先、DEFAULT_BASE 兜底——eval 镜像是单测可观测面）；linux 走
+QFARM_BASE_URL；其余目标透传。
+
+图片直拉点的普查与逐处结论（农场侧 `src/module/`、`src/common/`、
+`src/com/qzone/`，牧场 `src/mc/` 不在 #460）：
+
+- **已补全**：PostWindow.imgUrl（鱼塘教程图/公告图——取址提成
+  resolveImgUrl 薄委托，失败停转圈 + CAT_ASSET 诊断行）；花束图三窗
+  FlowerCard/FlowerRenderItem/SendFlowerWindow（pic=flowerPath 拼串，
+  后端原文相对 "module/ui/flower"）；ValidateCodeWindow（原版 url 本身
+  是裸随机数相对串——quirk 照抄，补基只是与原版解析方向一致，不修复
+  验证码取不到图的事实）。
+- **不用动**：头像三处（FriendItemRender/PersonInfo/ProfileHead）走
+  shim.QQOutlets.loadImage——no-op 出口恒不发送，绝对地址族。MaterialProxy
+  的 setDiy（idToDiyUrl 走 nc_data assets 的 `$url` 服务端展开——
+  common.php:15-17 算绝对地址；getSecondUrl 兜底查无数字 id 恒空死支）、
+  loadBillBoard（board 资产同为 `$url` 展开，且到达面是 swf——swf 不在
+  #460）、HarvestAnimationCustom（getHarvrstUrl 同样 `$url` 展开的 swf）。
+- **swf 加载不在本单**：ShortcutBar.loadAdvertiseIcon（teBuRes/kfc）、
+  FlowerPlayer（花束动效 swf）、Master2._ld（牧场 plan.swf）及各
+  LocalSwfLoader 映射点。
+- **ExtLoader 不动**（issue 原文）：vipseeds 四图走 IconCache 取回通道，
+  本就是这条规则的消费点（ExtLoader.hx:262 → IconCacheRuntime →
+  ImgUrlBase）；广告/活动图 Bypass 落回原版路径（原始 URL 直发——
+  服务器下发动态图按绝对地址设计，相对形态到达即退化取不到，与原版
+  部署包跑本后端的可达性同向）。
+- **无消费点不判**：ResourceManager.getImageOrSwf 全仓无调用者。
+
+新模块再遇裸 Loader 拉图：先判 URL 是否可能相对（secondList/flowerPath/
+服务器原文相对串是已知族），是相对就经 ImgUrlBase.resolveForFetch——
+不要再写第三份补基拷贝。

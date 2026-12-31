@@ -28,6 +28,17 @@ import openfl.display.StageScaleMode;
  * 略少（2340×1080 上 473 vs 500）。
  * html5（窗口即 860×500）与桌面窗口（surface 不宽于盒子）不重映射，行为
  * 不变，CI web-smoke 把关。
+ *
+ * #461（2026-12-31）：重映射入口从此只有 install 的一次性——键盘 episode
+ * 期间窗口尺寸可能一去一回（弹出/收起引发 resize，// issue #461），收起腿
+ * 的 resize 常落在 episode 判定核关门之后（window.fullscreen 重申的 Java 侧
+ * sendCommand 在调用线程上等 surface 变化，SDL 事件到 lime 是下个 pump），
+ * 所以「episode 门控重算」会漏掉恢复腿。落地形：`remapToWindow()` 与
+ * install 同门同公式（`viewportHeightFor` 单源）；调用门控在
+ * shim.KeyboardRestoreRuntime（键盘 episode 活跃 + 恢复后 3s 宽限——窗口
+ * 尺寸确实变了才有人调它，没变不动这里，issue「没有变就不要动 PlayerBox」
+ * 的接线面）；键盘 episode 外的 resize（旋转/分屏）仍不在覆盖，行为同
+ * install 一次性时代。
  */
 class PlayerBox {
 	public static function install():Void {
@@ -41,12 +52,7 @@ class PlayerBox {
 		// 只在 surface 宽于原播放器盒子（Project.xml 860）时重映射：
 		// 桌面 860×500 固定窗口维持原样
 		if (windowW > 860) {
-			var scale = windowW / Consts.SCENE_WIDTH;
-			var viewportH = Math.round(windowH / scale);
-			if (viewportH > Consts.SCENE_HEIGHT) {
-				viewportH = Consts.SCENE_HEIGHT;
-			}
-			@:privateAccess stage.__setLogicalSize(Consts.SCENE_WIDTH, viewportH);
+			@:privateAccess stage.__setLogicalSize(Consts.SCENE_WIDTH, viewportHeightFor(windowW, windowH));
 		}
 		#end
 		stage.scaleMode = StageScaleMode.SHOW_ALL;
@@ -58,8 +64,8 @@ class PlayerBox {
 	 * ——不依赖 install 已跑（FarmLite 构造链里 super() 先于 install，
 	 * 皮肤符号可能在 install 前绑定，取值本身与是否重映射过无关）。
 	 * html5 与桌面固定 860 窗口不重映射，恒 1；窗口读不到（eval 单测无
-	 * stage/window）也回 1。旋转/分屏改窗口尺寸不在覆盖（install 同样
-	 * 一次性，见类头）。
+	 * stage/window）也回 1。旋转/分屏改窗口尺寸不在覆盖（重映射门控见
+	 * 类头 #461 节——键盘 episode 外仍是一次性语义）。
 	 */
 	public static function rasterScale():Float {
 		#if html5
@@ -78,27 +84,59 @@ class PlayerBox {
 	}
 
 	/**
-	 * 重映射视口高的纯公式（// issue #461 write-tests 阶段的 throw stub，
-	 * 真身随 implement 原地填实；契约钉在 test/shim/PlayerBoxViewportTest.hx）。
+	 * 重映射视口高的纯公式（// issue #461：从 install 现行实现逐字提取的
+	 * 单源，install 与 KeyboardRestoreRuntime 的 resize 恢复共用，不得抄
+	 * 第二份）。
 	 *
 	 * 为什么存在：issue #461 要做什么 3——键盘收起恢复全屏时「窗口大小如果
 	 * 确实变了又变回来，要保证画面缩放跟着恢复」。install 的重映射只在启动
 	 * 跑一遍（类头「旋转/分屏改窗口尺寸不在覆盖」）：若键盘弹出/收起引发
 	 * window resize 一去一回，收起的瞬间必须按**同一公式**重算逻辑视口——
-	 * 公式因此提成纯函数单源（install 与 implement 的 resize 恢复共用，
-	 * 不得抄第二份）。参数 windowW/windowH 是物理像素（window.width *
-	 * window.scale，与 install 同口径）。
+	 * 公式因此提成纯函数单源。参数 windowW/windowH 是物理像素
+	 * （window.width * window.scale，与 install 同口径）。
 	 *
 	 * 规则（逐字提取自 install 现行实现，不得漂移）：
 	 * scale = windowW / Consts.SCENE_WIDTH；viewportH = Math.round(windowH /
 	 * scale)，上限 Consts.SCENE_HEIGHT（超出钉回）。windowW <= 860 不重映射
-	 * 的门在 install 调用侧，本函数只装公式本身。
+	 * 的门在 install/remapToWindow 调用侧，本函数只装公式本身。
 	 *
 	 * 窗口是否真的会变是 issue 标明未证实的数据缺口（日志落地前不知道）：
-	 * 若诊断证实窗口尺寸全程不变，resize 恢复接线可不落地（issue「没有变
-	 * 就不要动 PlayerBox」），本公式仍归 install 单源使用。
+	 * 若诊断证实窗口尺寸全程不变，resize 恢复接线不落地效果（没人调
+	 * remapToWindow），本公式仍归 install 单源使用（提取本身零行为变化）。
 	 */
 	public static function viewportHeightFor(windowW:Float, windowH:Float):Int {
-		throw new openfl.errors.Error("not implemented");
+		var scale = windowW / Consts.SCENE_WIDTH;
+		var viewportH = Math.round(windowH / scale);
+		if (viewportH > Consts.SCENE_HEIGHT) {
+			viewportH = Consts.SCENE_HEIGHT;
+		}
+		return viewportH;
+	}
+
+	/**
+	 * 按**当前**窗口读数重跑一次启动重映射（install 的等价重入口，// issue
+	 * #461）。只在 android 的键盘 episode 接线里被调（shim.KeyboardRestore
+	 * Runtime——episode 活跃期或恢复后宽限内收到 resize 时；类头 #461 节），
+	 * html5/桌面不会被调到、窗口没变时也不会有人调。门与 install 同形：
+	 * 宽不超 860（桌面固定窗）不重映射；__setLogicalSize 内部走 Stage.
+	 * __resize 全量重导，无需再动 scaleMode。
+	 */
+	public static function remapToWindow():Void {
+		#if !html5
+		var stage = Lib.current.stage;
+		if (stage == null) {
+			return;
+		}
+		var window = stage.window;
+		if (window == null) {
+			return;
+		}
+		// 与 Stage.__resize 同口径的物理像素（install 同款读数）
+		var windowW = window.width * window.scale;
+		var windowH = window.height * window.scale;
+		if (windowW > 860) {
+			@:privateAccess stage.__setLogicalSize(Consts.SCENE_WIDTH, viewportHeightFor(windowW, windowH));
+		}
+		#end
 	}
 }

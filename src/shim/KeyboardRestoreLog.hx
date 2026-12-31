@@ -2,8 +2,8 @@ package shim;
 
 /**
  * shim.KeyboardRestoreLog —— 键盘/全屏诊断日志的**行渲染单源**（// issue
- * #461 write-tests 阶段立契约，throw stub，真身随 implement 原地填实；契约
- * 钉死在 test/shim/KeyboardRestoreLogTest.hx）。
+ * #461 write-tests 阶段立契约，implement 原地填实；契约钉死在
+ * test/shim/KeyboardRestoreLogTest.hx）。
  *
  * 为什么存在（issue #461 要做什么 1 原文）：「先加日志：文本框获得和失去
  * 焦点、窗口大小变化时，各写一行诊断日志，包含窗口宽高、舞台宽高。没有
@@ -15,9 +15,8 @@ package shim;
  * 同款纪律）。
  *
  * —— 类别与级别（裁决登记：issue 只点名要素，格式 agent 自决）——
- * - CAT = "keyboard"：DiagLog 类别词表新成员（九类别词表见 handbook/
- *   architecture/diag-log.md——implement 接线时同步该页与 DiagLog 的
- *   CAT_* 登记）。
+ * - CAT：DiagLog 类别词表成员（implement 已登记 DiagLog.CAT_KEYBOARD，
+ *   十类别词表见 handbook/architecture/diag-log.md；本常量引用该单源）。
  * - LEVEL_EVENT = DEBUG：focusIn/focusOut/winResize 是常态诊断行（低频：
  *   每次焦点变化/尺寸变化一行，审计行「验收链可观测点全在 DEBUG 级」既
  *   有惯例，DiagLog.debugEnabled 默认开）。
@@ -40,33 +39,48 @@ package shim;
  * 映射）、逐条 DiagLog.log 落盘、handbook 画面适配页的日志格式节。
  */
 class KeyboardRestoreLog {
-	/** DiagLog 类别词（keyboard 全屏/键盘诊断族）。 */
-	public static final CAT:String = "keyboard";
+	/** DiagLog 类别词（keyboard 全屏/键盘诊断族）——引用 DiagLog.CAT_KEYBOARD
+	 * 词表单源（implement 登记的 DiagLog 词表成员，#461），不抄第二份字面量；
+	 * 值 "keyboard" 由本类测试钉死，两处漂移即红。 */
+	public static final CAT:String = DiagLog.CAT_KEYBOARD;
 
-	/** 常态诊断行级别（focusIn/focusOut/winResize——DEBUG 级既有惯例）。 */
-	public static final LEVEL_EVENT:String = "DEBUG";
+	/** 常态诊断行级别（focusIn/focusOut/winResize——DEBUG 级既有惯例）。
+	 * 引用 DiagLog.LEVEL_DEBUG 词表单源；「事件行用 DEBUG」的裁决在别名
+	 * 与注释，词不抄第二份。 */
+	public static final LEVEL_EVENT:String = DiagLog.LEVEL_DEBUG;
 
-	/** 恢复触发行级别（状态变迁行，INFO——bootRetry armed 同款先例）。 */
-	public static final LEVEL_RESTORE:String = "INFO";
+	/** 恢复触发行级别（状态变迁行，INFO——bootRetry armed 同款先例）。
+	 * 引用 DiagLog.LEVEL_INFO 词表单源。 */
+	public static final LEVEL_RESTORE:String = DiagLog.LEVEL_INFO;
 
 	/** 文本框获得焦点行：`focusIn win=<W>x<H> stage=<W>x<H>`（小数截断）。 */
 	public static function focusInLine(winW:Float, winH:Float, stageW:Float, stageH:Float):String {
-		throw new openfl.errors.Error("not implemented");
+		return dimsLine("focusIn", winW, winH, stageW, stageH);
 	}
 
 	/** 文本框失去焦点行：`focusOut win=<W>x<H> stage=<W>x<H>`。 */
 	public static function focusOutLine(winW:Float, winH:Float, stageW:Float, stageH:Float):String {
-		throw new openfl.errors.Error("not implemented");
+		return dimsLine("focusOut", winW, winH, stageW, stageH);
 	}
 
 	/** 窗口大小变化行：`winResize win=<W>x<H> stage=<W>x<H>`。 */
 	public static function resizeLine(winW:Float, winH:Float, stageW:Float, stageH:Float):String {
-		throw new openfl.errors.Error("not implemented");
+		return dimsLine("winResize", winW, winH, stageW, stageH);
 	}
 
 	/** 恢复触发行：`restore reason=<reason> win=<W>x<H> stage=<W>x<H>`，
 	 * reason 取 KeyboardRestoreModel.REASON_* 词表原样透传。 */
 	public static function restoreLine(reason:String, winW:Float, winH:Float, stageW:Float, stageH:Float):String {
-		throw new openfl.errors.Error("not implemented");
+		return "restore reason=" + reason + " " + dimsTail(winW, winH, stageW, stageH);
+	}
+
+	/** `<事件名> win=<W>x<H> stage=<W>x<H>` 公共尾段（四行共用，窗口物理
+	 * 宽高在前、舞台逻辑宽高在后；小数截断 Std.int——类头裁决）。 */
+	private static function dimsLine(event:String, winW:Float, winH:Float, stageW:Float, stageH:Float):String {
+		return event + " " + dimsTail(winW, winH, stageW, stageH);
+	}
+
+	private static function dimsTail(winW:Float, winH:Float, stageW:Float, stageH:Float):String {
+		return "win=" + Std.int(winW) + "x" + Std.int(winH) + " stage=" + Std.int(stageW) + "x" + Std.int(stageH);
 	}
 }

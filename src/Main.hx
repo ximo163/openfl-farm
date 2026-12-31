@@ -55,6 +55,11 @@ class Main extends FarmLite {
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();
+		// issue #461：软键盘收起后重申沉浸式全屏的接线（#if android 内生效，
+		// html5/桌面空转——判定核/日志行/全屏链证据见 shim.KeyboardRestore
+		// Runtime 类头）。必须在 PlayerBox.install 之后：恢复腿的视口重算
+		//（remapToWindow）与 install 同公式，启动重映射先有基准值。
+		shim.KeyboardRestoreRuntime.install(Lib.current.stage);
 		// issue #329：时间轴白光滤镜强度补偿 + 弹窗阴影垫底（均 k=1/无目标
 		// 对象时恒等零干预，html5/桌面逐像素不变——接线裁决见两 shim 类头）。
 		// #438 起 TimelineGlowRuntime 的展开只服务软件渲染目标：android

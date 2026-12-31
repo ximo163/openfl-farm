@@ -250,6 +250,43 @@
   生成器+门，别手写几百个同形文件；T2 基线补采的 `--only` 子串大小写
   敏感（`_Seed.swf` 恰好全中本族、不中 fish_seed_XX 小写族）。
 
+### 画面适配与键盘 episode（PlayerBox + KeyboardRestoreRuntime，#461）
+
+屏幕适配的唯一落点是 `src/shim/PlayerBox.hx`（启动把逻辑视口重映射成
+1024×自适应高、SHOW_ALL 铺满全屏——终态裁决与代价见该文件头；html5/桌面
+860 盒子不动）。#461 起它多了第二个重入口，供键盘 episode 接线使用：
+
+- **键盘与全屏的关系**：android 上沉浸式全屏不是 Project.xml/theme 给的
+  （BootTheme 只到 NoTitleBar），是 SDL 的 setWindowStyle 拉起的系统 UI
+  flags；软键盘弹出时系统整组撤销这些 flags 退到非全屏。收起后没人重新
+  进入——SDL 自带的 2 秒重隐链挂在 `onSystemUiVisibilityChange` 上，该
+  回调 API 30 起弃用、Android 14 不再触发，系统导航栏从此常驻，屏幕底部
+  出一条与它同高的黑边盖住工具栏下半截（issue #461 现象）。
+- **恢复**：`shim.KeyboardRestoreRuntime`（判定核
+  `shim.KeyboardRestoreModel` 三态机，契约钉在
+  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**后重申
+  `window.fullscreen = true`——lime 8.3.2 全链（Window → NativeWindow →
+  lime_window_set_fullscreen → SDLWindow::SetFullscreen → SDL 2.28.7 →
+  SDLActivity setWindowStyle）没有任何一层按「已全屏」短路，重申即重新
+  施加沉浸式 flags，**不需要改 android 模板**；逐层证据登记在
+  KeyboardRestoreRuntime 类头「恢复动作」节。两个结束信号：输入型
+  TextField 失焦（返回键收键盘不走这条腿——SDL 层收的，openfl 焦点簿记
+  不动，实际常由收起后的下一次点按补上）+ 窗口重获焦点（切桌面回来路径）。
+  **恢复时机**：防抖 300ms（连续切输入框的 out→in 对不误触发）、恢复后
+  视口重算宽限 3s（全屏重申引发的 resize 常在判定核关门后才到 lime——
+  Java 侧等 surface 变化、SDL 事件下个泵才进；只按 episode 门控会漏掉
+  恢复腿），注册值与理由登记在 KeyboardRestoreRuntime 类头「恢复时机」节。
+- **视口重算**：episode 门控内收到 window resize 即 `PlayerBox.
+  remapToWindow()`（与 install 同门同公式，`viewportHeightFor` 单源）——
+  「窗口确实变了」的判据就是 resize 事件本身，没变没人调；键盘 episode 外
+  的 resize（旋转/分屏）仍不在覆盖，行为同 install 一次性时代。issue 的
+  推断（窗口变没变过）靠日志证实/证伪，日志落地前 resize 接线是「按公式
+  就绪、等数据确认有人调」的形态。
+- **日志格式**：四行 `focusIn`/`focusOut`/`winResize`/`restore
+  reason=<focusOut|windowFocus>`（`win=` 物理像素 × `stage=` 逻辑像素），
+  判读口径与行渲染单源见 [diag-log.md](diag-log.md)「键盘与全屏行」节。
+  全部接线 `#if android` 闸内，html5/桌面行为零变化。
+
 ### 生长档族（#181：`Crop_<cId>_<档>`，三元组按数据推导）
 
 作物本体素材（地里长出来的那棵）的消费通道是 `Crop.setState` 自家分支的

@@ -2,8 +2,8 @@ package shim;
 
 /**
  * shim.KeyboardRestoreModel —— 软键盘收起后恢复全屏的**触发判定核**（// issue
- * #461 write-tests 阶段立契约，throw stub，真身随 implement 原地填实；契约
- * 钉死在 test/shim/KeyboardRestoreModelTest.hx）。
+ * #461 write-tests 阶段立契约，implement 原地填实；契约钉死在
+ * test/shim/KeyboardRestoreModelTest.hx）。
  *
  * 为什么存在（issue #461 现象，自动测试 2026-12-29 run 52441963576，
  * Android 14 模拟器）：输入框弹出软键盘 → 按返回键收起键盘后，屏幕底部留一
@@ -84,6 +84,18 @@ package shim;
  * 价物，依据写进执行器类头；恢复失败/无效果的降级；诊断日志经
  * shim.KeyboardRestoreLog 渲染落 DiagLog；handbook 画面适配页补节；
  * 真机/模拟器复测归所有者侧自动测试）。
+ *
+ * —— implement 补录（2026-12-31 落地；三态机 + 每态逐输入的处置表）——
+ * 状态用三枚 Int 常量存（IDLE/INPUT/PENDING），currentTarget/pendingReason/
+ * deadlineMs 随态存取。逐态处置：IDLE 只认 onTextFocusIn（开 INPUT），
+ * 其余全忽略（「没弹过键盘不触发」）；INPUT 认 onTextFocusIn（换当前焦点，
+ * 无输出——含同目标重复派发的幂等）、onTextFocusOut（target==current 才
+ * arm；否则是乱序过时信号，忽略）、onWindowFocus（照 arm——类头「为什么
+ * 必须防抖」节的裁决）；PENDING 只认 onTextFocusIn（防抖窗内输入未真正
+ * 结束——取消回 INPUT，deadline 丢弃，此后新结束信号重新计时，不继承），
+ * onTextFocusOut/onWindowFocus 一律忽略（第二结束信号不重武装不改 reason）。
+ * tick 只在 PENDING 到点产出；drainActions 返回 actions.copy() 后换新数组
+ * 交出（拷贝语义——旧数组归调用方，内部缓冲不复用）。
  */
 class KeyboardRestoreModel {
 	/** 触发归因词表：恢复由文本框失焦信号武装（日志 reason 词）。 */
@@ -92,6 +104,32 @@ class KeyboardRestoreModel {
 	/** 触发归因词表：恢复由窗口重获焦点信号武装（日志 reason 词）。 */
 	public static final REASON_WINDOW_FOCUS:String = "windowFocus";
 
+	// —— 状态机（implement 补录：IDLE → INPUT → PENDING → 触发回 IDLE）——
+
+	static final STATE_IDLE:Int = 0;
+
+	static final STATE_INPUT:Int = 1;
+
+	static final STATE_PENDING:Int = 2;
+
+	/** 防抖时长（毫秒），构造注入。 */
+	var restoreDelayMs:Int;
+
+	/** 当前状态（STATE_* 词表）。 */
+	var state:Int;
+
+	/** INPUT 态的当前焦点令牌（过时 focusOut 的同一性判据）。 */
+	var currentTarget:Dynamic;
+
+	/** PENDING 态的归因词（REASON_* 词表，武装它的首个结束信号）。 */
+	var pendingReason:String;
+
+	/** PENDING 态的到点毫秒（武装时刻 + restoreDelayMs）。 */
+	var deadlineMs:Int;
+
+	/** 已产出未取走的恢复指令（发生序）。 */
+	var actions:Array<KeyboardRestoreAction>;
+
 	/**
 	 * @param restoreDelayMs 防抖时长（毫秒）：结束信号到点前的 focusIn 取消
 	 *   本次恢复（连续切输入框不重复触发的实现化，见类头「为什么必须防抖」）。
@@ -99,36 +137,76 @@ class KeyboardRestoreModel {
 	 *   登记，测试一律注入小值驱边界、不钉注册值。
 	 */
 	public function new(restoreDelayMs:Int) {
-		throw new openfl.errors.Error("not implemented");
+		this.restoreDelayMs = restoreDelayMs;
+		state = STATE_IDLE;
+		currentTarget = null;
+		pendingReason = null;
+		deadlineMs = 0;
+		actions = [];
+	}
+
+	/** 武装 PENDING（INPUT 态收到结束信号的唯一出口）。 */
+	private function arm(reason:String, timerMs:Int):Void {
+		state = STATE_PENDING;
+		pendingReason = reason;
+		deadlineMs = timerMs + restoreDelayMs;
 	}
 
 	/** 文本输入框获得焦点（target 为事件目标令牌，wiring 契约非 null）。 */
 	public function onTextFocusIn(target:Dynamic):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (state == STATE_IDLE) {
+			// 开 episode
+			state = STATE_INPUT;
+			currentTarget = target;
+		} else if (state == STATE_INPUT) {
+			// 幂等/换目标：不重置什么、不产生输出（含同目标重复派发）
+			currentTarget = target;
+		} else {
+			// PENDING：防抖窗内输入未真正结束——取消恢复，deadline 丢弃
+			//（重新计时裁决）
+			state = STATE_INPUT;
+			currentTarget = target;
+			pendingReason = null;
+		}
 	}
 
 	/** 文本输入框失去焦点。target 不是当前焦点 = 过时信号忽略（裁决登记）。 */
 	public function onTextFocusOut(target:Dynamic, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// PENDING（第二结束信号）与 IDLE（无 episode）都在此静默；INPUT 里
+		// target != currentTarget 是乱序过时派发，同静默
+		if (state == STATE_INPUT && target == currentTarget) {
+			arm(REASON_FOCUS_OUT, timerMs);
+		}
 	}
 
 	/** 应用窗口重新获得焦点（issue 点名的第二结束信号，语义输入——lime
 	 * 事件映射归 implement 取证）。episode 内武装 PENDING；episode 外忽略。 */
 	public function onWindowFocus(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 输入中收到也照武装（类头裁决：早到信号若忽略，之后 focusOut 不
+		// 来的返回键路径就永远没有触发——那是 issue 的核心场景）
+		if (state == STATE_INPUT) {
+			arm(REASON_WINDOW_FOCUS, timerMs);
+		}
 	}
 
 	/** 心跳：PENDING 态到点（timerMs >= 武装时刻 + restoreDelayMs）产出恰
 	 * 一条 Restore 并回 IDLE；其余态无输出。 */
 	public function tick(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (state == STATE_PENDING && timerMs >= deadlineMs) {
+			actions.push(Restore(pendingReason));
+			state = STATE_IDLE;
+			currentTarget = null;
+			pendingReason = null;
+		}
 	}
 
 	/** 取走自上次调用以来累积的恢复指令（按发生序），队列清空。返回的数组
 	 * 归调用方所有（拷贝语义——不得返回内部缓冲让后续 episode 的指令串进
 	 * 已交付的数组，TouchGestureModel.drainActions 同款纪律）。 */
 	public function drainActions():Array<KeyboardRestoreAction> {
-		throw new openfl.errors.Error("not implemented");
+		var delivered:Array<KeyboardRestoreAction> = actions.copy();
+		actions = [];
+		return delivered;
 	}
 }
 

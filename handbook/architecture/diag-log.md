@@ -42,7 +42,7 @@ web-smoke FAIL）；eval 单测整体关停（ioOn=false，无 I/O 副作用）�
 [2026-12-06 04:06:25.068Z] [INFO] [lifecycle] checkStart bootData=ready mainXML=missing
 ```
 
-级别 `DEBUG/INFO/WARN/ERROR`，类别九枚（词表常量在 DiagLog，打点侧不许
+级别 `DEBUG/INFO/WARN/ERROR`，类别十枚（词表常量在 DiagLog，打点侧不许
 手拼字符串）：`session`（会话头）/`crash`（未捕获异常+全栈）/`net`（每个
 CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命中/miss/
 素材链）/`lifecycle`（启动阶段时间戳、模块懒加载、开窗名）/`gesture`
@@ -50,7 +50,9 @@ CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命
 #382，见下「手势审计行」节）/`landpick`（入场收获提醒审计——
 onDataInitialized 三门闸/showPickIcon 放置结果/get-output 网络轮，#383，
 见下「收获提醒审计行」节）/`popupmove`（弹窗开关动画审计——消费拍数/
-最长帧/调用到首显延迟，#442，见下「弹窗动画行」节）/`trace`
+最长帧/调用到首显延迟，#442，见下「弹窗动画行」节）/`keyboard`
+（软键盘 episode 诊断——focusIn/focusOut/winResize 尺寸现场+恢复触发行，
+#461，见下「键盘与全屏行」节）/`trace`
 （haxe.Log.trace 转录）。
 
 两类**看门狗 WARN**（补回调看不到的形态）：`net` 卡死——请求开始后 30s
@@ -92,6 +94,7 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 | 手势审计（#382） | `shim/TouchInputRuntime.hx` 拦截链四口喂 `shim/TouchGestureAuditModel`（判定核，单测钉死）→ drainLines 逐条 DiagLog（DEBUG 级过 debugEnabled 开关）；cursor 名/命中链在 wiring 侧构造（契约三条见 touch-input.md「#382 手势审计接线」节） |
 | 收获提醒审计（#383） | `module/mainScene/farmLand/FarmLandsView.hx` onDataInitialized 两静默早退口+三门闸快照、showPickIcon 入口+扫描放置两口；`FarmLandModel.hx` reGetOutput 每发/onReGetOutput 成功口——喂 `shim/LandPickAuditModel`（判定核，单测钉死；shared 单例+wire* 静态包装收在判定核类内，翻译类不加字段、每汇聚点一行打点）→ drainLines 逐条 DiagLog（DEBUG 过 debugEnabled 开关、WARN 直落） |
 | 弹窗动画审计（#442） | `shim/PopUpRealMoveRuntime.hx` ENTER_FRAME 监听每拍 `PopUpRealMove.advance(As3.getTimer())` 后 drainLines 逐条 DiagLog（全 DEBUG、过 debugEnabled 开关；机制与判读见下「弹窗动画行」节、替换条件见 popup-realmove.md） |
+| 键盘与全屏诊断（#461） | `shim/KeyboardRestoreRuntime.hx` stage 级 FOCUS_IN/FOCUS_OUT（输入型 TextField 过滤）+ lime window.onFocusIn/onResize → 尺寸现场行 DEBUG（focusIn/focusOut/winResize）、恢复触发行 INFO——行文本渲染单源 `shim/KeyboardRestoreLog`（期望值钉死 `test/shim/KeyboardRestoreLogTest.hx`）；恢复执行与判读见下「键盘与全屏行」节、[assets.md](assets.md) #461 节 |
 
 计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
 `As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。
@@ -222,6 +225,33 @@ DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`�
   是本类别存在的意义（卡顿来自动画还是窗口内容构建）；若 maxFrame 仍
   大＝逐帧重画未除，若 firstShow 大而 maxFrame 平＝剩余卡顿在内容构建
   （另立单，issue 边界节）。html5 软件路不接本类别（原版 Move 照走）。
+
+## 键盘与全屏行（#461，软键盘收起后底部黑边的判据面）
+
+所有者自动测试（2026-12-29 run 52441963576，Android 14 模拟器）：输入框弹
+软键盘→返回键收起后，屏幕底部留一条与系统导航栏同高的黑边盖住工具栏下半
+截，等一分钟/切桌面回来都不恢复。issue 的推断（标明未证实）：键盘弹出时
+系统退出沉浸式全屏、收起后无人重新进入。本类别四行（格式与期望值逐字钉死
+在 `test/shim/KeyboardRestoreLogTest.hx`，行渲染单源 `shim/KeyboardRestoreLog`）：
+
+- `focusIn|focusOut win=<W>x<H> stage=<W>x<H>`——**只对输入型 TextField**
+  （type==INPUT）打；焦点在按钮上不弹键盘，打了是噪音。
+- `winResize win=<W>x<H> stage=<W>x<H>`——无条件打（episode 外的 resize
+  也是「窗口到底变没变过」的判据数据）。
+- `restore reason=<focusOut|windowFocus> win=… stage=…`（INFO 级）——恢复
+  触发恰一行，reason 是武装它的**首个**结束信号（文本框失焦/窗口重获焦点，
+  双信号都到时第一信号起决定作用——判定核 `shim.KeyboardRestoreModel`
+  三态机，契约钉死 `test/shim/KeyboardRestoreModelTest.hx`）。
+
+口径：`win=`＝窗口**物理**像素（window.width×window.scale，Stage.__resize
+同源）；`stage=`＝舞台**逻辑**像素（stageWidth/stageHeight）；小数截断。
+四行一律先读数落行、后执行动作——行记录触发时刻现场，恢复后的读数由随后
+到达的 `winResize` 行自证。判读：`win` 全程不变而黑边在 ⇒ 全屏状态丢失
+（恢复＝重申 `window.fullscreen = true`，链证据见 KeyboardRestoreRuntime
+类头）；`win` 变过又变回 ⇒ 窗口真缩放、视口须跟着恢复
+（`PlayerBox.remapToWindow`，见 [assets.md](assets.md) #461 节）。触发链
+与恢复时机（防抖 300ms、恢复后视口重算宽限 3s）见 KeyboardRestoreRuntime
+类头「恢复时机」节。html5/桌面不接本类别（`#if android` 闸）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

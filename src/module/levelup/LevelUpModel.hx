@@ -94,6 +94,12 @@ class LevelUpModel extends EventDispatcher {
 
 	// :84-86
 	private function onGetSeedsInfoFail(param1:CommandEvent):Void {
+		// PORT-NOTE: 偏差候选「升级窗种子请求失败后 _loading 复位」（issue #463
+		// 「同类普查」不能恢复者）：原版失败回调只记账不复位——加载门位 _loading
+		// 置真后只有 onGetSeedsInfo 成功路径清，请求超时/失败一次后种子列表永远
+		// 不再重发（loadSeedsInfo 的 `this._loading` 门恒拦）。复位挪到记账前，
+		// 失败后可重试
+		this._loading = false;
 		EventRecorder.recordErrorEvent("160848", null, 4);
 	}
 

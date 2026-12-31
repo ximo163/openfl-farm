@@ -28,6 +28,80 @@
 - 测试 fixture 从 `legacy/snapshot/` 的真实下发抽（裁剪可、改内容不可），
   自编的干净 JSON 查不出脏数据问题。
 
+## 请求超时与对象复用（#463，偏差候选「请求超时改为逐请求有效」）
+
+原版不变量（不可动）：`HttpOperationEx` 的 `m_timeout` 60s、`reload` 重试
+一次规则、超时 FAULT 载荷 `{errorType: HTTP_ERR_TIMEOUT, content: ""}`
+（HttpOperationEx.as:34/:107-146/:138-139）。偏差落在共享静态计时器的
+纪律与对象复用保护，两处都有 `// PORT-NOTE:`。
+
+### 超时纪律（逐请求有效）
+
+- `_timer` 仍是共享静态 Timer（每 1s 滴答）。**每个等待中的请求各自在
+  `_timer` 上挂一条 timerFn 监听**（openfl 的 addEventListener 按
+  `Reflect.compareMethods` 去重：同实例同方法判同一条，不同实例是两条
+  ——eval 实测成立）。
+- **`send()` 必须确保 `_timer` 已启动**（`start()` 对运行中的计时器两个
+  平台都无操作，反复调无副作用）——原版只在第一个对象构造时启动，任一
+  收尾 `_timer.stop()` 后不再启动，游戏里第一个请求完成后所有请求再无
+  超时（#463 根因）。
+- **收尾（clearAll / httpStatusHandler）只摘本请求的监听，没有人再等回复
+  时才 `_timer.stop()`**：`removeEventListener` 后 `hasEventListener(TIMER)
+  == false` 才停表。摘在判前，次序与原版相反是判据成立的前提。
+
+### 对象复用时的注意事项
+
+`HttpConnectionPool` 复用 `HttpOperationEx` 对象，复用链是**同步**的：
+`RESULT/FAULT` 派发 → CmdServiceRequest.destroy（:114-122）把对象 free 回池
+→ 派发链上的回调（如 FarmLandModel.onGetOutput 的 reGetOutput）可以再发新
+请求 → `borrow()` 借回**同一个对象** → `open()` 换掉 `_urlLoader`、
+`send()` 重置 `m_isHandled=false`。此刻旧的收尾代码才继续跑——原版先派发
+再 `m_isHandled = true` + `clearAll()`，后置收尾会摘掉新加载器的监听、把
+新请求的去重门重新关死，新请求永远没有回音。
+
+防护（四个收尾路径同构，handleComplete/timerFn/ioerrorHandler/
+httpStatusHandler）：**派发前捕获 `_urlLoader`，派发后比对**——换了就说明
+本对象已被新请求借走，跳过 `m_isHandled` 写回与一切收尾。判别信号用
+加载器身份而不用状态字段：复用链上 `open()` 必换加载器实例，是最可靠的
+判据；`httpStatusHandler` 的收尾连「摘计时监听」也要跳过（复用期间新请求
+已把同名监听挂回去，摘掉它等于摘掉新请求的超时）。
+
+### 同类普查（「等回复期间置真、收到回复才清」标记，src/module/ 全量）
+
+前提：超时 FAULT 派发后走 `Application.run` 的 error 监听 → 各模型失败回调。
+超时的 `CommandEvent.result` 是 `ServiceResultVO`（m_result="-102"），
+`NetHelper.getVOData` 返回非 null 的 `{"errorType": …}`，失败回调的
+`getVOData == null` 早退不拦截。
+
+| 标记 | 超时后能否恢复 | 依据 |
+|---|---|---|
+| FarmLandModel.m_reclaiming | 能 | onReclaimConditionFailed（FarmLandModel.hx:1674）无条件清 |
+| FarmLandModel.m_harvestRequesting | 能 | onNetError 的 harvest/scrounge 分支末尾 harvestAll 首行清（:1059） |
+| WaterModel._requestPending | 能 | onNetError 首行无条件清（WaterModel.hx:454） |
+| ShopModel.m_requestPending | 能 | onTransactionError 末尾 endTransaction；超时 getVOData 非 null 不早退 |
+| DecorateModel.m_requesting / m_loading | 能 | onSelectFailed/onDeSelectFailed/onNetError 各路径清 |
+| UIToolsModel.m_levelupGiftPending、m_postMsgLoading/m_giftDataLoading/m_freeDataLoading | 能 | onNetError 按 cmdID 复位对应位 |
+| WelcomeModel.m_taskUpdating | 能 | onNetError 的 CMD_UPDATE_TASK 分支清 |
+| NPCModel.m_dogFoodLoading | 能 | onNetError 无条件清 |
+| LevelUpModel._loading | **原版不能——#463 已修** | onGetSeedsInfoFail 原版只记账不复位；已加 `_loading = false`（偏差候选「升级窗种子请求失败后 _loading 复位」，PORT-NOTE 在 LevelUpModel.hx） |
+| FriendsModel.m_updateFriendCache | 非门禁 | 缓存记账位、不拦任何点击；下次发送无条件重置，无锁死面 |
+| MessageModel.m_costNM / m_costWS | 非门禁 | 两路到帐合并标记、不拦发送；重载页签即重置 |
+| MyBagView.m_bLoading | 能 | MyBagModel.onGetMyBagDataFailed 无条件 dispatch EVENT_LOADING false |
+| FarmApplication.m_requestUpgradeRed | 能 | onShowUpgradeRedWindow 发送后置位（:475，重入门 :470）；成功/失败回调首行无条件清（onUpgradeRedCondition :759 / onUpgradeRedConditionError :714——超时 FAULT 走后者），processNetException 亦清（:432） |
+| FarmApplication.m_backToHost | 能 | switchUser 回主页时置位并即发 reloadGameData（:242-243，切换模式位、非点击门）；失败回调 onReloadGameFailed 在 errorType 分支**之前**清 m_switchUser/m_backToHost（:583/:584——超时 VO getVOData 非 null 即达），onCheckRequestError 的 CMD_RELOAD_GAME_DATA 分支亦清（:449）；成功路径按位应用数据（:635/:640） |
+| CardsGameWindow._clickLocked | 能 | 翻牌点击置位（:351，getReward 前）；CardsGameModel.getReward 成败同传一个 onReward（CardsGameModel.hx:88）→ 超时走失败回调照派 CARDSGAME_LOADED（:122）→ 窗口 onReward 各路终点都清（:383/:405） |
+| Session.isExpLocked | 能 | 字段在 src/common/Session.hx:165、置清全在 OperationQueue：delayRequestNow 刷新 CLEAR_WEED/CLEAR_BUG 置位（:187/:198）；onOperateResponse 各早退路径含超时 errorType 路径清（:69/:76/:99），动画队列排空亦清（onProcessResponseTimer :243） |
+| FarmLiteModel._requesting | 判据不适用 | lite 预载走 CmdHttpRequest/HttpRequest 链——**这条链原版就没有超时机制**（URLLoader 裸挂），回包消失时 onFailed 永不触发、_requesting 永不复位（＝原版形态，#463 范围外，已立 followup） |
+
+### eval/js 上事件载荷经 Dynamic 读是 null
+
+`RequestEvent.data` 是 AS3 get/set 访问器对——普通 Haxe property 在
+eval/js 上经 Dynamic（或 Reflect.field）读恒 null（只认物理字段、不触发
+getter），AS3 里动态访问会走访问器。修法同 CommonEvent 先例：`@:isVar`
+让 data 有物理字段、访问器直操作它（lessons 2026-11 #8 已有同族条目，
+这里是它在网络事件上的第二处实例）。生产代码全是类型化访问不受影响，
+但不加 @:isVar 时任何经 Dynamic 读事件载荷的代码（含测试）拿到的都是 null。
+
 ## cpp 目标的基址改写（#10 android / #64 linux，同族两分支）
 
 原版相对 *.php 靠 Flash 播放器「按 swf 所在 URL 解析」到同站后端；cpp 目标

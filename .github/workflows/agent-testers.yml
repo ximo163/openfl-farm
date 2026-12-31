@@ -204,6 +204,11 @@ jobs:
         with:
           path: ~/.gradle
           key: farm-gradle-v1-${{ hashFiles('scripts/build-farm-apk.sh') }}
+      - uses: actions/cache@v4   # openfl-farm: 转换好的 swf 图库，与 web.yml、android.yml 共用（scripts/convert-swf.sh）
+        with:
+          path: ~/swf-zips
+          key: swf-zips-v1-${{ hashFiles('libraries.xml', 'assets/legacy-assets.txt') }}
+          restore-keys: swf-zips-v1-
       - uses: actions/cache@v4
         with:
           path: ~/.npm

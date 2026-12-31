@@ -37,6 +37,9 @@ for rel in "${entries[@]}"; do
       cp -r "$src_path" "$dst_path"
     else
       cp -p "$src_path" "$dst_path"
+      case "$rel" in   # 转换器读不了的三件，原因见 repair-swf.py
+        */farm/diy/62.swf|*/farm/diy/64.swf|*/farm/diy/265.swf) python3 scripts/repair-swf.py "$dst_path" ;;
+      esac
     fi
   fi
 done

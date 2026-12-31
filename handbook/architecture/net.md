@@ -49,6 +49,15 @@
   时才 `_timer.stop()`**：`removeEventListener` 后 `hasEventListener(TIMER)
   == false` 才停表。摘在判前，次序与原版相反是判据成立的前提。
 
+### android 上引擎自己没有网络超时
+
+lime 8.3.2 的 `NativeHTTPRequest.hx` 收下了 `timeout`，但没有用它，`CONNECTTIMEOUT` 那行也
+注释掉了（:259）。所以 `URLRequest.idleTimeout` 在 android 上不起作用：连接中途断了又没有
+报错时，`URLLoader` 会一直等，既不成功也不失败。html5 由浏览器处理，不受影响。
+
+新写直接用 `URLLoader` 的请求，要自己有兜底：走 `NetHelper`（上面的 60 秒），或像
+启动看门狗 `shim.BootRetry`（#185）那样在外层计时。
+
 ### 对象复用时的注意事项
 
 `HttpConnectionPool` 复用 `HttpOperationEx` 对象，复用链是**同步**的：

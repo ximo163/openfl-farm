@@ -209,6 +209,30 @@
       "ported": "只有水面的实际形状算点中；石框最外缘约 14 像素的一圈点不中",
       "why": "openfl 不把 mouseEnabled=false 的子图形上的点击算给父容器，由 HitAreaBridge 用一个形状补上，取水面。石框外缘不影响放鱼、喂食、捞鱼。出处：HitAreaBridge.hx 类头、#504 的判定",
       "date": "2026-12-31"
+    },
+    {
+      "id": "request-timeout-per-request",
+      "module": "framework/net/core/HttpOperationEx.hx（issue #463）",
+      "original": "所有请求共用一个静态计时器，任何一个请求结束都会把它停掉，之后没有地方再启动，所以第一个请求完成后，后面的请求都没有超时",
+      "ported": "每次发送都确保计时器在走，请求结束只摘掉自己的监听，没有人在等时才停；收尾前核对对象有没有被新请求借走，借走了就不动。60 秒、重试一次的规则和失败事件的内容不变",
+      "why": "手机网络切换或断续时请求会没有回音，等回复期间的「不许再点」就永远不解除（扩建点不动，所有者 2026-12-29 反馈）。出处：HttpOperationEx.hx 的 PORT-NOTE(issue #463)",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "levelup-seeds-loading-reset",
+      "module": "module/levelup/LevelUpModel.hx 的 onGetSeedsInfoFail（issue #463）",
+      "original": "升级窗取种子信息失败后只记一条错误，「正在加载」标记不清，之后不再重新请求",
+      "ported": "失败时先清掉标记，下次打开可以重试",
+      "why": "与上一条同一类问题：请求失败一次，种子列表就一直空着。出处：LevelUpModel.hx 的 PORT-NOTE(issue #463)",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "touch-tip-upper-left",
+      "module": "port 层（src/shim/TouchTipPlacement.hx，issue #462），仅 android 的长按提示生效",
+      "original": "跟随鼠标的提示显示在指针右下方（common/view/tip/MouseTip.as 的 set_mX、set_mY）",
+      "ported": "长按调出的提示显示在手指左上方：下边离手指至少 45 个逻辑单位；左边放不下就贴屏幕左边，上方放不下就放到手指左侧。地块详情（LandInfoTip）和 html5 不变",
+      "why": "右下方会被手挡住（所有者 2026-12-29 反馈，spec/interaction-map.json hover-tip 条同日修订）。出处：TouchTipPlacement.hx 类头",
+      "date": "2027-01-01"
     }
   ]
 }

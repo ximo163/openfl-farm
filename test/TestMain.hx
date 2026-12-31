@@ -1631,6 +1631,16 @@ class TestMain {
 		// 鲜花三族同号互异、board_/snd1_/snd2_ 等现有映射不变
 		runner.addCase(new DecorAssetReconcileTest());
 		runner.addCase(new shim.LocalSwfLoaderIdTest());
+		// issue #460（write-tests 阶段，对 throw stub 失败）：[鱼塘] 「池塘成功
+		// 开启」窗口空白且位置偏——相对图址在 android 上加载不到：补全函数
+		// shim.ImgUrlBase（相对图片地址 → <后端>/home/qqfarm/core/、绝对原样、
+		// / 开头与空值透传、后端地址末尾有无 / 都不双斜杠；规则自
+		// IconCacheRuntime.resolveForFetch 单源提出，无 CGI 的 .php 后缀门）与
+		// PostWindow.imgUrl 取址步骤（resolveImgUrl 薄委托——nc_addon.php:98
+		// fishTutorial 相对址经 WaterGrayOpen 直拉取不到的根因面；eval 无法观察
+		// Loader 请求，取址步骤即单测面）
+		runner.addCase(new shim.ImgUrlBaseTest());
+		runner.addCase(new common.view.window.PostWindowImgUrlTest());
 		Report.create(runner);
 		runner.run();
 	}

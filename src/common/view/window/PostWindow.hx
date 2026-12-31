@@ -238,6 +238,18 @@ class PostWindow extends AddButtonWindow {
 		return param1;
 	}
 
+	// // issue #460：set_imgUrl 的 `new URLRequest(param1)`（PostWindow.as:222）
+	// 取址步骤提成可单测函数——android/cpp 上 Loader 没有「swf 所在 URL」的基，相对图址
+	// （nc_addon.php:98 fishTutorial 原文 module/ui/fish_tutorial.jpg）取不到，
+	// 窗口空白且 onEffectEnd 按图幅 0×0 居中偏位；进网络前经
+	// shim.ImgUrlBase.resolveForFetch 补成后端完整地址（html5 原样——浏览器
+	// 按页面基址解析，同原版语义）。write-tests 阶段 throw stub，真身随
+	// implement 落地为薄委托，契约钉在
+	// test/common/view/window/PostWindowImgUrlTest.hx
+	private static function resolveImgUrl(param1:String):String {
+		throw new openfl.errors.Error("not implemented");
+	}
+
 	// PostWindow.as:231-235
 	private function onLinkClicked(param1:TextEvent):Void {
 		EventRecorder.recordSueecssEvent(EventRecorder.HF_POSTCLICK, 0);

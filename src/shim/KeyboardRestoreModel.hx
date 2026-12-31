@@ -1,7 +1,7 @@
 package shim;
 
 /**
- * shim.KeyboardRestoreModel —— 软键盘收起后恢复全屏的**触发判定核**（// issue
+ * shim.KeyboardRestoreModel —— 软键盘 episode 结束后恢复动作的**触发判定核**（// issue
  * #461 write-tests 阶段立契约，implement 原地填实；契约钉死在
  * test/shim/KeyboardRestoreModelTest.hx）。
  *
@@ -13,9 +13,9 @@ package shim;
  * 2 秒后重隐系统栏，lime 8.3.2 模板 SDLActivity.java:1636）依赖已弃用的系
  * 统回调，可能不触发。本类只装「何时触发一次恢复」的纯判定：状态机 +
  * 指令队列（单测受测面）。事件接线（openfl FocusEvent / lime window 事件
- * 采集）、tick 心跳、恢复动作的执行（window.fullscreen 或模板等价物——
- * 做法与依据由 implement 查 lime 8.3.2 源码确定并写进执行器类头，issue
- * 要做什么 2 原文）、诊断日志落盘、android 目标闸全归 implement 的
+ * 采集）、tick 心跳、恢复动作的执行（输入结束后按当前窗口尺寸重算一次
+ * 画面——PlayerBox.remapToWindow；#533 起不碰 window.fullscreen，见执行器
+ * 类头）、诊断日志落盘、android 目标闸全归 implement 的
  * runtime 层，不进单测。
  *
  * —— 输入（wiring 喂；本类不读真实时间、不碰显示对象、不碰 window）——
@@ -73,15 +73,16 @@ package shim;
  * 防抖窗内 focusIn 取消」。防抖时长 restoreDelayMs 是 issue 未指定的
  * agent 自决项：**构造参数注入**，注册值由 implement 在 runtime 类头登记
  * 取值与理由，本模型与测试都不钉数值（TouchGestureModel 容差同款先例）。
- * INPUT 态收到 onWindowFocus 也照武装（裁决登记）：恢复只是重申全屏、不
- * 打断输入，而「episode 内被消费的早到信号若忽略，之后 focusOut 不来的
- * 路径（返回键收键盘）就永远没有触发」——后者是 issue 的核心场景。
+ * INPUT 态收到 onWindowFocus 也照武装（裁决登记）：恢复只是重算视口
+ * （窗口没变时结果不变）、不打断输入，而「episode 内被消费的早到信号若
+ * 忽略，之后 focusOut 不来的路径（返回键收键盘）就永远没有触发」——后者
+ * 是 issue 的核心场景。
  *
  * —— 归 implement、不进单测的面 ——
  * runtime 接线（#if android 闸——html5/桌面行为不变是 issue 硬要求；
  * FocusEvent 采集点与输入型过滤；lime window onFocusIn/onActivate 映射取
- * 证；tick 心跳；Restore 的执行——window.fullscreen 重申或 lime/SDL 层等
- * 价物，依据写进执行器类头；恢复失败/无效果的降级；诊断日志经
+ * 证；tick 心跳；Restore 的执行——视口重算，#533 起不碰 window.fullscreen，
+ * 依据写进执行器类头；恢复失败/无效果的降级；诊断日志经
  * shim.KeyboardRestoreLog 渲染落 DiagLog；handbook 画面适配页补节；
  * 真机/模拟器复测归所有者侧自动测试）。
  *
@@ -210,11 +211,12 @@ class KeyboardRestoreModel {
 	}
 }
 
-/** 恢复判定产出的指令。Restore = 让系统重新进入全屏一次；reason 是武装
+/** 恢复判定产出的指令。Restore = 输入结束、按当前窗口尺寸重算一次画面
+ *（窗口没变时结果不变）；reason 是武装
  * PENDING 的首个结束信号（KeyboardRestoreModel.REASON_* 词表），供日志
- * 归因（KeyboardRestoreLog.restoreLine）。执行（window.fullscreen 重申或
- * 等价物）归 implement 的 runtime——issue 要做什么 2：做法与依据由
- * implement 查 lime 8.3.2 源码确定并写进执行器类头。 */
+ * 归因（KeyboardRestoreLog.restoreLine）。执行归 implement 的 runtime
+ *（#533 起不碰 window.fullscreen——曾经在这里退出再进入全屏，会露出状态
+ * 栏闪一下且消不掉黑边，不要加回来；理由与依据写进执行器类头）。 */
 enum KeyboardRestoreAction {
 	Restore(reason:String);
 }

@@ -8,73 +8,29 @@ import openfl.text.TextField;
 import openfl.text.TextFieldType;
 
 /**
- * shim.KeyboardRestoreRuntime —— 软键盘收起后恢复沉浸式全屏的接线（// issue
- * #461。判定核 shim.KeyboardRestoreModel（episode 状态机——何时触发一次）；
+ * shim.KeyboardRestoreRuntime —— 软键盘 episode 结束后按当前窗口尺寸重算
+ * 一次画面的接线（// issue #461 建线；#533 收窄恢复动作，见下「为什么存在」）。
+ * 判定核 shim.KeyboardRestoreModel（episode 状态机——何时触发一次）；
  * 诊断行渲染 shim.KeyboardRestoreLog；视口重算 PlayerBox.remapToWindow。
  * 本类只做三件事的接线：事件采集 → 判定核喂入 → 恢复指令执行。install 体
  * 整段 #if android（TouchInput.install 同款目标闸）——html5/桌面编译进本类
  * 但从不激活，行为一字不变（issue 硬要求）。
  *
- * 为什么存在（issue #461 现象，自动测试 2026-12-29 run 52441963576，
- * Android 14 模拟器）：输入框弹软键盘 → 返回键收起后屏幕底部一直留一条与
- * 系统导航栏同高的黑边，盖住工具栏下半截，等一分钟/切桌面再回来都不恢复。
- * 推断（issue 标明未证实）：键盘弹出时系统退出沉浸式全屏，收起后无人重新
- * 进入。SDL 自带的恢复链（lime 8.3.2 模板 SDLActivity.java:1636-1644：
- * onSystemUiVisibilityChange → postDelayed(rehideSystemUi, 2000)）依赖
- * setOnSystemUiVisibilityChangeListener（注册在 :419）——该回调 API 30 起
- * 弃用，Android 14 上不再触发，rehideSystemUi 永远排不上，系统栏就此露面。
- *
- * —— 恢复动作＝**翻转恢复** window.fullscreen（先 false 再 true。做法与依据：
- *    lime 8.3.2 全链逐层核实，**含 SDL_video.c 这一层**——曾断言「重申同一状
- *    态也有效，链上没有任何一层按已全屏短路」，评审 r1 证伪：链上恰有一层
- *    按 flags 等值早退，单纯重申只对每进程的第一个 episode 生效）——
- * 1. lime/ui/Window.hx:577-579 set_fullscreen：无条件
- *    __backend.setFullscreen(value)（__fullscreen 只是回写簿记，不作门）；
- * 2. lime/_internal/backend/native/NativeWindow.hx:616-636 setFullscreen：
- *    无条件调 CFFI lime_window_set_fullscreen（顺带回读窗口宽高；value=true
- *    时派 onFullscreen；不检返回值）；
- * 3. lime 8.3.2 的 C++（GitHub tag 8.3.2，project/src/backend/sdl/
- *    SDLWindow.cpp:966-988）SDLWindow::SetFullscreen：无条件
- *    SDL_SetWindowFullscreen(sdlWindow, SDL_WINDOW_FULLSCREEN_DESKTOP)
- *    ——无「已在全屏」早退（false 腿传 0；FULLSCREEN_DESKTOP 而非 FULLSCREEN
- *    是 displayModeSet=false，本工程无人调 SetDisplayMode）；
- * 4. **SDL_video.c:2653 SDL_SetWindowFullscreen 开头即等值早退**（SDL 2.28.7
- *    随 ndll 交付，源码核 libsdl-org/SDL 的 SDL2 分支）：`flags &=
- *    FULLSCREEN_MASK; if (flags == (window->flags & FULLSCREEN_MASK))
- *    return 0;`——本工程窗口**非全屏创建**（Project.xml 无 fullscreen 属性），
- *    第一个 episode 的恢复把 window->flags 置上 FULLSCREEN 位、此后无人清它
- *    ——第二个 episode 起单纯「= true」与现存 flags 等值，在 SDL 层静默
- *    return 0，到不了 Java 模板（第 6 层）；lime 侧全程无感（早退也返 0、
- *    onFullscreen 照派），日志上不可见。**翻转的每腿都越过等值检查、各自
- *    到达 Java**：
- *    false 腿（0 ≠ FULLSCREEN）先清位、走 SDL_UpdateFullscreenMode（:1402）
- *    的退出支 → Android_SetWindowFullscreen（SDL_androidwindow.c:111）→
- *    Android_JNI_SetWindowStyle(false)——键盘已把沉浸式 flags 撤到这个状态，
- *    这腿在降级态上视觉 no-op；true 腿再见 FULLSCREEN_DESKTOP ≠ 0 走进入支
- *    ——进入支的两个前置在 Android 恒过（SDL_GetWindowDisplayMode 的
- *    __ANDROID__ 分支无条件拷 desktop_mode 返 0；SDL_SetDisplayModeFor
- *    Display(display, NULL) 走 current==desktop 的 memcmp 等值返 0——Android
- *    无 SetDisplayMode 钩子、显示模式由系统定死），不会落进 <0 的失败回滚
- *    （那会把 oldflags 写回、翻转失效）。第一个 episode 的 false 腿恰是等值
- *    （flags 本就是 0）在 SDL 层早退、全程 no-op，真腿单飞——首尾两种 flags
- *    状态下，**每个 episode** 的真腿都真正到达 Java 模板（第 6 层）。
- * 5. 随 ndll 交付的 Android liblime-x86_64.so（strings 实查）可见
- *    SDL_SetWindowFullscreen 与 setWindowStyle 符号、版本串 2.28.7——SDL
- *    经 JNI 调 SDLActivity.setWindowStyle；
- * 6. lime 8.3.2 模板 SDLActivity.java:946-949 setWindowStyle →
- *    sendCommand(COMMAND_CHANGE_WINDOW_STYLE, 1)，UI 线程 handler
- *    :770-786 重新整组施加 SYSTEM_UI_FLAG_FULLSCREEN | HIDE_NAVIGATION |
- *    IMMERSIVE_STICKY | LAYOUT_* 并置 mFullscreenModeActive=true——
- *    即重新进入沉浸式全屏，与键盘弹不弹无关。
- * 所以不需要改 android 模板（issue 的 BLOCKED 通道不触发）。副作用：true 腿
- * 派 lime onFullscreen → openfl __onLimeWindowFullscreen → __resize()（同
- * 逻辑尺寸幂等重导）与舞台上的 FullScreenEvent（进全屏的正常语义）；false
- * 腿不派 onFullscreen（NativeWindow 只对 true 派）；退出支尾
- * SDL_OnWindowResized 推一次 SIZE_CHANGED（非 DeX/Chromebook 上这一腿不
- * 改窗口尺寸，常为同值；若键盘真压矮过窗口则带当时的压矮值——随后的恢复
- * 腿 resize 在宽限内补正；SDL_SendWindowEvent 对 SIZE_CHANGED 无同值过
- * 滤，lime NativeApplication.hx:601-604 也照派 onResize）→ 落一条
- * winResize 行 + 幂等 remap（宽限期内），无害且是判据数据。
+ * 为什么存在：输入结束后按当前窗口尺寸重算一次画面（PlayerBox.
+ * remapToWindow，与启动 install 同公式单源）——窗口尺寸没变时结果不变，
+ * 这就是恢复动作的全部。来历（// issue #461 现象，自动测试 2026-12-29
+ * run 52441963576，Android 14 模拟器）：输入框弹软键盘→收起后屏幕底部留一
+ * 条与系统导航栏同高的黑边盖住工具栏，当时按「键盘弹出时系统退出沉浸式
+ * 全屏、收起后无人重新进入」的推断，给这里的恢复动作加过「退出再进入
+ * 全屏」两行（window.fullscreen 先 false 再 true）。// issue #533 实测
+ * 证伪了这层推断：键盘弹出、收起的全程窗口尺寸不变（2272×1080），系统
+ * 报告导航栏一直隐藏（visible=false）；#461 的黑边只在收到**实体键盘按键**
+ * 后出现，加不加这两行每次都在（黑边由 Claude 另行处理，不归本类）。而
+ * 这两行每次执行都真的退出一次全屏——输入框失焦时系统状态栏露出
+ * 0.1~0.5 秒、画面顶部闪一下（模拟器六段录屏六次三闪），又消不掉黑边。
+ * **不要把全屏翻转加回来**（// issue #533；src/ 全树「去注释后禁写
+ * .fullscreen/.displayState」的源码扫描门钉在 test/shim/FullscreenWrite
+ * ScanTest.hx）。
  *
  * —— 两个结束信号的采集面（issue 要做什么 2 点名的两个）——
  * 1. 文本框失去焦点：openfl 9.5.2 Stage.set_focus（openfl/display/
@@ -98,18 +54,20 @@ import openfl.text.TextFieldType;
  *   是 set_focus 里同步紧挨的一对，任何正值都能取消切框误触发；300ms ≈
  *   7 帧 @24fps，点按引发的 FOCUS_OUT 到恢复落进同一次交互、肉眼无感（#452
  *   的 600ms 被所有者嫌拖沓，同款量级感下取更短的一档）。
- * - REMAP_GRACE_MS = 3000（恢复执行后的视口重算宽限）：全屏翻转恢复若引发
- *   surface resize，Java 侧 sendCommand 虽在调用线程上等（SDLActivity.java:
- *   847 起最多 500ms），但 SDL 事件进 lime 要等下一次事件泵——**恢复腿的
- *   resize 常在 episode 判定核已关门之后才到**，只按 episode 门控会漏掉它
- *   （窗口变回去了而逻辑视口停在压矮值，SHOW_ALL 改信箱留边）；3s 宽限盖
- *   住这条尾巴。宽限外 episode 外的 resize（旋转/分屏）不重映射——PlayerBox
- *   类头「键盘 episode 外不在覆盖」的既有边界不动。
+ * - REMAP_GRACE_MS = 3000（恢复执行后的视口重算宽限）：若输入结束前后窗口
+ *   真有一去一回的 resize（输入法引发的尺寸变化），SDL 事件进 lime 要等下
+ *   一次事件泵——**尾巴 resize 常在 episode 判定核已关门之后才到**，只按
+ *   episode 门控会漏掉它（窗口变回去了而逻辑视口停在压矮值，SHOW_ALL 改
+ *   信箱留边）；3s 宽限盖住这条尾巴。#533 实测键盘弹出/收起全程窗口尺寸
+ *   不变——宽限内通常没人调，是保险不是常态路径。宽限外 episode 外的
+ *   resize（旋转/分屏）不重映射——PlayerBox 类头「键盘 episode 外不在
+ *   覆盖」的既有边界不动。
  * - 视口重算门（issue 要做什么 3）：episode 活跃（输入框 focusIn 起）或恢复
  *   后宽限内，window.onResize 到达即 PlayerBox.remapToWindow()。「窗口确实
  *   变了」的判据就是 resize 事件本身——没变就没人调，PlayerBox 不动（issue
  *   原文「没有变就不要动 PlayerBox」的接线面）；重算与 install 同公式单源
- *   （PlayerBox.viewportHeightFor），压矮腿/恢复腿都重算即「跟着恢复」。
+ *   （PlayerBox.viewportHeightFor），压矮/回弹的每一条 resize 都重算即
+ *   「跟着恢复」。
  *
  * —— 诊断日志（issue 要做什么 1；行渲染单源 KeyboardRestoreLog、类别
  *    keyboard，词表与判读口径见 handbook/architecture/diag-log.md「键盘与
@@ -117,19 +75,19 @@ import openfl.text.TextFieldType;
  * focusIn/focusOut 只对输入型 TextField 打（焦点在别处不弹键盘，打了反而是
  * 噪音）；winResize 无条件打（episode 外的 resize 也是「窗口有没有变过」的
  * 判据数据）；restore 触发行 INFO。四行一律**先读数落行、后执行动作**——
- * 行记录触发时刻的现场（恢复后的读数由随后到达的 winResize 行自证）。
+ * 行记录触发时刻的现场（重算后的读数由随后到达的 winResize 行自证）。
  * 窗口宽高 = window.width * window.scale（物理像素，Stage.__resize /
  * PlayerBox 同口径），舞台宽高 = stageWidth/stageHeight（逻辑像素）——两值
- * 并排即可判 issue 的推断：win 不变而黑边在 ⇒ 全屏状态丢失；win 变过又变回
- * ⇒ 窗口真缩放、PlayerBox 必须跟着恢复。restore 行只证「触发过」不证
- * 「生效了」——SDL 层的等值早退/执行失败不产生任何日志信号（行无条件先
- * 落、WARN 只盖异常），判恢复有没有生效看收起后的 winResize 行与画面本体
- * （工具栏完整、黑边消失）。
+ * 并排即「窗口到底变没变过」的判据读数（#533 实测：键盘弹出/收起全程 win
+ * 不变；曾有判读「win 不变而黑边在 ⇒ 全屏状态丢失」已被证伪，见 diag-log
+ * 同节）。restore 行只证「触发过」——重算是同步幂等调用，效果看随后的
+ * winResize 行与画面本体（行无条件先落、WARN 只盖异常）。
  *
- * —— 容错 ——恢复执行（全屏翻转 + 视口重算）包 try-catch：恢复接线
+ * —— 容错 ——恢复执行（视口重算）包 try-catch：恢复接线
  * 不许把异常抛回 ENTER_FRAME 派发链（openfl uncaught 钩子只记录不吞、照旧
- * 重抛——把黑边变成闪退）；失败落一条 WARN，不带异常文本（toString 自爆
- * 防御，#303 同族——err 文本不落，日志行不许丢的裁决在两可时取行丢文本）。
+ * 重抛——把本可自愈的故障变成闪退）；失败落一条 WARN，不带异常文本
+ *（toString 自爆防御，#303 同族——err 文本不落，日志行不许丢的裁决在两可
+ * 时取行丢文本）。
  */
 class KeyboardRestoreRuntime {
 	/** 判定核防抖窗（毫秒）——注册值，取值理由见类头「恢复时机」。 */
@@ -245,7 +203,7 @@ class KeyboardRestoreRuntime {
 		}
 	}
 
-	/** 恢复执行：翻转恢复沉浸式全屏（链证据见类头「恢复动作」节）+ 视口按当前窗口重算。 */
+	/** 恢复执行：视口按当前窗口尺寸重算一次（尺寸没变时结果不变，类头「为什么存在」节）。 */
 	private function restore(reason:String):Void {
 		var d = readDims();
 		// 先落行（触发时刻现场，含归因 reason）后执行
@@ -253,14 +211,11 @@ class KeyboardRestoreRuntime {
 			KeyboardRestoreLog.restoreLine(reason, d.winW, d.winH, d.stageW, d.stageH));
 		episodeActive = false;
 		try {
-			// 全屏**翻转恢复**而非重申：SDL_video.c SDL_SetWindowFullscreen
-			// 按 flags 等值早退（类头「恢复动作」第 4 层），第一 episode 把
-			// window->flags 置上 FULLSCREEN 位后，重申 =true 在 SDL 层静默
-			// no-op；false 腿先清位（降级态上视觉 no-op），true 腿每个
-			// episode 都重新施加沉浸式 flags。重算在没变时幂等（同窗同公式
-			// 同值），变了的恢复腿由宽限期内的 winResize 补最后一笔
-			window.fullscreen = false;
-			window.fullscreen = true;
+			// 重算在窗口没变时幂等（同窗同公式同值）；真有一去一回的 resize，
+			// 迟到的尾巴由宽限期内的 winResize 补最后一笔。不碰 window.
+			// fullscreen——#533 删掉了曾加的全屏翻转（退出再进入会让系统
+			// 状态栏露出闪一下，且消不掉黑边，不要加回来，类头「为什么
+			// 存在」节）
 			PlayerBox.remapToWindow();
 			remapGraceUntil = As3.getTimer() + REMAP_GRACE_MS;
 		} catch (err:Dynamic) {

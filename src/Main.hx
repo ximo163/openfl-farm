@@ -55,10 +55,12 @@ class Main extends FarmLite {
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();
-		// issue #461：软键盘收起后恢复沉浸式全屏的接线（#if android 内生效，
-		// html5/桌面空转——判定核/日志行/全屏链证据见 shim.KeyboardRestore
-		// Runtime 类头）。必须在 PlayerBox.install 之后：恢复腿的视口重算
-		//（remapToWindow）与 install 同公式，启动重映射先有基准值。
+		// issue #461/#533：软键盘 episode 结束后按当前窗口尺寸重算一次视口的
+		// 接线（#if android 内生效，html5/桌面空转——判定核/日志行/恢复动作见
+		// shim.KeyboardRestoreRuntime 类头；#533 起恢复不碰 window.fullscreen
+		// ——曾加的全屏翻转每次都让状态栏露出闪一下，已删，不要加回来）。
+		// 必须在 PlayerBox.install 之后：重算（remapToWindow）与 install 同
+		// 公式，启动重映射先有基准值。
 		shim.KeyboardRestoreRuntime.install(Lib.current.stage);
 		// issue #329：时间轴白光滤镜强度补偿 + 弹窗阴影垫底（均 k=1/无目标
 		// 对象时恒等零干预，html5/桌面逐像素不变——接线裁决见两 shim 类头）。

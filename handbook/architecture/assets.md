@@ -250,44 +250,43 @@
   生成器+门，别手写几百个同形文件；T2 基线补采的 `--only` 子串大小写
   敏感（`_Seed.swf` 恰好全中本族、不中 fish_seed_XX 小写族）。
 
-### 画面适配与键盘 episode（PlayerBox + KeyboardRestoreRuntime，#461）
+### 画面适配与键盘 episode（PlayerBox + KeyboardRestoreRuntime，#461/#533）
 
 屏幕适配的唯一落点是 `src/shim/PlayerBox.hx`（启动把逻辑视口重映射成
 1024×自适应高、SHOW_ALL 铺满全屏——终态裁决与代价见该文件头；html5/桌面
 860 盒子不动）。#461 起它多了第二个重入口，供键盘 episode 接线使用：
 
-- **键盘与全屏的关系**：android 上沉浸式全屏不是 Project.xml/theme 给的
-  （BootTheme 只到 NoTitleBar），是 SDL 的 setWindowStyle 拉起的系统 UI
-  flags；软键盘弹出时系统整组撤销这些 flags 退到非全屏。收起后没人重新
-  进入——SDL 自带的 2 秒重隐链挂在 `onSystemUiVisibilityChange` 上，该
-  回调 API 30 起弃用、Android 14 不再触发，系统导航栏从此常驻，屏幕底部
-  出一条与它同高的黑边盖住工具栏下半截（issue #461 现象）。
+- **键盘与全屏的关系（#533 实测口径）**：android 上沉浸式全屏不是
+  Project.xml/theme 给的（BootTheme 只到 NoTitleBar），是 SDL 的
+  setWindowStyle 拉起的系统 UI flags。#461 曾推断「软键盘弹出时系统整组
+  撤销这些 flags 退到非全屏、收起后无人重新进入」——#533 实测证伪：键盘
+  弹出、收起的全程窗口尺寸不变（2272×1080），系统报告导航栏一直隐藏
+  （visible=false）；#461 的黑边只在收到**实体键盘按键**后出现（自动测试
+  用 adb 发按键打字，等同实体键盘），黑边由 Claude 另行处理、不归键盘
+  episode 接线。
 - **恢复**：`shim.KeyboardRestoreRuntime`（判定核
   `shim.KeyboardRestoreModel` 三态机，契约钉在
-  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**后**翻转恢复**
-  `window.fullscreen`（先 false 再 true）——链（Window → NativeWindow →
-  lime_window_set_fullscreen → SDLWindow::SetFullscreen → SDL 2.28.7 →
-  SDLActivity setWindowStyle）**必须翻而不能重申**：SDL_video.c 的
-  `SDL_SetWindowFullscreen` 按 flags 等值早退（`flags == (window->flags &
-  FULLSCREEN_MASK)` 即 return 0），本工程窗口非全屏创建，第一个 episode
-  的恢复置上 FULLSCREEN 位后无人再清——第二个 episode 起单纯 `= true` 在
-  SDL 层静默 no-op、到不了 setWindowStyle，lime 侧无错误信号、日志上不可
-  见；翻转的 false 腿先清位（降级态上视觉 no-op——键盘已把沉浸式 flags 撤
-  到同状态），true 腿**每个 episode** 都重新施加沉浸式 flags，
-  **不需要改 android 模板**；逐层证据（含 SDL_video.c 早退与两腿如何越过
-  它）登记在 KeyboardRestoreRuntime 类头「恢复动作」节。两个结束信号：输入型
+  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**后按当前窗口尺寸
+  重算一次画面（`PlayerBox.remapToWindow`，尺寸没变时结果不变）。
+  #461 曾按上面的推断在这里加过「退出再进入全屏」两行（`window.fullscreen`
+  先 false 再 true），#533 删掉：它每次执行都真的退出一次全屏——输入框
+  失焦时系统状态栏露出 0.1~0.5 秒、画面顶部闪一下（模拟器六段录屏六次
+  三闪），又消不掉黑边，**不要加回来**（「src/ 去注释后禁写
+  .fullscreen/.displayState」的源码扫描门钉在
+  `test/shim/FullscreenWriteScanTest.hx`）。两个结束信号：输入型
   TextField 失焦（返回键收键盘不走这条腿——SDL 层收的，openfl 焦点簿记
   不动，实际常由收起后的下一次点按补上）+ 窗口重获焦点（切桌面回来路径）。
   **恢复时机**：防抖 300ms（连续切输入框的 out→in 对不误触发）、恢复后
-  视口重算宽限 3s（全屏翻转恢复引发的 resize 常在判定核关门后才到 lime——
-  Java 侧等 surface 变化、SDL 事件下个泵才进；只按 episode 门控会漏掉
-  恢复腿），注册值与理由登记在 KeyboardRestoreRuntime 类头「恢复时机」节。
+  视口重算宽限 3s（resize 进 lime 要等下一次事件泵、常在判定核关门后才
+  到——只按 episode 门控会漏掉迟到的 resize；#533 实测键盘弹出/收起全程
+  窗口尺寸不变，宽限是保险不是常态路径），注册值与理由登记在
+  KeyboardRestoreRuntime 类头「恢复时机」节。
 - **视口重算**：episode 门控内收到 window resize 即 `PlayerBox.
   remapToWindow()`（与 install 同门同公式，`viewportHeightFor` 单源）——
   「窗口确实变了」的判据就是 resize 事件本身，没变没人调；键盘 episode 外
-  的 resize（旋转/分屏）仍不在覆盖，行为同 install 一次性时代。issue 的
-  推断（窗口变没变过）靠日志证实/证伪，日志落地前 resize 接线是「按公式
-  就绪、等数据确认有人调」的形态。
+  的 resize（旋转/分屏）仍不在覆盖，行为同 install 一次性时代。#533 日志
+  实测落地：键盘弹出/收起全程窗口尺寸不变——resize 接线保持「公式就绪
+  的保险」形态（没人调 remapToWindow 时零干预）。
 - **日志格式**：四行 `focusIn`/`focusOut`/`winResize`/`restore
   reason=<focusOut|windowFocus>`（`win=` 物理像素 × `stage=` 逻辑像素），
   判读口径与行渲染单源见 [diag-log.md](diag-log.md)「键盘与全屏行」节。

@@ -2,6 +2,7 @@ package shim;
 
 import common.Consts;
 import common.Session;
+import entities.Friend;
 import entities.Player;
 import entities.StartupData;
 import events.CommonEvent;
@@ -446,5 +447,314 @@ class RefreshButtonTest {
 			"重新武装后的应答恰再派一条（累计 2 条）——每次有效点击的回填各派一条，不多不少");
 		Assert.isTrue(hostChangedEvents[1].data == host,
 			"第二条 MSG_HOST_CHANGED 的 data 同为 host Player 实例（Session.hx:383）");
+	}
+
+	// ---- issue #465（write-tests 阶段追加：点农场图标时一并同步金币元宝，
+	// 全红——shouldArmBackfillOnSwitchUser/onSwitchUserMessage 是 throw
+	// stub）----
+	//
+	// 需求（// issue #465「要点农场图标时一并同步金币元宝」）：顶栏农场图标
+	// 的 "farm" 分支与刷新按钮在家点击派发的是同一个 MSG_SWITCH_USER + null
+	//（src/module/uitools/UIController.hx:271-273），按钮在 android 隐藏后
+	//（本 issue 的界面隐藏面）在家刷新的触发面只剩图标，而「待回填」标志此
+	// 前只有按钮点击一个置位点（onRefreshClicked 在家分支，#230）——没人置
+	// 标志，图标刷新的金币/元宝不回填，#230 在 android 上等于失效。补挂第
+	// 二个置位点：RefreshButton 监听 MSG_SWITCH_USER（经 m_app），按
+	// shouldArmBackfillOnSwitchUser 三条件武装；消费/「只回填一次」/FB 差值
+	// 全部复用 #230 的 onGameDataReloaded。本条不限 android，html5 一起生效
+	//（// issue #465 实现方向）。
+	//
+	// #465 与 #230 断言面的差异：#230 头注写明「FB/元宝不钉——实例断言只看
+	// _money」那是 #230 测试的口径（仍在原样保留）；#465 把「金币、元宝也
+	// 同步成服务器的数」写成需求原文（// issue #465 行为表），本节的实例断
+	// 言金币与元宝都钉。应答 user 块的 FB 下发出处 user_run.php:276
+	//（`"FB":' . $list['yb']` 与 money 同行），Player.hx:102 解析进 _fb。
+	//
+	// 「两处不能重复处理」（// issue #465）：按钮自己点击时 onRefreshClicked
+	// 先武装（#230 语义）再派发，同一条派发也会流到自己的新监听——两处武装
+	// 同一个 Bool 标志幂等，消费即清的「只回填一次」不变。
+
+	// #465：应答 user 块带 FB（user_run.php:276 `"FB":' . $list['yb']` 与
+	// money 同 echo 行，Player.hx:102 解析进 _fb，makeStartupData 只钉了
+	// money）——金币、元宝都要等于服务器的数
+	private function makeStartupDataWithFb(userMoney:Float, userFb:Int):StartupData {
+		var data = makeStartupData(userMoney);
+		data._user._fb = userFb;
+		return data;
+	}
+
+	// shouldArmBackfillOnSwitchUser 纯函数表驱动（// issue #465）：输入 =
+	// 在飞闸 inFlight × 在家 me × MSG_SWITCH_USER 载荷，输出 = 是否武装
+	// 「待回填」标志。行逐条对应 issue 测试节原文：
+	//  - 在家 + null 载荷 → 武装（唯一武装行）——顶栏农场图标 "farm" 分支
+	//    （UIController.hx:271-273）正是这个形态；
+	//  - 在好友农场 → 不武装（issue「从好友农场点图标回家时，me 为 false，
+	//    不置标志，与现在一致」——currentUser 要到应答落地才换，
+	//    FarmApplication.hx:675，派发时 me 还是好友位）；
+	//  - 载荷是好友 → 不武装（issue 测试节逐字行）——好友列表行点击
+	//    （FriendsView.hx:438）去好友农场，不是回家的全量重载；
+	//  - 载荷是 {"__reload__": true} → 不武装（issue 测试节逐字行）——
+	//    好友农场原地重进（载荷字面出处 module/load/UserChangingBar.as:80）。
+	//    另加 me==true 变体行：载荷门独立于在家位成立，防实现只判 me；
+	//  - 在飞闸关 → 不武装（issue「重载进行中的重复点击不能让第二次应答把
+	//    金币改错（现有的在飞判断要同样覆盖）」——#230 被闸吞掉的点击不置
+	//    标志同款纪律）
+	public function test_shouldArmBackfillOnSwitchUserTable() {
+		var rows:Array<{label:String, inFlight:Bool, me:Bool, payload:Dynamic, want:Bool, src:String}> = [
+			{
+				label: "在家 + null 载荷 + 闸开（农场图标在家点击的唯一武装行）",
+				inFlight: false, me: true, payload: null, want: true,
+				src: "// issue #465「载荷为 null 且当时在自己农场（Session.me == true）时，置『待回填』标志」——UIController.hx:271-273 \"farm\" 分支的派发形态"
+			},
+			{
+				label: "在好友农场 + null 载荷（点图标回家）",
+				inFlight: false, me: false, payload: null, want: false,
+				src: "// issue #465「从好友农场点图标回家时，me 为 false，不置标志，与现在一致」——派发时 currentUser 还没换（FarmApplication.hx:675）"
+			},
+			{
+				label: "在家 + Friend 载荷（好友列表行点击）",
+				inFlight: false, me: true, payload: new Friend(null), want: false,
+				src: "// issue #465「载荷是好友：不置标志」——FriendsView.hx:438 去好友农场，非回家全量重载"
+			},
+			{
+				label: "在好友农场 + __reload__ 载荷（按钮好友农场分支原地重进）",
+				inFlight: false, me: false, payload: {"__reload__": true}, want: false,
+				src: "// issue #465「载荷是 {\"__reload__\": true}：不置标志」——载荷字面出处 UserChangingBar.as:80"
+			},
+			{
+				label: "在家 + __reload__ 载荷（载荷门独立于在家位）",
+				inFlight: false, me: true, payload: {"__reload__": true}, want: false,
+				src: "// issue #465 载荷条件独立于 me 判——防实现只判在家位漏判载荷"
+			},
+			{
+				label: "在飞 + 在家 + null 载荷（重载进行中的重复点击）",
+				inFlight: true, me: true, payload: null, want: false,
+				src: "// issue #465「重载进行中的重复点击不能让第二次应答把金币改错（现有的在飞判断要同样覆盖）」——#230 被闸吞掉的点击不置标志同款纪律"
+			},
+			{
+				label: "在飞 + 在好友农场 + null 载荷（两门皆关）",
+				inFlight: true, me: false, payload: null, want: false,
+				src: "// issue #465 在飞与不在家两条件任一即不武装"
+			}
+		];
+		for (row in rows) {
+			var got:Bool = RefreshButton.shouldArmBackfillOnSwitchUser(row.inFlight, row.me, row.payload);
+			Assert.equals(row.want, got,
+				'shouldArmBackfillOnSwitchUser(inFlight=${row.inFlight}, me=${row.me}, payload=${row.payload}) —— ${row.label}（${row.src}）');
+		}
+	}
+
+	// 端到端实例层（// issue #465 测试节第 1 条逐字）：在家收到
+	// MSG_SWITCH_USER + null（农场图标触发）→ 下一次重载应答后金币、元宝
+	// 等于服务器值（// issue #465 行为表「并且金币、元宝也同步成服务器的
+	// 数」——应答 user 块两键同行下发 user_run.php:276，差值经
+	// updateHostAccount 增量精确落齐，Session.hx:342/:369）；第二次应答不
+	// 再改（「只回填一次」消费即清，#230 语义不变——// issue #465 实现
+	// 方向第 3 条）。收尾再触发一次重新武装照常回填（可重复刷新的产品语义，
+	// 镜像 #230 序列测试第 4 步）
+	public function test_farmIconSwitchUserAtOwnFarmBackfillsMoneyAndFbOnce() {
+		var host = pinOwnFarmWithMoney(123948);
+		host._fb = 20;
+		var t = makeButton();
+		// 农场图标触发：MSG_SWITCH_USER + null（UIController.hx:273 同款派发）
+		t.button.onSwitchUserMessage(new CommonEvent(Consts.MSG_SWITCH_USER, null));
+		// 重载应答：金币 121706（issue #230 账目「PC 两次购买后」）、元宝 15
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(121706, 15)));
+		Assert.equals(121706, host._money,
+			"图标触发后第一次应答：host._money 精确落服务器值 121706（差值 121706 − 123948 = −2242 经 updateHostAccount 增量；// issue #465「金币……同步成服务器的数」）");
+		Assert.equals(15, host._fb,
+			"图标触发后第一次应答：host._fb 精确落服务器值 15（差值 15 − 20 = −5 同一次 updateHostAccount 第三参；// issue #465「元宝也同步成服务器的数」）");
+		Assert.equals(1, hostChangedEvents.length,
+			"金币元宝同一次 updateHostAccount 调用恰派一条 MSG_HOST_CHANGED（Session.hx:380-384 单口派发——四参任一非零置 _loc5_ 派一条）；只赋值/拆开两次调用的实现都要么零派发要么双派发");
+		Assert.isTrue(hostChangedEvents[0].data == host,
+			"MSG_HOST_CHANGED 的 data 即 host Player 实例（Session.hx:383）");
+		// 第二次应答（同一逻辑双落地/连点各一发）：不再改，「只回填一次」
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(100000, 999)));
+		Assert.equals(121706, host._money,
+			"第二次应答不再改金币（标志消费即清——// issue #465「第二次应答不再改」，#230「只回填一次」语义不变）");
+		Assert.equals(15, host._fb,
+			"第二次应答不再改元宝（同一条消费即清语义覆盖 FB——FB 与 money 同一次 updateHostAccount 调用同生共死）");
+		Assert.equals(1, hostChangedEvents.length,
+			"第二次应答不再派发（仍累计 1 条）——多派一条顶栏会多跳一次「±N」飘字");
+		// 再点图标重新武装：应答照常回填（可重复刷新的产品语义）
+		t.button.onSwitchUserMessage(new CommonEvent(Consts.MSG_SWITCH_USER, null));
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(100000, 30)));
+		Assert.equals(100000, host._money,
+			"重新触发重新武装后应答照常回填金币（100000 − 121706 = −21706；图标刷新可重复使用的产品语义，// issue #465「现在我可以直接点击农场图标进行刷新」）");
+		Assert.equals(30, host._fb, "重新武装后应答照常回填元宝（30 − 15 = +15）");
+		Assert.equals(2, hostChangedEvents.length,
+			"重新武装后的应答恰再派一条（累计 2 条）——每次有效触发各派一条，不多不少");
+	}
+
+	// 金币零差不挡元宝差（// issue #465「金币、元宝也同步成服务器的数」）：
+	// PC 端只花过元宝的场景——应答 money 与本地一致（decide 零差仍算调用，
+	// 返回 0 非 null，#230 纯函数表「零差」行），FB 差值经同一次
+	// updateHostAccount 落齐；money 原样不动（0 增量）。
+	// 实现反面教材：money 零差时整条 return 的写法会把元宝差漏掉
+	public function test_farmIconBackfillSyncsFbWhenMoneyUnchanged() {
+		var host = pinOwnFarmWithMoney(123948);
+		host._fb = 20;
+		var t = makeButton();
+		t.button.onSwitchUserMessage(new CommonEvent(Consts.MSG_SWITCH_USER, null));
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(123948, 15)));
+		Assert.equals(123948, host._money,
+			"金币零差：host._money 原样 123948（0 增量等价于不动，decide 零差仍算调用——#230 表驱动行「零差仍算调用，返回 0 不是 null」）");
+		Assert.equals(15, host._fb,
+			"金币零差下元宝照常同步：host._fb 落服务器值 15（差值 −5 经 updateHostAccount 第三参；// issue #465「元宝也同步成服务器的数」——money 零差不许把 FB 差值漏掉）");
+		Assert.equals(1, hostChangedEvents.length,
+			"FB 差值非零：updateHostAccount 恰派一条 MSG_HOST_CHANGED（Session.hx:369-372 param3 != 0 置 _loc5_）——顶栏元宝要重绘");
+	}
+
+	// 非武装行实例层（// issue #465 测试节第 2 条逐字）：在好友农场（null
+	// 载荷回家）与载荷是好友两种触发都不置标志——其后应答（哪怕应答 user
+	// 块带 host/好友的账）金币元宝原样、零条 MSG_HOST_CHANGED。在家位行的
+	// 应答钉的是「不置标志」本身（me==true 时标志一旦被置，好友账户的应答
+	// 会把 host 的账改飞——纯函数表行同判据）；好友农场行的应答带回家的
+	// host 账户但 me==false 决定不回填——与现在一致（// issue #465 原文），
+	// 不钉标志本身（me 门在 onGameDataReloaded 的 decide 里同样挡着）
+	public function test_switchUserNonArmingRowsLeaveHostAccountUntouched() {
+		var rows:Array<{label:String, atHome:Bool, payload:Dynamic, serverMoney:Float, serverFb:Int, src:String}> = [
+			{
+				// 回家应答的 user 块是 host 自己的账（122314——issue #230 账目
+				// 起始值，非本地 123948），也不回填——#465 把同步面限定在
+				//「在自己农场时」的触发
+				label: "在好友农场点图标回家（null 载荷，me==false）",
+				atHome: false, payload: null, serverMoney: 122314, serverFb: 15,
+				src: "// issue #465「从好友农场点图标回家时，me 为 false，不置标志，与现在一致」——派发时 currentUser 是好友（FarmApplication.hx:675 应答落地才换）"
+			},
+			{
+				// 应答 user 块是好友账户（88888/777 非 host 的账）——若标志被
+				// 置，decide(true, true,…) 会把 host._money 改成 88888
+				label: "在家点好友列表行（Friend 载荷）",
+				atHome: true, payload: new Friend(null), serverMoney: 88888, serverFb: 777,
+				src: "// issue #465「载荷是好友：不置标志」——FriendsView.hx:438 去好友农场的导航；应答是好友账户，回填会拿好友的钱改 host 的账"
+			}
+		];
+		for (row in rows) {
+			var host:Player;
+			if (row.atHome) {
+				host = pinOwnFarmWithMoney(123948);
+			} else {
+				pinFriendFarm();
+				host = Session.getInstance().host;
+				host._money = 123948;
+			}
+			host._fb = 20;
+			var t = makeButton();
+			t.button.onSwitchUserMessage(new CommonEvent(Consts.MSG_SWITCH_USER, row.payload));
+			t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(row.serverMoney, row.serverFb)));
+			Assert.equals(123948, host._money,
+				'${row.label}：触发不置标志，应答不回填——host._money 保持 123948（${row.src}）');
+			Assert.equals(20, host._fb,
+				'${row.label}：host._fb 保持 20——元宝与金币同一「待回填」标志同一消费面');
+			Assert.equals(0, hostChangedEvents.length,
+				'${row.label}：零条 MSG_HOST_CHANGED——host 账户未被触碰');
+			hostChangedEvents = [];
+		}
+	}
+
+	// 按钮自己点击 + 总线回声（// issue #465 测试节第 3 条「直接点刷新按钮：
+	// 行为与现在一致，不会回填两次」与实现方向「按钮自己点击时也会发这个
+	// 消息，两处不能重复处理」）：真接线里按钮自己的派发也会流到自己的
+	// MSG_SWITCH_USER 监听（监听与派发同一条 m_app 总线；监听先于
+	// FarmApplication.onSwitchUser 同步链执行——高优先级注册的接线契约，
+	// 读到的是派发前的闸值）。测试把 onRefreshClicked 实际派出去的事件原
+	// 样喂回 onSwitchUserMessage（字面回声）：在家点击 → 两处武装同一个
+	// Bool 标志幂等 → 应答只回填一次；好友农场点击 → 载荷 __reload__ 且
+	// me==false，两处都不武装 → 应答不碰 host 的账
+	public function test_refreshClickWithOwnBusEchoBackfillsOnce() {
+		var host = pinOwnFarmWithMoney(123948);
+		host._fb = 20;
+		var t = makeButton();
+		t.button.onRefreshClicked(click());
+		Assert.equals(1, t.bus.events.length, "在家点击恰派发一条（#143 语义前置 sanity）");
+		// 回声：onRefreshClicked 派出的正是这条事件，原样喂回自己的新监听
+		var echo = cast(t.bus.events[0], CommonEvent);
+		t.button.onSwitchUserMessage(echo);
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(121706, 15)));
+		Assert.equals(121706, host._money,
+			"按钮点击 + 回声：应答照常回填一次（onRefreshClicked 的 #230 置位不变，// issue #465「行为与现在一致」）");
+		Assert.equals(15, host._fb, "按钮点击 + 回声：元宝照常回填一次");
+		Assert.equals(1, hostChangedEvents.length,
+			"两处触发不重复处理：点击置位 + 回声置位幂等，一次应答恰派一条 MSG_HOST_CHANGED（// issue #465「两处不能重复处理」）");
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(100000, 999)));
+		Assert.equals(121706, host._money,
+			"第二条应答不再回填（// issue #465「不会回填两次」——双置位没有把「只回填一次」的双应答纪律冲掉）");
+		Assert.equals(1, hostChangedEvents.length, "第二条应答零新增派发（仍累计 1 条）");
+
+		// 好友农场点击 + 回声：两处都不武装，应答（好友账户）不碰 host 的账
+		hostChangedEvents = [];
+		pinFriendFarm();
+		host = Session.getInstance().host;
+		host._money = 123948;
+		host._fb = 20;
+		var t2 = makeButton();
+		t2.button.onRefreshClicked(click());
+		Assert.equals(1, t2.bus.events.length, "好友农场点击恰派发一条（#143 语义前置 sanity）");
+		var echo2 = cast(t2.bus.events[0], CommonEvent);
+		t2.button.onSwitchUserMessage(echo2);
+		t2.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(88888, 777)));
+		Assert.equals(123948, host._money,
+			"好友农场点击 + __reload__ 回声：应答（user 块是好友账户 88888）不回填——onRefreshClicked 好友分支本就不置位（#230），回声载荷 __reload__ 亦非 null（// issue #465「载荷是 {\"__reload__\": true}：不置标志」）");
+		Assert.equals(20, host._fb, "好友农场点击 + 回声：元宝同样不被触碰");
+		Assert.equals(0, hostChangedEvents.length, "好友农场点击 + 回声：零条 MSG_HOST_CHANGED");
+		hostChangedEvents = [];
+	}
+
+	// 在飞闸同样覆盖图标触发（// issue #465「重载进行中的重复点击不能让第
+	// 二次应答把金币改错（现有的在飞判断要同样覆盖）」——镜像 #230
+	// test_backfillOnlyOnceAcrossInFlightGateAndDoubleResult 的闸纪律，触发
+	// 从按钮点击换成 MSG_SWITCH_USER 监听）。序列（同一实例）：
+	//  1) 重载在飞（经真实 MSG_USER_SWITCH_FLAG 频道关闸，showLoading:true
+	//     派发点 FarmApplication.hx:828）期间的图标触发：不置标志
+	//  2) 第一条应答（先前去好友农场导航那条重载的应答，user 块是好友账户
+	//     88888——switchUser(null) 已把 m_backToHost 覆写成 true，
+	//     FarmApplication.hx:234-242，原版重载链按回家分支处理 :640-649、
+	//     MSG_RELOAD_GAME_RESULT 照派 :677）：标志没武装，回填不了，host
+	//     的账不被改成好友的钱——闸门挡的正是这一笔
+	//  3) 第二条应答（在飞那次触发自己的重载应答，host 的账 100000/50）：
+	//     在飞触发是无效触发（#230 被吞点击同款），同样不回填
+	//  4) 闸开后（收口 showLoading:false，FarmApplication.hx:620/:581/:429/
+	//     :446）再触发：照常武装回填
+	//  5) 其后第二条应答不再改（「只回填一次」消费即清）
+	public function test_switchUserDuringInFlightReloadCannotCorruptHostAccount() {
+		var host = pinOwnFarmWithMoney(123948);
+		host._fb = 20;
+		var t = makeButton();
+
+		// 1) 在飞关闸 + 图标触发
+		t.button.onUserSwitchFlag(new CommonEvent(Consts.MSG_USER_SWITCH_FLAG, {"showLoading": true}));
+		t.button.onSwitchUserMessage(new CommonEvent(Consts.MSG_SWITCH_USER, null));
+
+		// 2) 第一条应答拟「先前好友导航重载的应答」：user 块是好友账户
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(88888, 777)));
+		Assert.equals(123948, host._money,
+			"在飞期间的触发不置标志：第一条应答（先前重载的应答、好友账户 88888）不把 host 金币改成好友的钱（// issue #465「不能让第二次应答把金币改错（现有的在飞判断要同样覆盖）」）");
+		Assert.equals(20, host._fb,
+			"第一条应答：host._fb 同样保持 20——元宝账与金币同闸同护");
+		Assert.equals(0, hostChangedEvents.length,
+			"第一条应答零条 MSG_HOST_CHANGED——host 账户未被触碰");
+
+		// 3) 第二条应答（在飞那次触发自己的重载应答，host 的账）也不回填
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(100000, 50)));
+		Assert.equals(123948, host._money,
+			"在飞期间触发自己的重载应答也不回填（在飞触发是无效触发——#230 被闸吞掉的点击不置标志同款纪律，否则应答顺序错位时第一条应答先消费、第二条落空）");
+		Assert.equals(20, host._fb, "第二条应答：host._fb 保持 20");
+		Assert.equals(0, hostChangedEvents.length, "第二条应答仍零条 MSG_HOST_CHANGED");
+
+		// 4) 闸开后再触发：照常武装回填
+		t.button.onUserSwitchFlag(new CommonEvent(Consts.MSG_USER_SWITCH_FLAG, {"showLoading": false}));
+		t.button.onSwitchUserMessage(new CommonEvent(Consts.MSG_SWITCH_USER, null));
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(100000, 50)));
+		Assert.equals(100000, host._money,
+			"闸开后触发照常回填金币（100000 − 123948 = −23948；// issue #465「载荷为 null 且当时在自己农场时，置『待回填』标志」）");
+		Assert.equals(50, host._fb, "闸开后触发照常回填元宝（50 − 20 = +30）");
+		Assert.equals(1, hostChangedEvents.length, "闸开后触发：一次应答恰派一条 MSG_HOST_CHANGED");
+
+		// 5) 第二条应答不再改（「只回填一次」消费即清）
+		t.button.onGameDataReloaded(new CommonEvent(Consts.MSG_RELOAD_GAME_RESULT, makeStartupDataWithFb(77777, 7)));
+		Assert.equals(100000, host._money,
+			"闸开后触发的第二条应答不再改（// issue #465「第二次应答不再改」）");
+		Assert.equals(1, hostChangedEvents.length, "第二条应答零新增派发（仍累计 1 条）");
 	}
 }

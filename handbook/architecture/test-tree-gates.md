@@ -107,3 +107,60 @@ agent 收工自检可直接跑 `python3 tools/scan_test_stubs.py` /
 - **haxe 侧编译失败＝门退非零**（不区分「命中红」与「判式半边编不过
   红」）——失败方向一致：门跑不起来就是不放行。排查时先看输出里有没有
   `scan_test_stubs:`/`scan_module_paths:` 的说明行。
+
+## 全量扫描测试的性能纪律（issue #526，2026-12-31）
+
+`haxe test.hxml` 一度 3m59s（容器实测，attempt 2 instrument 复测），逐用例
+计时后的大头不是测试多，而是**同一份逐字符处理被多个测试类各写一份私有
+拷贝、同一进程内反复重跑**：SymbolShimCoverageTest 三个用例各自对全 src
+树剥注释+词法扫描一遍（63.6s 合计），FDogMaterialLibrariesTest 五个用例
+各自用 /g EReg.map 重解 nc_data.php 的 asset 表（67.8s），
+DogFrameScriptCompensationTest 四个用例同病（50.7s）。落地后的同容器实测：
+**1m25.9s 墙钟 / 66.3s 执行**（72462 断言全绿，#526 PR 说明有逐用例表）。
+
+### 现存机制：记忆化换装（attempt 2，append-only 墙下的接线形态）
+
+三个门类的测试文件是 test/** append-only 的既有文件（#526 attempt 1 直接改
+13 个测试文件被驳回）——共享/缓存无法直接写进测试，靠
+`test/support/ScanPerfMemoizer.hx` 的 eval 静态换装接线（QQOutletCapture
+同款缝，`ScanPerfMemoizerInstallTest` 注册在 TestMain 最前段、构造即
+install）：
+
+- `scanAllLiterals`/`nativeMap`：首次调用跑原版闭包本体（Reflect 捕获
+  调用，逐字原算法零拷贝）、结果缓存，之后返回缓存 Map 浅拷贝——
+  src/ 与 legacy/ 在测试进程内是只读输入，确定性纯函数记忆化不改判定。
+- `enumerateDogFamily`/`enumerateDogKeys`：asset 表改走
+  `support/NcAssets.assetTable()`（切片法，与 /g 扫描逐条等价，全量对拍
+  零差异），推导逻辑逐字复制原版、每次调用重新推导全新行对象。
+
+**新增对换装目标的调用时，不要绕过换装**（自己直接重扫一遍等于把提速
+退回去）；换装失锚（目标改名/删除）时 ScanPerfMemoizer.install 当场抛错
+红在最前段，归因直接。**改了 scanAllLiterals/nativeMap 原版算法时必须
+意识到换装跑的是改后版本**（纯记忆化不受算法变更影响）；改了
+enumerateDogFamily/enumerateDogKeys 原版算法时快版拷贝会漂移——两处的
+推导是逐字复制，改原版必须同步改 ScanPerfMemoizer 的快版并重跑对拍。
+
+### 给新扫描测试的纪律
+
+- **全量扫 src/ 或同一份配置文件的测试，必须用 `test/support/` 的共享单份
+  + 进程内缓存，不要再写 per-test 私有拷贝**。现状落点：
+  `support/SrcScan.hx`（stripComments/tokenize/全树枚举/dce 锚文本拼接，
+  strippedFile 与 anchorSource 带缓存）、`support/NcAssets.hx`（nc_data.php
+  asset 表，切片法 + 缓存）。新扫描需求先往这两个类里加共享函数；确需
+  test-私有的判式（词表/白名单语义）留在测试类，机制共享。未来新增
+  「同一进程反复重扫」的门类时，沿用 ScanPerfMemoizer 的换装通道接线。
+- **eval（--interp）上逐字符处理大文本非常慢，且没有捷径**。实测
+  （issue #526 PR 说明附数据）：900KB 文本逐字符状态机一遍约 5s，提速
+  全靠「同一进程只跑一遍」；indexOf/addSub 整段拷贝改写版逐字节等价
+  （2 万条 fuzz + 全 src 树零差异）但反而慢 2-5 倍——eval 的 native 调用
+  开销压过拷贝节省，解释器循环是硬地板。同理 EReg 的 /g map 扫大文本是
+  O(n·k)（matchedRight 余串复制，5920 行×990KB 实测 11-14s vs 切片法
+  38ms，DecorAssetReconcileTest 头注有原始实测）——解析大配置文件先
+  split 再逐段正则，别整文本 /g。注意非 /g 的 `match` 对字面量前缀有
+  快速预扫（`<dog_info…>` 扫 897KB 实测 0ms），只有 /g 迭代是二次方。
+
+合并共享时的等价举证要求（issue #526 定下的先例）：合并前先把各私有拷贝
+逐字节对拍（diff 零差异才允许合并），合并后共享实现与原版对全 src 树逐
+文件对拍零差异，数据写进 PR 说明。缓存的只读契约写在各类头注：src/ 与
+legacy/ 在测试进程内是只读输入，缓存不失效；若有测试自己改写被扫描文件
+再断言（当前不存在），它必须绕开缓存自己读。

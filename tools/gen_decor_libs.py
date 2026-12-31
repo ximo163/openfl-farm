@@ -139,10 +139,45 @@ def update_manifest(todo):
     return len(missing)
 
 
+# 转换重量序（implement visit 2，#459 预算面）：装饰块的声明顺序 = lime/swf
+# 串行 in-process 转换顺序（AssetHelper.processLibraries 按文档序逐库转，堆随
+# 已转库数单调劣化——microbuild.py 文档实证 4656 库 in-process 累积 8.7GB RSS），
+# 也是 microbuild 并行转换的派单顺序（convert_all 按 libraries.xml 扫描序入队）。
+# 重件先转两头受益：串行路径重件在堆还小（劣化因子 ~1）时转完，总成本最低
+#（重排不等式：劣化因子单调增 ⇒ 重量级降序最优）；并行路径 diy/59（无争用
+# 388s 单件，超线性病型——见 DecorAssetReconcileTest 豁免登记末注）第一秒开工，
+# 否则它排在 4600+ 件之后启动、单件即成关键路径尾巴裸烧 6.5 分钟。
+# 重量级来源 = write-tests visit 3 全量转换普查（neko run.n process 逐件实测）
+# 的 CPU top5；其余 724 件合计 ~187s（均值 0.26s/件），相互间顺序无足轻重，
+# 数字升序保持确定性。
+HEAVY_FIRST = [59, 1, 74, 16, 49]
+
+
+def decor_sort_key(rel):
+    """重件在前（HEAVY_FIRST 序），其余数字升序——确定性、幂等。"""
+    n = int(rel.rsplit("/", 1)[-1][:-4])
+    if n in HEAVY_FIRST:
+        return (0, HEAVY_FIRST.index(n), 0)
+    return (1, 0, n)
+
+
+# 装饰条目的精确形状（换行内单条、无额外属性）。宽配 id="diy_\d+" 形状不符
+# 的条目必须 loud fail——canonicalize 按精确形状剥离，漏剥的异形条目会在
+# 重插后变成同路径双声明（撞库温床，对账门不变式 2 红）。
+DECOR_ENTRY_RE = re.compile(
+    r'^    <library path="assets/legacy/source/core/module/ui/farm/diy/(\d+)\.swf"'
+    r' id="diy_\d+" />$')
+DECOR_ANY_RE = re.compile(r'<library\b[^>]*\bid="diy_\d+"')
+
+
 def update_libraries(todo):
     """libraries.xml：① 既有 id=\"1\"..\"4\" 改名 diy_1..diy_4（path 行 exact
     匹配替换——并存是撞库温床，issue #459 原文「同步改……现有的 4 个 id」）；
-    ② </project> 前插入缺声明（组注释 + 数字升序，不 preload）。"""
+    ② 装饰块 canonicalize（幂等）：全部剥离现有装饰块（≥2 条连续装饰条目的
+    run + 「装饰素材全族」注释块），按 decor_sort_key 重排到 <project> 之后
+    文件最前——转换顺序即声明顺序，重件先转的 why 见 HEAVY_FIRST 头注。
+    diy_1..diy_4 四件留在原叙事组不动（它们是 V2 加载链/启动装饰链注释的
+    指涉对象，且位置本就在文件前 2%）；③ 缺声明的补进 canonical 块。"""
     path = os.path.join(ROOT, "libraries.xml")
     text = open(path, encoding="utf-8").read()
     renamed = 0
@@ -155,36 +190,117 @@ def update_libraries(todo):
         if old in text:
             text = text.replace(old, new, 1)
             renamed += 1
-    declared = set(re.findall(r'<library\b[^>]*\bid="([^"]+)"', text))
-    missing = [rel for rel in todo if "diy_" + rel.rsplit("/", 1)[-1][:-4] not in declared]
-    added = 0
-    if missing:
-        # 豁免件 hygiene：不得已声明
-        for rel in EXEMPTIONS:
-            eid = "diy_" + rel.rsplit("/", 1)[-1][:-4]
-            if eid in declared:
-                fail("豁免件 %s 已有 libraries.xml 声明（id=%s）——与对账门不变式 2 冲突，"
-                     "先人工裁决移除" % (rel, eid))
+
+    # 豁免件 hygiene：不得已声明
+    for rel in EXEMPTIONS:
+        eid = "diy_" + rel.rsplit("/", 1)[-1][:-4]
+        if re.search(r'<library\b[^>]*\bid="%s"' % eid, text):
+            fail("豁免件 %s 已有 libraries.xml 声明（id=%s）——与对账门不变式 2 冲突，"
+                 "先人工裁决移除" % (rel, eid))
+
+    # ② canonicalize：剥离现有装饰块再按重量序重插到文件最前
+    lines = text.split("\n")
+    # 异形装饰条目 loud fail（剥离漏网 = 重插后双声明）
+    for ln in lines:
+        if DECOR_ANY_RE.search(ln) and not DECOR_ENTRY_RE.match(ln):
+            fail("装饰条目形状异形（非单行无属性精确形），canonicalize 会漏剥：%s" % ln.strip())
+    # 找连续装饰条目的 run。canonical 块 = 唯一的长 run（≥10 条）；短 run
+    #（V2/启动链叙事组的 diy_2/3/4 三连这类）是注释指涉对象，留在原位。
+    # 长 run 不止一处 = 布局异常，拒绝猜测
+    short_runs = []
+    long_runs = []
+    cur = []
+    for i, ln in enumerate(lines):
+        if DECOR_ENTRY_RE.match(ln):
+            cur.append(i)
+        else:
+            if cur:
+                (long_runs if len(cur) >= 10 else short_runs).append(cur)
+            cur = []
+    if cur:
+        (long_runs if len(cur) >= 10 else short_runs).append(cur)
+    if len(long_runs) > 1:
+        fail("装饰块长 run（≥10 条）不止一处（%d 处）——先人工归并，canonicalize 拒绝猜测"
+             % len(long_runs))
+    runs = long_runs
+
+    in_place = []  # diy_1..diy_4 等留在叙事组的单件（run<2 不进剥离域）
+    stripped = []
+    if runs:
+        run = runs[0]
+        stripped = [int(DECOR_ENTRY_RE.match(lines[i]).group(1)) for i in run]
+        drop = set(run)
+        # 剥 run 前的「装饰素材全族」注释块（连续注释行段内含该字样的整段）
+        j = run[0] - 1
+        while j >= 0 and lines[j].strip() == "":
+            j -= 1
+        # 注释段尾行应以 --> 收尾；向上走到 <!-- 行
+        if j >= 0 and lines[j].rstrip().endswith("-->"):
+            k = j
+            while k >= 0 and "<!--" not in lines[k]:
+                k -= 1
+            if k >= 0 and "装饰素材全族" in "\n".join(lines[k:j + 1]):
+                drop.update(range(k, j + 1))
+        # 空行归一：剥掉区间后若相邻两侧皆空行，多剥一行（库文件风格 = 无连续空行）
+        lo = min(drop)
+        hi = max(drop)
+        if lo - 1 >= 0 and hi + 1 < len(lines) \
+                and lines[lo - 1].strip() == "" and lines[hi + 1].strip() == "":
+            drop.add(hi + 1)
+        lines = [ln for i, ln in enumerate(lines) if i not in drop]
+    # 单件装饰条目（diy_1..diy_4 叙事组位）留在原地，不进 canonical 块
+    in_place = [int(DECOR_ENTRY_RE.match(ln).group(1))
+                for ln in lines if DECOR_ENTRY_RE.match(ln)]
+
+    # canonical 块内容 = 已剥条目 + 缺声明条目（重件序）。
+    # declared/missing 必须在剥离**之前**的原文上算——剥离后全部已剥 id
+    # 都不在 declared，会被 missing 重计一遍（双份入库，撞库）
+    declared_pre = set(re.findall(r'<library\b[^>]*\bid="([^"]+)"', text))
+    missing = [rel for rel in todo
+               if "diy_" + rel.rsplit("/", 1)[-1][:-4] not in declared_pre]
+    block_nums = sorted(stripped + [int(rel.rsplit("/", 1)[-1][:-4]) for rel in missing],
+                        key=lambda n: decor_sort_key("x/%d.swf" % n))
+    added = len(missing)
+
+    if block_nums and (runs or missing):
         block = ["    <!-- 装饰素材全族（issue #459）：nc_data.php item_info asset_id.m 解出的",
-                 "         module/ui/farm/diy/<n>.swf 非豁免全件。消费链 BackgroundModel.buildDecor",
-                 "         逐槽 idToDiyUrl2 → RSLLoader 组加载整 swf 根时间轴（不逐符号取件，",
-                 "         无 shim/dceAnchor 义务）；库 id diy_<n>（裸数字与 module/ui/flower/",
-                 "         数字文件名撞库——board_ 先例目录前缀消歧，映射侧 shim/LocalSwfLoader.",
-                 "         libraryIdForUrl 同款）。旧四件 id=\"1\"..\"4\" 同批改名 diy_1..diy_4",
-                 "         （改名非并存，并存是撞库温床）。豁免 5 件不入打包链（missing 627/669、",
-                 "         corrupt 265、pipeline 62/64），逐件证据见 test/DecorAssetReconcileTest.hx",
-                 "         豁免登记；diy/59 转换病型慢（~388s）但可转换，按 issue「不要自行只",
-                 "         打包一部分」照常入库。不 preload：原版为运行期按需网络加载。与",
-                 "         assets/legacy-assets.txt 同 commit 增删，生成器 tools/gen_decor_libs.py -->"]
-        for rel in missing:
-            n = rel.rsplit("/", 1)[-1][:-4]
-            block.append('    <library path="assets/legacy/source/core/%s" id="diy_%s" />' % (rel, n))
-        if text.count("</project>") != 1:
-            fail("libraries.xml 的 </project> 锚不唯一")
-        text = text.replace("</project>", "\n".join(block) + "\n\n</project>")
-        added = len(missing)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
+                 "         module/ui/farm/diy/<n>.swf 非豁免全件（diy_1..diy_4 四件除外——它们",
+                 "         留在下方 V2/启动链叙事组原位，是各组注释的指涉对象）。消费链",
+                 "         BackgroundModel.buildDecor 逐槽 idToDiyUrl2 → RSLLoader 组加载整 swf",
+                 "         根时间轴（不逐符号取件，无 shim/dceAnchor 义务）；库 id diy_<n>（裸数字",
+                 "         与 module/ui/flower/ 数字文件名撞库——board_ 先例目录前缀消歧，映射侧",
+                 "         shim/LocalSwfLoader.libraryIdForUrl 同款）。旧四件 id=\"1\"..\"4\" 同批",
+                 "         改名 diy_1..diy_4（改名非并存，并存是撞库温床）。豁免 5 件不入打包链",
+                 "         （missing 627/669、corrupt 265、pipeline 62/64），逐件证据见",
+                 "         test/DecorAssetReconcileTest.hx 豁免登记；diy/59 转换病型慢（~388s）但",
+                 "         可转换，按 issue「不要自行只打包一部分」照常入库。不 preload：原版为",
+                 "         运行期按需网络加载。块位置与块内顺序是构建预算面（非排版偏好）：声明",
+                 "         顺序 = lime/swf 串行转换顺序（堆随已转库数劣化）= microbuild 并行派单",
+                 "         顺序——重件（59/1/74/16/49，write-tests 转换普查 CPU top5）在堆最小",
+                 "         时先转、并行时第一秒开工，why 详 tools/gen_decor_libs.py HEAVY_FIRST",
+                 "         头注。与 assets/legacy-assets.txt 同 commit 增删，生成器",
+                 "         tools/gen_decor_libs.py（幂等，重跑只补差集） -->"]
+        for n in block_nums:
+            block.append('    <library path="assets/legacy/source/core/module/ui/farm/diy/%d.swf"'
+                         ' id="diy_%d" />' % (n, n))
+        # 插到 <project> 行之后（文件最前；该行与后续内容间的空行由块尾自带）
+        out = []
+        inserted = False
+        for ln in lines:
+            out.append(ln)
+            if not inserted and ln.strip() == "<project>":
+                out.append("")
+                out.extend(block)
+                inserted = True
+        if not inserted:
+            fail("libraries.xml 缺 <project> 行")
+        text2 = "\n".join(out)
+    else:
+        text2 = "\n".join(lines)
+
+    if text2 != text:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text2)
     return renamed, added
 
 

@@ -122,8 +122,11 @@ issue #459「装饰是整个 swf 根时间轴，不需要逐个写符号类」�
   目录里另有 30 件孤儿 swf 无消费点，打包白占转换时间）。734 件去重集
   的提取逻辑在生成器（Python）与对账门（Haxe）里**独立实现两份**——
   对账的意义就是两份独立推导必须得出同一结论。
-- **生成器 `tools/gen_decor_libs.py`**（幂等只补差集）：libraries.xml 声明
-  + legacy-assets.txt 行两件套（无 shim 件套）；库 id `diy_<n>`。内置
+- **生成器 `tools/gen_decor_libs.py`**（幂等）：libraries.xml 声明
+  + legacy-assets.txt 行两件套（无 shim 件套）；库 id `diy_<n>`。装饰块
+  canonicalize 到 libraries.xml 最前、块内重件（59/1/74/16/49）先转——
+  声明顺序 = 串行转换顺序（堆劣化）= microbuild 并行派单顺序，预算面
+  见下；diy_1..diy_4 留在 V2/启动链叙事组原位（注释指涉对象）。内置
   audit_frame_scripts 帧级动作面走查（tag 流计 DoABC/DoAction/DoInitAction
   + ShowFrame），命中即红字列出让 agent 按 frame-scripts.md 裁决。
 - **库 id 消歧**：裸数字文件名与 module/ui/flower/（20 件同为纯数字）撞库
@@ -139,11 +142,17 @@ issue #459「装饰是整个 swf 根时间轴，不需要逐个写符号类」�
   分支崩 Invalid field access width——haxelib swf 3.4.0 只读不可修）。
   **diy/59 不是豁免件**：转换病型慢（CPU 实测 458s≈7.6 分钟，write-tests
   不限时 388s 同量级）但可转换，「不要自行只打包一部分」禁止摘件；
-  构建时间预算问题走 issue 明文保留的 BLOCKED 出口，不走豁免——
-  implement 精确实测 729 件 Σcpu 17.5min（in-process 净增
-  12.9~17.5min，测量口径见 lessons 2026-12-31 条），web-build
-  45+12.9~17.5 ≈ 57.9~62.5min 撞 60min 上限，#459 即据此 BLOCKED
-  （详见 architecture/assets.md 装饰族节）。
+  构建时间预算问题走 issue 明文保留的 BLOCKED 出口，不走豁免。
+  **预算面（2026-12-31 implement visit 2 复核，推翻 visit 1 BLOCKED）**：
+  #518（main 已合）把 CI 转换改并行 + zip 级 sha1 缓存，main 绿跑实测
+  全 job 中 T2/T3 双闸 ~23min 才是固定成本大头，转换缓存命中后构建步
+  9.5min；装饰首跑只有 729 件新 zip 要转（并行 ~7min 量级），入库后
+  零边际成本，web-build 估 35min 量级远未撞 60min。串行退路（分支未
+  合 main 的旧 workflow）靠「装饰块移 libraries.xml 最前 + 重件先转」
+  （生成器 canonicalize 幂等维护）把增量压到 intrinsic ~12min，全 job
+  估 ~50min 紧但能过——visit 1 的取消是外部取消（非 60min 超时），
+  BLOCKED 前提不成立（证据与逐口径推导详见 architecture/assets.md
+  装饰族节）。
 - **对账门 `test/DecorAssetReconcileTest.hx`**（#459 write-tests）五条
   不变式：提取锚 734、声明/清单逐件在册且每路径恰一条、豁免精确
   （missing 集合 == 部署包缺失集合）、库 id 全局唯一。

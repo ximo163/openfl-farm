@@ -76,6 +76,10 @@
   判据：zip.mtime 同时晚于源 swf 与 run.n）。**动了 legacy-assets.txt
   的任务本地验证构建前先跑它**，别裸 `openfl build` 撞冷磨。用法细节
   在工具文件头注释；后台长跑姿势见 lessons 2026-12-19 微批条。
+  **超时口径（#459，2026-12-31）**：手工跑必须带 `--timeout 1200`——
+  默认 300s 盖不住 diy/59 的本征 388-458s（转换病型最慢件），默认参数下
+  它每次超时按腐蚀轮白转 4 次、永远出不了差集（lessons 2026-12-31 补条；
+  CI 的 scripts/convert-swf.sh 已是 1200 同值）。
   **构建互斥（#359）**：microbuild 的 mutating 形全程持
   `tools/buildmutex.py` 锁（`export/html5/.build-mutex`，pid+starttime
   双锚陈锁自愈），扫描门（scan_dyn_access/scan_cpp_typer）自拉构建与
@@ -412,13 +416,39 @@ legacy-assets.txt 行。#459 前只打包 4 件（diy/1-4），买/预览其余�
   串行 in-process（AssetHelper.processLibraries 一次性
   `haxelib run swf process`），无 per-件 VM 启动但有**内存累积劣化**
   （microbuild.py 文档实证 4656 库 in-process 累积 8.7GB RSS，重件在
-  累积堆上更慢）。**CI 预算裁决（#459 BLOCKED 证据面）**：CI 只缓存
-  ~/haxelib、export/html5/obj 每次冷启全量转换，新增净成本
-  = Σcpu 扣 729×0.38s 启动 ≈ **12.9~17.5min** → web-build
-  45+12.9~17.5 = **57.9~62.5min** 撞 60min 上限（android
-  33+12.9~17.5 = 45.9~50.5min 同样逼近；write-tests 的「728 件 5 并发
-  37 分钟、diy/1 301.7s」是超售争用数，非成本数）。issue 要什么 5
-  的 BLOCKED 出口即据此触发。本地验证构建前**必须先跑 microbuild**
+  累积堆上更慢）。
+- **CI 预算面（2026-12-31 implement visit 2 复核，推翻 visit 1 的
+  BLOCKED 前提）**：visit 1 的「web-build 45+12.9~17.5 ≈ 57.9~62.5min
+  撞 60min 上限」模型两条前提都不成立——
+  1. **#518（main 已合）把 CI 转换改并行 + zip 级 sha1 缓存**
+     （`scripts/convert-swf.sh` → microbuild `-j nproc` 转进 ~/swf-zips，
+     actions/cache 键 `swf-zips-v1-hashFiles(libraries.xml,assets/legacy-assets.txt)`，
+     未变件按 sha1 跳转）。main 绿跑实测（run 52877339749）：构建步
+     9.5min（缓存命中近零转换）、单测 1.1min、T2/T3 双闸 ~23min
+     （固定成本大头）。装饰入库的首跑（cache miss 但 restore-keys 前缀
+     命中 main 缓存）：只有 729 件装饰 zip 需要新转，microbuild 并行
+     ~7min 量级（#518 实测 4656 件 7min）；装饰 zip 一转进缓存后所有
+     后续构建零成本。重跑（cache hit）web-build 估 35min 量级，远未撞
+     60min。
+  2. **串行退路（分支未合 main 的 web.yml 形态，无并行无缓存）**：
+     visit 1 的「45min 基线」高估——write-tests 两轮 CI（4658 库无装饰）
+     构建步实测 19m18s/19m36s（含串行转换），而全 job（build+test+T2
+     双闸）≈ 19.5+1+23+2 ≈ 45min。implement visit 1 的取消是**外部
+     取消**（构建步 cancelled at 25m55s，job 全程 26m52s——非 60min
+     超时），不构成预算证据。装饰块的声明顺序 = 串行转换顺序（堆随
+     已转库数劣化）——**装饰块整体移到 libraries.xml 最前 + 块内重件
+     （59/1/74/16/49）先转**（生成器 canonicalize 幂等维护，why 见
+     gen_decor_libs.py HEAVY_FIRST 头注）：重件在堆最小时转完，串行
+     增量成本压到 intrinsic（扣 VM 启动净 ~12min）量级而不是劣化放大
+     值，串行全 job 估 ~50min 上下、在帽内但无余量。串行退路因此是
+     「能过但紧」而不是「必撞帽」。
+  3. **T2 边际成本 ≈ 0**：装饰 730 件的 render-inputs/render-baseline
+     已随本单入库，指纹（swf sha1 + zip 内容 sha1 归一 + probe sha1）
+     命中即跳过重采，只留 ~1/32 canary 抽样的常数级成本。
+  结论：合并主流水线（并行+缓存）下预算充足；纯串行退路下紧但能过；
+  真正的不确定性在编排器推 PR 前是否把 main 合进分支（决定跑哪条
+  转换路径）——这是流水线结构性问题，不在本单写面。
+  本地验证构建前**必须先跑 microbuild**
   预转换（见上文通用规则），裸 openfl build 在 729 件新增库上会串行
   磨光超时。
 - **帧脚本面**：生成器内置 audit_frame_scripts（tag 流计 DoABC/DoAction/

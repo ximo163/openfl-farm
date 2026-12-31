@@ -29,16 +29,15 @@ import openfl.display.StageScaleMode;
  * html5（窗口即 860×500）与桌面窗口（surface 不宽于盒子）不重映射，行为
  * 不变，CI web-smoke 把关。
  *
- * #461（2026-12-31）：重映射入口从此只有 install 的一次性——键盘 episode
- * 期间窗口尺寸可能一去一回（弹出/收起引发 resize，// issue #461），收起腿
- * 的 resize 常落在 episode 判定核关门之后（全屏翻转恢复的 Java 侧
- * sendCommand 在调用线程上等 surface 变化，SDL 事件到 lime 是下个 pump），
- * 所以「episode 门控重算」会漏掉恢复腿。落地形：`remapToWindow()` 与
- * install 同门同公式（`viewportHeightFor` 单源）；调用门控在
- * shim.KeyboardRestoreRuntime（键盘 episode 活跃 + 恢复后 3s 宽限——窗口
- * 尺寸确实变了才有人调它，没变不动这里，issue「没有变就不要动 PlayerBox」
- * 的接线面）；键盘 episode 外的 resize（旋转/分屏）仍不在覆盖，行为同
- * install 一次性时代。
+ * #461（2026-12-31；#533 修正口径）：重映射入口从此只有 install 的一次性
+ * ——键盘 episode 接线需要第二个重入口：resize 进 lime 要等下一次事件泵，
+ * 常落在 episode 判定核关门之后，只按 episode 门控会漏掉迟到的 resize。
+ * 落地形：`remapToWindow()` 与 install 同门同公式（`viewportHeightFor`
+ * 单源）；调用门控在 shim.KeyboardRestoreRuntime（键盘 episode 活跃 +
+ * 恢复后 3s 宽限——窗口尺寸确实变了才有人调它，没变不动这里，issue
+ * 「没有变就不要动 PlayerBox」的接线面；#533 实测键盘弹出/收起全程窗口
+ * 尺寸不变，宽限是保险不是常态路径）；键盘 episode 外的 resize
+ *（旋转/分屏）仍不在覆盖，行为同 install 一次性时代。
  */
 class PlayerBox {
 	public static function install():Void {
@@ -88,21 +87,21 @@ class PlayerBox {
 	 * 单源，install 与 KeyboardRestoreRuntime 的 resize 恢复共用，不得抄
 	 * 第二份）。
 	 *
-	 * 为什么存在：issue #461 要做什么 3——键盘收起恢复全屏时「窗口大小如果
-	 * 确实变了又变回来，要保证画面缩放跟着恢复」。install 的重映射只在启动
-	 * 跑一遍（类头「旋转/分屏改窗口尺寸不在覆盖」）：若键盘弹出/收起引发
-	 * window resize 一去一回，收起的瞬间必须按**同一公式**重算逻辑视口——
-	 * 公式因此提成纯函数单源。参数 windowW/windowH 是物理像素
-	 * （window.width * window.scale，与 install 同口径）。
+	 * 为什么存在：issue #461 要做什么 3——输入结束后重算画面时「窗口大小
+	 * 如果确实变了又变回来，要保证画面缩放跟着恢复」。install 的重映射只在
+	 * 启动跑一遍（类头「旋转/分屏改窗口尺寸不在覆盖」）：若 window resize
+	 * 一去一回，收起的瞬间必须按**同一公式**重算逻辑视口——公式因此提成
+	 * 纯函数单源。参数 windowW/windowH 是物理像素（window.width *
+	 * window.scale，与 install 同口径）。
 	 *
 	 * 规则（逐字提取自 install 现行实现，不得漂移）：
 	 * scale = windowW / Consts.SCENE_WIDTH；viewportH = Math.round(windowH /
 	 * scale)，上限 Consts.SCENE_HEIGHT（超出钉回）。windowW <= 860 不重映射
 	 * 的门在 install/remapToWindow 调用侧，本函数只装公式本身。
 	 *
-	 * 窗口是否真的会变是 issue 标明未证实的数据缺口（日志落地前不知道）：
-	 * 若诊断证实窗口尺寸全程不变，resize 恢复接线不落地效果（没人调
-	 * remapToWindow），本公式仍归 install 单源使用（提取本身零行为变化）。
+	 * 「窗口会不会真变」曾是 issue 标明未证实的数据缺口，#533 日志实测已
+	 * 落地：键盘弹出/收起全程窗口尺寸不变——resize 恢复接线是保险（没人调
+	 * remapToWindow 时零干预），本公式仍归 install/remapToWindow 单源使用。
 	 */
 	public static function viewportHeightFor(windowW:Float, windowH:Float):Int {
 		var scale = windowW / Consts.SCENE_WIDTH;

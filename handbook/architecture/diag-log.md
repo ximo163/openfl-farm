@@ -245,16 +245,16 @@ DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`�
 
 口径：`win=`＝窗口**物理**像素（window.width×window.scale，Stage.__resize
 同源）；`stage=`＝舞台**逻辑**像素（stageWidth/stageHeight）；小数截断。
-四行一律先读数落行、后执行动作——行记录触发时刻现场，恢复后的读数由随后
-到达的 `winResize` 行自证。判读：`win` 全程不变而黑边在 ⇒ 全屏状态丢失
-（恢复＝**翻转恢复** `window.fullscreen`——先 false 再 true；SDL_video.c
-的 `SDL_SetWindowFullscreen` 按 flags 等值早退，单纯重申 `= true` 第二个
-episode 起静默 no-op，链证据见 KeyboardRestoreRuntime 类头「恢复动作」节）；
-`win` 变过又变回 ⇒ 窗口真缩放、视口须跟着恢复（`PlayerBox.remapToWindow`，
-见 [assets.md](assets.md) #461 节）。`restore` 行只证「触发过」不证「生效
-了」——SDL 层的等值早退/执行失败不产生日志信号（行无条件先落、WARN 只盖
-异常），判恢复有没有生效看收起后的 `winResize` 行与画面本体（工具栏完整、
-黑边消失）。触发链与恢复时机（防抖 300ms、恢复后视口重算宽限 3s）见
+四行一律先读数落行、后执行动作——行记录触发时刻现场，重算后的读数由随后
+到达的 `winResize` 行自证。`restore` 行现在表示「输入结束，重算了一次
+画面」（#533 起 restore 只做视口重算、不碰全屏）。曾有判读「`win` 全程
+不变而黑边在 ⇒ 全屏状态丢失」已被 #533 实测证伪——键盘弹出/收起全程
+`win` 不变、系统报告导航栏一直隐藏，「恢复＝翻转恢复 `window.fullscreen`」
+随之删除（曾加的版本每次执行都让状态栏露出 0.1~0.5 秒）；`win` 变过又
+变回 ⇒ 窗口真缩放、视口须跟着恢复（`PlayerBox.remapToWindow`，见
+[assets.md](assets.md) #461 节）。`restore` 行只证「触发过」——重算是
+同步幂等调用，效果看随后的 `winResize` 行与画面本体（行无条件先落、WARN
+只盖异常）。触发链与恢复时机（防抖 300ms、恢复后视口重算宽限 3s）见
 KeyboardRestoreRuntime 类头「恢复时机」节。html5/桌面不接本类别
 （`#if android` 闸）。
 

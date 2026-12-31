@@ -26,6 +26,11 @@ class TestMain {
 		// 先于一切 log 调用点的首次执行，机制与实证见 test/support/
 		// DiagLogCapture.hx 类头）
 		runner.addCase(new support.DiagLogCaptureInstallTest());
+		// issue #526（attempt 2）：扫描门记忆化换装同位最前——构造器在注册段
+		// 求值时完成 scanAllLiterals/nativeMap/enumerateDogFamily/enumerateDogKeys
+		// 的持久换装（eval 方法首次调用即固化静态引用，换装必须先于一切测试
+		// 执行，机制见 test/support/ScanPerfMemoizer.hx 类头）
+		runner.addCase(new support.ScanPerfMemoizerInstallTest());
 		runner.addCase(new SanityTest()); // 保底用例：utest 把零用例运行当失败，main 必须绿
 		// issue #526：stripComments 共享单份的直接单元钉（行/块注释、串内 //、
 		// 转义引号、单引号串、未闭合块注释——合并前只有端到端间接覆盖）

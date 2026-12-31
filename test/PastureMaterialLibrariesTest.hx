@@ -137,7 +137,7 @@ class PastureMaterialLibrariesTest {
 
 	static function libraryDecls():Map<String, {path:String, preload:String}> {
 		var declared = new Map<String, {path:String, preload:String}>();
-		var project = support.LibrariesXml.root();
+		var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
 		for (library in project.elementsNamed("library")) {
 			declared.set(library.get("id"), {path: library.get("path"), preload: library.get("preload")});
 		}
@@ -210,7 +210,7 @@ class PastureMaterialLibrariesTest {
 	// 926 个新词加入后撞名会让 Assets.getMovieClip("id:符号") 解析
 	// 串库）。
 	public function test_library_ids_remain_globally_unique() {
-		var project = support.LibrariesXml.root();
+		var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
 		var seen = new Map<String, Bool>();
 		var dup:Array<String> = [];
 		for (library in project.elementsNamed("library")) {

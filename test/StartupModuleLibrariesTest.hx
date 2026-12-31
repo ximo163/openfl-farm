@@ -111,7 +111,7 @@ class StartupModuleLibrariesTest {
 	public function test_startup_window_module_swf_libraries_are_declared() {
 		var declared:Map<String, Bool> = new Map<String, Bool>();
 		try {
-			var project = support.LibrariesXml.root();
+			var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
 			for (library in project.elementsNamed("library")) {
 				declared.set(library.get("id"), true);
 			}

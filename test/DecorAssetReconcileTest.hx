@@ -292,7 +292,7 @@ class DecorAssetReconcileTest {
 	/** libraries.xml 的 id → path 表 + 重复 id 清单（重复时后者非空，
 	 * Map 只留末条——重复本身是缺口，对账判据在不变式 5）。 */
 	static function declaredLibraries():{byId:Map<String, String>, dupIds:Array<String>, byPath:Map<String, Array<String>>} {
-		var project = support.LibrariesXml.root();
+		var project = Xml.parse(File.getContent("libraries.xml")).firstElement();
 		var byId:Map<String, String> = new Map<String, String>();
 		var dupIds:Array<String> = [];
 		var byPath:Map<String, Array<String>> = new Map<String, Array<String>>();

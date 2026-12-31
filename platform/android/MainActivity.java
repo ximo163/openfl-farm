@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,6 +22,7 @@ import java.io.InputStream;
  * 进度画面的底图（assets/boot/bg.jpg）同一张、同样的铺法，换过去时看不出来。
  * 盖图不接收点击。
  * 另外：界面销毁时进程一起结束，见 onDestroy。
+ * 还关掉了系统的焦点高亮，见 onCreate。
  */
 public class MainActivity extends org.haxe.lime.GameActivity {
 
@@ -34,6 +36,9 @@ public class MainActivity extends org.haxe.lime.GameActivity {
 
 		super.onCreate (state);
 		current = this;
+		// 收到实体键盘按键后，系统会给有焦点的画布画一圈高亮；画上以后底部一条（和导航栏同高）变黑，
+		// 盖住工具栏，重开才好。游戏用不着这圈高亮，关掉（依据见 handbook/architecture/startup.md）
+		if (mSurface != null && Build.VERSION.SDK_INT >= 26) mSurface.setDefaultFocusHighlightEnabled (false);
 		if (!(mLayout instanceof RelativeLayout)) return;   // 本地库载入失败时 SDL 只弹提示，没有画布
 
 		Bitmap image;

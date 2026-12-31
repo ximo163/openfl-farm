@@ -51,6 +51,13 @@ class TestMain {
 		runner.addCase(new module.mainScene.farmLand.FarmLandModelTest());
 		runner.addCase(new com.qzone.qfa.managers.operation.HttpOperationTest());
 		runner.addCase(new framework.net.core.HttpOperationExTest());
+		// issue #463（write-tests 阶段，对现行实现失败）：超时的逐请求有效性
+		// （共享计时器不被单个请求的收尾停掉、send 确保计时已启动）、
+		// HttpConnectionPool 复用时旧收尾不误伤新请求（RESULT/ioerror/超时/
+		// httpStatus 四收尾路径表驱动）、「扩建」超时全链路恢复再点重发
+		runner.addCase(new framework.net.core.HttpOperationExTimeoutTest());
+		runner.addCase(new framework.net.core.HttpConnectionPoolTest());
+		runner.addCase(new module.mainScene.farmLand.ReclaimTimeoutChainTest());
 		runner.addCase(new framework.net.parsers.StartupDataParserTest());
 		runner.addCase(new framework.net.protocol.ProtocolTest());
 		// issue #7（回到 write-tests）：启动窗口 module swf ↔ libraries.xml

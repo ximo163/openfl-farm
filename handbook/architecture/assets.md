@@ -368,6 +368,75 @@ node 垫片无真 DOM canvas。**浏览器（html5 正式目标）不受影响**
 （2026-12-23 实证：库直 new 同符号、读 frames/children/width/height 全
 正常）。
 
+### 装饰素材全族（#459：734 件配置引用去重集，整根时间轴消费）
+
+装饰（DIY）素材的消费链与上面所有反射符号族**不同型**：
+`BackgroundModel.buildDecor`（BackgroundModel.as:174-218）逐槽调
+`GetCropID.idToDiyUrl2`（:81-108）——item_info 条目 asset_id.m 经 assets
+表解出整条 URL `$url/module/ui/farm/diy/<n>.swf`，经 RSLLoader 组加载
+**整个 swf 的根时间轴**（`getMovieClip("")` 根路径，不逐符号取件）——
+所以本族**没有 shim/dceAnchor 件套**，入库两件套只有 libraries.xml 声明 +
+legacy-assets.txt 行。#459 前只打包 4 件（diy/1-4），买/预览其余装饰画面
+不变（issue 现象本体）。
+
+- **入库域 = nc_data.php item_info 各条 asset_id.m 经 assets 表解出的
+  .swf src 去重集（734 件）**，不是目录枚举——部署目录里另有 30 件孤儿
+  swf（10/15/20/32/33/34/289-292/400-419）item_info 不再引用，无消费点
+  不入库（白占构建转换时间）。提取逻辑生成器（Python，
+  `tools/gen_decor_libs.py`）与对账门（Haxe，
+  `test/DecorAssetReconcileTest.hx`）**独立实现两份**——「对账」的意义
+  就是两份独立推导必须得出同一 734 件集。
+- **库 id 消歧 = `diy_<n>` 前缀**：裸数字文件名与 module/ui/flower/（20 件
+  同为纯数字）撞库——照 board_ 先例目录前缀消歧，旧四件 id="1".."4"
+  同批**改名** diy_1..diy_4（issue 原文「同步改……现有的 4 个 id」，
+  并存是撞库温床）。映射侧 `LocalSwfLoader.libraryIdForUrl` 的
+  `ui/farm/diy/` 特判必须排在 `diy/board/` 特判**后**（board 路径同含
+  diy/ 段，次序反了看板错配 diy_1）；flower 不加前缀（#459 只授权装饰
+  让出裸数字号段）。`test/shim/LocalSwfLoaderIdTest.hx` 钉三族同号互异
+  + board/snd1/snd2 既有映射不变。
+- **豁免五件**（生成器与对账门 EXEMPTIONS 同集，计数钉 5）：missing
+  627/669（部署包无文件，原版玩家同样 404——零保真债）、corrupt 265
+  （zlib adler32 校验错，732 件全量扫唯一一件）、pipeline 62/64（内嵌
+  JPEG 无 SOF/SOS 帧数据，exporter JPEG3 分支崩 Invalid field access
+  width——haxelib swf 3.4.0 只读不可修）。**diy/59 不是豁免件**：
+  write-tests visit 3 复核推翻「无限挂起」——不限时实测 388 秒转换成功
+  （exporter 超线性耗时病型，与 diy/1 同族，diy/1 单件 301.7s），慢 ≠
+  不可转换，「不要自行只打包一部分」禁止摘件；预算问题走 issue 保留的
+  BLOCKED 出口不走豁免。扩豁免必须重写对账门计数钉并附逐件转换实证。
+- **转换耗时病型**（#459 implement 实测，测量口径 lessons 2026-12-31
+  专条——wall 数被并发争用放大，结论一律以 rusage CPU 数为准）：
+  729 件 standalone **Σcpu 17.5min**（per-件 user+sys，争用无关）——
+  重件头部 diy/59 CPU 458.4s（write-tests 不限时 388s 同量级）、
+  diy/1 94.3s、diy/74 15.5s、diy/16 10.4s、diy/49 9.6s；最小件 CPU
+  0.38s（≈纯 neko VM 启动）。构建内嵌转换是 lime→swf handler 单进程
+  串行 in-process（AssetHelper.processLibraries 一次性
+  `haxelib run swf process`），无 per-件 VM 启动但有**内存累积劣化**
+  （microbuild.py 文档实证 4656 库 in-process 累积 8.7GB RSS，重件在
+  累积堆上更慢）。**CI 预算裁决（#459 BLOCKED 证据面）**：CI 只缓存
+  ~/haxelib、export/html5/obj 每次冷启全量转换，新增净成本
+  = Σcpu 扣 729×0.38s 启动 ≈ **12.9~17.5min** → web-build
+  45+12.9~17.5 = **57.9~62.5min** 撞 60min 上限（android
+  33+12.9~17.5 = 45.9~50.5min 同样逼近；write-tests 的「728 件 5 并发
+  37 分钟、diy/1 301.7s」是超售争用数，非成本数）。issue 要什么 5
+  的 BLOCKED 出口即据此触发。本地验证构建前**必须先跑 microbuild**
+  预转换（见上文通用规则），裸 openfl build 在 729 件新增库上会串行
+  磨光超时。
+- **帧脚本面**：生成器内置 audit_frame_scripts（tag 流计 DoABC/DoAction/
+  DoInitAction + ShowFrame）全族走查：729 件里 381 件根时间轴多帧（无
+  脚本时靠结构推进零补偿义务——多帧 ≠ 要补偿），DoABC 命中仅两件——
+  diy/45 是五 op 空壳构造器（无行为可补，不登记），diy/213 文档类
+  frame1 是 bg_mc/mask_mc 的 cacheAsBitmap+mask 位图遮罩配对，走
+  `src/shim/Diy213MaskWiring.hx` 接线胶水路（why 见其头注：
+  FrameScriptCompensation 登记表原语通道没有声明存取器属性写形态，
+  扩枚举会破 PastureFrameScriptCompensationTest 对 FrameScriptAction
+  的穷尽式 switch——该测试 append-only 不可改）。
+- **T2 基线补采**：入库当轮必须
+  `node tools/RenderGate.mjs --update-baseline --only farm/diy`
+  （子串同时命中 `farm/diy/<n>.swf` 与 `farm/diy/board/1.swf`——
+  board 基线已存在，diff 只落新增装饰件）。
+- **看板（diy/board/）不在本族**：boards 段配置 35 条、部署目录 34 件，
+  当前只打包 board/1.swf——同型缺口归后续单（#459 明文只修装饰）。
+
 ### 牧场素材五族（#249：对账入库 + 帧脚本登记先行）
 
 上面「反射查名家族」预测的牧场批就是这一单：**入库按消费对账，登记

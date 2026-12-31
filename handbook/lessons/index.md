@@ -5516,3 +5516,26 @@
   切片点要么恰是匹配起点、要么是本就会被跳过的出现处，见
   test/DecorAssetReconcileTest.hx assetTable 注释），提取结果加进程内
   静态缓存让同一轮多用例共用一次。
+
+## 2026-12-31 · #459 implement（转换耗时测量口径：超售并发 wall 是争用数；neko run.n 目录模式崩 max_string_size）
+
+- **超售并发实测的 per-件 wall 不能直接当转换成本**：write-tests visit 3 记
+  「728 件 5 并发实测 37 分钟、diy/1 单件 301.7s」——5 进程压 2 核（cgroup
+  cpu.max 200000/100000）是 2.5 倍超售，重件 wall 被争用放大近 3 倍。
+  implement 净室 -j2 重测同件 wall 113.3s，但 wall 仍带邻进程争用——
+  终值用 **os.wait4 rusage 的 user+sys CPU**（争用无关）：729 件
+  Σcpu 1052.7s（17.5min），diy/1 CPU 94.3s、diy/59 CPU 458.4s。
+  防：转换耗时结论必须写测量口径；超售实测只能当上界，预算裁决用
+  rusage CPU 数。
+- **neko run.n 单件 wall/cpu 含 ~0.4s VM 启动地板**（最小件 849B：wall
+  0.469s、CPU 0.38-0.45s），而构建内嵌转换是 lime→swf handler 单进程
+  串行 in-process（AssetHelper.processLibraries 一次性 `haxelib run swf
+  process`，无 per-件启动）——Σcpu 高估 CI 成本时按
+  Σcpu − N×启动CPU 扣下界（729 件扣 0.38s×729≈4.6min：17.5 →
+  12.9min），反方向的内存累积劣化（microbuild 文档实证 4656 库
+  in-process 8.7GB RSS）无法纯理论相抵，净成本区间只能这么报
+  （12.9~17.5min），精确单值只有实测在跑构建一途。
+- **`neko run.n process <目录>` 批量模式崩 `alloc.c(177) max_string_size`**
+  （微缩 3 件即现）——swf 3.4.0 Tools.hx 目录遍历路径在生产链路从未被
+  走过（lime 喂的是序列化工程文件走 processLibraries），逐件独立进程是
+  唯一可用调用形（microbuild.py 同款）。

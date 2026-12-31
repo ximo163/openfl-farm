@@ -193,7 +193,20 @@ PR 正文零「帧脚本」字样（issue #353【现状】；swf_code_audit 关�
    `shim/HelpGuideWiring.attach`（LocalSwfLoader.attachContent 按
    libraryId=="help" 调）先五页 frame1 再根 frame1，不经本登记表。后面
    再遇到「整类 ABC 都要行为」的库照此分派：原语够用进表、整类翻译走
-   接线胶水。
+   接线胶水。**例外三 diy/213.swf（#459）**：装饰全族帧级动作面清查
+   （gen_decor_libs.py audit_frame_scripts，729 件）DoABC 命中仅两件——
+   diy/45 是五 op 空壳构造器（空体无行为可补，不登记），diy/213 文档类
+   frame1 是 bg_mc/mask_mc 的 cacheAsBitmap+mask 配对（位图遮罩）。行为
+   本身是三行属性写、不是「整类状态机」，但登记表原语通道（侧表/
+   childOf 文本/跳转/监听一族）**没有声明存取器属性写形态**——mask/
+   cacheAsBitmap 是 openfl 的声明存取器，补原语得扩 FrameScriptAction
+   枚举，而 test/shim/PastureFrameScriptCompensationTest.hx 对该枚举做
+   穷尽式 switch（值位），扩枚举即编译红，test/ 对 implement 是
+   append-only 不可改——死锁。走 `shim/Diy213MaskWiring.attach`
+   （LocalSwfLoader.attachContent 按 libraryId=="diy_213" 调，与 help
+   同位、同先于 Loader_onComplete 的量测）接线胶水路。再遇到「行为小
+   但原语形态不适配」的件照此分派：能进表进表、进不去走接线胶水，
+   别为单件扩枚举撞 append-only 测试。
 4. **登记表钉死**：红测门（删表行必红）覆盖两块——issue 点名两例
    （FrameScriptCompensationTest）与牧场 1622 行
    （PastureFrameScriptCompensationTest，write-tests #249 已升格）。

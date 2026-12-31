@@ -146,7 +146,13 @@ class SendFlowerWindow extends BaseWindow {
 		this.graphics.clear();
 		var _loc1_:Dynamic = super.data;
 		if (As3.hasProp(_loc1_, "pic") && Reflect.field(_loc1_, "pic") != "") {
-			this._ld.load(new URLRequest(Reflect.field(_loc1_, "pic")));
+			// PORT-NOTE(img-url-base，// issue #460)：pic 是 flowerPath 拼的
+			// 相对串（flowerPath 后端原文 "module/ui/flower"——
+			// cgi_farm_getusercrop.php:38，WarehouseModel.as:1017），android/cpp
+			// 的 lime/curl 无「源」读不到。进网络前经
+			// shim.ImgUrlBase.resolveForFetch 补成后端完整地址；html5 原样
+			// 透传（浏览器按页面基址，同原版语义）
+			this._ld.load(new URLRequest(shim.ImgUrlBase.resolveForFetch(Reflect.field(_loc1_, "pic"))));
 		}
 		var _loc2_:String = "<p><b><font size=\'26\' color=\'#39983C\'>" + Reflect.field(_loc1_, "fName") + "</font></b></p>";
 		_loc2_ += "<font size=\'12\' color=\'#636768\'>";

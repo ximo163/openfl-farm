@@ -5582,3 +5582,21 @@
   最慢件进来之前」时代的余量。防：以后再入库转换病型慢件，先看
   CONVERT_TIMEOUT_SEC 盖不盖得住它；慢件名单（diy/59 388s、diy/1 94s
   rusage）在 assets.md 装饰族节。
+
+## 2026-12-31 · #460 implement（图片相对地址的后端补全；两族下发形态与 eval 的 #if 判）
+
+- **服务端下发的图址有两族形态，判「是否可能相对」先认下发通道**：
+  nc_data 的 assets 表 `<asset src="$url/module/ui/…"/>` 服务端展开成
+  **绝对地址**（common.php:14-17 `$url = http://HTTP_HOST/…/core`，xml.php
+  echo 时 PHP 插值）——idToDiyUrl/idToBoardUrl/getHarvrstUrl 消费链永远不
+  相对；nc_addon 的 secondList/fishTutorial 与 mync 应答的 flowerPath 是
+  **相对原文**（nc_addon.php:98 "module/ui/fish_tutorial.jpg"、
+  cgi_farm_getusercrop.php:38 "module/ui/flower"）——裸 Loader 直拉在
+  android/cpp 必挂。防：新模块碰到「图不来」先 grep 下发的 PHP 原文，
+  别按「配置在 nc_data 就绝对/在应答就相对」猜。
+- **eval（haxe --interp）上 `#if linux` 不成立**：haxe 4 eval/interp 实测
+  只定义 eval+sys 两个标——`#if linux` 是 cpp linux 目标的标，写
+  「linux 优先、eval 后置」的目标分派链时 eval 不会被 linux 分支截走
+  （两分支不相交，顺序安全；但别想当然 eval 会吃到 linux 的环境变量
+  行为）。防：单测要镜像 android 生产路径的分派链，`#elseif (android || eval)`
+  支排在 `#elseif linux` 前并实测验证（/tmp 一次 --interp 即证）。

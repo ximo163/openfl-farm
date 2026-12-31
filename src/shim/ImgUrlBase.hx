@@ -1,9 +1,10 @@
 package shim;
 
 /**
- * shim.ImgUrlBase —— 图片相对地址的后端补全（// issue #460；write-tests 阶段
- * 的 throw stub，真身随 implement 落地，契约钉在 test/shim/ImgUrlBaseTest.hx
- * 与 test/common/view/window/PostWindowImgUrlTest.hx）。
+ * shim.ImgUrlBase —— 图片相对地址的后端补全（// issue #460：鱼塘开通弹窗
+ * 教程图与花束图等直拉图在 android 上取不到的根修）。规则单源：
+ * IconCacheRuntime.resolveForFetch 的补全判式收进本类，IconCacheRuntime 侧
+ * 改为委托（原私有拷贝 isRelative/joinCore 即本类下半部）。
  *
  * —— 为什么存在 ——
  * 原版相对 URL 由 Flash 播放器「按 swf 所在 URL 解析」（legacy/manifest.json
@@ -20,14 +21,11 @@ package shim;
  * 窗口空白且 onEffectEnd 按图幅 0×0 居中导致偏位。
  *
  * —— 规则（单源，不要再写一份）——
- * 补全规则自 shim.IconCacheRuntime.resolveForFetch 提出（IconCacheRuntime.hx
- * :167-186 + isRelative :189-198 + joinCore :215-221）：implement 落地时
- * IconCacheRuntime.resolveForFetch 应改为委托本类（其 `#if (sys && !eval)` 门
- * 与消费点 ExtLoader.hx:262 照旧），isRelative/joinCore 的私有拷贝收进本类。
- *
- * resolve(base, url) 纯补全（与 AndroidBackend.rebase / SwfUrlBase.resolveCpp
- * 同族但**无 .php 后缀门**——CGI 只认相对 *.php，图片是 .jpg/.png，判式只查
- * 「相对」，IconCacheRuntime.hx:63-66 同款裁决）：
+ * 补全规则自 shim.IconCacheRuntime.resolveForFetch 提出（原
+ * IconCacheRuntime.hx:167-186 + isRelative :189-198 + joinCore :215-221
+ * 收进本类）。resolve(base, url) 纯补全（与 AndroidBackend.rebase /
+ * SwfUrlBase.resolveCpp 同族但**无 .php 后缀门**——CGI 只认相对 *.php，
+ * 图片是 .jpg/.png，判式只查「相对」，IconCacheRuntime.hx:63-66 同款裁决）：
  *  - url 为 null / 空串 / 带 scheme（^[a-zA-Z][a-zA-Z0-9+.-]*:）/ 以 / 或 #
  *    开头 → 原样返回；
  *  - base 为 null / 空串 → 原样透传（不发明地址——IconCacheRuntime.hx:71-72
@@ -48,19 +46,69 @@ package shim;
  *
  * —— 消费面（issue「要做什么」节；加载 swf 的不在本单，牧场 src/mc/ 不动）——
  * PostWindow.set_imgUrl 的取址步骤提成 PostWindow.resolveImgUrl 薄委托本类
- * （// PORT-NOTE 落在改动处）；农场侧其余直拉图片点的普查与逐处补全、
- * handbook/architecture/net.md「基址改写」节的图片面补写归 implement（PR 说明
- * 逐处写结论）。已走 ExtLoader 的不动：ExtLoader.__iconCacheLoad 的取回
- * 通道本就是这条规则的消费点（ExtLoader.hx:262）。
+ * （// PORT-NOTE 落在改动处）；花束图三窗（FlowerCard/FlowerRenderItem/
+ * SendFlowerWindow 的 `_ld.load`——flowerPath 是后端原文相对串
+ * "module/ui/flower"，cgi_farm_getusercrop.php:38）与验证码图
+ * （ValidateCodeWindow——原版 imgrequest.url 本身即相对串，行为等价、不修复
+ * 验证码功能）同样经本类。已走 ExtLoader 的不动：ExtLoader.__iconCacheLoad
+ * 的取回通道本就是这条规则的消费点（ExtLoader.hx:262）。逐处普查结论写进
+ * PR 说明与 handbook/architecture/net.md「基址改写」节。
  */
 class ImgUrlBase {
 	// 纯补全（判式与拼接语义见类头「规则」节；build.sh:40 部署事实）
 	public static function resolve(base:String, url:String):String {
-		throw new openfl.errors.Error("not implemented");
+		if (!isRelative(url)) {
+			return url;
+		}
+		if (base == null || base == "") {
+			return url;
+		}
+		return joinCore(base) + url;
 	}
 
 	// 平台入口（基址分派见类头；html5 / 绝对地址 / 无基址目标一律原样）
 	public static function resolveForFetch(url:String):String {
-		throw new openfl.errors.Error("not implemented");
+		if (!isRelative(url)) {
+			return url;
+		}
+		#if html5
+		// 浏览器按页面基址解析相对 URL——与原版 Flash 播放器语义等价，不补
+		return url;
+		#elseif (android || eval)
+		// eval 镜像 android 生产路径是本单的可观测面（类头「规则」节；eval 上
+		// linux 不定义，haxe 4 eval/interp 实测只有 eval+sys 两个标）
+		return joinCore(AndroidBackend.resolveBase(common.Settings.getInstance().allCfgData)) + url;
+		#elseif linux
+		var envBase:String = SwfUrlBase.envBaseUrl();
+		if (envBase != null) {
+			return joinCore(envBase) + url;
+		}
+		return url;
+		#else
+		// 其余 sys 目标（本地 cpp 调试）：无后端基址可裁决——原样透传，
+		// 取回失败按各加载点的失败路径退化（失效方向安全）
+		return url;
+		#end
+	}
+
+	/** 相对 URL 判（与 SwfUrlBase.resolve/AndroidBackend.rebase 的「相对」半逐字同款：无 scheme、不以 / 开头、非锚点）。 */
+	static function isRelative(url:String):Bool {
+		if (url == null || url == "") {
+			return false;
+		}
+		var scheme:EReg = new EReg("^[a-zA-Z][a-zA-Z0-9+.-]*:", "");
+		if (scheme.match(url) || url.charAt(0) == "/" || url.charAt(0) == "#") {
+			return false;
+		}
+		return true;
+	}
+
+	/** base 尾部 / 容忍拼接（AndroidBackend.joinCore/SwfUrlBase.joinCore 同一部署事实——build.sh:40 source/core → www/home/qqfarm/core/）；空基址回空串（调用方据此跳过/透传）。public 供同包 sibling IconCacheRuntime 的族表登记复用（Haxe private 是类作用域不是包作用域）；规则单源仍在本类。 */
+	public static function joinCore(base:String):String {
+		if (base == null || base == "") {
+			return "";
+		}
+		var joined:String = base.charAt(base.length - 1) == "/" ? base : base + "/";
+		return joined + "home/qqfarm/core/";
 	}
 }

@@ -1671,6 +1671,28 @@ class TestMain {
 		runner.addCase(new shim.KeyboardRestoreModelTest());
 		runner.addCase(new shim.KeyboardRestoreLogTest());
 		runner.addCase(new shim.PlayerBoxViewportTest());
+		// issue #462（write-tests 阶段，对 throw stub / 无改写接线失败）：
+		// [触屏提示位置] 长按调出的提示放手指右下方被手挡住（所有者
+		// 2026-12-29 真机反馈）——需求源 spec/interaction-map.json hover-tip
+		// 条所有者修订（approved:true）「显示在手指左上方：右边不超过手指
+		// 位置，下边在手指上方至少 45 个逻辑单位；左边放不下就贴屏幕左边、
+		// 仍在手指上方，上方放不下就放到手指左侧；任何情况都不放在手指右
+		// 下方」。TouchTipPlacementTest 钉摆放纯函数（shim.TouchTipPlacement
+		// .place——issue 实现方向「位置计算提成纯函数」）：测试节表驱动六
+		// 用例（中间/靠左/靠上/左上角/右下角/提示比舞台还宽）+ 高向防御行
+		// + 跟随严格变化契约（未钳位域），断言面＝「不超出舞台」按维分解
+		// + 「不与手指右下方开象限相交」+ 各钳位规则的逐字落点；TouchTip
+		// PlacementWiringTest 钉接线（替身 stage + 真实 TouchInputRuntime/
+		// FarmLayer/TipLayer/TipControl + 真派发 msgCenter + MaterialFakes
+		// 下真 MouseTip/LandInfoTip——长按链全真、合成钟锻造无 sleep、
+		// 300ms Timer 直调接管、帧钩子 ENTER/EXIT 两入口覆盖）：issue 测试
+		// 节四条原文的实现化——首次可见位置是新位置（严格位＝纯函数输出，
+		// 宽高度量自 rig 事实）、容差内移动跟随同规则、抬起后换目标长按
+		// 重算、LandInfoTip 恒 (mX−60, mY−120) 不变（稳定性契约——stub
+		// 阶段平凡绿，implement 扩出跟随族即红）。帧钩子入口/族判定机制
+		// /html5 不变/牧场 scope 归 implement 不进单测的面
+		runner.addCase(new shim.TouchTipPlacementTest());
+		runner.addCase(new shim.TouchTipPlacementWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

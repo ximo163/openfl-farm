@@ -1,4 +1,4 @@
-# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452，port 层有意偏差）
+# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452 / #462，port 层有意偏差）
 
 android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out 与 click 天然
 成对；android 上 lime 把触摸合成鼠标事件（`SDL_TOUCH_MOUSE_EVENTS`）后**按下
@@ -71,8 +71,9 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
 | `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
 | `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。**#440 增量**：onPersistentTipFired 常显回报（wiring 泵出 SynthOverPersistent 时调）——手势行 tip 段三值 1/persist/0，常显**不武装配对账**（配对 CLICK 不被吞且可能不来，noPairedClick WARN 是长按候选 2 的判据面，常显冲出即假预警）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表）+ `test/shim/TouchGestureAuditPersistentTest.hx` 钉常显词表 |
+| `src/shim/TouchTipPlacement.hx` | #462 长按提示摆放纯逻辑（规格数值 非自决——spec hover-tip 条所有者 2026-12-29 修订原文「至少 45 个逻辑单位」）：`place(fingerX, fingerY, tipWidth, tipHeight, stageWidth, stageHeight)` → 左上角坐标。几何契约逐条在类头：默认左上（右缘不超过手指、下缘在手指上方 45）、左边放不下贴屏幕左边（竖直约束不变）、上方放不下放手指左侧（右缘离手指 45、上边贴屏幕顶）、任何情况不进手指右下方开象限。纯函数无副作用——接线对拍依赖同输入逐位一致。**单测受测面**，契约由 `test/shim/TouchTipPlacementTest.hx` 钉死（表驱动六用例 + 高向防御行 + 未钳位域跟随严格变化） |
 | `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
-| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归） |
+| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归）。**#462 增量**：EXIT_FRAME 帧钩子摆放改写——长按窗内（pump 的 SynthOver 置位/SynthOut 复位，常显支不开窗）把 TipLayer 子件里的跟随族提示按 TouchTipPlacement.place 输出直写 x/y（帧末、同帧渲染之前，首次可见即新位）；族白名单 isFollowTip（MouseTip/CropInfoTip/DiyMouseTip/HistoryItemTip，LandInfoTip 显式排除）+ TipLayer 类型扫描缓存发现。接线裁决五条（窗口/族判定/发现通道/改写/html5 不变）与穿透面登记在其类头「#462」节，接线级契约 `test/shim/TouchTipPlacementWiringTest.hx` |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
 
 **目标闸**：`install()` 体整段 `#if android`——html5/桌面编译进类但永不激活，
@@ -308,6 +309,8 @@ openfl 原生 over/out 的派发通道是**不对称的**（`Stage.__onMouse`）
   欧氏度量（≥|v|）必然同拍超容差自 CANCEL，「拖动期间不触发长按 Tip」
   由此自洽（推导全文在 TouchInputRuntime 类头「#324 长按链喂养裁决」节）。
 
+- `TouchTipPlacement.CLEARANCE = 45` 逻辑舞台单位（// issue #462 实现方向原文「取值（45）登记在 TouchInput.hx 类头」——登记位即 TouchInput.hx 头注「#462 实现参数登记」节）：spec hover-tip 条所有者 2026-12-29 修订原文「下边在手指上方至少 45 个逻辑单位」——**规格数值不是自决项**（与 LONG_PRESS_MS=500 同性质）。45 单位 ≈ 6mm（~2.29 物理px/单位换算，能避开指尖）；常量本体驻 TouchTipPlacement（摆放纯函数内部消费——入参表是 issue 逐字枚举的不含净空参数）。
+
 ## 牧场半边（#292）：与农场的结构性差异和接线通道
 
 牧场（Master2 的 `mc.view.main.cursor` 族）与农场光标是**撞名不同族**
@@ -492,6 +495,54 @@ ScrollBase 公共字段通道，令牌宿主机械上永远零写入——排除
   diag-log.md「手势审计行」节）。新包日志里的 `src=list-scroll` 行是
   #324 列表拖动收尾的设计内吞灭，判读四候选时不混入。
 
+## #462 长按提示摆放到手指左上方（提示放在哪、为什么、哪些类适用）
+
+所有者 2026-12-29 真机反馈：「长按商店里的种子的时候，种子信息应该在左上方
+展示，应该考虑到在移动端我们手是会遮挡住右下角的信息的」。根因：提示摆位
+沿用电脑版桌面公式——`MouseTip` 左缘在指针左 5、顶边在指针下 20
+（`// legacy/decompiled/main3_v_221/scripts/common/view/tip/MouseTip.as`
+set_mX/set_mY；DIY/HistoryItemTip 同款 +15~+20 下移），真机上那里正是手指
+和手掌。行为规格＝`spec/interaction-map.json` hover-tip 条所有者 2026-12-29
+修订（approved:true，逐字见 spec）：**跟随手指的提示显示在手指左上方**——
+右边不超过手指、下边在手指上方至少 45 逻辑单位；左边放不下贴屏幕左边
+（仍在手指上方）、上方放不下放手指左侧（右缘离手指 45、上边贴屏幕顶）；
+任何情况不进手指右下方；移动时跟随（同样的规则）。
+
+- **提示放在哪**：摆位计算是纯函数 `TouchTipPlacement.place`（几何契约
+  逐条在其类头，表驱动单测 `test/shim/TouchTipPlacementTest.hx`）——输入
+  触点/提示宽高/舞台宽高（全是逻辑舞台单位），输出左上角坐标。判定核
+  不含族知识与帧钩子——那是接线面。
+- **接线怎么不落旧位一帧**（issue 硬约束「首次可见位置不能闪一帧旧位置」）：
+  TipLayer 与各个 Tip 类是翻译类不能改，接缝＝TouchInputRuntime 的
+  **EXIT_FRAME 帧钩子**（`PopUpShadowPadRuntime.install` 先例）——TipLayer
+  的桌面写（onTimer 的 mX/mY 装载、stageMove 的 MOUSE_MOVE 跟随写）都在
+  帧事件外的定时器/输入段落定，帧末 EXIT_FRAME 是同帧渲染之前最后一个
+  公开帧事件，改写落在它里面 ⇒ 渲染永远见不到旧摆位。窗内每帧无条件重算
+  重写（静止手指下是幂等恒等写，移动跟随＝触点更新后下一帧末重写）。
+- **窗口（什么时候生效）**：只在**长按合成 over 活跃期**（pump 泵出
+  SynthOver 置位、SynthOut 复位；常显支 SynthOverPersistent 不开窗）+
+  只在 android（install 目标闸）。穿透面如实登记：原生 ROLL_OVER 不可
+  拦截（#231 拦截设计第 1 条），按下瞬间穿透出的瞬态提示在窗口未开时保持
+  桌面摆位——它落在手指正下方被手掌整个挡住，且长按到点后 onTipShow
+  整链 remove+重排即消失，严格照 issue 字面不收编。
+- **哪些类适用（族白名单 isFollowTip）**：MouseTip（商店/仓库/背包/工具栏/
+  牌类，TIP_NAME_MOUSE 系）/CropInfoTip（仓库作物详情，继承 MouseTip——
+  一次 isOfType 同覆）/DiyMouseTip（装饰编辑悬停）/HistoryItemTip（成果/
+  成鱼瓦片）。**LandInfoTip 显式排除**（extends Tip 直支不继承 MouseTip，
+  显式判负是继承链漂移的防御钉）——它已是左上摆放（mX−60/mY−120，
+  LandInfoTip.as:387-397）且自 #440 起轻点常显不挡手（issue 原文「保持
+  不变」，稳定性契约 `test_land_info_tip_position_unchanged`）。牧场半边
+  （mc/view/main/tip 族 + mc/view/farm/{animals,land} 提示族）不在农场框架
+  TipLayer 链上，scope 外不触碰。
+- **发现通道**：TipLayer 类型扫描 + 缓存（stage==null 即时作废，
+  findPastureLayer 同款纪律）——层子件即当前在显提示（TipLayer 结构不变量：
+  remove() 摘除后才能换显，任何时刻至多一个）；TipLayer 在 FarmStage 原点
+  无变换、层局部坐标＝舞台逻辑坐标，纯函数输出直写子件 x/y 无需换算。
+- **接线级契约** `test/shim/TouchTipPlacementWiringTest.hx`（替身 stage +
+  真实 TouchInputRuntime/FarmLayer/TipLayer/TipControl + 真派发 msgCenter，
+  长按链全真）：首次可见位＝纯函数输出、容差内移动跟随同规则、抬起换目标
+  长按重算、LandInfoTip 不变。
+
 ## 单测口径
 
 `test/shim/TouchGestureModelTest.hx`、`test/shim/TouchCursorFeedbackModelTest.hx`
@@ -517,6 +568,11 @@ TouchGestureModelTest 全绿保证）；`test/shim/TouchGestureAuditPersistentTe
 以 eval 替身 stage + **真实 LandItemRender**（eval 可构造——构造链全轻，
 issue 预备的「提取静态函数」后备仍按 issue 落地为 findLandInfoTarget 表
 驱动钉死）走「轻点作物叶 → 叶子离树 → 点别处收起 / 换地换显 / 荒地不走
-常显 / 渲染器离树走 hideTip 兜底 / 重按同块地先收再显」全链。
+常显 / 渲染器离树走 hideTip 兜底 / 重按同块地先收再显」全链。**#462 摆放受测面两件**：
+`test/shim/TouchTipPlacementTest.hx` 钉摆放纯函数（表驱动六用例 + 跟随严格
+变化——红面在 stub 期「not implemented」）；`test/shim/TouchTipPlacement
+WiringTest.hx` 以同款替身 rig 走长按出提示全链钉帧末落点＝纯函数输出
+（LandInfoTip 不变是稳定性契约——stub 期平凡绿，implement 把改写面扩出
+跟随族即红）。
 给模型加行为先看测试文件头注的「归 implement 不进单测的面」清单——扩
 契约走新 issue 的 write-tests，不在本单测试里追加（test/** 只增不改）。

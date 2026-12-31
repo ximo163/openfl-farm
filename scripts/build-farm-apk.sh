@@ -54,6 +54,7 @@ sed -i 's#</project>#<architecture exclude="armv7" /><architecture exclude="arm6
 grep -q 'architecture exclude="arm64"' Project.xml || { echo "::error::could not limit the architectures in Project.xml"; exit 1; }
 mkdir -p ~/.gradle && printf '\norg.gradle.jvmargs=-Xmx4g\n' >> ~/.gradle/gradle.properties   # packaging a debug library this large
 bash scripts/stamp-version.sh stamp debug   # #453
+bash scripts/convert-swf.sh export/android
 haxelib run openfl build Project.xml android -debug -x86_64
 
 echo "== [7/7] 归位产物 =="

@@ -233,6 +233,22 @@
       "ported": "长按调出的提示显示在手指左上方：下边离手指至少 45 个逻辑单位；左边放不下就贴屏幕左边，上方放不下就放到手指左侧。地块详情（LandInfoTip）和 html5 不变",
       "why": "右下方会被手挡住（所有者 2026-12-29 反馈，spec/interaction-map.json hover-tip 条同日修订）。出处：TouchTipPlacement.hx 类头",
       "date": "2027-01-01"
+    },
+    {
+      "id": "android-hide-friend-refresh",
+      "module": "port 层（src/shim/AndroidHiddenUi.hx，issue #465），仅 android 生效",
+      "original": "右侧有「好友和同学」侧边栏；右下角的刷新按钮是移植版自己加的（refresh-button-overlay）",
+      "ported": "两者都看不见、点不到；好友模块和按钮照常加载，监听保留。html5 不变",
+      "why": "所有者 2026-12-29 要求：界面隐藏，功能不动。出处：AndroidHiddenUi.hx 类头",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "farm-icon-money-sync",
+      "module": "port 层（src/shim/RefreshButton.hx 的扩展行为，issue #465；宿主条目见 refresh-button-money-backfill），各平台都生效",
+      "original": "点顶栏农场图标重新载入后，金币、元宝不换成服务器的数",
+      "ported": "在自己农场时，凡是触发回家重载的操作（农场图标、扩建成功、买狗等，消息载荷为 null），重载后金币、元宝按服务器的数同步一次；从好友农场回家不同步",
+      "why": "刷新按钮隐藏后，农场图标成了唯一的刷新入口，要保留 #230 的同步。出处：RefreshButton.hx 类头",
+      "date": "2027-01-01"
     }
   ]
 }

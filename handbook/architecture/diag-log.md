@@ -247,11 +247,16 @@ DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`�
 同源）；`stage=`＝舞台**逻辑**像素（stageWidth/stageHeight）；小数截断。
 四行一律先读数落行、后执行动作——行记录触发时刻现场，恢复后的读数由随后
 到达的 `winResize` 行自证。判读：`win` 全程不变而黑边在 ⇒ 全屏状态丢失
-（恢复＝重申 `window.fullscreen = true`，链证据见 KeyboardRestoreRuntime
-类头）；`win` 变过又变回 ⇒ 窗口真缩放、视口须跟着恢复
-（`PlayerBox.remapToWindow`，见 [assets.md](assets.md) #461 节）。触发链
-与恢复时机（防抖 300ms、恢复后视口重算宽限 3s）见 KeyboardRestoreRuntime
-类头「恢复时机」节。html5/桌面不接本类别（`#if android` 闸）。
+（恢复＝**翻转恢复** `window.fullscreen`——先 false 再 true；SDL_video.c
+的 `SDL_SetWindowFullscreen` 按 flags 等值早退，单纯重申 `= true` 第二个
+episode 起静默 no-op，链证据见 KeyboardRestoreRuntime 类头「恢复动作」节）；
+`win` 变过又变回 ⇒ 窗口真缩放、视口须跟着恢复（`PlayerBox.remapToWindow`，
+见 [assets.md](assets.md) #461 节）。`restore` 行只证「触发过」不证「生效
+了」——SDL 层的等值早退/执行失败不产生日志信号（行无条件先落、WARN 只盖
+异常），判恢复有没有生效看收起后的 `winResize` 行与画面本体（工具栏完整、
+黑边消失）。触发链与恢复时机（防抖 300ms、恢复后视口重算宽限 3s）见
+KeyboardRestoreRuntime 类头「恢复时机」节。html5/桌面不接本类别
+（`#if android` 闸）。
 
 ## 裁决登记（agent 自决项，PR 说明同步）
 

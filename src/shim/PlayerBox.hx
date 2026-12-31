@@ -31,7 +31,7 @@ import openfl.display.StageScaleMode;
  *
  * #461（2026-12-31）：重映射入口从此只有 install 的一次性——键盘 episode
  * 期间窗口尺寸可能一去一回（弹出/收起引发 resize，// issue #461），收起腿
- * 的 resize 常落在 episode 判定核关门之后（window.fullscreen 重申的 Java 侧
+ * 的 resize 常落在 episode 判定核关门之后（全屏翻转恢复的 Java 侧
  * sendCommand 在调用线程上等 surface 变化，SDL 事件到 lime 是下个 pump），
  * 所以「episode 门控重算」会漏掉恢复腿。落地形：`remapToWindow()` 与
  * install 同门同公式（`viewportHeightFor` 单源）；调用门控在

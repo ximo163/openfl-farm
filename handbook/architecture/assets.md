@@ -264,16 +264,22 @@
   出一条与它同高的黑边盖住工具栏下半截（issue #461 现象）。
 - **恢复**：`shim.KeyboardRestoreRuntime`（判定核
   `shim.KeyboardRestoreModel` 三态机，契约钉在
-  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**后重申
-  `window.fullscreen = true`——lime 8.3.2 全链（Window → NativeWindow →
+  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**后**翻转恢复**
+  `window.fullscreen`（先 false 再 true）——链（Window → NativeWindow →
   lime_window_set_fullscreen → SDLWindow::SetFullscreen → SDL 2.28.7 →
-  SDLActivity setWindowStyle）没有任何一层按「已全屏」短路，重申即重新
-  施加沉浸式 flags，**不需要改 android 模板**；逐层证据登记在
-  KeyboardRestoreRuntime 类头「恢复动作」节。两个结束信号：输入型
+  SDLActivity setWindowStyle）**必须翻而不能重申**：SDL_video.c 的
+  `SDL_SetWindowFullscreen` 按 flags 等值早退（`flags == (window->flags &
+  FULLSCREEN_MASK)` 即 return 0），本工程窗口非全屏创建，第一个 episode
+  的恢复置上 FULLSCREEN 位后无人再清——第二个 episode 起单纯 `= true` 在
+  SDL 层静默 no-op、到不了 setWindowStyle，lime 侧无错误信号、日志上不可
+  见；翻转的 false 腿先清位（降级态上视觉 no-op——键盘已把沉浸式 flags 撤
+  到同状态），true 腿**每个 episode** 都重新施加沉浸式 flags，
+  **不需要改 android 模板**；逐层证据（含 SDL_video.c 早退与两腿如何越过
+  它）登记在 KeyboardRestoreRuntime 类头「恢复动作」节。两个结束信号：输入型
   TextField 失焦（返回键收键盘不走这条腿——SDL 层收的，openfl 焦点簿记
   不动，实际常由收起后的下一次点按补上）+ 窗口重获焦点（切桌面回来路径）。
   **恢复时机**：防抖 300ms（连续切输入框的 out→in 对不误触发）、恢复后
-  视口重算宽限 3s（全屏重申引发的 resize 常在判定核关门后才到 lime——
+  视口重算宽限 3s（全屏翻转恢复引发的 resize 常在判定核关门后才到 lime——
   Java 侧等 surface 变化、SDL 事件下个泵才进；只按 episode 门控会漏掉
   恢复腿），注册值与理由登记在 KeyboardRestoreRuntime 类头「恢复时机」节。
 - **视口重算**：episode 门控内收到 window resize 即 `PlayerBox.

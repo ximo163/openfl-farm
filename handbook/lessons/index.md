@@ -5775,3 +5775,31 @@
   当场红出来。防：豁免过滤放在传参处（main 过滤完再喂 update_*），
   hygiene 检查保留当第二道闸；对账门的「豁免件不得声明/不得有清单行」
   两不变式就是这个闸的测试面。
+
+## 2027-01 · #512 implement（mcloader 配置层：三个长得像的空值分支只有一个是死门；「声明默认+覆写」里转型失败值会顶掉默认；嵌套 sprite 的帧标签不是根帧序）
+
+- **同一文件里三个 `if(x == "")` 形态，死活各不同，要逐个判类型组合**：
+  INI.as 里 getModuleUrl 的 `if(returnValue == "") throw "模块地址出错"` 是
+  恒假死分支（returnValue 是 `new Object()`，AS3 `Object == String` 恒
+  false，Error 永不抛——FFDec 反编译看起来是活门）；getCommonUrl/
+  loadingUrl/getMaterialTip 的 `if(x == "") trace("请求地址出错")` 是活
+  trace；getPostUrl 的 `if(_loc1_ == ""){}` 原文空分支。防：译空值分支
+  先看操作数静态类型（XMLList/Object vs String），Object/XMLList 对
+  String 的 == 是 E4X/引用语义不是值比较；死门留注释别落可执行
+  throw（Haxe Dynamic=="" 跨目标语义也不等价），活 trace 照留。
+- **「声明默认 + 有条件覆写」里，转型失败值会顶掉声明默认**：
+  getPort 的 `var _loc1_:int = 9999; if(data != null) _loc1_ = int(security.@port)`
+  ——data 在位而 port 属性缺失时，E4X 空 XMLList 的 String 化是 ""，
+  `int("")` 归 **0**，9999 只在 data 整个为 null 时生效。防：别把
+  「属性缺失」读成「保留默认」；条件分支里的隐式转型（""→0、NaN→0）
+  都是可达值，译文要经 As3.intOf 这类通道把转型语义显式化。
+- **Haxe `static final` 字面量可以当 switch-case 模式**：JSProxy 原文
+  `switch(param2){case SIZE_30: …; case SIZE_50: …}` 的 case 写常量名，
+  Haxe 里 `static final SIZE_30:Int = 30` 直接可用作 case 模式，不用
+  改写 if-chain、也不用把常量内联进 case（内联会丢「原文 case 写的
+  就是常量名」的对应关系）。
+- **嵌套 sprite 的帧标签不是根时间轴帧序**：loading2_v_3 的标签
+  start(1)/loading(33)/complete(58) 挂在嵌套 sprite#30（75 帧）里，根
+  时间轴 100 帧零标签——`gotoAndStop(_percent)` 驱动的是根帧序。
+  防：问「gotoAndStop 帧序语义」时先 `php tools/dump_swf.php` 分清
+  根/嵌套时间轴（FrameLabel 行标 sprite# 号），别把标签帧号记到根上。

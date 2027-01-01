@@ -5708,4 +5708,16 @@
          assets/legacy-assets.txt 同 commit 增删 -->
     <library path="assets/legacy/source/core/module/ui/plane_v_0.swf" id="plane_v_0" />
 
+    <!-- 牧场启动链加载条素材库（issue #512，mcloader common/view/Loading）：
+         flashvar loadingUrl 下发（qf_default/mc.htm:42 "module/loading2_v_3.swf"），
+         Loading.loadBar 经 shim.LocalSwfLoader 按需取库（libraryIdForUrl 对
+         module/loading2_v_3.swf 映射本 id）。100 帧 24fps 进度时间轴，根轴第 1 帧
+         具名子件 progressText/sText/pText/errorText/infoText（DefineEditText）+
+         bar/loadingA；仅 loading_fla 两平凡动态类，无行为脚本面（内容审计
+         tools/swf_code_audit.py 在册无 LEAK，反编译件 legacy/decompiled/
+         loading2_v_3/）。不 preload：原版按需网络加载（ADDED_TO_STAGE 后
+         loadBar），本地化后 Assets.loadLibrary 同为按需。与
+         assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/loading2_v_3.swf" id="loading2_v_3" />
+
 </project>

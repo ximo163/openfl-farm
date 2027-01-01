@@ -81,7 +81,7 @@ class LocalDataTest {
 		assertBits("qzone", "", "00000001", true, false, false, "qzone bit7");
 		// 位 6 单置：qzone 支不读位 6 → friendListFlag=false（与 xiaoyou 支分流点）
 		assertBits("qzone", "", "00000010", false, false, false, "qzone bit6 not read");
-		// 位 5/4 单置 → steal/login true（分支无关——LocalData.as:135/137 无条件行）
+		// 位 5/4 单置 → steal/login true（分支无关——LocalData.as:137/138 无条件行）
 		assertBits("qzone", "", "00000100", false, true, false, "qzone bit5");
 		assertBits("qzone", "", "00001000", false, false, true, "qzone bit4");
 		assertBits("qzone", "", "00000000", false, false, false, "qzone all zero");
@@ -108,17 +108,23 @@ class LocalDataTest {
 		assertBits("", "qq.com", "00000000", false, false, false, "xiaoyou all zero");
 	}
 
-	// 短串：substr(i,1) 越界回 ""（AS3 语义）→ 三个标志全 false
-	// （长度 5 的串连位 5/6/7 都不存在——stealFlag 的位 5 也越界）
-	public function test_useflag_short_string_all_false() {
-		assertBits("qzone", "", "11111", false, false, false, "qzone len5");
-		assertBits("", "qq.com", "11111", false, false, false, "xiaoyou len5");
-		// 长度 6：位 5 在串内、位 6/7 越界
+	// 短串边界：AS3 substr(i,1) 越界回 ""（`== "1"` 判 false）；串长 n 的合法
+	// 下标 0..n-1（LocalData.as:131/135/137/138 四个解码位同此语义）。长度 4
+	// 连位 4 都越界 → 三标志全 false；长度 5 位 4 恰在串内（读到 "1" →
+	// loginFlag=true），只有位 5/6/7 越界；长度 6 位 5 也进界
+	public function test_useflag_short_string_out_of_bounds() {
+		// 长度 4：位 4/5/6/7 全越界 → 三标志全 false（两支同形）
+		assertBits("qzone", "", "1111", false, false, false, "qzone len4");
+		assertBits("", "qq.com", "1111", false, false, false, "xiaoyou len4");
+		// 长度 5：位 4 在串内且为 "1" → loginFlag=true；位 5/6/7 越界 → 其余 false
+		assertBits("qzone", "", "11111", false, false, true, "qzone len5 bit4 in range");
+		assertBits("", "qq.com", "11111", false, false, true, "xiaoyou len5 bit4 in range");
+		// 长度 6：位 5 也进界 → steal=true；位 6/7 仍越界 → friendList=false
 		assertBits("qzone", "", "111111", false, true, true, "qzone len6 bit5/4 in range");
 		assertBits("", "qq.com", "111111", false, true, true, "xiaoyou len6 bit6 not in range");
 	}
 
-	// 非 "1" 字符不是开：三元是 `== "1"` 严格比较（LocalData.as:131/135/137），
+	// 非 "1" 字符不是开：三元是 `== "1"` 严格比较（LocalData.as:131/135/137/138），
 	// "0" 与任意其他字符同归 false
 	public function test_useflag_only_literal_one_is_true() {
 		assertBits("qzone", "", "0000000x", false, false, false, "qzone bit7=x");

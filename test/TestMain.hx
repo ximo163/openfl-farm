@@ -1762,6 +1762,22 @@ class TestMain {
 		// 原回调派发归 implement + CI 场景/真机验收（issue 验收节：500 元宝
 		// 买 5 元宝化肥→495）。裁决项登记在 InGamePayModel 类头。
 		runner.addCase(new shim.InGamePayModelTest());
+		// issue #469（write-tests 阶段，对未实现移动冲账的现行 shim 失败）：
+		// [触屏] 地块详情收起时先跳到手指位置再消失，应在原地消失——触屏按下
+		// 前必有一次 MOUSE_MOVE（openfl Stage.__onLimeMouseDown 先派发
+		// __dispatchPendingMouseEvent 的归位移动），MOUSE_MOVE 到达
+		// TipLayer.stageMove 把还在显示的常显详情挪到新触点，MOUSE_DOWN 才
+		// 由 held 冲账收起——两个事件之间详情跟手跳位。模型契约钉 issue 测试节
+		// 原文全行：非手势期移动恰一条 SynthOut(held) 且只收一次/随后的 onDown
+		// 因 held 已空不再收/坐标没变的移动不收/没有 held 的移动不产出/按下后
+		// 的移动照旧走原分支；接线契约用真实 TipLayer 按真实顺序派发
+		// MOUSE_MOVE→MOUSE_DOWN→MOUSE_UP，钉「详情被移除且从显示到移除 x/y
+		// 没有变过」（点空白处、点另一块地各一条）+ 离树目标 hideTip 兜底随
+		// 移动冲账走 + 同位移动不收的稳定性钉。裁决登记（「上次触点」＝最后
+		// 喂入坐标、严格不等、与按下冲账同路径不武装吞灭）在两个测试文件类头。
+		// #440 全部既有行为不变由 TouchGesturePersistentTest 等原套件把守。
+		runner.addCase(new shim.TouchGestureMoveDismissTest());
+		runner.addCase(new shim.TouchLandInfoMoveDismissWiringTest());
 		Report.create(runner);
 		runner.run();
 	}

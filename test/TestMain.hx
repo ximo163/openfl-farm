@@ -1851,6 +1851,24 @@ class TestMain {
 		runner.addCase(new common.INITest());
 		runner.addCase(new common.LocalDataTest());
 		runner.addCase(new com.qzone.corelib.js.JSProxyTest());
+		// issue #513（write-tests 阶段，对 not-implemented stub 失败）：[牧场入口
+		// 3/7] FarmWorld 启动链与牧场自己的启动参数。四个受测面：①FarmWorldTest
+		// 钉 changeParamters 两种 mode（"1"→Version.QZONE+_qz 尾缀、否则 Version
+		// 无名常量("")+_xy 尾缀；去尾缀复制只写 param1、原键保留）、农场参数
+		// 对象逐键不变（FlashVars.inject 真通道建对象、牧场驱动后键面/值零改
+		// 动——农牧同进程共存的硬约束）、loadXMLComp 素材表（动物配置 splice
+		// 素材首位+配置序五素材、主文件条后压 [0]、加载条推进三件、
+		// maxThreadCount=4、超时臂）、completeHandler tXML 合并（INI 里能取到
+		// animals——经 INI.iniNormalize 读取面、首末两只逐字、materialIndex/
+		// 加载条推进、loadedInfo 条数——bytesTotal 原版从未写入、不钉跨目标
+		// undefined 串接）、三种出错路径各派发一次 LOAD_ERROR（issue #513 的
+		// 登记型偏差）+ 原文文案/Verdana 30/TextField；②shim.McFlashVarsTest
+		// 钉 mc.htm 39 键渲染表（37 字面量键 + mode/pageDomain；模板变量
+		// common.php:69/:8-9/:93 + _qsc.php:16-17 渲染值）、每次 create() 全
+		// 新对象（改一不影响另一）、农场专有键（hmv2level/config_url 三件/
+		// mill/uinMode 等）不串进牧场键面。
+		runner.addCase(new FarmWorldTest());
+		runner.addCase(new shim.McFlashVarsTest());
 		Report.create(runner);
 		runner.run();
 	}

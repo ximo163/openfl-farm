@@ -167,6 +167,49 @@ issue #459「装饰是整个 swf 根时间轴，不需要逐个写符号类」�
   PastureFrameScriptCompensationTest 对 FrameScriptAction 的穷尽式
   switch（该测试 append-only 不可改，lessons 有专条）。
 - **看板（diy/board/）不在本族**：boards 段配置（nc_data.php:5974-6014）
-  35 条，部署目录 34 件 swf，当前只打包 board/1.swf——与装饰同型的
-  「配置里有、包里没打包」缺口，#459 明文只修装饰，看板族归后续单。
+  35 条，部署目录 34 件 swf，#459 只打包了 board/1.swf——同型缺口由
+  #509 收口（见下节）。
+
+## 告示牌素材入库与 loadBillBoard 本地化（issue #509）
+
+#459 只修装饰页素材、明文不含告示牌；本单补看板族全件 + 修「告示牌页
+格子全空白」的加载方式洞。
+
+- **素材来源**：`nc_data.php <boards>` 段（:5974-6014）35 条，各条
+  `asset_id` 是**字符串直键**（不嵌套 m/s，与 item_info 不同型）经
+  assets 表解出 `$url/module/ui/farm/diy/board/<n>.swf`。两条消费链同
+  一 URL（`GetCropID.idToBoardUrl`，GetCropID.as:739-772）：告示牌页
+  格子 `BoardRenderItem` → `MaterialProxy.loadBillBoard`；农场左侧木牌
+  `BackgroundModel` 的 DECOR_BILLBOARD 分支。入库域 = 配置引用集
+  （不是目录枚举；目录另有 20 件 .png 小图非本族 swf 义务），
+  生成器 `tools/gen_board_libs.py`（幂等只补差集，#459 gen_decor_libs
+  同款；豁免/提取域不同故另立脚本），libraries.xml 的 issue #509 组
+  在 board_1（issue #8 叙事组）之后、legacy-assets.txt 末组注释，
+  两文件同 commit。
+- **`loadBillBoard` 本地化**（MaterialProxy.hx:225）：
+  `new Loader()` → `new LocalSwfLoader()`，标 `// PORT-NOTE(load-swf)`
+  （WaterPool/NPCView 先例）；94×94 居中、`_loaded`、`hideLoading`
+  顺序逐句照原文。**完成回调只碰捕获的 `ld`、不读 `this.childObjcet`**：
+  原版闭包读字段的形态在 Flash 网络时序下无害（COMPLETE 晚于格子换装，
+  childObjcet 恒指自己），LocalSwfLoader 的 COMPLETE 推迟到下一帧
+  （#470），推迟窗内格子被 TileList 复用换牌/清格子时字段已是后一只
+  或 null——读字段会改到别的牌子 / null deref（issue #509 注意事项
+  明文要求回调不落到别的牌子上）。直排捕获式与守卫式皆可（测试只钉
+  可见结果，`_loaded` 不钉）；取捕获式：换牌时 `_loaded`/`hideLoading`
+  的时序与原版逐点一致。**别的 LocalSwfLoader 调用方译 COMPLETE 闭包
+  时同样警惕**：闭包里读的可变实例字段都可能被推迟窗换掉，捕获自己的
+  loader/参数最稳。
+- **对账门** `test/BoardAssetReconcileTest.hx` 四不变式：提取锚 35、
+  声明（id == libraryIdForUrl 同条公式、每路径恰一条、豁免件不得声明）、
+  同步清单精确行、豁免精确（部署包缺失集 == missing 豁免集、计数钉 1）。
+  `test/shim/LocalSwfLoaderBoardIdTest.hx` 钉映射（恒绿）：
+  `diy/board/5.swf` → `board_5`、与 `diy/5.swf` 互异、90020/90473 号段。
+  `test/common/view/MaterialProxyBillBoardTest.hx` 钉行为（走本地库、
+  94×94 居中、回调内 hideLoading、换牌显后一个、移除格零伤害——
+  `libraryLoader` 注入缝 + `pumpDeferred` 显式泵，#470 同款驱动）。
+- **豁免恰 1 件**：`board/90019.swf`（missing）——boards 90019（:5995）
+  → asset 4227（:2293），部署包无文件，原版这一格同样 404 没有图
+  （零保真债）。扩豁免必须重写对账门计数钉并附逐件普查证据
+  （write-tests 已做同口径普查：swf_code_audit 零 LEAK、zlib 全过、
+  34 件转换全过——豁免域恰为部署缺失集，别无借口件）。
 

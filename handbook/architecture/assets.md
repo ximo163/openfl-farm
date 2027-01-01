@@ -64,7 +64,11 @@
   （监听先挂、content 只在 COMPLETE 里读）即可；「load() 之后马上有结果」
   不可依赖——WaterGrayOpen 那种 load() 之后才挂 COMPLETE 监听的形态在
   原版靠网络异步成立，修复前对已载入素材会整段丢失（监听挂上时 COMPLETE
-  已发完）。
+  已发完）。**完成回调里也别读会被推迟窗换掉的可变实例字段**：回调晚于
+  load() 整整一帧，这帧里调用方状态可能已被换（MaterialProxy.childObjcet
+  ——格子被 TileList 复用换牌/清格子后，回调照原版闭包读字段就改到后一只
+  或 null deref；#509 loadBillBoard 先例：捕获自己的 loader，详见
+  [decorate.md](decorate.md) 告示牌节）。
 - **全量 html5 资产构建走微批工具**（#304，`python3 tools/microbuild.py`）：
   `haxelib run openfl build` 的冷资产转换在单 neko 进程里按资产累积内存
   （全量实测 8.7GB+swap 颠簸，8GB 容器顶死；generateClasses 每库滞留
@@ -544,8 +548,9 @@ legacy-assets.txt 行。#459 前只打包 4 件（diy/1-4），买/预览其余�
   `node tools/RenderGate.mjs --update-baseline --only farm/diy`
   （子串同时命中 `farm/diy/<n>.swf` 与 `farm/diy/board/1.swf`——
   board 基线已存在，diff 只落新增装饰件）。
-- **看板（diy/board/）不在本族**：boards 段配置 35 条、部署目录 34 件，
-  当前只打包 board/1.swf——同型缺口归后续单（#459 明文只修装饰）。
+- **看板（diy/board/）不在 #459 族**：boards 段配置 35 条、部署目录 34 件，
+  #459 只打包了 board/1.swf——同型缺口由 #509 收口（来源/对账/豁免见
+  [decorate.md](decorate.md) 告示牌节；生成器 gen_board_libs.py）。
 
 ### 牧场素材五族（#249：对账入库 + 帧脚本登记先行）
 

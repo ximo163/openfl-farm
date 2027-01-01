@@ -5574,3 +5574,49 @@ source/core/module/ui/farm/diy/989.swf
 source/core/module/ui/farm/diy/990.swf
 source/core/module/ui/farm/diy/991.swf
 source/core/module/ui/farm/diy/992.swf
+
+# 告示牌全族（issue #509）：nc_data.php <boards> 段（:5974-6014）35 条
+# 各条 asset_id 经 assets 表解出的 module/ui/farm/diy/board/<n>.swf 非
+# 豁免全件——告示牌页格子（BoardRenderItem → MaterialProxy.
+# loadBillBoard → LocalSwfLoader 本地库）与农场左侧木牌
+#（BackgroundModel DECOR_BILLBOARD 分支）两条消费链都按
+# GetCropID.idToBoardUrl 取同一 URL，缺一件 = 换那个牌子格子空白、
+# 场景木牌不变。豁免 1 件（missing 90019：部署包无文件，原版这一格
+# 也没有图）不入打包链，逐件证据见
+# test/BoardAssetReconcileTest.hx 豁免登记。库 id 为 board_<n>
+#（纯数字文件名与 diy/、flower/ 撞库，board_1 先例目录前缀消歧，
+# 映射侧 LocalSwfLoader.libraryIdForUrl 的 diy/board/ 特判）。与
+# libraries.xml 同 commit 增删，生成器 tools/gen_board_libs.py：
+source/core/module/ui/farm/diy/board/2.swf
+source/core/module/ui/farm/diy/board/3.swf
+source/core/module/ui/farm/diy/board/4.swf
+source/core/module/ui/farm/diy/board/5.swf
+source/core/module/ui/farm/diy/board/6.swf
+source/core/module/ui/farm/diy/board/7.swf
+source/core/module/ui/farm/diy/board/8.swf
+source/core/module/ui/farm/diy/board/9.swf
+source/core/module/ui/farm/diy/board/10.swf
+source/core/module/ui/farm/diy/board/11.swf
+source/core/module/ui/farm/diy/board/12.swf
+source/core/module/ui/farm/diy/board/13.swf
+source/core/module/ui/farm/diy/board/14.swf
+source/core/module/ui/farm/diy/board/15.swf
+source/core/module/ui/farm/diy/board/16.swf
+source/core/module/ui/farm/diy/board/17.swf
+source/core/module/ui/farm/diy/board/18.swf
+source/core/module/ui/farm/diy/board/90020.swf
+source/core/module/ui/farm/diy/board/90021.swf
+source/core/module/ui/farm/diy/board/90022.swf
+source/core/module/ui/farm/diy/board/90023.swf
+source/core/module/ui/farm/diy/board/90024.swf
+source/core/module/ui/farm/diy/board/90025.swf
+source/core/module/ui/farm/diy/board/90026.swf
+source/core/module/ui/farm/diy/board/90027.swf
+source/core/module/ui/farm/diy/board/90028.swf
+source/core/module/ui/farm/diy/board/90029.swf
+source/core/module/ui/farm/diy/board/90030.swf
+source/core/module/ui/farm/diy/board/90031.swf
+source/core/module/ui/farm/diy/board/90032.swf
+source/core/module/ui/farm/diy/board/90473.swf
+source/core/module/ui/farm/diy/board/90474.swf
+source/core/module/ui/farm/diy/board/90475.swf

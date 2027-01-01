@@ -74,14 +74,20 @@ import utest.Assert;
  * y=mY−120（// legacy/decompiled/main3_v_221/scripts/common/view/tip/
  * LandInfoTip.as:387-397）即初显位 (540,180)；新触点 (150,150)。叶子定位
  * 的缩放纪律：cropLeaf 在 LandItemRender 内，渲染器 ctor 把自己缩到
- * FarmLandsView.SCALE=0.75（LandItemRender.as:33-34）——叶子局部坐标要
+ * FarmLandsView.SCALE=0.75（LandItemRender.as:30）——叶子局部坐标要
  * 除以 0.75 落到触点（600/0.75=800、300/0.75=400、150/0.75=200 全部整除，
  * 0.75 二进制精确，乘回无误差）；leaf2 是 mid 直下未缩放叶，局部即触点。「位置固定
  * 不动」的机器面 = RecordingLandInfoTip 的 mX/mY **变值**写账在显示后冻结
  * （只记值发生变化的写——stageMove 对可见详情无条件双写，同一位移的同值
  * 写不挪位不计，见类尾替身注）——x/y 由 mX/mY 派生（x=mX−60/y=mY−120
  * 恒等式），写账冻结即位置冻结，且写账能抓到「移除前最后一瞬的挪动」
- *（轮询 x/y 会错过移除后不可见的瞬态）。
+ *（轮询 x/y 会错过移除后不可见的瞬态）。写账的读数通道是**显示时捕获的
+ * RecordingLandInfoTip 实例引用**（getTip 建出的 ITip 即其 displayObject
+ * 本体——Tip extends Sprite，Tip.hx:97-101 的 get_displayObject 返回自身，
+ * 故 tipObject() 取出的 DisplayObject cast 即实例）：收起后 m_tip 置空
+ *（TipLayer.remove 同步置空，TipLayer.hx:64-69——本测试自己的 m_tip==null
+ * 断言依赖它），经 m_tip 回读写账必然读空；实例本体在对象层存活（并被
+ * m_libs 按名缓存持有，TipLayer.as:60-95），写账随实例走，收起后仍可比对。
  *
  * 归 implement、不进本测试的面：模型分支的具体形态（纯逻辑契约归
  * test/shim/TouchGestureMoveDismissTest.hx）、m_lastX/m_lastY 在收起时用旧
@@ -111,7 +117,11 @@ class TouchLandInfoMoveDismissWiringTest {
 		}
 		Assert.equals(600 - 60, tip.x, "初显 x ＝ mX−60 锚（// LandInfoTip.as:393-397）");
 		Assert.equals(300 - 120, tip.y, "初显 y ＝ mY−120 锚（// LandInfoTip.as:387-391）");
-		var writesAtShow:Int = tipWrites(rig);
+		// 写账读数经显示时捕获的实例引用——收起后 m_tip 置空（remove 同步置空，
+		// TipLayer.hx:64-69），经 m_tip 回读必空；实例本体存活（m_libs 按名
+		// 缓存持有），写账随实例走，通道选型见类头「断言坐标约定」节
+		var recTip:RecordingLandInfoTip = cast tip;
+		var writesAtShow:Int = recTip.writeCount;
 		// 真实顺序：MOVE（新触点 150,150——叶子挪到触点，stageX/Y 探针保真；
 		// 虚拟指针同步到新触点——真机归位移动到来时指针已在新位，rig 等价面
 		// 对齐真序）→ DOWN → UP（// issue #469 测试节原文的事件序）
@@ -122,7 +132,7 @@ class TouchLandInfoMoveDismissWiringTest {
 			"MOUSE_MOVE 派发完详情就该已收起（// issue #469——收起不能等到 DOWN，否则移动先到、详情跟手跳位）");
 		Assert.equals(1, rig.tipCtrl.hideCalls,
 			"hide 恰一次且发生在 MOVE 内（修复前此处为 0——收起在 DOWN）");
-		Assert.equals(writesAtShow, tipWrites(rig),
+		Assert.equals(writesAtShow, recTip.writeCount,
 			"MOVE 期间详情零挪位写入——从显示到此刻 x/y 没有变过（// issue #469 测试节原文）");
 		// 随后 DOWN/UP：held 已清空不再收第二次（模型面钉在
 		// TouchGestureMoveDismissTest，接线面钉 hide 计数不增）
@@ -131,7 +141,7 @@ class TouchLandInfoMoveDismissWiringTest {
 		Assert.isTrue(rig.tipLayer.m_tip == null, "全序列后详情保持移除");
 		Assert.equals(1, rig.tipCtrl.hideCalls,
 			"DOWN 不再收第二次——hide 计数不增（// issue #469 实现方向「随后的 onDown 因为 held 已清空，不会再收一次」）");
-		Assert.equals(writesAtShow, tipWrites(rig), "到移除全程 x/y 写账冻结");
+		Assert.equals(writesAtShow, recTip.writeCount, "到移除全程 x/y 写账冻结");
 		Assert.equals(600 - 60, tip.x, "详情在原来的位置消失（x 恒 540——修复前此处是 90＝跟手跳到新触点）");
 		Assert.equals(300 - 120, tip.y, "详情在原来的位置消失（y 恒 180——修复前此处是 30）");
 	}
@@ -156,7 +166,12 @@ class TouchLandInfoMoveDismissWiringTest {
 		if (tip == null) {
 			return;
 		}
-		var writesAtShow:Int = tipWrites(rig);
+		// 写账读数经显示时捕获的实例引用（m_tip 收起后置空，通道选型见类头）。
+		// 此用例的写账比对必须在重显之前断言——实例经 m_libs 缓存复用
+		//（TipLayer.as:72-88 生产形态），B 地重显的装载写是合法增长，混进
+		// 读数就分不清「收起前挪位」与「重显装载」
+		var recTip:RecordingLandInfoTip = cast tip;
+		var writesAtShow:Int = recTip.writeCount;
 		// 点另一块地 B（新触点 150,150）：MOVE → DOWN → UP → CLICK 真实序
 		//（虚拟指针随归位移动同步到新触点）
 		moveScaledLeaf(cropLeafB, 150, 150);
@@ -164,7 +179,7 @@ class TouchLandInfoMoveDismissWiringTest {
 		cropLeafB.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_MOVE, true));
 		Assert.isTrue(rig.tipLayer.m_tip == null,
 			"MOVE 内旧详情原位消失——「中间不出现旧内容移到新位置的画面」（// issue #469 要什么节）");
-		Assert.equals(writesAtShow, tipWrites(rig),
+		Assert.equals(writesAtShow, recTip.writeCount,
 			"旧内容全程零挪位写入（修复前 stageMove 把它写到新触点，此处的红即「先跳再消失」的机器面）");
 		cropLeafB.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true));
 		cropLeafB.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_UP, true));
@@ -193,8 +208,14 @@ class TouchLandInfoMoveDismissWiringTest {
 		var rig = buildLandTipRig();
 		var runtime = new TouchInputRuntime(rig.stage, rig.app);
 		showLandDetail(rig, 600, 300);
-		Assert.notNull(tipObject(rig), "详情已装载");
-		var writesAtShow:Int = tipWrites(rig);
+		var tip = tipObject(rig);
+		Assert.notNull(tip, "详情已装载");
+		if (tip == null) {
+			return;
+		}
+		// 写账读数经显示时捕获的实例引用（m_tip 收起后置空，通道选型见类头）
+		var recTip:RecordingLandInfoTip = cast tip;
+		var writesAtShow:Int = recTip.writeCount;
 		// 切好友农场：整块渲染器离树（openfl removeChild 即清 stage 引用，
 		// TouchLandInfoWiringTest.test_held_renderer_off_stage_falls_back_to_
 		// hide_tip_once 同款形态）
@@ -206,7 +227,7 @@ class TouchLandInfoMoveDismissWiringTest {
 			"离树目标的 MOVE 冲账同样即时收起——经 hideTip 兜底（// issue #469 实现方向原文）");
 		Assert.equals(1, rig.tipCtrl.hideCalls,
 			"hide 恰一次且发生在 MOVE 内（修复前此处为 0——兜底随冲账一起等在 DOWN 批）");
-		Assert.equals(writesAtShow, tipWrites(rig), "兜底路径同样零挪位写入");
+		Assert.equals(writesAtShow, recTip.writeCount, "兜底路径同样零挪位写入");
 		rig.leaf2.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true));
 		rig.leaf2.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_UP, true));
 		Assert.equals(1, rig.tipCtrl.hideCalls, "DOWN 不再兜底第二次（held 已随移动冲账消费）");
@@ -227,12 +248,15 @@ class TouchLandInfoMoveDismissWiringTest {
 		if (tip == null) {
 			return;
 		}
-		var writesAtShow:Int = tipWrites(rig);
+		// 写账读数通道统一走实例引用（通道选型见类头；本条 m_tip 读数期间非空，
+		// 两通道等价——统一是为了读数语义单一：写账恒随实例走）
+		var recTip:RecordingLandInfoTip = cast tip;
+		var writesAtShow:Int = recTip.writeCount;
 		// 同一位置的 MOVE（触点不变 600,300——同点重按时原生序里的归位移动坐标不变）
 		rig.cropLeaf.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_MOVE, true));
 		Assert.notNull(tipObject(rig), "坐标没变的移动不收起——详情保持");
 		Assert.equals(0, rig.tipCtrl.hideCalls, "hide 未触发");
-		Assert.equals(writesAtShow, tipWrites(rig),
+		Assert.equals(writesAtShow, recTip.writeCount,
 			"变值写账冻结——stageMove 的同值双写不挪位不计账（类尾替身注），坐标面不动即不红");
 		// 按下冲账原路径不动（#440）：DOWN 内收起恰一次
 		rig.cropLeaf.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN, true));
@@ -353,8 +377,9 @@ class TouchLandInfoMoveDismissWiringTest {
 		// 对齐 FarmLandsView.hx:257-258 生产形态；路由门 target.name 含
 		// __FarmlandItem__ 对齐 :948-960——监听不在被测面，只是链的触发器；
 		// 捕获位选型关键性见类头）。载荷 {} 走 LandInfoTip.set_data 的非
-		// FarmLand 轻路径（LandInfoTip.as:310-319——eval 无素材域/配置，重
-		// 路径不在被测面）
+		// FarmLand 轻路径（LandInfoTip.as:354-363——`_land = param1 as FarmLand`
+		// 为 null 时 removeFarmInfo + onRemovedFromStage 即返回；eval 无素材
+		// 域/配置，重路径不在被测面）
 		mid.addEventListener(MouseEvent.ROLL_OVER, function(e:MouseEvent) {
 			var hit:DisplayObject = Std.isOfType(e.target, DisplayObject) ? cast(e.target, DisplayObject) : null;
 			if (hit != null && hit.name != null && hit.name.indexOf("__FarmlandItem__") != -1) {
@@ -416,9 +441,10 @@ class TouchLandInfoMoveDismissWiringTest {
 	}
 
 	// LandItemRender 内作物叶挪到触点：渲染器 ctor 把自身缩到
-	// FarmLandsView.SCALE=0.75（LandItemRender.as:33-34），局部坐标除以
-	// 0.75 才落触点；本测试全程用整除坐标（600/300/150——0.75 二进制精确，
-	// 乘回零误差，类头「断言坐标约定」节），stageX/Y 与触点逐位相等
+	// FarmLandsView.SCALE=0.75（LandItemRender.as:30 `scaleX = scaleY =
+	// FarmLandsView.SCALE`），局部坐标除以 0.75 才落触点；本测试全程用整除
+	// 坐标（600/300/150——0.75 二进制精确，乘回零误差，类头「断言坐标约定」
+	// 节），stageX/Y 与触点逐位相等
 	private static function moveScaledLeaf(leaf:Sprite, x:Float, y:Float):Void {
 		leaf.x = x / FarmLandsView.SCALE;
 		leaf.y = y / FarmLandsView.SCALE;
@@ -433,23 +459,17 @@ class TouchLandInfoMoveDismissWiringTest {
 	}
 
 	// 提示本体（TipLayer.m_tip 的 displayObject——@:access 直读；提示即
-	// layer 子件，TouchTipPlacementWiringTest.tipObject 同款）
+	// layer 子件，TouchTipPlacementWiringTest.tipObject 同款）。注意只用于
+	// 「存在/位置」面：m_tip 收起后同步置空（TipLayer.hx:64-69），写账读数
+	// 必须走显示时捕获的 RecordingLandInfoTip 实例引用（类头「断言坐标约定」
+	// 节），故本文件不再有经 m_tip 回读写账的帮手——曾有的 tipWrites 在
+	// write-tests round 1 被审出结构性不可满足（收起后必读 −1，与写账冻结
+	// 断言矛盾）后撤除
 	private static function tipObject(rig:LandTipRig):DisplayObject {
 		if (rig.tipLayer.m_tip == null) {
 			return null;
 		}
 		return rig.tipLayer.m_tip.displayObject;
-	}
-
-	// 详情当前累计的 mX/mY 写账（「从显示到移除 x/y 没有变过」的机器面——
-	// stageMove 挪详情必走 set_mX/set_mY，写账冻结即位置冻结；mX/mY → x/y
-	// 是恒等式换算，类头「断言坐标约定」节）
-	private static function tipWrites(rig:LandTipRig):Int {
-		var tip = rig.tipLayer.m_tip;
-		if (tip == null || Std.isOfType(tip, RecordingLandInfoTip) == false) {
-			return -1;
-		}
-		return cast(tip, RecordingLandInfoTip).writeCount;
 	}
 }
 

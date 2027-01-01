@@ -124,12 +124,12 @@ class TouchTipGateWiringTest {
 
 	// —— issue #484 测试节第 3 条原文：「点地块出详情并保持：不受影响」——
 	// #440 常显链的授权面：轻点抬起后手指已离屏，异步详情链（FarmLandsView
-	// .hx:948 capture 启动 300ms 延时器 → :906 onMouseOverTimer 才 showTip）
-	// 的 TIP_SHOW 晚于整次手势到达闸——授权必须在手指抬起后仍有效（复刻 =
-	// 抬起后直调 tipCtrl.show，载荷/通道与生产同，只是省掉 300ms 延时——
-	// 延时本身归 CI 时间轴比对，单测纪律不读真实时间）。收起链：下一次
-	// 任意位置按下的冲账 out 关闭授权——此后穿透 show 落回拦下面（pre-fix
-	// 红面：尾段 show 被记账 +1）
+	// .hx:948 capture 启动 100ms 延时器 → :659 `new Timer(100, 1)` → :906
+	// onMouseOverTimer 才 showTip）的 TIP_SHOW 晚于整次手势到达闸——授权必须
+	// 在手指抬起后仍有效（复刻 = 抬起后直调 tipCtrl.show，载荷/通道与生产同，
+	// 只是省掉 100ms 延时——延时本身归 CI 时间轴比对，单测纪律不读真实时间）。
+	// 收起链：下一次任意位置按下的冲账 out 关闭授权——此后穿透 show 落回拦
+	// 下面（pre-fix 红面：尾段 show 被记账 +1）
 	public function test_land_detail_persistent_show_passes_gate_until_next_press() {
 		freeClock();
 		var rig = buildGateRig();

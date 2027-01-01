@@ -47,10 +47,11 @@ package shim;
  *    移出的配对 out 收编它，不属本闸要灭的对象）。
  * 2. **合成授权开着**（onSynthOver 后、配对的 onSynthOut 前）→ 放行。
  *    授权必须**在手指抬起后仍然有效**：FarmLandsView 的详情链是异步的—
- *    —合成 ROLL_OVER 的捕获监听只启动 300ms 延时器（FarmLandsView.hx:948
- *    capture → :906 onMouseOverTimer 才 showTip），TIP_SHOW 到达闸时手指
- *    已抬起、合成派发早已结束——没有这条通道，#440 的轻点常显详情会被
- *    本闸亲手掐死（issue 原文「不能误伤：点地块显示并保持的详情」）。
+ *    —合成 ROLL_OVER 的捕获监听只启动 100ms 延时器（FarmLandsView.hx:948
+ *    capture → :659 `new Timer(100, 1)` → :906 onMouseOverTimer 才
+ *    showTip），TIP_SHOW 到达闸时手指已抬起、合成派发早已结束——没有这条
+ *    通道，#440 的轻点常显详情会被本闸亲手掐死（issue 原文「不能误伤：
+ *    点地块显示并保持的详情」）。
  *    授权冲账点＝配对的合成 out：out 之后到达的 show 反正已被配对的
  *    ROLL_OUT → hideTip 收编（重显的是死提示），拦下无损——长按支在
  *    抬起的同一 pump 内 over 授权即被 out 关闭、常显支在下一次按下的

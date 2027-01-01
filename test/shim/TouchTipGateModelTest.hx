@@ -93,9 +93,14 @@ class TouchTipGateModelTest {
 			},
 			{
 				// 常显收起全链：下一次按下先产冲账 out——授权关闭，此后到达
-				// 的 show 落回拦下面（旧详情已被收编，迟到的 show 是死提示）
+				// 的 show 落回拦下面（旧详情已被收编，迟到的 show 是死提示）。
+				// 末尾补配对的抬起：终态手指已离屏才是对授权态的无遮蔽查询
+				// ——手指仍按着时手指通道恒开，拦下面根本测不到授权已关
+				//（review-tests round 1 驳回点：缺这发 up 终态手指按着，
+				// 按本表第 2 行钉死的手指通道正确答案恒 true，与 expect
+				// false 自相矛盾）
 				name: "授权期后冲账 out 关闭——下一次按下的收起是唯一冲账口",
-				inputs: ["down", "up", "over", "down", "out"],
+				inputs: ["down", "up", "over", "down", "out", "up"],
 				expect: false
 			}
 		];

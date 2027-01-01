@@ -36,7 +36,8 @@ import utest.Assert;
  * com.qzone.qfa.events.LoaderEvent / com.qzone.qfa.data.Resource，notes 9）。
  * mc.htm 字面量与渲染值见 src/shim/McFlashVars.hx 类头与 test/shim/
  * McFlashVarsTest.hx；INI 配置值 = test/fixtures/mc-main.xml（INITest 同源，
- * 28 个顶层元素、无 animals——fixture 头注）；动物配置 =
+ * 按 mc_main.php 原样生成，顶层元素 26 个、无 animals——元素名清单从
+ * fixture 内容数得，animal fixture 头注亦记 mc_main 无 animals）；动物配置 =
  * test/fixtures/animal-v145.xml（原文件 273309 字节 / 300 只的逐字摘录
  * 样本，结构事实见其头注）。
  *
@@ -353,14 +354,15 @@ class FarmWorldTest {
 		fw.completeHandler(evt);
 		var ini = INI.getInstance();
 		var root:Xml = ini.iniNormalize(ini.data);
-		// 合并后的根元素子件：mc_main 原 28 个（fixture 头注）+ 尾部追加
-		// 的 <animals>、<warehouse>（fixture 头注的顶层序——appendChild 的
-		// 文档序追加）
+		// 合并后的根元素子件：mc_main 原 26 个（fixture 内容数得——按
+		// mc_main.php 原样生成，postUrl…hp 共 26 个顶层元素）+ 尾部追加的
+		// <animals>、<warehouse>（animal fixture 头注的顶层序——appendChild
+		// 的文档序追加）
 		var names:Array<String> = [];
 		for (e in root.elements()) {
 			names.push(e.nodeName);
 		}
-		Assert.equals(30, names.length, "28 配置元素 + 2 追加");
+		Assert.equals(28, names.length, "26 配置元素 + 2 追加");
 		Assert.equals("animals", names[names.length - 2], "追加的 animals");
 		Assert.equals("warehouse", names[names.length - 1], "追加的 warehouse");
 		// mc_main 无 animals（fixture 头注）→ 合并后恰 1 个

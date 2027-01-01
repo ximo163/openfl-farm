@@ -2,6 +2,7 @@ package common.misc;
 
 import common.CommonData;
 import common.Settings;
+import shim.InGamePayRuntime;
 import shim.QQOutlets;
 
 // QzoneJSAPI.as 逐句对应。
@@ -192,6 +193,11 @@ class QzoneJSAPI {
 	}
 
 	// QzoneJSAPI.as:182-195
+	// PORT-NOTE(偏差候选「元宝付款页改为游戏内确认窗」，issue #468)：原版
+	// 宿主分支把 url_params 转给网页付款页扣元宝；独立部署没有宿主页面，
+	// available 恒 false 下这里原本静默返回（元宝买不了东西）。非宿主分支
+	// 改走 shim.InGamePayRuntime（确认窗 → 游戏网络层直发 mod=gb_buy → 成败
+	// 裁决与回调），QQOutlets.available 与其他 QQ 出口不变，issue 原文。
 	public static function getInGamePay(param1:String, param2:Dynamic):Void {
 		var _loc3_:Bool = false;
 		if (QPLUS == true) {
@@ -201,6 +207,8 @@ class QzoneJSAPI {
 			CommonData.addCallBackProxy("setBoughtRes", param2);
 			_loc3_ = Settings.getInstance().getStringAttribute("sandbox") == "1";
 			QQOutlets.call(QQ_PLATFORM_PAY, param1, _loc3_);
+		} else {
+			InGamePayRuntime.pay(param1, param2);
 		}
 	}
 

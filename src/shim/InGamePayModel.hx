@@ -21,7 +21,7 @@ package shim;
 // 出口——QQOutlets.available 仍为 false，其他 QQ 出口不变，issue 原文）：
 // - src/module/shop/ShopModel.hx:769（商店道具/狗/狗粮/鱼食/装饰）
 // - src/module/FarmApplication.hx:798（红土地）/:863（黑土地）
-// - src/module/mainScene/farmLand/FarmLandModel.hx:366（飞机）
+// - src/module/mainScene/farmLand/FarmLandModel.hx:379（飞机）
 //
 // 本类只装纯逻辑（受测面，表驱动单测 test/shim/InGamePayModelTest.hx）：
 // url_params 解析（cgi_farm_shop_pay.php:84 回显的九字段）、payitem 编号
@@ -69,10 +69,20 @@ package shim;
 // 任一命中即静默不发，全过才经注入的 sendGbBuy 发出——已发过位是本单的
 // 防重复扣款核心，一经置位永不清（见上条裁决）。
 class InGamePayModel {
+	// 扣款请求出口（构造注入；单测喂记录函数数次数、比对 payitem，
+	// 不碰网络）。
+	private var _sendGbBuy:String->Void;
+
+	// begin 解析并记住的本笔交易参数（windowFor/confirm 都用它）。
+	private var _params:PayParams;
+
+	// 已发过位：本单防重复扣款核心，一经置位永不清（见类头裁决——超时
+	// 后服务器侧可能已扣款，重发即重复扣款，补救文案指向「重开商店」）。
+	private var _sent:Bool = false;
 	/** 扣款请求出口（implement 接网络层：mod=gb_buy、参数 {payitem:…}；
 	 * 登录态由网络层自带。单测喂记录函数数次数、不碰网络）。 */
 	public function new(sendGbBuy:String->Void):Void {
-		throw new openfl.errors.Error("not implemented");
+		this._sendGbBuy = sendGbBuy;
 	}
 
 	/** QzoneJSAPI.getInGamePay 入口：解析 url_params（生产方唯一：
@@ -80,7 +90,8 @@ class InGamePayModel {
 	 * pay.php?app=353&ai=…&itemId=…&itemNum=…&itemType=…&payType=…&shopType=…&vip=…&buy_fb=…），
 	 * 记住本笔交易参数（windowFor/confirm 都用它），返回解析结果。 */
 	public function begin(urlParams:String):PayParams {
-		throw new openfl.errors.Error("not implemented");
+		this._params = parseUrlParams(urlParams);
+		return this._params;
 	}
 
 	/** 窗规格（纯判定，不碰显示对象）。可付＝PayWindow.Confirm（标题
@@ -90,14 +101,43 @@ class InGamePayModel {
 	 * buy_fb==0 与不支持的 shopType「系统出错啦，请刷新以后重试！」
 	 * （pay.php:40，适用面见类头裁决）。 */
 	public function windowFor(currentYb:Int):PayWindow {
-		throw new openfl.errors.Error("not implemented");
+		// 判定序（类头裁决）：元宝不够（pay.php:43 是 $yb < $buy_fb 严格
+		// 小于，恰好买得起不拦）→ buy_fb==0（issue 点名 pay.php:40 文案）→
+		// 编号缺位（pay.php 分支表不支持的 shopType 复用同一句 generic
+		// 文案，不得静默）
+		if (currentYb < this._params.buy_fb) {
+			return ErrorAlert("您的元宝不够！");
+		}
+		if (this._params.buy_fb == 0) {
+			return ErrorAlert("系统出错啦，请刷新以后重试！");
+		}
+		if (buildPayitem(this._params) == null) {
+			return ErrorAlert("系统出错啦，请刷新以后重试！");
+		}
+		// pay.htm:23（&nbsp; 按 issue 转写为空格）＋pay.php:35-36 的 VIP 行
+		return Confirm("购买道具", "您共需支付 " + this._params.buy_fb + " 元宝\n"
+			+ (this._params.vip == 1 ? "您是VIP用户，已享受8折优惠。" : "成为VIP用户，可以享受8折优惠。"));
 	}
 
 	/** ConfirmWindow 的 confirmFn 体：闸门（已发过/元宝不够/buy_fb==0/
 	 * 编号缺位）全过才发一次扣款请求。点取消不进来、什么都不发生
 	 * （issue 原文），无对应方法。 */
 	public function confirm(currentYb:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		if (this._sent == true) {
+			return;
+		}
+		if (currentYb < this._params.buy_fb) {
+			return;
+		}
+		if (this._params.buy_fb == 0) {
+			return;
+		}
+		var payitem:Null<String> = buildPayitem(this._params);
+		if (payitem == null) {
+			return;
+		}
+		this._sent = true;
+		this._sendGbBuy(payitem);
 	}
 
 	/** gb_buy 回复裁决。data＝网络层解码后的整只对象（NetHelper.getVOData
@@ -105,13 +145,39 @@ class InGamePayModel {
 	 * 回包）；传输层失败按其终态形状喂（null 或带 errorType 的包装对象，
 	 * 见类头裁决）。 */
 	public function onNetResult(data:Null<Dynamic>):GbBuyOutcome {
-		throw new openfl.errors.Error("not implemented");
+		// 判定序（类头裁决，按 gb_buy.php 全部回显形状反推）：先传输层
+		// 失败（null / 带 errorType 的包装——超时 RequestNetError、非 JSON
+		// ReponseError 都无法确认服务器侧是否已扣款）……
+		if (data == null) {
+			return Failure(NET_BROKEN_TEXT);
+		}
+		if (As3.hasProp(data, "errorType")) {
+			return Failure(NET_BROKEN_TEXT);
+		}
+		// ……再成功标记（tId；装饰回包只有 itemId，gb_buy.php:175）——狗的
+		// 成功回包带非空 direction（:125），必须先判成功标记再落失败分支
+		if (As3.hasProp(data, "tId") || As3.hasProp(data, "itemId")) {
+			return Success(fbDeltaOf(data), SUCCESS_ALERT_TEXT);
+		}
+		// 失败文字：code:50 形状取 msg（gb_buy.php:30/:33/:37/:148/:281/…），
+		// 否则 direction（code:0 只有 direction 的形状，:288/:326）
+		if (As3.hasProp(data, "msg")) {
+			return Failure(Std.string(Reflect.field(data, "msg")));
+		}
+		if (As3.hasProp(data, "direction")) {
+			return Failure(Std.string(Reflect.field(data, "direction")));
+		}
+		// gb_buy.php 的回显形状走完（裁决枚举之外无生产形状）；兜底同
+		// 传输层失败：无法确认扣没扣，指向「重开商店核对」
+		return Failure(NET_BROKEN_TEXT);
 	}
 
 	/** 原成功回调的入参载荷：{ret:"ok"}（网页侧 window.callbackBuy 的
 	 * setBoughtRes({ret: 'ok'})，c1.js:1046-1051）。 */
 	public function boughtResPayload():Dynamic {
-		throw new openfl.errors.Error("not implemented");
+		var payload:Dynamic = {};
+		Reflect.setField(payload, "ret", "ok");
+		return payload;
 	}
 
 	/** url_params 解析（纯函数）。字段与值照生产方回显（cgi_farm_shop_pay.
@@ -119,7 +185,33 @@ class InGamePayModel {
 	 * 无 itemType==14 分支、$ai 未定义，cgi_farm_shop_pay.php:49-62）。
 	 * 前缀「pay.php?」截到 ？ 之后按 & 与 = 拆。 */
 	public static function parseUrlParams(urlParams:String):PayParams {
-		throw new openfl.errors.Error("not implemented");
+		var query:String = urlParams;
+		var mark:Int = urlParams.indexOf("?");
+		if (mark >= 0) {
+			query = urlParams.substr(mark + 1);
+		}
+		var bag:Dynamic = {};
+		var pairs:Array<String> = query.split("&");
+		var _loc2_:Int = 0;
+		while (_loc2_ < pairs.length) {
+			var pair:String = pairs[_loc2_];
+			var eq:Int = pair.indexOf("=");
+			if (eq >= 0) {
+				Reflect.setField(bag, pair.substring(0, eq), pair.substring(eq + 1));
+			}
+			_loc2_++;
+		}
+		return {
+			app: As3.intOf(Reflect.field(bag, "app")),
+			ai: As3.intOf(Reflect.field(bag, "ai")),
+			itemId: As3.intOf(Reflect.field(bag, "itemId")),
+			itemNum: As3.intOf(Reflect.field(bag, "itemNum")),
+			itemType: As3.intOf(Reflect.field(bag, "itemType")),
+			payType: As3.intOf(Reflect.field(bag, "payType")),
+			shopType: As3.intOf(Reflect.field(bag, "shopType")),
+			vip: As3.intOf(Reflect.field(bag, "vip")),
+			buy_fb: As3.intOf(Reflect.field(bag, "buy_fb"))
+		};
 	}
 
 	/** payitem 编号（纯函数）：pay.php:74-143 app==353 分支表——shopType
@@ -130,8 +222,47 @@ class InGamePayModel {
 	 * 后端已加过 1，cgi_farm_shop_pay.php:29-31，不要再加——issue 原文）。
 	 * 分支表不支持的 shopType 返回 null（调用方按错误提示处理，不静默）。 */
 	public static function buildPayitem(params:PayParams):Null<String> {
-		throw new openfl.errors.Error("not implemented");
+		var id:Int;
+		switch (params.shopType) {
+			case 2: // pay.php:75-77 买装饰品
+				id = 20000 + params.itemId;
+			case 3: // pay.php:89-91 买化肥
+				id = 30000 + params.itemId;
+			case 4, 7: // pay.php:99-101 狗食 / :104-106 狗（同为 40000+）
+				id = 40000 + params.itemId;
+			case 10: // pay.php:115-117 买武器
+				id = 100000 + params.itemId;
+			case 12: // pay.php:120-124 升级黑土地（itemId 后端已加过 1）
+				id = 120000 + params.itemId;
+			case 13: // pay.php:129-133 升级红土地
+				id = 130000 + params.itemId;
+			case 24: // pay.php:94-96 买鱼食
+				id = 240000 + params.itemId;
+			case 46: // pay.php:138-142 升级黄金土地
+				id = 460000 + params.itemId;
+			default: // 分支表没有的 shopType（飞机 14）拼不出编号
+				return null;
+		}
+		return id + "-" + params.itemNum;
 	}
+
+	/** 成功回包里扣掉的元宝（gb_buy.php:125/:175 的字段名是大写 FB、
+	 * :230/:265/:300/:339/:368 是小写 fb，两种都认——issue 原文；值是
+	 * 回复里的负数原样，不取反）。 */
+	private static function fbDeltaOf(data:Dynamic):Int {
+		var fb:Dynamic = Reflect.field(data, "fb");
+		if (fb == null) {
+			fb = Reflect.field(data, "FB");
+		}
+		return As3.intOf(fb);
+	}
+
+	// 传输层失败的提示（issue 原文；三形状归一见类头裁决）
+	private static final NET_BROKEN_TEXT:String = "网络异常，请重新打开商店核对元宝";
+
+	// 成功提示固定文案（类头裁决：现有成功提示窗用法，ShopController.hx:
+	// 115-119 的「购买成功」，不用回复里带句号的「购买成功。」）
+	private static final SUCCESS_ALERT_TEXT:String = "购买成功";
 }
 
 /** url_params 解析结果：cgi_farm_shop_pay.php:84 回显的九个字段，字段名照

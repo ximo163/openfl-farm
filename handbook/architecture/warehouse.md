@@ -34,6 +34,7 @@ WarehouseController`，字符串一字不差）→ `Type.createInstance` + `.mod
   dirty 标记族）+ sell 八族（sellPlant/sellCrystal/sellFish/sellSeed/
   sellAll/sellAllSeeds/sellAllFish + lock 更新）+ sendFlower/
   removeMyFlower/collectNotLockedIDs。mod 走 CommandDefs 中央映射。
+  应答内容没变时沿用原仓原数组原对象（#492，见「数据没变不重建格子」节）。
 - bag 侧（`module/warehouse/bag/`）：`MyBagController`（MSG_SHOW_PACK
   开关、DATA_BAG_* 标脏、EVENT_INITIALZED 回填）、`MyBagView`（底部
   背包条，PackageTab 页签 + PackClose 关闭钮）、`MyBagModel`、`PackItem`
@@ -53,7 +54,9 @@ WarehouseController`，字符串一字不差）→ `Type.createInstance` + `.mod
   `PlantsPage`（蔬果/鲜花两视图切换 + 赠送花束 + 合计的财神爷/仙皇加成
   ——FAIRY_MONEY=92003 是 #36 补进 Consts 的，Consts.as:586）、
   `WarehouseSeedsPage`、`WarehouseFishPage`、`CardsPage`（材料）、
-  `RecvFlowersPage`（收到的花束，花束卡片/预览入口）。瓦件
+  `RecvFlowersPage`（收到的花束，花束卡片/预览入口）。五页签的
+  `set_dataList` 覆写按对象同一性跳过同数组的瓦片重建（#492，见
+  「数据没变不重建格子」节）。瓦件
   `PlantRenderItem/FishRenderItem/FlowerRenderItem`（BaseTileItem 族，
   SellLockIcon 锁/VipSeedIcon/等级标签）。
 - 卖出窗三族（WarehouseForm 版式 + MaterialProxyBig 大图 + StepperMaker
@@ -110,6 +113,59 @@ PackClose（char#179，DefineButton2 → bindButton/SimpleButton）。
   类型图，getClass 恒命中不代表图已载入（deviations 候选
   symbolclass-pending-shell）。就绪账记法见 [shop.md](shop.md) 同名节
   （attach/bindAny 三个记录点、账本只进不出）。
+
+## 数据没变不重建格子（#492 偏差候选「仓库数据没变时不重建格子」）
+
+开仓库卡 ~0.5 秒的贵处不在新建对象，在**新格子的第一次渲染**（矢量图、
+文字、发光滤镜、缓存位图逐格重画，安卓实测 ~30ms/格；打点数据见
+issue #492）。而每次开仓 `onShowWarehouse` 置 `cropDirty` 重拉数据
+（原版如此），应答大多数时候和上次完全一样，`onCropsLoaded` 却恒拆
+新仓。修复是**两层合同**，缺一层都出回归：
+
+- **模型层（`WarehouseModel.seperateFlowers`）**：`onCropsLoaded` 处理完
+  （锁定/花/VIP/排序/插件 2002）后，与现有三仓**逐项比较**（长度 + 每项
+  全部字段，`sameCrop`；`_ext` 非空一律视为不同——不透明载荷不比内容）：
+  相同 → 沿用原数组和**原实体对象**；不同 → 采纳新数组照旧重建。空应答
+  只在现有仓不是空数组时才新建空数组。cards 仓按
+  `_tempCards.concat(m_crystal)` 的完整拼接形态比较（与 `m_cards` 同形），
+  沿用时 `_tempCards` 一并保持原数组。
+- **页签层（五个页签类的 `set_dataList` 覆写；`PlantsPage` 一类带蔬果/
+  鲜花两实例）**：收到**同一个数组对象**才跳过 `TileList` 重建；
+  `setData()` 照跑（总价受神仙加成影响、空态提示、按钮状态都不依赖
+  重建）。新数组对象一律照旧重建，**不做内容比较**——「新对象 ⇒ 内容
+  变过」是模型层保证的，页签层再比内容会把模型层复用失效时的真更新吞掉。
+  只仓库页签做这层闸：别处 BasePage 子类可能原地改数组再赋值、靠重建
+  刷新，`BasePage/TileList/TileBase` 公共行为不动。
+
+**为什么沿用原对象是硬需求**：`PlantsPage/CardsPage.refreshLock` 用
+`_loc2_.data == param1`（对象同一性）在瓦片里找实体，卖出窗也从格子
+data 取实体——仓里换了新对象，锁态刷新（`onLockSuccess` →
+`refreshLock`）会全部失明。比较也覆盖 `_isLock`：本地改锁后应答与本地
+一致 → 复用（瓦片仍找得到），分歧 → 重建（界面以服务器为准）。
+
+**原地改仓的三条流程必须换新数组**（模型层合同的另一半：「内容变了 ⇒
+新数组到达页签」）：`removeSeed`（种种子扣库存）、`removeMyFlower`
+（花束卡删除）、`onFlowerSentSuccess`（送花扣料）都是原地 splice/扣减，
+原版靠页签无条件重建把变化刷出来；页签加了同一性闸后，模型在这三处
+派发前 `concat([])` 换一个同元素新数组（实体对象不动，仓库现有测试
+断言「载荷 == 当前仓」与实体同一性均不受影响）。重载类流程
+（`onSeedsLoaded`/`onFishsLoaded`/`onMyFlowersLoaded`/`onCrystalsLoaded`）
+本来就 `concat` 出新数组，不受影响；锁定回写（`onLockSuccess`/
+`onFishLockSuccess`）不走 dataList，靠实体同一性直接刷瓦片，天然兼容。
+
+**滚动位置**：issue 原文称「原版每次打开都回到列表顶部」，但
+`TileBase.set_dataProvider` 的 scrollRect 归零只在 `_inited` 真时发生——
+`UIComponent.addedFn` 自摘监听、`init()` 一生只跑一次，且 `_inited` 在
+首次数据写入后即置假：重开仓的重建从来就不归零滚动（修复前后一致，
+`WarehouseView` 经 `winCtrl.open` 复用同一实例，页签与瓦片不重建）。
+跳过重建同样保持滚动位置——issue #492 授权的回退路径，已在 PR 说明写明。
+
+契约由两件套测试钉住：`test/module/warehouse/house/
+WarehouseCropReuseTest.hx`（模型层：同应答复用、逐字段/挪仓/增删/ext/
+锁态矩阵、水晶拼接、空仓往返、事件不变）与
+`test/module/warehouse/house/widgets/WarehousePageReuseTest.hx`（页签层：
+ProbeTileList 计数 dataProvider 写入——同数组不涨、新数组/回旧数组照涨，
+setData 照跑——就地改写/神仙加成/空态按钮逐态）。
 
 ## AS3 松散语义译法（本片坑）
 
@@ -190,6 +246,11 @@ fruit=NULL 诚实快照，不动；变体 (level,cId) 升序预排 = sort :552-5
 
 ## 已知偏差/待裁决
 
+- 「仓库数据没变时不重建格子」（#492，**偏差候选待人登记**，agent 不写
+  `spec/`）：模型层同内容应答沿用原仓原数组原对象 + 页签同数组跳过
+  `TileList` 重建（`setData()` 照跑）+ 三条原地改仓流程派发前换新数组。
+  PORT-NOTE 落点：`WarehouseModel.seperateFlowers/sameBin/sameCrop/
+  removeSeed/removeMyFlower/onFlowerSentSuccess` 与五页签 `set_dataList`。
 - ExternalInterface → shim.QQOutlets（available 恒 false，deviations
   qqoutlets-shim 族）：SendFlowerWindow 的 selectFriend、卖出窗
   onNavigateToURL 广告链接受影响。

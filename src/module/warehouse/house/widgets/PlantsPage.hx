@@ -212,6 +212,29 @@ class PlantsPage extends BasePage {
 		}
 	}
 
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」)：原版
+	// BasePage.as:80-90 的 dataList setter 无条件写 `_tile.dataProvider`——
+	// TileBase.set_dataProvider（TileBase.as:211-218）收到即 rebuild 全部
+	// 瓦片，安卓上贵在每格首渲染（~30ms/格），开窗必卡。模型层内容没变时
+	// 下发同一数组对象（WarehouseModel.seperateFlowers 沿用三仓；本页蔬果/
+	// 鲜花两个实例共用本类），这里按对象同一性跳过重建；setData() 照跑——
+	// 总价（受神仙加成影响）、空态提示、按钮状态都不依赖重建。懒建瓦片段
+	// 照抄 BasePage（ShopSeedsPage 覆写先例，不 super 调用）。只仓库页签做
+	// 这层闸：别处的 BasePage 子类可能原地改数组再赋值、靠重建来刷新，
+	// BasePage/TileList/TileBase 公共行为不动。
+	override private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
+		if (this._tile == null) {
+			this._tile = new TileList();
+			this.onCreateTile();
+			addChild(this._tile);
+		}
+		if (this._tile.dataProvider != param1) {
+			this._tile.dataProvider = param1;
+		}
+		this.setData();
+		return param1;
+	}
+
 	// PlantsPage.as:204-212
 	private function onSellBtnOut(param1:MouseEvent):Void {
 		var _loc2_:WarehouseController = this.controller;

@@ -321,6 +321,10 @@ class WarehouseModel extends EventDispatcher {
 	}
 
 	// WarehouseModel.as:253-279
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」)：原地扣减
+	// 后数组对象不变，页签按对象同一性跳过重建就看不到这次变化——派发前换
+	// 一个同元素新数组（concat 浅拷，实体对象保持原样），保住「内容变了 ⇒
+	// 新数组到达页签」的合同；实体同一性不动，refreshLock 找瓦片不受影响。
 	public function removeSeed(param1:Int, param2:Int = 1):Bool {
 		var _loc4_:WarehouseSeed = null;
 		var _loc4In:Dynamic = null;
@@ -332,12 +336,14 @@ class WarehouseModel extends EventDispatcher {
 					_loc4_._amount = As3.intSub(_loc4_._amount, param2);
 					if (_loc4_._amount <= 0) {
 						this.m_seeds.splice(_loc3_, 1);
+						this.m_seeds = this.m_seeds.concat([]);
 						dispatchEvent(new CommonEvent(EVENT_DATA_CHANGED, {
 							"index": 1,
 							"data": this.m_seeds
 						}));
 						return true;
 					}
+					this.m_seeds = this.m_seeds.concat([]);
 					dispatchEvent(new CommonEvent(EVENT_DATA_CHANGED, {
 						"index": 1,
 						"data": this.m_seeds
@@ -670,6 +676,9 @@ class WarehouseModel extends EventDispatcher {
 	}
 
 	// WarehouseModel.as:631-652（:648 派发在循环外无守卫——未命中也派发）
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」)：命中删除后
+	// 数组对象不变，页签按对象同一性跳过重建会看不到删除——splice 后换一个
+	// 同元素新数组再派发（实体对象保持原样）；未命中内容没变，保持原数组。
 	public function removeMyFlower(param1:Dynamic):Void {
 		var _loc3_:Dynamic = null;
 		if (param1 == null || !As3.hasProp(param1, "fId")) {
@@ -680,6 +689,7 @@ class WarehouseModel extends EventDispatcher {
 			for (_loc3_ in this.m_myFlower) {
 				if (Reflect.field(_loc3_, "fId") == Reflect.field(param1, "fId")) {
 					this.m_myFlower.splice(_loc2_, 1);
+					this.m_myFlower = this.m_myFlower.concat([]);
 					break;
 				}
 				_loc2_++;
@@ -781,6 +791,12 @@ class WarehouseModel extends EventDispatcher {
 						_loc7_++;
 					}
 				}
+				// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」)：
+				// 送花扣料是原地改仓，WarehouseView.onFlowerSendout 收到事件后把
+				// model.flowers 原样赋回鲜花页——数组对象不变，页签按对象同一性
+				// 跳过重建会看不到扣减。扣完换一个同元素新数组再派发（实体对象
+				// 保持原样，refreshLock 找瓦片不受影响）。
+				this.m_flowers = this.m_flowers.concat([]);
 				dispatchEvent(new CommonEvent(EVENT_SENDFLOWER_SUCCESS, {
 					"msg": Reflect.field(_loc2_, "direction"),
 					"data": this.m_flowers
@@ -1112,10 +1128,27 @@ class WarehouseModel extends EventDispatcher {
 
 	// WarehouseModel.as:1127-1165（filter 回调原版签 (item,index,array)，多余
 	// 形参是 AS3 Array.filter 约定产物，Haxe filter 只传元素——体不引用后两者）
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」)：原版恒
+	// filter/concat 重建三仓——每次开仓都换新数组新实体，下游 TileList.rebuild
+	// 全格重画（安卓上贵在首渲染 ~30ms/格，新建对象反而不贵），开窗必卡约
+	// 0.5 秒。改为拆仓后与现有仓逐项比较（onCropsLoaded 已跑完锁定/花/VIP/
+	// 排序/插件 2002，这里拿到的已是排序后形态——「顺序变了」只可能是排序
+	// 后逐项不同，已被字段比较覆盖）：长度、每项全部字段（sameCrop）都相同
+	// → 沿用原数组和原实体对象——PlantsPage.refreshLock 以
+	// `_loc2_.data == param1` 找瓦片、卖出窗从格子 data 取实体，对象换了
+	// 锁态刷新会失明；有差异 → 采纳新数组（内容变了照旧重建）。cards 仓按
+	// 含水晶尾段的完整拼接形态比较（与 m_cards 同形），沿用时 _tempCards
+	// 一并保持原数组（它就是旧仓基段）。空应答只在现有仓不是空数组时才新建
+	// 空数组；_tempCards/m_crystal 照原版不动（原版空分支就不管这两者）。
+	// EVENT_DATA_LOADING/EVENT_DATA_CHANGED 派发点在 onCropsLoaded，不受影响。
 	private function seperateFlowers(param1:Array<Dynamic>):Void {
 		var isFlower:WarehouseCrop->Bool = null;
 		var isCrop:WarehouseCrop->Bool = null;
 		var isCard:WarehouseCrop->Bool = null;
+		var newFlowers:Array<Dynamic> = null;
+		var newCrops:Array<Dynamic> = null;
+		var newCardBase:Array<Dynamic> = null;
+		var newCards:Array<Dynamic> = null;
 		var arr:Array<Dynamic> = param1;
 		isFlower = function(param1:WarehouseCrop):Bool {
 			return param1._isFlower == 1;
@@ -1130,18 +1163,76 @@ class WarehouseModel extends EventDispatcher {
 			return;
 		}
 		if (arr.length == 0) {
-			this.m_flowers = [];
-			this.m_crops = [];
-			this.m_cards = [];
+			if (this.m_flowers == null || this.m_flowers.length != 0) {
+				this.m_flowers = [];
+			}
+			if (this.m_crops == null || this.m_crops.length != 0) {
+				this.m_crops = [];
+			}
+			if (this.m_cards == null || this.m_cards.length != 0) {
+				this.m_cards = [];
+			}
 			return;
 		}
-		this.m_flowers = arr.filter(isFlower);
-		this.m_crops = arr.filter(isCrop);
-		this.m_cards = arr.filter(isCard);
-		this._tempCards = this.m_cards;
 		if (!As3.truthy(this.m_crystal)) {
 			this.m_crystal = [];
 		}
-		this.m_cards = this._tempCards.concat(this.m_crystal);
+		newFlowers = arr.filter(isFlower);
+		newCrops = arr.filter(isCrop);
+		newCardBase = arr.filter(isCard);
+		newCards = newCardBase.concat(this.m_crystal);
+		if (!this.sameBin(this.m_flowers, newFlowers)) {
+			this.m_flowers = newFlowers;
+		}
+		if (!this.sameBin(this.m_crops, newCrops)) {
+			this.m_crops = newCrops;
+		}
+		if (!this.sameBin(this.m_cards, newCards)) {
+			this._tempCards = newCardBase;
+			this.m_cards = newCards;
+		}
+	}
+
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」辅助比较)：
+	// 旧仓为 null（首载，无从比较）或长度/任一项不同 → 内容有变；逐项相同
+	// → 内容没变。
+	private function sameBin(param1:Array<Dynamic>, param2:Array<Dynamic>):Bool {
+		var _loc3_:Int = 0;
+		if (param1 == null) {
+			return false;
+		}
+		if (param1.length != param2.length) {
+			return false;
+		}
+		_loc3_ = 0;
+		while (_loc3_ < param1.length) {
+			if (!this.sameCrop(param1[_loc3_], param2[_loc3_])) {
+				return false;
+			}
+			_loc3_++;
+		}
+		return true;
+	}
+
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」辅助比较)：
+	// WarehouseCrop 全部字段逐一比对（WarehouseCrop.as:7-31）。_ext 非空
+	// （任一侧真值）一律视为不同——保守：ext 是不透明动态载荷，不比内容。
+	private function sameCrop(param1:WarehouseCrop, param2:WarehouseCrop):Bool {
+		if (As3.truthy(param1._ext) || As3.truthy(param2._ext)) {
+			return false;
+		}
+		if (param1._id != param2._id || param1._name != param2._name || param1._lvl != param2._lvl) {
+			return false;
+		}
+		if (param1._price != param2._price || param1._amount != param2._amount || param1._type != param2._type) {
+			return false;
+		}
+		if (param1._isLock != param2._isLock || param1._isFlower != param2._isFlower || param1._isFood != param2._isFood) {
+			return false;
+		}
+		if (param1._high_price != param2._high_price || param1._isVip != param2._isVip || param1._sort != param2._sort) {
+			return false;
+		}
+		return true;
 	}
 }

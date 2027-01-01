@@ -69,13 +69,25 @@ class ViewportRemapLog {
 	 * 两键 Std.int 截断、scale 全精度（类头裁决）、viewportH 是 install
 	 * 应用出的画面高度（PlayerBox.install 的 viewportHeightFor 结果）。 */
 	public static function installLine(winW:Float, winH:Float, viewportH:Int):String {
-		throw new openfl.errors.Error("not implemented");
+		return dimsLine("install", winW, winH, viewportH);
 	}
 
 	/** 重算行：`remap win=<W>x<H> scale=<S> stage=1024x<H>`——与 install
 	 * 行同尾段，只有事件名不同（类头）；viewportH 是 Remap 动作载荷里的
 	 * 画面高度，runtime 先落行后执行 remapToWindow。 */
 	public static function remapLine(winW:Float, winH:Float, viewportH:Int):String {
-		throw new openfl.errors.Error("not implemented");
+		return dimsLine("remap", winW, winH, viewportH);
+	}
+
+	/** `<事件名> win=<W>x<H> scale=<S> stage=1024x<H>` 公共尾段（两行共用，
+	 * 三要素同名同序、只事件名不同——对拍日志 grep `install|remap` 即分
+	 * 「启动装的」与「后来重算的」）。win 两键 Std.int 截断、scale 取未截断
+	 * winW 的全精度（Std.string 出最短精确表示，类头裁决）、stage 宽恒
+	 * Consts.SCENE_WIDTH（install/remapToWindow 都只改逻辑高，PlayerBox
+	 * 类头「终态」节）。 */
+	private static function dimsLine(event:String, winW:Float, winH:Float, viewportH:Int):String {
+		return event + " win=" + Std.int(winW) + "x" + Std.int(winH)
+			+ " scale=" + Std.string(winW / Consts.SCENE_WIDTH)
+			+ " stage=" + Consts.SCENE_WIDTH + "x" + viewportH;
 	}
 }

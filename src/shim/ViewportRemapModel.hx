@@ -93,8 +93,43 @@ package shim;
  * 什么 5，可按 issue 写成范围外）、handbook 画面适配页（assets.md「画面
  * 适配与键盘 episode」节）与 diag-log.md 类别词表/计数、真机连续重开
  * 10 次铺满归所有者侧自动测试（issue 验收：不阻塞合并）。
+ *
+ * —— implement 补录（2027-01-01 落地；实现裁决与不可达分支的钉法）——
+ * - pending 是派生值（latest ≠ applied），不另设标志——emit 后 applied :=
+ *   latest，pending 随之消失，「补算一次/到点恰一条」不靠计数器。
+ * - emit 处调 remapHeightFor 拿画面高：latest 恒 > 860（≤860 的通知被
+ *   规则 1 挡在记账外），null 分支不可达；显式判掉再入载荷，不把
+ *   Null<Int> 裸传给 Remap（静态目标 null 不当 Int 的门）。
+ * - onKeyboardClose 无 episode 时 no-op：wiring 恒成对喂（restore 只从
+ *   有 episode 的状态机产出），这条只是防御，行为不钉。
+ * - 稳定钟只在真变化时重置（规则 2/3），tick 到点发一次后钟自然失效
+ *   （applied == latest），下一次真变化重起。
  */
 class ViewportRemapModel {
+	/** 稳定窗时长（毫秒），构造注入（类头「稳定窗防抖」）。 */
+	var stableMs:Int;
+
+	/** 已应用尺寸宽（物理像素）：install 基准或上次产出 Remap 的通知尺寸。 */
+	var appliedW:Float;
+
+	/** 已应用尺寸高（物理像素），与 appliedW 同源同记。 */
+	var appliedH:Float;
+
+	/** 最新记账尺寸宽（物理像素）；≤860 门内的通知不记账（规则 1）。 */
+	var latestW:Float;
+
+	/** 最新记账尺寸高（物理像素），与 latestW 同源同记。 */
+	var latestH:Float;
+
+	/** 稳定钟起点（最近一次真变化的 timerMs；重复通知不重置，规则 2）。 */
+	var clockStartMs:Int;
+
+	/** 键盘 episode 活跃（onKeyboardOpen 起、onKeyboardClose 毕）。 */
+	var episodeActive:Bool;
+
+	/** 已产出未取走的重算指令（发生序）。 */
+	var actions:Array<ViewportRemapAction>;
+
 	/**
 	 * 重映射判定纯函数（// issue #483 测试节「纯函数表驱动」的被测本体）：
 	 * 这个窗口尺寸要不要重映射、重映射到多高。宽度不大于 860 返回 null
@@ -105,7 +140,12 @@ class ViewportRemapModel {
 	 * window.scale，PlayerBox 同口径）。
 	 */
 	public static function remapHeightFor(windowW:Float, windowH:Float):Null<Int> {
-		throw new openfl.errors.Error("not implemented");
+		// 门在这里重判一遍是判定核自身账本的需要（规则 1：门内通知整体
+		// 忽略不记账）；公式本体不抄第二份（viewportHeightFor 单源）
+		if (windowW <= 860) {
+			return null;
+		}
+		return PlayerBox.viewportHeightFor(windowW, windowH);
 	}
 
 	/**
@@ -115,44 +155,104 @@ class ViewportRemapModel {
 	 *   注入驱边界、不钉注册值。
 	 */
 	public function new(stableMs:Int) {
-		throw new openfl.errors.Error("not implemented");
+		this.stableMs = stableMs;
+		this.appliedW = 0;
+		this.appliedH = 0;
+		this.latestW = 0;
+		this.latestH = 0;
+		this.clockStartMs = 0;
+		this.episodeActive = false;
+		this.actions = [];
 	}
 
 	/** install 基准：PlayerBox.install 刚按这个窗口尺寸应用了视口，wiring
 	 * 在构造后最先喂一次（类头「状态与规则」）。 */
 	public function onInstalled(winW:Float, winH:Float):Void {
-		throw new openfl.errors.Error("not implemented");
+		this.appliedW = winW;
+		this.appliedH = winH;
+		this.latestW = winW;
+		this.latestH = winH;
 	}
 
 	/** 窗口尺寸变化通知（wiring 只在真有 resize 事件时喂；同尺寸的重复
 	 * 通知由本核自己消化——类头规则 2/3）。 */
 	public function onWindowResize(winW:Float, winH:Float, timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// 规则 1：门内宽度整体忽略、不记账——记账会让「已应用」漂到从没
+		// 应用过的尺寸上，episode 结束还会按它补算出 viewportH=null 的荒谬重算
+		if (winW <= 860) {
+			return;
+		}
+		// 规则 2：重复通知什么都不做、**不重置稳定钟**（「没有再变」的判据
+		// 是尺寸真变了；每条重复都重置钟会把重算无限往后推）
+		if (winW == this.latestW && winH == this.latestH) {
+			return;
+		}
+		// 规则 3：真变了——记账为最新尺寸、稳定钟从这次变化起算。新尺寸
+		// 等于 applied 时 pending 随之消失（一去一回的终态，无事可做）
+		this.latestW = winW;
+		this.latestH = winH;
+		this.clockStartMs = timerMs;
 	}
 
 	/** 键盘 episode 开始（输入型 TextField 焦点落下；wiring 喂，判定方法
 	 * 登记见类头「键盘期间不算」节）。幂等。 */
 	public function onKeyboardOpen():Void {
-		throw new openfl.errors.Error("not implemented");
+		this.episodeActive = true;
 	}
 
 	/** 键盘 episode 结束（KeyboardRestoreModel 的 Restore 执行点）——pending
 	 * 则立即补算恰一条（类头规则）。 */
 	public function onKeyboardClose():Void {
-		throw new openfl.errors.Error("not implemented");
+		// 无 episode 的 close 是防御面（wiring 恒成对喂，implement 补录）：
+		// no-op 不产出
+		if (this.episodeActive == false) {
+			return;
+		}
+		this.episodeActive = false;
+		// episode 已把变化护送到结束，此刻的尺寸就是稳定尺寸——立即补算、
+		// 不等稳定窗（类头规则 b）
+		emitIfPending();
 	}
 
 	/** 心跳：稳定窗到点判定（timerMs >= 钟起点 + stableMs，episode 外、
 	 * pending 时产出恰一条）。wiring 喂 As3.getTimer() 运行毫秒，测试喂
 	 * 合成值。 */
 	public function tick(timerMs:Int):Void {
-		throw new openfl.errors.Error("not implemented");
+		// episode 内到点不发（键盘期间不算）、钟不销——等 episode 结束由
+		// onKeyboardClose 补算（类头规则 b）
+		if (this.episodeActive == false && isPending() && timerMs >= this.clockStartMs + this.stableMs) {
+			emitIfPending();
+		}
 	}
 
 	/** 取走自上次调用以来累积的重算指令（按发生序），队列清空。返回的数组
 	 * 归调用方所有（拷贝语义，KeyboardRestoreModel.drainActions 同款纪律）。 */
 	public function drainActions():Array<ViewportRemapAction> {
-		throw new openfl.errors.Error("not implemented");
+		var delivered:Array<ViewportRemapAction> = this.actions.copy();
+		this.actions = [];
+		return delivered;
+	}
+
+	/** 挂着待重算的变化（最新记账 ≠ 已应用，类头 pending 的定义）。 */
+	private function isPending():Bool {
+		return this.latestW != this.appliedW || this.latestH != this.appliedH;
+	}
+
+	/** 产出恰一条 Remap（按记账的最后尺寸）并把已应用账记到该尺寸——
+	 * pending 随之消失，同尺寸的后续通知/心跳不再产出。 */
+	private function emitIfPending():Void {
+		if (isPending() == false) {
+			return;
+		}
+		var viewportH:Null<Int> = remapHeightFor(this.latestW, this.latestH);
+		// latest 恒 > 860（规则 1 挡在记账外），null 分支不可达；显式判掉而
+		// 不是把 Null<Int> 裸传给 Remap（静态目标 null 不当 Int 的门）
+		if (viewportH == null) {
+			return;
+		}
+		this.actions.push(Remap(this.latestW, this.latestH, viewportH));
+		this.appliedW = this.latestW;
+		this.appliedH = this.latestH;
 	}
 }
 

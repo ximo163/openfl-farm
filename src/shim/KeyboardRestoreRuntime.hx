@@ -8,13 +8,15 @@ import openfl.text.TextField;
 import openfl.text.TextFieldType;
 
 /**
- * shim.KeyboardRestoreRuntime —— 软键盘 episode 结束后按当前窗口尺寸重算
- * 一次画面的接线（// issue #461 建线；#533 收窄恢复动作，见下「为什么存在」）。
- * 判定核 shim.KeyboardRestoreModel（episode 状态机——何时触发一次）；
- * 诊断行渲染 shim.KeyboardRestoreLog；视口重算 PlayerBox.remapToWindow。
- * 本类只做三件事的接线：事件采集 → 判定核喂入 → 恢复指令执行。install 体
- * 整段 #if android（TouchInput.install 同款目标闸）——html5/桌面编译进本类
- * 但从不激活，行为一字不变（issue 硬要求）。
+ * shim.KeyboardRestoreRuntime —— 窗口尺寸变化后按当前窗口重算一次画面的
+ * 接线（// issue #461 建线：软键盘 episode 结束后重算；#533 收窄恢复动作，
+ * 见下「为什么存在」；#483 扩到平时的 resize——判定核与门控见下「视口重算
+ * 门」）。判定核两个：shim.KeyboardRestoreModel（episode 状态机——输入何时
+ * 真正结束）+ shim.ViewportRemapModel（#483：何时重算一次画面）；诊断行渲
+ * 染 shim.KeyboardRestoreLog + shim.ViewportRemapLog；视口重算
+ * PlayerBox.remapToWindow。本类只做三件事的接线：事件采集 → 判定核喂入 →
+ * 重算指令执行。install 体整段 #if android（TouchInput.install 同款目标闸）
+ * ——html5/桌面编译进本类但从不激活，行为一字不变（issue 硬要求）。
  *
  * 为什么存在：输入结束后按当前窗口尺寸重算一次画面（PlayerBox.
  * remapToWindow，与启动 install 同公式单源）——窗口尺寸没变时结果不变，
@@ -54,47 +56,63 @@ import openfl.text.TextFieldType;
  *   是 set_focus 里同步紧挨的一对，任何正值都能取消切框误触发；300ms ≈
  *   7 帧 @24fps，点按引发的 FOCUS_OUT 到恢复落进同一次交互、肉眼无感（#452
  *   的 600ms 被所有者嫌拖沓，同款量级感下取更短的一档）。
- * - REMAP_GRACE_MS = 3000（恢复执行后的视口重算宽限）：若输入结束前后窗口
- *   真有一去一回的 resize（输入法引发的尺寸变化），SDL 事件进 lime 要等下
- *   一次事件泵——**尾巴 resize 常在 episode 判定核已关门之后才到**，只按
- *   episode 门控会漏掉它（窗口变回去了而逻辑视口停在压矮值，SHOW_ALL 改
- *   信箱留边）；3s 宽限盖住这条尾巴。#533 实测键盘弹出/收起全程窗口尺寸
- *   不变——宽限内通常没人调，是保险不是常态路径。宽限外 episode 外的
- *   resize（旋转/分屏）不重映射——PlayerBox 类头「键盘 episode 外不在
- *   覆盖」的既有边界不动。
- * - 视口重算门（issue 要做什么 3）：episode 活跃（输入框 focusIn 起）或恢复
- *   后宽限内，window.onResize 到达即 PlayerBox.remapToWindow()。「窗口确实
- *   变了」的判据就是 resize 事件本身——没变就没人调，PlayerBox 不动（issue
- *   原文「没有变就不要动 PlayerBox」的接线面）；重算与 install 同公式单源
- *   （PlayerBox.viewportHeightFor），压矮/回弹的每一条 resize 都重算即
- *   「跟着恢复」。
+ * - STABLE_REMAP_MS = 1000（视口重算的稳定窗，#483）：resize 一到就重算
+ *   会让「切桌面回来」的 transient（1080→954→1080，中间 0.3~0.6 秒，run
+ *   53036685643）把画面缩一下再弹回——等尺寸稳定满 1 秒没再变、才按最后
+ *   的尺寸重算。issue 原文「约 1 秒」取整值；24fps 心跳粒度下实际到点
+ *   1000~1042ms。
  *
- * —— 诊断日志（issue 要做什么 1；行渲染单源 KeyboardRestoreLog、类别
- *    keyboard，词表与判读口径见 handbook/architecture/diag-log.md「键盘与
- *    全屏行」节与 assets.md 的 #461 节）——
+ * —— 视口重算门（#483 起的全部 resize 归判定核；#461 的「episode 内即重
+ *    算 + 3s 宽限」路径已让位）——
+ * 本类把窗口/键盘的每个事件喂判定核 shim.ViewportRemapModel（何时重算
+ * 一次的纯判定：尺寸稳定满 STABLE_REMAP_MS、键盘 episode 期间只记账、
+ * 尺寸没变零产出；#461 旧路径「episode 活跃或宽限内收到 resize 即
+ * remapToWindow」与「键盘期间不许重算」直接冲突，按 issue 要做什么 2 让
+ * 位——宽限想盖的「迟到尾巴 resize」现在走 episode 外的稳定窗，慢 1 秒
+ * 但语义正确）：
+ * - episode 起 = 输入型 TextField 焦点落下（onTextFocusIn 喂 onKeyboard
+ *   Open）；episode 终 = KeyboardRestoreModel 的 Restore 执行点（输入
+ *   真正结束，restore() 喂 onKeyboardClose；不是 focusOut——防抖窗内
+ *   focusIn 会取消那次 Restore，输入其实没结束）。
+ * - window.onResize 一律喂核（episode 内只记账、不发；episode 结束时
+ *   尺寸真变了立即补算恰一次——这口正是 #461「输入结束后按当前窗口重
+ *   算」的等价物：窗口没变时判定核零产出，remapToWindow 一次不多调）。
+ * - 取走 Remap 动作即执行 PlayerBox.remapToWindow（与 install 同公式
+ *   单源 viewportHeightFor），并先落 remap 诊断行（ViewportRemapLog）。
+ * #533 起不碰 window.fullscreen（「去注释后禁写 .fullscreen/.displayState」
+ * 扫描门钉在 test/shim/FullscreenWriteScanTest.hx）。
+ *
+ * —— 诊断日志（issue 要做什么 1/#483 要做什么 6；行渲染单源
+ *    KeyboardRestoreLog + ViewportRemapLog，类别 keyboard，词表与判读口径见
+ *    handbook/architecture/diag-log.md「键盘与全屏行」节与 assets.md 的
+ *    #461/#483 节）——
  * focusIn/focusOut 只对输入型 TextField 打（焦点在别处不弹键盘，打了反而是
  * 噪音）；winResize 无条件打（episode 外的 resize 也是「窗口有没有变过」的
- * 判据数据）；restore 触发行 INFO。四行一律**先读数落行、后执行动作**——
+ * 判据数据）；restore 触发行 INFO。事件行一律**先读数落行、后执行动作**——
  * 行记录触发时刻的现场（重算后的读数由随后到达的 winResize 行自证）。
  * 窗口宽高 = window.width * window.scale（物理像素，Stage.__resize /
  * PlayerBox 同口径），舞台宽高 = stageWidth/stageHeight（逻辑像素）——两值
  * 并排即「窗口到底变没变过」的判据读数（#533 实测：键盘弹出/收起全程 win
  * 不变；曾有判读「win 不变而黑边在 ⇒ 全屏状态丢失」已被证伪，见 diag-log
- * 同节）。restore 行只证「触发过」——重算是同步幂等调用，效果看随后的
- * winResize 行与画面本体（行无条件先落、WARN 只盖异常）。
+ * 同节）。#483 补 install/remap 两条 INFO 状态变迁行（ViewportRemapLog：
+ * `install|remap win=<W>x<H> scale=<S> stage=1024x<H>`——install 行落
+ * PlayerBox.install 的重映射生效路径，remap 行落本类执行 Remap 处）：白边
+ * 归因（启动装了多矮的画面 vs 后来重算到多高）的直接判据，两行尾段同名
+ * 同序、只事件名不同。restore 行只证「触发过」；重算效果看 remap 行与
+ * 随后的 winResize 行（行无条件先落、WARN 只盖异常）。
  *
- * —— 容错 ——恢复执行（视口重算）包 try-catch：恢复接线
+ * —— 容错 ——重算执行（applyRemap 的 remapToWindow）包 try-catch：本接线
  * 不许把异常抛回 ENTER_FRAME 派发链（openfl uncaught 钩子只记录不吞、照旧
  * 重抛——把本可自愈的故障变成闪退）；失败落一条 WARN，不带异常文本
  *（toString 自爆防御，#303 同族——err 文本不落，日志行不许丢的裁决在两可
- * 时取行丢文本）。
+ * 时取行丢文本）。restore 本体只落行 + 喂判定核（纯调用无可抛面），不再包。
  */
 class KeyboardRestoreRuntime {
 	/** 判定核防抖窗（毫秒）——注册值，取值理由见类头「恢复时机」。 */
 	static final RESTORE_DELAY_MS:Int = 300;
 
-	/** 恢复执行后的视口重算宽限（毫秒）——注册值，见类头「恢复时机」。 */
-	static final REMAP_GRACE_MS:Int = 3000;
+	/** 视口重算的稳定窗（毫秒）——注册值，见类头「恢复时机」（#483）。 */
+	static final STABLE_REMAP_MS:Int = 1000;
 
 	/** install 幂等标记（TouchInput.install 同款闸）。 */
 	static var installed:Bool = false;
@@ -105,15 +123,12 @@ class KeyboardRestoreRuntime {
 
 	var model:KeyboardRestoreModel;
 
-	/** 键盘 episode 活跃（输入型 focusIn 起、恢复执行毕）——视口重算门。 */
-	var episodeActive:Bool;
-
-	/** 恢复后的视口重算宽限截止（As3.getTimer 同钟毫秒）；0=无宽限。 */
-	var remapGraceUntil:Int;
+	/** 视口重算判定核（#483）：全部 resize 何时落成一次 remapToWindow。 */
+	var remapModel:ViewportRemapModel;
 
 	/**
 	 * 接线入口（Main 构造、PlayerBox.install 之后调用——视口先有启动值，
-	 * 重算才有基准）。android 之外空转。
+	 * 重算才有基准；install 基准也在这里喂判定核）。android 之外空转。
 	 */
 	public static function install(stage:Stage):Void {
 		#if android
@@ -129,8 +144,12 @@ class KeyboardRestoreRuntime {
 		this.stage = stage;
 		this.window = stage.window;
 		this.model = new KeyboardRestoreModel(RESTORE_DELAY_MS);
-		this.episodeActive = false;
-		this.remapGraceUntil = 0;
+		this.remapModel = new ViewportRemapModel(STABLE_REMAP_MS);
+		// install 基准（#483 wiring 契约）：PlayerBox.install 刚按当前窗口
+		// 读数应用了视口，判定核的「已应用」账从这里起算——Main 的调用序
+		// 保证本构造在 PlayerBox.install 之后
+		var d = readDims();
+		this.remapModel.onInstalled(d.winW, d.winH);
 		// FOCUS_IN/FOCUS_OUT 冒泡到 stage（openfl set_focus 经 __dispatchStack
 		// 派整条父链，类头「采集面」节）；ENTER_FRAME 是判定核的心跳通道
 		stage.addEventListener(FocusEvent.FOCUS_IN, onTextFocusIn);
@@ -166,7 +185,9 @@ class KeyboardRestoreRuntime {
 		// 先落行后喂核（行记录事件到达时刻的现场）
 		DiagLog.debug(KeyboardRestoreLog.CAT, KeyboardRestoreLog.focusInLine(d.winW, d.winH, d.stageW, d.stageH));
 		model.onTextFocusIn(e.target);
-		episodeActive = true;
+		// 键盘 episode 开始（#483 判定口径：焦点落下即开——期间 resize 只
+		// 记账不重算，否则 adjustResize 机型上画面被压扁）
+		remapModel.onKeyboardOpen();
 	}
 
 	private function onTextFocusOut(e:FocusEvent):Void {
@@ -188,39 +209,61 @@ class KeyboardRestoreRuntime {
 		// 无条件落行（episode 外的 resize 也是判据数据）；入参 width/height
 		// 是 lime 单位，行口径一律现读 window（PlayerBox/Stage.__resize 同源）
 		DiagLog.debug(KeyboardRestoreLog.CAT, KeyboardRestoreLog.resizeLine(d.winW, d.winH, d.stageW, d.stageH));
-		if (episodeActive || As3.getTimer() < remapGraceUntil) {
-			PlayerBox.remapToWindow();
-		}
+		// #483：全部 resize 喂判定核（episode 内只记账、episode 外等稳定窗；
+		// 旧的「episode/宽限内即 remapToWindow」路径已让位，类头「视口重算门」）
+		remapModel.onWindowResize(d.winW, d.winH, As3.getTimer());
 	}
 
 	private function onEnterFrame(e:Event):Void {
-		model.tick(As3.getTimer());
+		var now = As3.getTimer();
+		model.tick(now);
 		for (action in model.drainActions()) {
 			switch (action) {
 				case Restore(reason):
 					restore(reason);
 			}
 		}
+		// 键盘判定核先走——restore 喂的 onKeyboardClose 会在本帧产出补算
+		// 指令，紧跟的 drain 同帧执行掉（稳定窗到点的指令也在这里取走）
+		remapModel.tick(now);
+		for (action in remapModel.drainActions()) {
+			switch (action) {
+				case Remap(winW, winH, viewportH):
+					applyRemap(winW, winH, viewportH);
+			}
+		}
 	}
 
-	/** 恢复执行：视口按当前窗口尺寸重算一次（尺寸没变时结果不变，类头「为什么存在」节）。 */
+	/** 恢复执行：输入真正结束（KeyboardRestoreModel 的 Restore 执行点）——
+	 * 视口重算改经判定核补算口（#483：窗口尺寸与已应用不同才补算恰一次，
+	 * 没变零产出；#461 的无条件 remapToWindow 由这口等价收编）。 */
 	private function restore(reason:String):Void {
 		var d = readDims();
 		// 先落行（触发时刻现场，含归因 reason）后执行
 		DiagLog.log(KeyboardRestoreLog.LEVEL_RESTORE, KeyboardRestoreLog.CAT,
 			KeyboardRestoreLog.restoreLine(reason, d.winW, d.winH, d.stageW, d.stageH));
-		episodeActive = false;
+		// 键盘 episode 结束喂判定核（pending 则补算，指令由本回调返回后
+		// 的同帧 drain 执行）。不碰 window.fullscreen——#533 删掉了曾加的
+		// 全屏翻转（退出再进入会让系统状态栏露出闪一下，且消不掉黑边，
+		// 不要加回来，类头「为什么存在」节）
+		remapModel.onKeyboardClose();
+	}
+
+	/** 执行一次视口重算（Remap 动作；winW/winH/viewportH 是判定核按通知
+	 * 尺寸算出的载荷——日志数据源，执行读数归 remapToWindow 现读窗口）。 */
+	private function applyRemap(winW:Float, winH:Float, viewportH:Int):Void {
+		// 先落行（触发时刻的通知尺寸与公式画面高）后执行——重算后的读数
+		// 由随后到达的 winResize 行自证（KeyboardRestoreLog 类头同款纪律）
+		DiagLog.log(ViewportRemapLog.LEVEL_REMAP, ViewportRemapLog.CAT,
+			ViewportRemapLog.remapLine(winW, winH, viewportH));
 		try {
-			// 重算在窗口没变时幂等（同窗同公式同值）；真有一去一回的 resize，
-			// 迟到的尾巴由宽限期内的 winResize 补最后一笔。不碰 window.
-			// fullscreen——#533 删掉了曾加的全屏翻转（退出再进入会让系统
-			// 状态栏露出闪一下，且消不掉黑边，不要加回来，类头「为什么
-			// 存在」节）
+			// 与 install 同门同公式（viewportHeightFor 单源），窗口没变时
+			// 判定核不会产出本动作
 			PlayerBox.remapToWindow();
-			remapGraceUntil = As3.getTimer() + REMAP_GRACE_MS;
 		} catch (err:Dynamic) {
-			// 诊断/恢复接线不许把异常抛回 ENTER_FRAME 派发链（类头「容错」节）
-			DiagLog.log(DiagLog.LEVEL_WARN, KeyboardRestoreLog.CAT, "restore failed (" + reason + ")");
+			// 诊断/恢复接线不许把异常抛回 ENTER_FRAME 派发链（类头「容错」
+			// 节）；不带异常文本（toString 自爆防御，#303 同族）
+			DiagLog.log(DiagLog.LEVEL_WARN, ViewportRemapLog.CAT, "remap failed");
 		}
 	}
 }

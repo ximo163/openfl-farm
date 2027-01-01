@@ -69,6 +69,14 @@ class Main extends FarmLite {
 		// 必须在 PlayerBox.install 之后：重算（remapToWindow）与 install 同
 		// 公式，启动重映射先有基准值。
 		shim.KeyboardRestoreRuntime.install(Lib.current.stage);
+		// issue #483：视口重算后的 UI 跟随接线（#if android 内生效，html5/
+		// 桌面空转）——监听 stage Event.RESIZE（__setLogicalSize 逻辑尺寸真变
+		// 了才派发），把没监听 RESIZE 的跟随者（工具栏/背包栏/右上角图标/
+		// 弹窗居中/场景拖动范围）各自**现成的**定位公式重跑一遍，公式本体
+		// 零改动；已在听的（FriendsView/RefreshButton）自动跟。必须在
+		// PlayerBox.install 之后：install 那次 RESIZE 派发时树上还没有任何
+		// 跟随者（接线裁决见 shim.ViewportFollowRuntime 类头）。
+		shim.ViewportFollowRuntime.install(Lib.current.stage);
 		// issue #329：时间轴白光滤镜强度补偿 + 弹窗阴影垫底（均 k=1/无目标
 		// 对象时恒等零干预，html5/桌面逐像素不变——接线裁决见两 shim 类头）。
 		// #438 起 TimelineGlowRuntime 的展开只服务软件渲染目标：android

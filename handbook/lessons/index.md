@@ -5709,3 +5709,22 @@
   （报 `Unknown identifier` + 一条无关的 `For function argument` 附注，
   附注指到的是别处同名参数，别被误导）：标准写法两行——先 `var x:T = null`
   再 `x = new Foo(function() { use(x); })`，闭包读的是调用时刻的值。
+
+## 2027-01 · #483 implement（视口重算全时段化：boot 一次读数不可靠；openfl 的 stage RESIZE 是逻辑尺寸信号不是窗口信号）
+
+- **android 启动时窗口读数不可信——系统栏还没隐藏**：PlayerBox.install 一次
+  性读到的高度约 954（状态栏/导航栏还占着），随后系统栏隐藏窗口变 1080——
+  「启动读一次、算好就不再动」的一次性适配必留白边（issue #483 现象本体，
+  且那次不用重开也修不掉，因为平时没人再调重算）。防：尺寸类适配必须有
+  后续修正通道（稳定窗防抖后重算），boot 读数只能当初值不能当终值。
+- **openfl 的 stage `Event.RESIZE` 只在逻辑尺寸真变了才派发**：window
+  resize 而逻辑尺寸不变（逻辑盒固定）时不派发——翻过来这正是「视口真的
+  变了」的精确信号（`__setLogicalSize` → Stage.__resize 只在宽高与缓存
+  不同才派发），UI 跟随接线听它零噪声；想要「窗口动过」得听 lime
+  window.onResize——一个层一个事件源，别混（ViewportFollowRuntime 类头）。
+- **「建窗时读一次 stageHeight」的约定来自原版 Flash 固定盒子**：AS3 全树
+  只有一处监听 RESIZE（FriendsView），AppStage.handleResized 是空方法——
+  在视口可重算的机器上这个约定默默破掉，工具栏/背包栏锚在旧高上浮空。
+  修它不要改各件的定位公式：把各自现成的 adjustPosition/居中公式重跑
+  一遍（ViewportFollowRuntime 的树扫描接线，公式本体零改动）——改公式
+  等于违背「不改它们的定位」的 issue 硬要求。

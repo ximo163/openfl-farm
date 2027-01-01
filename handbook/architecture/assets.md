@@ -250,11 +250,13 @@
   生成器+门，别手写几百个同形文件；T2 基线补采的 `--only` 子串大小写
   敏感（`_Seed.swf` 恰好全中本族、不中 fish_seed_XX 小写族）。
 
-### 画面适配与键盘 episode（PlayerBox + KeyboardRestoreRuntime，#461/#533）
+### 画面适配与视口重算（PlayerBox + KeyboardRestoreRuntime，#461/#533/#483）
 
 屏幕适配的唯一落点是 `src/shim/PlayerBox.hx`（启动把逻辑视口重映射成
 1024×自适应高、SHOW_ALL 铺满全屏——终态裁决与代价见该文件头；html5/桌面
-860 盒子不动）。#461 起它多了第二个重入口，供键盘 episode 接线使用：
+860 盒子不动）。重入口两个：install 启动一次 + `remapToWindow()`（与
+install 同门同公式，`viewportHeightFor` 单源）——**何时**被调全归判定核
+（见下「视口重算」）。
 
 - **键盘与全屏的关系（#533 实测口径）**：android 上沉浸式全屏不是
   Project.xml/theme 给的（BootTheme 只到 NoTitleBar），是 SDL 的
@@ -266,8 +268,9 @@
   episode 接线。
 - **恢复**：`shim.KeyboardRestoreRuntime`（判定核
   `shim.KeyboardRestoreModel` 三态机，契约钉在
-  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**后按当前窗口尺寸
-  重算一次画面（`PlayerBox.remapToWindow`，尺寸没变时结果不变）。
+  `test/shim/KeyboardRestoreModelTest.hx`）在**输入结束**时喂视口判定核的
+  补算口——尺寸真变了立即补算一次 `PlayerBox.remapToWindow`（没变零产出，
+  见下「视口重算」），恢复动作本身不再直接重算。
   #461 曾按上面的推断在这里加过「退出再进入全屏」两行（`window.fullscreen`
   先 false 再 true），#533 删掉：它每次执行都真的退出一次全屏——输入框
   失焦时系统状态栏露出 0.1~0.5 秒、画面顶部闪一下（模拟器六段录屏六次
@@ -276,21 +279,56 @@
   `test/shim/FullscreenWriteScanTest.hx`）。两个结束信号：输入型
   TextField 失焦（返回键收键盘不走这条腿——SDL 层收的，openfl 焦点簿记
   不动，实际常由收起后的下一次点按补上）+ 窗口重获焦点（切桌面回来路径）。
-  **恢复时机**：防抖 300ms（连续切输入框的 out→in 对不误触发）、恢复后
-  视口重算宽限 3s（resize 进 lime 要等下一次事件泵、常在判定核关门后才
-  到——只按 episode 门控会漏掉迟到的 resize；#533 实测键盘弹出/收起全程
-  窗口尺寸不变，宽限是保险不是常态路径），注册值与理由登记在
-  KeyboardRestoreRuntime 类头「恢复时机」节。
-- **视口重算**：episode 门控内收到 window resize 即 `PlayerBox.
-  remapToWindow()`（与 install 同门同公式，`viewportHeightFor` 单源）——
-  「窗口确实变了」的判据就是 resize 事件本身，没变没人调；键盘 episode 外
-  的 resize（旋转/分屏）仍不在覆盖，行为同 install 一次性时代。#533 日志
-  实测落地：键盘弹出/收起全程窗口尺寸不变——resize 接线保持「公式就绪
-  的保险」形态（没人调 remapToWindow 时零干预）。
+  **恢复时机**：判定核防抖 300ms（连续切输入框的 out→in 对不误触发），
+  注册值与理由登记在 KeyboardRestoreRuntime 类头「恢复时机」节。#461 时代
+  曾配「恢复后视口重算宽限 3s」（resize 进 lime 要等下一次事件泵、常在
+  判定核关门后才到）——#483 起整条宽限路径已被判定核收编（下条），想盖的
+  迟到 resize 现在走 episode 外的稳定窗。
+- **视口重算（#483 起平时 resize 也进覆盖，「旋转/分屏不在覆盖」的旧边界
+  作废）**：`shim.ViewportRemapModel` 纯判定核（契约钉死
+  `test/shim/ViewportRemapModelTest.hx`）接管 KeyboardRestoreRuntime 喂进
+  来的每个 window resize，产出 Remap 动作才执行 `remapToWindow()`：
+  - **何时重算**：尺寸**稳定满 STABLE_REMAP_MS＝1000ms**（注册值，issue
+    原文「约 1 秒」；24fps 心跳粒度下实际到点 1000~1042ms）没再变，才按
+    最后的尺寸重算恰一次；重复同尺寸通知不重置钟、尺寸没变零产出。稳定
+    窗的存在理由：切桌面回来的 transient（1080→954→1080，中间 0.3~0.6
+    秒，run 53036685643）一到就重算会让画面缩一下再弹回。
+  - **键盘期间为什么不重算**：软键盘可能真把窗口压矮（adjustResize 机型；
+    #533 实测的那台全程不变，但不可假定），期间重算＝按被压矮的窗口铺满、
+    收起又弹回，画面压扁。所以 episode 内（输入型 TextField 焦点落下 →
+    Restore 执行点，**不是** focusOut——防抖窗内 focusIn 会取消那次
+    Restore）resize 只记账不发；episode 结束尺寸真变了立即补算恰一次——
+    这口正是 #461「输入结束后按当前窗口重算」的等价物，窗口没变零产出。
+  - **归因（#483 现象，run 52522446062）**：启动时系统栏还没隐藏、install
+    读到 ≈954 的矮窗口、随后窗口变 1080 无人再调重算 → 底部 ≈125px 白边
+    （install 一次性时代的行为；现在走稳定窗 1 秒内自动追平）。宽度同理
+    不可假定固定（同一模拟器避让打孔读 2273/占满读 2400）。
+- **UI 跟随（#483）**：`shim.ViewportFollowRuntime`（`#if android` 闸内，
+  Main 构造接线在 KeyboardRestoreRuntime 之后）监听 stage
+  `Event.RESIZE`——openfl 只在**逻辑尺寸真变了**才派发它（窗口 resize 而
+  逻辑尺寸不变不派发），install/remapToWindow 走的 `__setLogicalSize`
+  恰好必派发，这条通道即「视口真的变了」的精确信号。issue 点名的五件
+  跟随者（工具栏/背包栏/右上角图标/弹窗居中/场景拖动范围）各自**现成的**
+  定位公式重跑一遍（adjustPosition/centerPopUp/FarmLayer 宽高 +reRoll），
+  公式本体零改动；已监听 RESIZE 的（FriendsView——原版自带；
+  RefreshButton——自家 onStageResized）自动跟。原版 Flash 盒子钉死、舞台
+  永不 resize，「建窗时读一次 stageHeight」因此无害（AS3 全树只有
+  FriendsView 一处监听 RESIZE，AppStage.handleResized 是空方法）——这个
+  约定在视口会重算的机器上破了，本类就是补的那条通知线。范围外（followup
+  登记，类头「范围外」节）：UserChangingBar 遮罩、ToolBoxBar、Sprite
+  浮件弹窗、模态遮罩、牧场同族件。
+- **rasterScale 宽度面（范围外）**：CacheHiRes/Scale9Skin 的缓存按启动 k
+  生成（`PlayerBox.rasterScale()` 本身现读现算会跟着变），窗口宽度真变了
+  （分屏/折叠屏）只影响清晰度不影响布局——重建面按 issue 原文写成范围外
+  事项（issue #483 要做什么 5）。
 - **日志格式**：四行 `focusIn`/`focusOut`/`winResize`/`restore
   reason=<focusOut|windowFocus>`（`win=` 物理像素 × `stage=` 逻辑像素），
-  判读口径与行渲染单源见 [diag-log.md](diag-log.md)「键盘与全屏行」节。
-  全部接线 `#if android` 闸内，html5/桌面行为零变化。
+  加 `install|remap win=<W>x<H> scale=<S> stage=1024x<H>`（INFO 级，
+  `ViewportRemapLog` 渲染——install 行落 PlayerBox.install 重映射生效
+  路径、remap 行落 runtime 执行 Remap 处，白边归因：install 行＝启动装了
+  多矮的画面、remap 行＝后来重算到多高），判读口径与行渲染单源见
+  [diag-log.md](diag-log.md)「键盘与全屏行」节。全部接线 `#if android`
+  闸内，html5/桌面行为零变化。
 
 ### 生长档族（#181：`Crop_<cId>_<档>`，三元组按数据推导）
 

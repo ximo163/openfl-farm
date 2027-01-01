@@ -51,9 +51,9 @@ CGI 的 URL、HTTP 状态、耗时、失败/超时）/`asset`（requestClass 命
 onDataInitialized 三门闸/showPickIcon 放置结果/get-output 网络轮，#383，
 见下「收获提醒审计行」节）/`popupmove`（弹窗开关动画审计——消费拍数/
 最长帧/调用到首显延迟，#442，见下「弹窗动画行」节）/`keyboard`
-（软键盘 episode 诊断——focusIn/focusOut/winResize 尺寸现场+恢复触发行，
-#461，见下「键盘与全屏行」节）/`trace`
-（haxe.Log.trace 转录）。
+（软键盘 episode 诊断——focusIn/focusOut/winResize 尺寸现场+恢复触发行
++ install/remap 视口应用/重算状态行，#461/#483，见下「键盘与全屏行」节）/
+`trace`（haxe.Log.trace 转录）。
 
 两类**看门狗 WARN**（补回调看不到的形态）：`net` 卡死——请求开始后 30s
 无任何收口（黑屏现场常见形态是「最后一个请求没有回音」，完成/错误回调都
@@ -94,7 +94,7 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 | 手势审计（#382） | `shim/TouchInputRuntime.hx` 拦截链四口喂 `shim/TouchGestureAuditModel`（判定核，单测钉死）→ drainLines 逐条 DiagLog（DEBUG 级过 debugEnabled 开关）；cursor 名/命中链在 wiring 侧构造（契约三条见 touch-input.md「#382 手势审计接线」节） |
 | 收获提醒审计（#383） | `module/mainScene/farmLand/FarmLandsView.hx` onDataInitialized 两静默早退口+三门闸快照、showPickIcon 入口+扫描放置两口；`FarmLandModel.hx` reGetOutput 每发/onReGetOutput 成功口——喂 `shim/LandPickAuditModel`（判定核，单测钉死；shared 单例+wire* 静态包装收在判定核类内，翻译类不加字段、每汇聚点一行打点）→ drainLines 逐条 DiagLog（DEBUG 过 debugEnabled 开关、WARN 直落） |
 | 弹窗动画审计（#442） | `shim/PopUpRealMoveRuntime.hx` ENTER_FRAME 监听每拍 `PopUpRealMove.advance(As3.getTimer())` 后 drainLines 逐条 DiagLog（全 DEBUG、过 debugEnabled 开关；机制与判读见下「弹窗动画行」节、替换条件见 popup-realmove.md） |
-| 键盘与全屏诊断（#461） | `shim/KeyboardRestoreRuntime.hx` stage 级 FOCUS_IN/FOCUS_OUT（输入型 TextField 过滤）+ lime window.onFocusIn/onResize → 尺寸现场行 DEBUG（focusIn/focusOut/winResize）、恢复触发行 INFO——行文本渲染单源 `shim/KeyboardRestoreLog`（期望值钉死 `test/shim/KeyboardRestoreLogTest.hx`）；恢复执行与判读见下「键盘与全屏行」节、[assets.md](assets.md) #461 节 |
+| 键盘与全屏诊断（#461/#483） | `shim/KeyboardRestoreRuntime.hx` stage 级 FOCUS_IN/FOCUS_OUT（输入型 TextField 过滤）+ lime window.onFocusIn/onResize → 尺寸现场行 DEBUG（focusIn/focusOut/winResize）、恢复触发行 INFO——行文本渲染单源 `shim/KeyboardRestoreLog`（期望值钉死 `test/shim/KeyboardRestoreLogTest.hx`）；#483 的 install/remap 状态变迁行 INFO 由 `shim/ViewportRemapLog` 渲染（期望值钉死 `test/shim/ViewportRemapLogTest.hx`，落点见「键盘与全屏行」节）；恢复/重算执行与判读见下「键盘与全屏行」节、[assets.md](assets.md)「画面适配与视口重算」节 |
 
 计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
 `As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。
@@ -226,13 +226,15 @@ DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`�
   大＝逐帧重画未除，若 firstShow 大而 maxFrame 平＝剩余卡顿在内容构建
   （另立单，issue 边界节）。html5 软件路不接本类别（原版 Move 照走）。
 
-## 键盘与全屏行（#461，软键盘收起后底部黑边的判据面）
+## 键盘与全屏行（#461/#483，黑边与启动白边的判据面）
 
 所有者自动测试（2026-12-29 run 52441963576，Android 14 模拟器）：输入框弹
 软键盘→返回键收起后，屏幕底部留一条与系统导航栏同高的黑边盖住工具栏下半
 截，等一分钟/切桌面回来都不恢复。issue 的推断（标明未证实）：键盘弹出时
-系统退出沉浸式全屏、收起后无人重新进入。本类别四行（格式与期望值逐字钉死
-在 `test/shim/KeyboardRestoreLogTest.hx`，行渲染单源 `shim/KeyboardRestoreLog`）：
+系统退出沉浸式全屏、收起后无人重新进入。本类别六行——episode 四行 +
+install/remap 两行（格式与期望值逐字钉死在
+`test/shim/KeyboardRestoreLogTest.hx` 与 `test/shim/ViewportRemapLogTest.hx`，
+行渲染单源 `shim/KeyboardRestoreLog` + `shim/ViewportRemapLog`）：
 
 - `focusIn|focusOut win=<W>x<H> stage=<W>x<H>`——**只对输入型 TextField**
   （type==INPUT）打；焦点在按钮上不弹键盘，打了是噪音。
@@ -242,19 +244,32 @@ DEBUG 级，格式与期望值逐字钉死在 `test/shim/PopUpRealMoveTest.hx`�
   触发恰一行，reason 是武装它的**首个**结束信号（文本框失焦/窗口重获焦点，
   双信号都到时第一信号起决定作用——判定核 `shim.KeyboardRestoreModel`
   三态机，契约钉死 `test/shim/KeyboardRestoreModelTest.hx`）。
+- `install|remap win=<W>x<H> scale=<S> stage=1024x<H>`（INFO 级，#483
+  要做什么 6）——视口应用/重算的状态变迁行：install 行落
+  `PlayerBox.install` 重映射生效路径（html5/桌面固定盒子无重映射不落），
+  remap 行落 KeyboardRestoreRuntime 执行判定核 Remap 动作处；两行尾段
+  同名同序、只事件名不同，宽度必须在行内（宽漂移归因用）。**白边判读**：
+  启动时系统栏未隐藏的场景应见 `install win=2400x954 scale=2.34375
+  stage=1024x407` 之后出现 `winResize` 至 1080、稳定 1 秒后一行 `remap
+  win=2400x1080 scale=2.34375 stage=1024x461`——有 install 矮值而始终无
+  remap 行 ⇒ resize 通知没进判定核；有 winResize 而无 remap ⇒ 尺寸在
+  稳定窗内反复横跳没稳满（或被键盘 episode 挡着）。
 
 口径：`win=`＝窗口**物理**像素（window.width×window.scale，Stage.__resize
 同源）；`stage=`＝舞台**逻辑**像素（stageWidth/stageHeight）；小数截断。
-四行一律先读数落行、后执行动作——行记录触发时刻现场，重算后的读数由随后
-到达的 `winResize` 行自证。`restore` 行现在表示「输入结束，重算了一次
-画面」（#533 起 restore 只做视口重算、不碰全屏）。曾有判读「`win` 全程
+各行一律先读数落行、后执行动作——行记录触发时刻现场，重算后的读数由随后
+到达的 `winResize` 行自证。`restore` 行表示「输入结束（键盘 episode 关闭）」
+——#483 起它不再直接重算，而是喂判定核的补算口：尺寸真变了才有补算，
+重算效果看紧随其后的 `remap` 行（没变则零产出，restore 行后没有 remap 行
+是正常形态）。曾有判读「`win` 全程
 不变而黑边在 ⇒ 全屏状态丢失」已被 #533 实测证伪——键盘弹出/收起全程
 `win` 不变、系统报告导航栏一直隐藏，「恢复＝翻转恢复 `window.fullscreen`」
 随之删除（曾加的版本每次执行都让状态栏露出 0.1~0.5 秒）；`win` 变过又
-变回 ⇒ 窗口真缩放、视口须跟着恢复（`PlayerBox.remapToWindow`，见
-[assets.md](assets.md) #461 节）。`restore` 行只证「触发过」——重算是
-同步幂等调用，效果看随后的 `winResize` 行与画面本体（行无条件先落、WARN
-只盖异常）。触发链与恢复时机（防抖 300ms、恢复后视口重算宽限 3s）见
+变回 ⇒ 窗口真缩放、视口须跟着恢复（`PlayerBox.remapToWindow`，何时被调
+全归判定核，见 [assets.md](assets.md)「画面适配与视口重算」节）。`restore`
+行只证「触发过」——行无条件先落、WARN
+只盖异常。触发链与恢复时机（episode 防抖 300ms、视口重算稳定窗
+STABLE_REMAP_MS＝1000ms——#461 的 3s 宽限已由 #483 判定核收编）见
 KeyboardRestoreRuntime 类头「恢复时机」节。html5/桌面不接本类别
 （`#if android` 闸）。
 

@@ -1,4 +1,4 @@
-# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452 / #462，port 层有意偏差）
+# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452 / #462 / #469，port 层有意偏差）
 
 android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out 与 click 天然
 成对；android 上 lime 把触摸合成鼠标事件（`SDL_TOUCH_MOUSE_EVENTS`）后**按下
@@ -29,6 +29,28 @@ android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out
   普通 SynthOut 不动）。契约三测试：test/shim/TouchGesturePersistentTest.hx
   （判定核）、TouchGestureAuditPersistentTest.hx（审计词表）、
   TouchLandInfoWiringTest.hx（真实 FarmLayer/LandItemRender 全链）。
+  **#469 增补（所有者 2026-12-29 真机「详情先跟到手指位置再消失」）**：
+  触屏按下前必有一次归位 MOUSE_MOVE（openfl Stage.__onLimeMouseDown 先
+  __dispatchPendingMouseEvent() 派发积压的移动再派发按下）——移动先到
+  TipLayer.stageMove 把常显详情挪到新触点，按下才冲账收起，两个事件之间
+  详情被挪动。**常显提示要在移动时收起**：模型 IDLE 态 onMove 新增冲账
+  分支（held 非空 + 位置与「上次触点」严格不等 → 与按下冲账同一路径恰
+  一条 SynthOut(held)，锚＝lastFedX/lastFedY 最近喂入坐标——onDown/每次
+  onMove 都更新、onUp 无坐标由手势内最后移动近似；IDLE ⇔ 手指未按住，
+  手势进行中 held 恒为空，「手势期/非手势期移动」无需第二通道区分）；
+  接线 onTouchMove 末尾 pump(!m_gestureActive) 把离树 hideTip 兜底资格扩
+  到非手势期移动批（该批 SynthOut 唯一来源＝held 冲账，与按下批同一结构
+  不变量——pump 参数 fromDown 随资格面扩大改名 heldFlushBatch）；**不对
+  MOUSE_MOVE 调 stopPropagation/stopImmediatePropagation**（光标层和场景
+  层还要用它，issue 原文），收起只走合成 out/hideTip 通道。契约两测试：
+  TouchGestureMoveDismissTest.hx（判定核）、TouchLandInfoMoveDismissWiring
+  Test.hx（真实 TipLayer 全链——MOVE→DOWN→UP 真实序、写账冻结、离树
+  兜底在 MOVE 内生效）。**注意 #469 与 #440 判定核契约的交叠**：
+  TouchGesturePersistentTest.test_held_survives_stray_idle_inputs_until_next_down
+  的「IDLE 杂散 move 不冲账」断言序列与 #469 移动冲账用例在模型输入
+  序列上不可区分（详见 implement 轮的 NEEDS-TESTS 回报——该条断言是
+  #440 落地时的裁决登记，issue #469 所有者实现方向明示「位置与上次触点
+  不同的移动即收」与之相抵，write-tests 回访裁决）。
 - **hover-cursor**：不映射悬停——游戏自绘光标**常态隐藏**（农场 + 牧场
   两套），指尖不常驻工具图标。**所有者 2026-12-20 修订（#291，PR #288）**：
   #231 的整层隐藏连带吞掉了原版只由光标承载的**选中反馈与动作动画**
@@ -66,14 +88,14 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 
 | 件 | 职责 |
 |---|---|
-| `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut/**#440 SynthOverPersistent**）+ 点击吞灭闸 + **#440 常显支**（onDown 第 5 参 persistentTarget：无到点判定/不武装吞灭/容差内抬起产常显 over 并记 held/下一次 onDown 唯一冲账口产 SynthOut(held)）。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对）+ `test/shim/TouchGesturePersistentTest.hx` 钉常显支（轻点生命周期/无到点判定/拖动取消/held 冲账纪律） |
+| `src/shim/TouchGestureModel.hx` | 纯状态机：手势判定（IDLE/PENDING/HOVER/CANCELLED 四态）+ 合成指令队列（`TouchGestureAction`：SynthOver/SynthOut/**#440 SynthOverPersistent**）+ 点击吞灭闸 + **#440 常显支**（onDown 第 5 参 persistentTarget：无到点判定/不武装吞灭/容差内抬起产常显 over 并记 held/下一次 onDown 冲账口产 SynthOut(held)）+ **#469 移动冲账支**（IDLE 态 onMove：held 非空 + 位置与 lastFedX/lastFedY「上次触点」锚严格不等 → 与按下同一路径恰一条 SynthOut(held)；锚随 onDown/每次 onMove 更新，onUp 无坐标由手势内最后移动近似）。不读真实时间、不做命中测试（时钟由 wiring 喂 getTimer 毫秒）。**单测受测面**，契约由 `test/shim/TouchGestureModelTest.hx` 钉死（时长边界表/容差边界/帧饿到点复检/跨手势隔离/目标配对）+ `test/shim/TouchGesturePersistentTest.hx` 钉常显支（轻点生命周期/无到点判定/拖动取消/held 冲账纪律）+ `test/shim/TouchGestureMoveDismissTest.hx` 钉移动冲账支（恰一条/不重复/同位不收/锚语义/手势期路径不动） |
 | `src/shim/TouchCursorFeedbackModel.hx` | #291 纯判定核 + #321 增量：动作瞬显显示状态机（CLICK 显示、帧回 1/无剪辑/超时收层、换光标一律收、隐藏中 tick 不复活；**#321 固定窗族**——CROPSEED/TOOL 按牧场同款帧迹分流+构造注入的固定窗（注册值 250ms，// changed for #452——模型本身不持数值、窗值由 wiring 注），族内 frame==0 中性）+ 光标名→工具栏按钮下标映射 + CROPSEED 居中补位规则 + 背包格子选中判据 `bagCellMatches`。**单测受测面**，契约由 `test/shim/TouchCursorFeedbackModelTest.hx`（一参构造＝族未激活的 #291 行为）与 `test/shim/TouchCursorFixedWindowTest.hx`（族行为）、`test/shim/TouchBagHighlightTest.hx`（背包判据）钉死（裁决登记逐条在类头/测试注释） |
 | `src/shim/TouchPastureFeedbackModel.hx` | #292 牧场纯判定核：动作瞬显显示状态机（**按帧迹分流终止**——帧离开过 1 再回 1＝播完即收；帧从未离 1 的无动作段光标走固定窗口到期收；无剪辑哨兵即收；超时只兜离 1 不回的病态）+ 光标名→牧场工具栏 Tool_* 按钮**类键**映射。**单测受测面**，契约由 `test/shim/TouchPastureFeedbackModelTest.hx` 钉死；为什么不能复用农场模型（click 覆写不统一、素材第 1 帧无 stop()）逐条登记在其类头 |
 | `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
 | `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。**#440 增量**：onPersistentTipFired 常显回报（wiring 泵出 SynthOverPersistent 时调）——手势行 tip 段三值 1/persist/0，常显**不武装配对账**（配对 CLICK 不被吞且可能不来，noPairedClick WARN 是长按候选 2 的判据面，常显冲出即假预警）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表）+ `test/shim/TouchGestureAuditPersistentTest.hx` 钉常显词表 |
 | `src/shim/TouchTipPlacement.hx` | #462 长按提示摆放纯逻辑（规格数值 非自决——spec hover-tip 条所有者 2026-12-29 修订原文「至少 45 个逻辑单位」）：`place(fingerX, fingerY, tipWidth, tipHeight, stageWidth, stageHeight)` → 左上角坐标。几何契约逐条在类头：默认左上（右缘不超过手指、下缘在手指上方 45）、左边放不下贴屏幕左边（竖直约束不变）、上方放不下放手指左侧（右缘离手指 45、上边贴屏幕顶）、任何情况不进手指右下方开象限。纯函数无副作用——接线对拍依赖同输入逐位一致。**单测受测面**，契约由 `test/shim/TouchTipPlacementTest.hx` 钉死（表驱动六用例 + 高向防御行 + 未钳位域跟随严格变化） |
 | `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
-| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归）。**#462 增量**：EXIT_FRAME 帧钩子摆放改写——长按窗内（pump 的 SynthOver 置位/SynthOut 复位，常显支不开窗）把 TipLayer 子件里的跟随族提示按 TouchTipPlacement.place 输出直写 x/y（帧末、同帧渲染之前，首次可见即新位）；族白名单 isFollowTip（MouseTip/CropInfoTip/DiyMouseTip/HistoryItemTip，LandInfoTip 显式排除）+ TipLayer 类型扫描缓存发现。接线裁决五条（窗口/族判定/发现通道/改写/html5 不变）与穿透面登记在其类头「#462」节，接线级契约 `test/shim/TouchTipPlacementWiringTest.hx` |
+| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归）。**#462 增量**：EXIT_FRAME 帧钩子摆放改写——长按窗内（pump 的 SynthOver 置位/SynthOut 复位，常显支不开窗）把 TipLayer 子件里的跟随族提示按 TouchTipPlacement.place 输出直写 x/y（帧末、同帧渲染之前，首次可见即新位）；族白名单 isFollowTip（MouseTip/CropInfoTip/DiyMouseTip/HistoryItemTip，LandInfoTip 显式排除）+ TipLayer 类型扫描缓存发现。接线裁决五条（窗口/族判定/发现通道/改写/html5 不变）与穿透面登记在其类头「#462」节，接线级契约 `test/shim/TouchTipPlacementWiringTest.hx`。**#469 增量**：onTouchMove 末尾 pump(!m_gestureActive)——非手势期移动批的离树 hideTip 兜底资格（该批 SynthOut 唯一来源＝held 冲账的结构不变量，pump 参数随资格面扩大改名 heldFlushBatch）；MOVE 不拦不吞照常放行（光标层/场景层要用），收起只走合成 out/hideTip；m_lastX/m_lastY 用新触点不影响 loseMouse（它是无参函数不读坐标，FarmLandsView.as:404-413）。接线裁决四条登记在其类头「#469」节，接线级契约 `test/shim/TouchLandInfoMoveDismissWiringTest.hx`（真实 TipLayer 全链——MOVE→DOWN→UP 真实序/写账冻结/离树兜底在 MOVE 内生效/同位不收稳定性） |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
 
 **目标闸**：`install()` 体整段 `#if android`——html5/桌面编译进类但永不激活，
@@ -573,6 +595,13 @@ issue 预备的「提取静态函数」后备仍按 issue 落地为 findLandInfo
 变化——红面在 stub 期「not implemented」）；`test/shim/TouchTipPlacement
 WiringTest.hx` 以同款替身 rig 走长按出提示全链钉帧末落点＝纯函数输出
 （LandInfoTip 不变是稳定性契约——stub 期平凡绿，implement 把改写面扩出
-跟随族即红）。
+跟随族即红）。**#469 移动冲账受测面两件**：`test/shim/TouchGestureMoveDismiss
+Test.hx` 钉判定核 IDLE 冲账支（恰一条 SynthOut(held)/随后 onDown 不重复/
+同位移动不收/锚＝最后喂入位不是按下点/无 held 不产出/手势期分支不动）；
+`test/shim/TouchLandInfoMoveDismissWiringTest.hx` 以真实 TipLayer 全链（真
+派发 msgCenter + DispatchingTipControl hide 计数 + RecordingLandInfoTip 的
+mX/mY 变值写账——「从显示到移除 x/y 没有变过」的机器面）按真实序
+MOVE→DOWN→UP 钉「点空白原地收/换地不挪旧详情/离树兜底在 MOVE 内生效/
+同位不收稳定性」。
 给模型加行为先看测试文件头注的「归 implement 不进单测的面」清单——扩
 契约走新 issue 的 write-tests，不在本单测试里追加（test/** 只增不改）。

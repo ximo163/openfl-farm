@@ -193,12 +193,16 @@ import shim.TouchGestureModel.TouchGestureAction;
  *     候选 4 判据段 __crop__）与列表拖动核（宿主解析）仍喂原始命中叶子——
  *     常显改写只作用在手势判定核，观测面与滚动面以真实命中面为准。
  * (2) **离树兜底严格绑定按下批**：冲账 SynthOut 是按下产的唯一动作形态
- *    （常显手势的 over 在抬起才产）——pump(fromDown=true) 只在 onTouchDown
- *     末尾传，batch 内 SynthOut 的目标 stage==null（好友农场切换重建场景
- *     树、逐层派发只停在离链子树内）时整发跳过、改调 FarmApplication.hideTip
+ *    （常显手势的 over 在抬起才产）——pump(heldFlushBatch=true) 在
+ *     onTouchDown 末尾传（参数原名 fromDown，// changed for #469 随资格
+ *     面扩大改名），batch 内 SynthOut 的目标 stage==null（好友农场切换重建
+ *     场景树、逐层派发只停在离链子树内）时整发跳过、改调 FarmApplication.hideTip
  *    （FarmApplication.hx:835，issue 兜底行）；抬起/移出的普通 SynthOut
- *    （fromDown=false）行为一字不动。#321 场景层排除在 synthRoll 内对两条
- *     派发支原样生效。
+ *    （heldFlushBatch=false）行为一字不动。#321 场景层排除在 synthRoll 内
+ *     对两条派发支原样生效。（// changed for #469：兜底资格扩到非手势期
+ *     的移动批——「#469 移动冲账接线」节裁决 (3)，IDLE 态移动的唯一产出
+ *     形态同样是 held 冲账，结构不变量不依赖「来自按下」而依赖「该批的
+ *     SynthOut 唯一来源是 held 冲账」；本条其余口径不动）
  * (3) **派发与审计回报**：SynthOverPersistent 派发形态与 SynthOver 逐字同
  *    （synthRoll(ROLL_OVER) + synthMouse(MOUSE_OVER)），唯一差异是审计回报
  *     走 m_audit.onPersistentTipFired——#382 词表 tip=1 含义「配对 CLICK
@@ -206,6 +210,37 @@ import shim.TouchGestureModel.TouchGestureAction;
  *     登记在 TouchGestureAuditModel 类头）。onUp 结账在 pump 后的契约 (1)
  *     对常显支同构成立（帧饿不适用——常显无到点判定，但回报次序不依赖
  *     这个差异）。
+ *
+ * —— #469 移动冲账接线（常显详情「移动时收起」，// issue #469：触屏按下前
+ * 必有一次归位 MOUSE_MOVE 把详情挪到新触点——先跳过去再消失，应在原地直接
+ * 消失；判定核分支在 TouchGestureModel「#469 移动冲账支」节）——
+ * 接线裁决四条：
+ * (1) **判定写进模型、接线只转发**：onTouchMove 不做任何 held/位置判读——
+ *     模型 IDLE 态 onMove 自己判（模型态 IDLE ⇔ 接线侧手指未按住，write-
+ *     tests 契约类头的裁决登记照录），wiring 每发移动照原样喂；收起由
+ *     pump 消费模型的冲账动作承载，捕获优先位（priority 1000）先于一切
+ *     业务监听——TipLayer.stageMove 读到这发移动时详情已收起，不再有
+ *     「跟手跳位」的写（收起在 MOVE 派发内同步完成，不依赖中间是否画帧）。
+ * (2) **MOUSE_MOVE 不拦截不吞**（// issue #469 原文「不要对 MOUSE_MOVE
+ *     调用 stopPropagation / stopImmediatePropagation：光标层和场景层还要
+ *     用它」）——收起通道只有合成 out/hideTip 两条，本事件照原样放行
+ *     派发全程。
+ * (3) **兜底资格扩到非手势期移动批**：onTouchMove 末尾 pump(!m_gestureActive)
+ *     ——手指未按住时本批任何 SynthOut 必然是 held 冲账（手势进行中 held
+ *     恒为空的同一结构不变量，见 pump 头注），离树目标走 #440 同款
+ *     FarmApplication.hideTip 兜底（// issue #469 原文「包括目标已离树时
+ *     改调 hideTip 的兜底」）；手势期移动批照旧 pump(false)——HOVER 移出
+ *     容差的普通 SynthOut 不落进兜底面。冲账后 held 已清空，随后紧跟的
+ *     MOUSE_DOWN 不再产出第二条（// issue #469 实现方向原文「随后的
+ *     onDown 因为 held 已清空，不会再收一次」）。
+ * (4) **m_lastX/m_lastY 用新触点不影响 loseMouse**：合成 out 的坐标载体
+ *     照常用本发移动的新触点（onTouchMove 首行先更新再喂模型）——issue
+ *     点名确认的 loseMouse 面：FarmLandsView.loseMouse 是无参函数、本体
+ *     不读坐标（// legacy/decompiled/main3_v_221/scripts/module/mainScene/
+ *     farmLand/FarmLandsView.as:404-413，移植在 FarmLandsView.hx:384——只
+ *     清滤镜/停提示延时表/调 hideTip），ToolTipLayer 的 ROLL_OUT 配对也只
+ *     看 target 身份不读坐标，坐标只进事件载荷不进任何收起判定——用旧
+ *     触点反而制造「out 落在旧位」的坐标谎言，新触点是诚实值。
  *
  * —— #382 手势审计接线（观测面，不改行为；判定核 shim.TouchGestureAuditModel）——
  * issue 现象（所有者 2026-12-25 真机，旧包）：选收获手后点地块无反应。四候选
@@ -478,8 +513,8 @@ class TouchInputRuntime {
 		m_listScroll.onDown(param1.stageX, param1.stageY, param1.target);
 		beginListScrollWrite(param1.target);
 		m_gestureActive = true;
-		// #440：按下收账标记——本批动作里若含 held 冲账的 SynthOut（按下产的
-		// 唯一动作形态），离树目标走 hideTip 兜底（pump 头注结构不变量）
+		// #440：按下收账标记——本批动作里若含 SynthOut 必然是 held 冲账（按下
+		// 产的唯一动作形态），离树目标走 hideTip 兜底（pump 头注结构不变量）
 		pump(true);
 	}
 
@@ -495,7 +530,15 @@ class TouchInputRuntime {
 		// 恰把长按链 PENDING→CANCELLED，无需冻结），随后取走增量流逐条钳写
 		m_listScroll.onMove(param1.stageX, param1.stageY);
 		applyListScrollWrite();
-		pump();
+		// #469：冲账兜底资格扩到非手势期的移动批——!m_gestureActive（手指未
+		// 按住 ⇔ 模型态 IDLE，write-tests 契约类头的裁决登记照录）时本批任何
+		// SynthOut 必然是 held 冲账（IDLE 态移动的唯一产出形态，与按下批同一
+		// 结构不变量），离树目标同样走 hideTip 兜底；手势期移动（m_gestureActive
+		// == true）的批照旧无资格——HOVER 移出容差的普通 SynthOut 行为一字不
+		// 动。MOUSE_MOVE 不拦截不吞（// issue #469 原文「不要对 MOUSE_MOVE
+		// 调用 stopPropagation / stopImmediatePropagation：光标层和场景层还要
+		// 用它」）——收起只走合成 out/hideTip 通道，本事件照原样放行
+		pump(!m_gestureActive);
 	}
 
 	// 抬起：喂模型后先结 m_gestureActive（随后合成 out 的 buttonDown=false，
@@ -852,11 +895,13 @@ class TouchInputRuntime {
 
 	// 喂完模型的统一收账：drainActions 按发生序派发。派发序对齐原生过渡
 	//（MOUSE_OUT → ROLL_OUT 们；ROLL_OVER 们 → MOUSE_OVER，openfl
-	// Stage.__onMouse 同序）。fromDown 标记本批动作泵自按下收账（onTouchDown
-	// 末尾）——#440 冲账 SynthOut 是按下产的**唯一**动作形态（常显手势的
-	// over 在抬起才产），兜底资格由这个结构不变量划出，普通抬起/移出的
-	// SynthOut 不落进兜底面
-	private function pump(fromDown:Bool = false):Void {
+	// Stage.__onMouse 同序）。heldFlushBatch 标记本批动作里 SynthOut 的唯一
+	// 来源是 held 冲账——结构不变量覆盖两个调用点：onTouchDown 末尾的按下批
+	//（#440：冲账是按下产的**唯一**动作形态，常显手势的 over 在抬起才产）与
+	// onTouchMove 的非手势期移动批（#469：IDLE 态移动的唯一产出形态是 held
+	// 冲账——手势进行中 held 恒为空，手势期移动批无资格）。兜底资格由这个
+	// 不变量划出，普通抬起/移出的 SynthOut 不落进兜底面
+	private function pump(heldFlushBatch:Bool = false):Void {
 		var actions:Array<TouchGestureAction> = m_model.drainActions();
 		if (actions.length == 0) {
 			return;
@@ -890,14 +935,15 @@ class TouchInputRuntime {
 					if (hit == null) {
 						continue;
 					}
-					// #440 兜底行：按下产的冲账 SynthOut（记住的常显目标）若离树
+					// #440 兜底行：held 冲账的 SynthOut（记住的常显目标）若离树
 					//（好友农场切换重建场景树），逐层派发只停在离链子树内、
 					// FarmLandsView 的捕获监听收不到——改调 FarmApplication.hideTip
 					//（FarmApplication.hx:835-839，内部判 farmView/tipCtrl 非空）
 					// 直接收详情，合成派发整发跳过（synthMouse 与 synthRoll 同弃——
-					// 离树派发本就无监听可达）。资格严格绑定按下批（fromDown——
-					// 头注结构不变量），抬起/移出的普通 SynthOut 行为一字不动
-					if (fromDown && hit.stage == null) {
+					// 离树派发本就无监听可达）。资格严格绑定冲账批（heldFlushBatch
+					// ——按下批 #440 / 非手势期移动批 #469，头注结构不变量），
+					// 抬起/移出的普通 SynthOut 行为一字不动
+					if (heldFlushBatch && hit.stage == null) {
 						if (m_app != null) {
 							m_app.hideTip();
 						}

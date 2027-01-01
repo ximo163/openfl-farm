@@ -74,6 +74,9 @@ package shim;
  *   （裁决登记：取消发生在出 Tip 之前，手势退化回普通触摸——drag 类的
  *   冲突消解 spec 未批准，本模型不吞）。
  * - IDLE 下 onMove/onUp/tick 无输出，consumeClickSuppression 恒 false。
+ *   （// changed for #469：常显 held 保持中、位置变化的 IDLE onMove 是
+ *   唯一例外——按 held 冲账同一路径收详情，见「#469 移动冲账支」节；同位
+ *   移动与无 held 的移动仍零输出，本行其余口径不动）
  *
  * —— 目标钉死（裁决登记）——
  * 合成 over/out 的 target 恒为按下时的命中子目标，移动/抬起不更新（spec
@@ -110,11 +113,35 @@ package shim;
  * - held 的冲账口唯一＝下一次 onDown：IDLE 下的杂散 move/up/tick 不冲账
  *   （裁决登记，测试 test_held_survives_stray_idle_inputs_until_next_down
  *   钉死）；重按同一块地也先冲账（判定核不做目标身份比较——「任意位置」
- *   的字面读法）。
+ *   的字面读法）。（// changed for #469：冲账口扩为两处——按下前的归位
+ *   移动（IDLE 态位置变化的 onMove）与按下同一条路径先收，见下「#469
+ *   移动冲账支」节；本条「冲账口唯一」是 #440 落地时的口径）
  * 独立指令构造 SynthOverPersistent（不复用 SynthOver）的唯一理由：pump 是
  * 全仓唯一的指令消费方，#382 审计把 SynthOver 记 tip=1（含义「配对 CLICK
  * 会被吞」），常显不吞点击不得误记——构造分立，审计回报路才能分立
  * （tip=persist，TouchGestureAuditModel.onPersistentTipFired）。
+ *
+ * —— #469 移动冲账支（常显详情「移动时收起」，// issue #469：触屏按下前
+ * 必有一次归位 MOUSE_MOVE 把常显详情挪到新触点，详情先跳到手指位置才消失——
+ * 应在原地直接消失；契约钉死在 test/shim/TouchGestureMoveDismissTest.hx）——
+ * 实现方向原文「手指没有按着（m_gestureActive == false），且有正在保持的详情
+ * （模型的 held 不为空）时，收到位置与上次触点不同的 MOUSE_MOVE，就立即按
+ * held 冲账的同一条路径收起……这个判断写进纯模型 TouchGestureModel」：
+ * - **IDLE 态 onMove 是新分支唯一落点**——模型态 IDLE ⇔ 接线侧手指未按住
+ *   （手势进行中 held 恒为空：onDown 不是先冲账就是本无 held，两个不动量
+ *   合起来使「手势期移动」与「非手势期移动」在模型侧无需第二通道区分，
+ *   write-tests 契约类头的裁决登记照录）；手势期路径一字不动；
+ * - IDLE + held 非空 + 位置与「上次触点」严格不等（任一轴变即算不同，
+ *   裁决登记：触屏上非手势期移动唯一来源就是按下前的归位移动，无需容差）
+ *   → 与按下冲账同一路径：恰一条 SynthOut(held)、held 清空、不武装点击
+ *   吞灭（移动不是手势事件，#440 常显支从头到尾不武装的纪律不动）；冲账
+ *   只一次，随后杂散 IDLE move/up/tick 与紧接着的 onDown 都不再产出第二条；
+ * - 「上次触点」实现化 = 最近一次喂入的坐标 lastFedX/lastFedY（onDown 与
+ *   每次 onMove 都更新；onUp 不携坐标是既有签名，抬起位置由「手势内最后
+ *   一次移动」近似——拖动收尾的场景里它就是手指离开前的最后位置。对照
+ *   锚若用按下点，「点按带小拖动后在原按下点重按」会把详情挪过去再收，
+ *   违反 issue「详情显示后位置固定不动」——write-tests 契约类头裁决登记
+ *   照录）。
  */
 class TouchGestureModel {
 	/** 长按时长（spec/interaction-map.json hover-tip 条，所有者 2026-12-08
@@ -149,8 +176,17 @@ class TouchGestureModel {
 	private var persistent:Bool;
 
 	// 常显详情保持中的目标本体（#440——容差内抬起记入，下一次 onDown 冲账
-	// 恰一条 SynthOut 后清空；冲账口唯一＝onDown，杂散输入不冲）
+	// 恰一条 SynthOut 后清空；#469 起冲账口两处——下一次 onDown 与 IDLE 态
+	// 变位移动，同一条路径同一次消费，杂散同位移动/up/tick 仍不冲）
 	private var held:Dynamic;
+
+	// #469「上次触点」锚：最近一次喂入的坐标——onDown 与每次 onMove 都更新
+	//（onUp 无坐标是既有签名，类头「#469 移动冲账支」节裁决）；与容差锚
+	// downX/downY 分工不同——容差锚只管本手势位移（移动不更新），本锚是
+	// IDLE 移动冲账的「位置是否变化」对照，每次喂入都跟着走
+	private var lastFedX:Float;
+
+	private var lastFedY:Float;
 
 	// 点击吞灭武装：仅 HOVER 态退出（抬起/移出）时置位，consumeClickSuppression
 	// 首查消费即清；下一次 onDown 清残留（类头「武装不泄漏」裁决）
@@ -168,6 +204,8 @@ class TouchGestureModel {
 		this.target = null;
 		this.persistent = false;
 		this.held = null;
+		this.lastFedX = 0;
+		this.lastFedY = 0;
 		this.armed = false;
 		this.actions = [];
 	}
@@ -196,6 +234,10 @@ class TouchGestureModel {
 		this.downX = x;
 		this.downY = y;
 		this.downMs = timerMs;
+		// #469：按下即触点——「上次触点」锚随之复位（与容差锚同刻同值起手，
+		// 两者此后分工：容差锚不随移动更新、本锚随每次喂入走）
+		this.lastFedX = x;
+		this.lastFedY = y;
 		this.target = target;
 		this.persistent = persistentTarget;
 		this.state = PENDING;
@@ -204,8 +246,25 @@ class TouchGestureModel {
 	/** 触点移动。 */
 	public function onMove(x:Float, y:Float, timerMs:Int):Void {
 		if (this.state == IDLE) {
+			// #469 移动冲账支（类头节）：手指未按着（IDLE）+ 常显详情保持中
+			//（held 非空）+ 位置与上次触点严格不等（任一轴变即算——归位移动
+			// 无需容差）→ 与按下冲账同一路径：恰一条 SynthOut(held) 一次消费、
+			// 不武装吞灭。触屏按下前必有一次归位移动，收起抢在按下之前，详情
+			// 不再跟手跳位；同位移动/无 held 的移动仍零输出（原 IDLE 静默口径
+			// 不动）。锚更新在比较之后——先比后更，同一条移动不会把自己吃掉
+			if (this.held != null && (x != this.lastFedX || y != this.lastFedY)) {
+				this.actions.push(SynthOut(this.held));
+				this.held = null;
+			}
+			this.lastFedX = x;
+			this.lastFedY = y;
 			return;
 		}
+		// 手势期的移动同样喂进「上次触点」锚——抬起位置由「手势内最后一次
+		// 移动」近似（onUp 无坐标是既有签名，类头「#469」节裁决）；手势期
+		// 路径其余一字不动
+		this.lastFedX = x;
+		this.lastFedY = y;
 		// 到点判定在每个输入事件入口（类头裁决：帧饿时 move 也要先把满
 		// 500ms 的账结了——先补发 over 转 HOVER，再处理本事件）
 		this.checkDeadline(timerMs);

@@ -1,5 +1,6 @@
 package module.warehouse.house.widgets;
 
+import com.qzone.qui.containers.TileList;
 import com.qzone.qui.controls.Button;
 import com.qzone.qui.controls.Label;
 import com.qzone.qui.controls.scrollClasses.ScrollPolicy;
@@ -112,6 +113,23 @@ class WarehouseSeedsPage extends BasePage {
 			_tile.width = _preferedWidth - 2;
 			_tile.height = 260;
 		}
+	}
+
+	// PORT-NOTE(issue #492 偏差候选「仓库数据没变时不重建格子」)：同一数组
+	// 对象跳过 TileList 重建（setData() 照跑——合计/按钮状态不依赖重建）。
+	// 机制与懒建瓦片段说明见 PlantsPage.set_dataList；模型层改动后原地扣减
+	// 类流程（removeSeed）到达本页的已是新数组对象，重建照旧。
+	override private function set_dataList(param1:Array<Dynamic>):Array<Dynamic> {
+		if (this._tile == null) {
+			this._tile = new TileList();
+			this.onCreateTile();
+			addChild(this._tile);
+		}
+		if (this._tile.dataProvider != param1) {
+			this._tile.dataProvider = param1;
+		}
+		this.setData();
+		return param1;
 	}
 
 	// WarehouseSeedsPage.as:104-116（AS3 protected → private 覆写）

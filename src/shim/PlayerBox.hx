@@ -38,6 +38,21 @@ import openfl.display.StageScaleMode;
  * 「没有变就不要动 PlayerBox」的接线面；#533 实测键盘弹出/收起全程窗口
  * 尺寸不变，宽限是保险不是常态路径）；键盘 episode 外的 resize
  *（旋转/分屏）仍不在覆盖，行为同 install 一次性时代。
+ *
+ * #483（2027-01-01）：episode 外的 resize **进覆盖了**——「旋转/分屏不在
+ * 覆盖」的旧边界作废。归因（自动测试 run 52522446062，Android 14 模拟器）：
+ * 启动时系统状态栏/导航栏还没隐藏，install 读到高 ≈954 的窗口、随后系统
+ * 栏隐藏窗口变 1080，画面高度停在旧值 → 底部一条 ≈125px 白边（本次不用
+ * 重开也修不掉，因为平时不再有人调重算）。宽度同理不可假定固定（同一台
+ * 模拟器避让打孔读 2273/占满读 2400）。判定核 shim.ViewportRemapModel
+ *（何时重算一次：尺寸稳定 stableMs 没再变才按最后尺寸重算、键盘 episode
+ * 期间只记账、尺寸没变零产出）接管全部 resize 通知；执行仍是本类
+ * remapToWindow，同门同公式不变。诊断行 shim.ViewportRemapLog：install
+ * 行落在本函数的重映射生效路径（html5/桌面固定盒子无重映射不落），remap
+ * 行落在 runtime 执行 Remap 处。重算后的 UI 跟随（工具栏/背包栏/右上角
+ * 图标/弹窗居中/场景拖动范围）归 shim.ViewportFollowRuntime（stage
+ * Event.RESIZE 通道，openfl __setLogicalSize → Stage.__resize 逻辑尺寸
+ * 真变了才派发）。
  */
 class PlayerBox {
 	public static function install():Void {
@@ -51,7 +66,12 @@ class PlayerBox {
 		// 只在 surface 宽于原播放器盒子（Project.xml 860）时重映射：
 		// 桌面 860×500 固定窗口维持原样
 		if (windowW > 860) {
-			@:privateAccess stage.__setLogicalSize(Consts.SCENE_WIDTH, viewportHeightFor(windowW, windowH));
+			var viewportH = viewportHeightFor(windowW, windowH);
+			// 诊断行（// issue #483 要做什么 6）：启动读数与应用结果——
+			// 白边归因（系统栏没隐藏时 install 装了多矮的画面）全靠这行
+			DiagLog.log(ViewportRemapLog.LEVEL_INSTALL, ViewportRemapLog.CAT,
+				ViewportRemapLog.installLine(windowW, windowH, viewportH));
+			@:privateAccess stage.__setLogicalSize(Consts.SCENE_WIDTH, viewportH);
 		}
 		#end
 		stage.scaleMode = StageScaleMode.SHOW_ALL;
@@ -63,8 +83,11 @@ class PlayerBox {
 	 * ——不依赖 install 已跑（FarmLite 构造链里 super() 先于 install，
 	 * 皮肤符号可能在 install 前绑定，取值本身与是否重映射过无关）。
 	 * html5 与桌面固定 860 窗口不重映射，恒 1；窗口读不到（eval 单测无
-	 * stage/window）也回 1。旋转/分屏改窗口尺寸不在覆盖（重映射门控见
-	 * 类头 #461 节——键盘 episode 外仍是一次性语义）。
+	 * stage/window）也回 1。#483 起 resize 全程进覆盖（类头 #483 节），
+	 * 本函数按 window 现读现算——窗口宽度真变了（分屏/折叠屏）返回值随之
+	 * 变，但 CacheHiRes/Scale9Skin 的既有缓存按启动 k 生成、不跟着重建
+	 *（issue 要做什么 5 的宽度变化面按 issue 原文写成范围外事项，登记在
+	 * handbook 画面适配页）。
 	 */
 	public static function rasterScale():Float {
 		#if html5
@@ -114,11 +137,13 @@ class PlayerBox {
 
 	/**
 	 * 按**当前**窗口读数重跑一次启动重映射（install 的等价重入口，// issue
-	 * #461）。只在 android 的键盘 episode 接线里被调（shim.KeyboardRestore
-	 * Runtime——episode 活跃期或恢复后宽限内收到 resize 时；类头 #461 节），
-	 * html5/桌面不会被调到、窗口没变时也不会有人调。门与 install 同形：
-	 * 宽不超 860（桌面固定窗）不重映射；__setLogicalSize 内部走 Stage.
-	 * __resize 全量重导，无需再动 scaleMode。
+	 * #461；#483 起平时 resize 也进覆盖）。唯一调用方 shim.KeyboardRestore
+	 * Runtime——它把 ViewportRemapModel 产出的 Remap 动作落到这里（类头
+	 * #483 节），html5/桌面不会被调到、窗口没变时判定核也不产出。门与
+	 * install 同形：宽不超 860（桌面固定窗）不重映射；__setLogicalSize
+	 * 内部走 Stage.__resize 全量重导（逻辑尺寸真变了会派发 stage
+	 * Event.RESIZE——UI 跟随者经 shim.ViewportFollowRuntime 接这条通道），
+	 * 无需再动 scaleMode。
 	 */
 	public static function remapToWindow():Void {
 		#if !html5

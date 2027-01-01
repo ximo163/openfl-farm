@@ -1762,6 +1762,28 @@ class TestMain {
 		// 原回调派发归 implement + CI 场景/真机验收（issue 验收节：500 元宝
 		// 买 5 元宝化肥→495）。裁决项登记在 InGamePayModel 类头。
 		runner.addCase(new shim.InGamePayModelTest());
+		// issue #483（write-tests 阶段，对 throw stub 失败）：[画面适配]
+		// 偶尔进游戏后底部留一条约 125 像素高的白边——PlayerBox.install
+		// 只在启动读一次窗口宽高（系统栏未隐藏时高≈954），窗口变 1080 后
+		// 画面不跟（宽度同理 2273/2400 漂移）。ViewportRemapModelTest 钉
+		// 重算判定核（shim.ViewportRemapModel，长在 KeyboardRestoreRuntime
+		// 现有接线上）：remapHeightFor 纯函数表（issue 测试节六行：2400×
+		// 954→407、2400×1080→461、2340×1080→473、1920×1080→576、宽度
+		// 不大于 860 不处理、高度封顶 800）+ 与 viewportHeightFor 单源
+		// 转发互证；先 954 后 1080 按最后尺寸重算（画面高度=直接用 1080
+		// 算的 461）；键盘 episode 内变化只记账、结束有变才补算一次；重
+		// 复通知不重置稳定钟、只算一次；尺寸没变零产出；1080→954→1080
+		// 0.6 秒 transient 零重算、954 稳定满时长恰一次（stableMs 构造注
+		// 入、不钉注册值）；宽度 2273→2400 只宽变也重算、≤860 门内通知
+		// 整体忽略、真变化重起钟、open 幂等、drain 拷贝语义/发生序。
+		// ViewportRemapLogTest 钉 install/remap 两行渲染（窗口宽高、缩放
+		// 全精度、画面高度三要素——宽度必须在行里；win Std.int 截断）与
+		// 类别/级别词表（复用 CAT_KEYBOARD、双 INFO 状态变迁行）。runtime
+		// 接线（现有监听喂本核、Remap 执行 remapToWindow、UI 跟随者
+		// Event.RESIZE 通知、日志落盘）归 implement，真机连续重开 10 次归
+		// 所有者侧自动测试（issue 验收：不阻塞合并）。
+		runner.addCase(new shim.ViewportRemapModelTest());
+		runner.addCase(new shim.ViewportRemapLogTest());
 		Report.create(runner);
 		runner.run();
 	}

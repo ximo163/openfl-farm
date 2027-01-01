@@ -121,6 +121,12 @@ class ToolBar extends HBox {
 		if (this._wildTool == null) {
 			this._wildTool = new Tool_Wild();
 			this._wildTool.tipText = this.TOOLS_TIP[TOOL_WILD];
+			// PORT-NOTE: // issue #484——onToolRollOver（:263）读的是 ClipProps
+			// 侧表（素材剪辑动态属性的等价物，ToolBase.tipText 是编译类自有
+			// 属性、两边不是同一个地方，只写属性读出来是空，「爪印」长按无
+			// 说明的根因）。与 addToolBtn（:106）同一通道补写，原属性赋值
+			// 逐字保留
+			ClipProps.set(this._wildTool, "tipText", this.TOOLS_TIP[TOOL_WILD]);
 			this._wildTool.addEventListener(MouseEvent.CLICK, this.onToolClick, false, 0, true);
 			this._wildTool.addEventListener(MouseEvent.ROLL_OVER, this.onToolRollOver, false, 0, true);
 			this._wildTool.addEventListener(MouseEvent.ROLL_OUT, this.onToolRollOut, false, 0, true);
@@ -233,6 +239,12 @@ class ToolBar extends HBox {
 			}
 		}
 		this._redUpBtn.tipText = this.TOOLS_TIP[TOOL_UPRED];
+		// PORT-NOTE: // issue #484——onToolRollOver（:263）读的是 ClipProps
+		// 侧表（素材剪辑动态属性的等价物，ToolBase.tipText 是编译类自有
+		// 属性、两边不是同一个地方，只写属性读出来是空，「升级土地」长按
+		// 无说明的根因）。与 addToolBtn（:106）同一通道补写，原属性赋值
+		// 逐字保留
+		ClipProps.set(this._redUpBtn, "tipText", this.TOOLS_TIP[TOOL_UPRED]);
 		this._redUpBtn.addEventListener(MouseEvent.CLICK, this.onToolClick, false, 0, true);
 		this._redUpBtn.addEventListener(MouseEvent.ROLL_OVER, this.onToolRollOver, false, 0, true);
 		this._redUpBtn.addEventListener(MouseEvent.ROLL_OUT, this.onToolRollOut, false, 0, true);

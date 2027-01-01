@@ -1784,6 +1784,28 @@ class TestMain {
 		// 所有者侧自动测试（issue 验收：不阻塞合并）。
 		runner.addCase(new shim.ViewportRemapModelTest());
 		runner.addCase(new shim.ViewportRemapLogTest());
+		// issue #484（write-tests 阶段，对 not-implemented stub / 无闸接线 /
+		// 缺陷读写通道失败）：[触屏] 买完东西后多出一条说明一直不消失；长按
+		// 「升级土地」却没有说明。三个受测面：①TouchTipGateModelTest 钉悬停
+		// 提示准入闸的纯判定核（shim.TouchTipGateModel——issue 要做什么第 1
+		// 条原文「没有手指按着、又不是触屏层自己合成的，就拦下」的机器化：
+		// 手指/授权双通道或允表、授权独立于手指态且抬起不关、配对冲账 out
+		// 是唯一关闭口、幂等防御位）；②TouchTipGateWiringTest 钉接线（替身
+		// stage + 真实 TouchInputRuntime/FarmLayer/LandItemRender + TIP 总线
+		// 直用 rig.app 生产同通道 + 合成钟锻造无 sleep + 原生 ROLL_OVER 的
+		// __dispatchEvent at-target 复刻）——issue 测试节前三条原文的实现
+		// 化：窗口关闭穿透 show 拦下 + TIP_HIDE 联动收编、长按满 500ms 显示
+		// 抬起收掉、点地块详情授权期放行收起后回拦，外加按下期穿透放行的
+		// 稳定性钉；③ToolBarTipTextTest 钉「写读同一通道」端到端（空实例
+		// 驱动三写入法 + ROLL_OVER → onToolRollOver → showTip 记账）——
+		// 爪印/升级土地对 ClipProps 侧表红（缺陷：只写 ToolBase.tipText 自
+		// 有属性），普通锄头参照面 pre-fix 即绿。拦截手段/优先级取值/
+		// TouchInput.hx 类头更正/handbook 补充归 implement 不进单测的面。
+		// TouchInput/TouchGestureModel 既有测试一条不动（issue 原文「现有
+		// 测试原样通过」）
+		runner.addCase(new shim.TouchTipGateModelTest());
+		runner.addCase(new shim.TouchTipGateWiringTest());
+		runner.addCase(new module.uitools.widgets.ToolBarTipTextTest());
 		Report.create(runner);
 		runner.run();
 	}

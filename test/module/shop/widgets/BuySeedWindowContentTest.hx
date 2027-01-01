@@ -270,4 +270,27 @@ class BuySeedWindowContentTest {
 		Assert.isTrue(html.indexOf("成熟时间：") < 0,
 			"查无作物时不出『成熟时间：』行；对照锚点，修复前亦绿");
 	}
+
+	// ============ issue #467 追加用例（write-tests，对照锚点）============
+
+	// issue #467 现象节「少了第一行『作物类型：一季作物』」的内容侧锚点：
+	// 牧草详情串本身永远以作物类型行开头（BuySeedWindow.as:173-178 拼串
+	// 模板首行在前，其后才是成熟时间/预计产量等行），购买窗里看不到它
+	// 是 openfl 给 htmlText 落光标到文末、排版收尾把 scrollV 滚到光标行
+	// 所致（滚动面的契约钉在 test/shim/HtmlTextFirstLineTest.hx）——本用例
+	// 钉死「首行＝作物类型」，防后续改动把行序重排后滚动判据失去前提。
+	// 既有各用例只断 indexOf(...) >= 0（包含），首行位置从未被钉。
+	// 对照锚点：#327 修复后本断言即绿（issue #467 不改 buildContent）。
+	public function test_buildContent_grass_first_line_is_crop_type_row():Void {
+		pinCrops();
+		var win = fakeWindowWith(grassPayload());
+		var html = win.buildContent();
+		Assert.equals(0, html.indexOf("作物类型：一季作物"),
+			"牧草详情串第 0 位起就是『作物类型：一季作物』（getChineseNum(1)=\"一\"，"
+			+ "BuySeedWindow.as:173 + :176-178 的「季作物」追加；issue #467 现象节的内容侧锚点"
+			+ "——窗口里看不到是滚动所致，非拼串缺行）；对照锚点");
+		Assert.equals("作物类型：一季作物", html.substr(0, html.indexOf("<br")),
+			"第一个 <br 前的整行是『作物类型：一季作物』（行序防重排钉：作物类型行永远第一，"
+			+ "其后才是成熟时间/预计产量等——BuySeedWindow.as:173-183 模板行序）；对照锚点");
+	}
 }

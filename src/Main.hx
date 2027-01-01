@@ -6,6 +6,7 @@ import shim.DeviceFonts;
 import shim.DiagLog;
 import shim.FlashVars;
 import shim.FrameRateGlue;
+import shim.HtmlTextFirstLine;
 import shim.PlayerBox;
 import shim.SwfUrlBase;
 
@@ -52,6 +53,12 @@ class Main extends FarmLite {
 		// issue #290：纯中文 Verdana 文本按原版宋体行度量排版的帧扫描接线
 		//（#if android 内生效，html5/eval 无操作——挂钩点选型见该 shim 头注）
 		DeviceFontLink.install();
+		// issue #467：HTML 说明文字框光标归零（openfl 给 htmlText 落光标到
+		// 文末、排版收尾把 scrollV 滚到光标行——Flash 无此行为；牧草购买窗
+		// 少首行即它）。html5 在这里接自带帧扫描（#if html5 内生效）；android
+		// 由上面 DeviceFontLink 的同一帧扫描携带调用；eval 空体——接线裁决
+		// 见 shim.HtmlTextFirstLine 类头「运行时接线」节
+		HtmlTextFirstLine.install();
 		FlashVars.inject(@:privateAccess Lib.current.__loaderInfo);
 		super();
 		PlayerBox.install();

@@ -1732,6 +1732,16 @@ class TestMain {
 		// RefreshScenarioContractTest/RefreshMoneyScenarioContractTest
 		// 一条不动（issue 原文「原样通过」）
 		runner.addCase(new shim.AndroidHiddenUiTest());
+		// issue #467（write-tests 阶段，对 src/shim/HtmlTextFirstLine.hx 的
+		// throw stub 失败）：HTML 文字框光标归零共用函数 HtmlTextFirstLine.
+		// applyToTextField 的契约钉板——牧草购买窗详情串超高被 openfl 的
+		// htmlText-光标跟随滚动（TextField.hx:2602-2604 → :2388 布局收尾
+		// 重放 → __updateScrollV）滚离首行：处理后停在 scrollV == 1 且
+		// 二次布局稳定；幂等重入不置脏、滚过的不拉回；白萝卜对照（放得下
+		// 的字段无可见变化）；可输入/选字中/代码主动滚过（控制台形态）三类
+		// 不被触碰。字段按 swf 库实例化次序复刻 cropDetail 形态
+		// （farmui_full_v_40/swf.xml cid 572），详情串真调 buildContent。
+		runner.addCase(new shim.HtmlTextFirstLineTest());
 		Report.create(runner);
 		runner.run();
 	}

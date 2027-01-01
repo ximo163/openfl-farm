@@ -2899,7 +2899,13 @@
   但次序必须在 range 补洞之后（setSelection 可能是首次真实布局的
   触发点，落点必须已按补过的 range 排）。防：凡「重设 htmlText 让
   文本变多」的修复，写完先推溢出账（textHeight vs height-4）——
-  caret-follow 滚动、range 洞是同一根藤上的两个瓜。
+  caret-follow 滚动、range 洞是同一根藤上的两个瓜。（#467 补记：该坑
+  **已统一处理**——`shim.HtmlTextFirstLine.applyToTextField`（src/shim/
+  HtmlTextFirstLine.hx）按判据（不可选中/不可输入/无焦点/HTML 内容/空
+  选区/caret≠0）自动归零，android 挂在 DeviceFontLink 帧扫描里、html5
+  自带 install 帧扫描；**新窗口不用再单独 setSelection(0,0)**，#97/
+  #136 两处归零保留不动；判据与幂等契约钉在 test/shim/
+  HtmlTextFirstLineTest.hx。）
 - **eval 测滚动/溢出类陷阱必须复刻 swf 库实例化次序，否则陷阱在 eval
   上永不现形**：haxelib swf 的 AnimateDynamicTextSymbol.__createObject
   比裸建 TextField 多两步——bounds 宽高（twips/20）与

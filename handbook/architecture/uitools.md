@@ -280,8 +280,10 @@ broadcastEvent(ENTER_FRAME→FRAME_CONSTRUCTED→EXIT_FRAME) 后才 __render，
 textHeight）读未修正布局——只影响多行 height=max(25,textHeight) 的钉高
 一个分支差，单行恒走 25px 钳位无影响（登记不修，修它要改 openfl 本体
 或翻译类）。html5/eval 不接线（#137 实测两目标走兜底 ascent=size 偏差
-肉眼不可辨，issue 明示只修 Android）——因此 **T1 场景基线不漂移**
-（场景跑 html5/node 链，wiring 不生效），CI 门禁无需重录。
+肉眼不可辨，issue 明示只修 Android）——**度量侧**因此 T1 场景基线不
+漂移（场景跑 html5/node 链，本扫描不生效）。#467 起本扫描在 android
+多携带一件事：`HtmlTextFirstLine.applyToTextField`（见下节）——它自带
+html5 侧帧扫描，T1 基线漂移面以那一节为准。
 
 **影响面**：真机上所有走格式通道的文本——纯中文行基线上移 0.146484em
 （窗口标题族 BaseWindow→Panel Label Verdana 16 粗体、qui 按钮文字
@@ -289,6 +291,37 @@ textHeight）读未修正布局——只影响多行 height=max(25,textHeight) �
 即 Verdana 自身）；雅黑/SimSun/SimHei 等 CJK 原生族不受影响（豁免）。
 真机验收归所有者（「完成任务」等窗口标题竖直居中、按钮文字不变差）；
 字形光栅化残差（NotoSansCJK 的 CJK 字形笔画重心≠宋体）容器内不可验证。
+
+### HTML 说明文字框光标归零（`src/shim/HtmlTextFirstLine.hx`，issue #467）
+
+**坑**：openfl 给字段设置 `htmlText` 时把光标放到文末（TextField.hx
+:2602-2604 的 `__isHTML` 分支；`set_text` 的 else 分支则归 0——陷阱只在
+HTML 字段），此后每次排版收尾都重放 `setSelection`（:2388）→
+`__updateScrollV` 把 `scrollV` 滚到光标行（:2509 起）；文字总高超过
+字段高时首行被滚出可见带，三后端的 `lineIndex < scrollV - 1` 跳过条件
+把它整行跳过。Flash 不随 htmlText 自动滚动——症状即「购买窗详情少了
+第一行」（牧草：多一行特殊用途超框；白萝卜 7 行放得下所以「正常」）。
+
+**统一收口（不要再逐个窗口补）**：`HtmlTextFirstLine.applyToTextField`
+按五条判据归零——不可选中（`selectable == false`：swf 侧说明字段
+noSelect；代码建的滚动字段裸 `new TextField()` 默认 true——这是「被动
+伪滚动」与「代码主动滚动」的判别面，控制台/日志/滚动条文本区全靠它
+豁免）、不可输入、无焦点、内容是 HTML、空选区，且光标不在 0 才动——
+`setSelection(0, 0)` 一行，`scrollV` 同步回 1。判据按光标位、不按
+「是否超高」（查超高会强制布局，帧扫描稳态每帧置脏）；幂等：光标已 0
+什么都不做。契约钉在 `test/shim/HtmlTextFirstLineTest.hx`（write-tests
+阶段）。#97 HelpGuideWiring、#136 FresherTaskWiring 的既有归零保留不动
+（本函数到那里幂等跳过）；**新窗口不用再单独归零**。
+
+**接线（implement 裁决）**：android 挂在 `DeviceFontLink.scanTree`
+（上面那趟帧扫描本就遍历全部 TextField，归零接在度量写入之后——
+`setSelection` 可能是该字段首次真实布局，落点必须已按修正过的度量排）；
+html5 本类自带 `install()` 同款双相位扫描（`#if html5`，Main 构造链在
+`DeviceFontLink.install` 之后调；html5 没有度量扫描，这趟扫描只服务归零）；
+eval 不接线。**T1 基线注意**：与度量侧不同，归零在 html5 生效——记录
+场景里若有文字比框高的 HTML 说明字段，旧基线存的正是「缺首行」的坏形态，
+视觉自回归会在这些窗口红——那是修复生效不是回归，用 scenario 的
+`--update-record` 重录，别改回代码迁就旧基线（裁决面见 render-gate 页）。
 
 **嵌入字体桩的第三路（#140，`src/module/Main_EMBED_FONT_A.hx`）**：
 设备字体走别名/格式通道，嵌入字体 embedFontA 不用本表——它是注册进

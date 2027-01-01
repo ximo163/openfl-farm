@@ -153,6 +153,10 @@ class DeviceFontLink {
 	 * - EXIT_FRAME 末扫（三广播同段连发后才 __render——结构保证）：帧
 	 *   处理器与 FRAME_CONSTRUCTED 相位突变的文本在 __render 前补齐，
 	 *   **像素渲染永不出现未修正形态**（同帧无闪烁）。
+	 * #467 增补：同一扫描在 android 上还携带 HtmlTextFirstLine.
+	 * applyToTextField（HTML 说明字段光标归零，次序理由见 scanTree 行注
+	 * 与该类头注的接线节）——html5 侧该函数自带 install 帧扫描，不经过
+	 * 本类。
 	 * 已知残差（登记不修）：突变与量测读同调用序列的边例（set_text 后同帧
 	 * 同步 textChanged→setSize 读 textHeight）读到的是未修正布局——只影响
 	 * 多行文本的 height=max(25,textHeight) 钉高一个分支差（0.146em≈1.76px
@@ -195,17 +199,24 @@ class DeviceFontLink {
 	}
 
 	/** 显示树全遍历，对每个 TextField 跑一次格式通道（幂等——无变化零
-	 *  成本，见 applyToTextField 头注）。SimpleButton 的四态对象不是容器
-	 *  子件、递归穿不进——但核过原版用法：SimpleButton 系符号的状态里不放
-	 *  TextField，原版需要按钮旁文字的（UIController.as:93 tfSize）把
-	 *  TextField 作为**兄弟件**挂在同一容器里，兄弟件本就在递归覆盖内，
-	 *  覆盖无缺口。嵌套容器由递归自然覆盖。 */
+	 *  成本，见 applyToTextField 头注）与 issue #467 的 HTML 说明字段光标
+	 *  归零（幂等同款，判据/契约见 HtmlTextFirstLine 类头）。SimpleButton
+	 *  的四态对象不是容器子件、递归穿不进——但核过原版用法：SimpleButton
+	 *  系符号的状态里不放 TextField，原版需要按钮旁文字的（UIController.as:93
+	 *  tfSize）把 TextField 作为**兄弟件**挂在同一容器里，兄弟件本就在递归
+	 *  覆盖内，覆盖无缺口。嵌套容器由递归自然覆盖。 */
 	private static function scanTree(obj:openfl.display.DisplayObject):Void {
 		if (obj == null) {
 			return;
 		}
 		if (Std.isOfType(obj, openfl.text.TextField)) {
 			DeviceFontMetrics.applyToTextField(cast obj);
+			// issue #467：同一扫描携带光标归零，不另开第二趟全树遍历。
+			// 次序固定在度量写入之后——归零的 setSelection 经
+			// __updateScrollV→__updateLayout 可能是该字段首次真实布局，
+			// 落点必须已按修正过的度量排（#136「setSelection 必须在补洞
+			// 之后」同族教训）
+			HtmlTextFirstLine.applyToTextField(cast obj);
 			return;
 		}
 		if (Std.isOfType(obj, openfl.display.DisplayObjectContainer)) {

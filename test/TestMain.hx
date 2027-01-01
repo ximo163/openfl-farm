@@ -1816,6 +1816,25 @@ class TestMain {
 		runner.addCase(new shim.TouchTipGateModelTest());
 		runner.addCase(new shim.TouchTipGateWiringTest());
 		runner.addCase(new module.uitools.widgets.ToolBarTipTextTest());
+		// issue #509（write-tests 阶段，对实现前状态失败）：[装饰] 「告示牌」
+		// 页所有格子空白无图——loadBillBoard 用裸 Loader 网络加载 swf，没走
+		// LocalSwfLoader 本地库。三个受测面：①BoardAssetReconcileTest 钉对账
+		// 门：nc_data.php <boards> 段 35 个看板 swf ↔ libraries.xml 声明 +
+		// legacy-assets.txt 同步行、豁免恰 1 件（missing：board/90019.swf 部署
+		// 包无文件，原版这一格也没有图）、部署包缺失集 == 豁免集（新缺失当场
+		// 红）；write-tests 全量普查零 LEAK（swf_code_audit）、zlib 全过、34
+		// 件转换全过——豁免别无借口件；②shim.LocalSwfLoaderBoardIdTest 钉
+		// 映射（恒绿）：diy/board/5.swf → board_5、与 diy/5.swf 的 id 不同，
+		// 加既有 board_1 与新入库 90020/90473 号段；③common.view.
+		// MaterialProxyBillBoardTest 钉 loadBillBoard 本地化（对实现前状态
+		// 失败——eval 上裸 Loader.load 在 openfl Loader.hx:411 直接抛）：走
+		// 本地取库通道、完成后子对象 94×94 居中 + _loaded + 回调内
+		// hideLoading、#470 推迟窗内换牌最后显示后一个、移除格子的完成回调
+		// 零伤害（不抛/不回挂/不写坏 childObjcet——issue 注意事项「回调不会
+		// 改到别的牌子」的移除半边）。
+		runner.addCase(new BoardAssetReconcileTest());
+		runner.addCase(new shim.LocalSwfLoaderBoardIdTest());
+		runner.addCase(new common.view.MaterialProxyBillBoardTest());
 		Report.create(runner);
 		runner.run();
 	}

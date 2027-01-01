@@ -1742,6 +1742,26 @@ class TestMain {
 		// 不被触碰。字段按 swf 库实例化次序复刻 cropDetail 形态
 		// （farmui_full_v_40/swf.xml cid 572），详情串真调 buildContent。
 		runner.addCase(new shim.HtmlTextFirstLineTest());
+		// issue #468（write-tests 阶段，对 src/shim/InGamePayModel.hx 的
+		// throw stub 失败）：[元宝买不了东西] 元宝付款出口的纯逻辑核——原
+		// 版元宝付款经网页付款页（pay.php+pay.htm，SwfAppLib.pay.showBuy 弹
+		// iframe，c1.js:1040）完成，手机上没有网页、QQOutlets.available 恒
+		// false 把它一起关掉。契约测试钉 issue 要做什么的全部可测面：
+		// url_params 解析表（cgi_farm_shop_pay.php:84 回显九字段，每 shopType
+		// 一条真实形状，含飞机 ai 空串）/payitem 编号表（pay.php:74-143
+		// app==353 分支表逐行，黑土地「后端已加过 1 不要再加」、飞机不
+		// 支持类型→null 不静默）/确认窗规格（标题「购买道具」c1.js:1072、
+		// 两行文字 pay.htm:23+pay.php:35-36、元宝不够 pay.php:44、buy_fb==0
+		// 与不支持类型 pay.php:40、恰好买得起不拦）/扣款闸（一次确定一次
+		// 请求、等待期间连点只发一次、元宝不够/buy_fb==0/编号缺位零发送、
+		// 超时后不重发）/gb_buy 回复裁决表（成功 tId/itemId 两形状、扣款数
+		// fb/FB 都认原样负数、code:50 msg 与 code:0 direction 透传、传输层
+		// 失败三形状归一 issue 原文「网络异常，请重新打开商店核对元宝」）/
+		// 回调载荷 {ret:"ok"}（c1.js:1046-1051 setBoughtRes）。窗口真实开闭、
+		// mod=gb_buy 网络层接线（reload 重试保持关闭）、Session 元宝更新、
+		// 原回调派发归 implement + CI 场景/真机验收（issue 验收节：500 元宝
+		// 买 5 元宝化肥→495）。裁决项登记在 InGamePayModel 类头。
+		runner.addCase(new shim.InGamePayModelTest());
 		Report.create(runner);
 		runner.run();
 	}

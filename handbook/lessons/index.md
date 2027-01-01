@@ -5693,3 +5693,19 @@
   后禁写 .fullscreen/.displayState，只匹配赋值不匹配 == 比较、扫 0 件
   判失败——判定核复用 test/support/SrcScan），别指望行为测试或 CI 画面
   门禁。
+
+## 2027-01 · #468 implement（eval 单测间单例状态持久：「宿主未装配」闸挡不住所有测试；Haxe 闭包不能在变量自己的初始化式里捕获该变量）
+
+- **Session/NetHelper 这类进程级单例在 eval 单测全序列里状态持久，给 shim
+  接线写的「宿主未装配即静默返回」闸只挡得住装配前的用例，挡不住「别的
+  测试设过 host」**：#468 的元宝付款出口按 ShopModelTest:1205（直驱
+  getInGamePay 的 code==1 路径）设计 host==null 早退，但 CardsGameModelTest/
+  LevelUpWindowTest 往 Session.getInstance().host 写过真 Player、单例不重置
+  ——ShopModelTest 若排在其后，host 非空、闸穿过去一路开到 registerCmd/
+  开窗链。防：闸后面的整链都必须 eval 安全（纯逻辑判定、registerCmd 只是
+  填 map、开窗经 theApp==null 的 no-op 收口）而不是只靠一道早退闸；写完
+  把「单例被测试污染后的路径」在脑里走一遍。
+- **Haxe 闭包捕获局部变量，但不能在「该变量自己的初始化式」里引用它**
+  （报 `Unknown identifier` + 一条无关的 `For function argument` 附注，
+  附注指到的是别处同名参数，别被误导）：标准写法两行——先 `var x:T = null`
+  再 `x = new Foo(function() { use(x); })`，闭包读的是调用时刻的值。

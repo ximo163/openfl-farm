@@ -52,6 +52,88 @@ LandTile 先例）；锚住后 html5 的 `ApplicationDomain.hasDefinition` 即�
 - `common/view/MaterialProxyBig`：买入窗左侧大图代理
   （MaterialProxy BIG 形态，issue #35 补）。
 
+## 元宝付款（#468：网页付款页的游戏内等价物）
+
+**原版链**（元宝扣款不在游戏里）：商店道具/装饰（ShopModel.buyToolInGame/
+buyDIYInGame）、红/黑/金土地升级、飞机各入口先走两步验价——`mod=cgi_farm_shop_verify`
+（CMD_BUY_PRECHECK）→ `mod=cgi_farm_shop_pay`（CMD_BUY_INGAME_BUY）——回
+`code:1` + `url_params`（cgi_farm_shop_pay.php:84 回显九字段：
+`pay.php?app=353&ai=…&itemId=…&itemNum=…&itemType=…&payType=…&shopType=…&vip=…&buy_fb=…`；
+黄金土地走 `mod=price_goods`、同形字段藏在回包 `url` 里），客户端交给
+`QzoneJSAPI.getInGamePay` → 原版宿主分支把它转给网页 JS 弹付款页
+（`source/core/pay.php` + `view/qf_default/pay/pay.htm` 的 iframe，
+c1.js:1040 `SwfAppLib.pay.showBuy`）——**用户在页上点「确定」才真正扣款**：
+pay.php?go_pay=1 按 app==353 分支表拼 `payitem`（shopType 2→20000+itemId、
+3→30000、4/7→40000、10→100000、12→120000、13→130000、24→240000、
+46→460000，尾缀 `-<itemNum>`，pay.php:74-143）生成
+`mync.php?mod=gb_buy&payitem=…`（pay.php:146-149），gb_buy.php 扣元宝、回
+包成功后经 `window.callbackBuy` → `setBoughtRes({ret:'ok'})`（c1.js:1043-
+1051）回调进游戏，各入口继续原流程（商店派 EVENT_BUY_TOOL_SUCCESS/
+EVENT_BUY_DIY_SUCCESS __buyType 3、红/黑土地派 MSG_PLAY_UPGRADE_RED_LAND）。
+
+**翻译侧原版为什么静默**：QQOutlets.available 恒 false（no-qzone-jsapi
+偏差）→ getInGamePay 的宿主分支永不执行、点「用元宝购买」无事发生
+（#468 现象）。付款页是部署包自己的功能、不经过 QQ，被一起关掉了。
+
+**新出口（#468，游戏内确认窗）**：`shim.InGamePayRuntime`（接线层）+
+`shim.InGamePayModel`（纯逻辑核，单测 `test/shim/InGamePayModelTest.hx`
+钉死）+ `QzoneJSAPI.getInGamePay` 非宿主分支一行接线——翻译类唯一动到
+的就是这个 else 分支；QQOutlets.available 不变，其他 QQ 出口不变。五个
+调用方一次接通：ShopModel.hx:769（商店道具/狗/狗粮/鱼食/装饰）、
+FarmApplication.hx:798/:863（红/黑土地）、FarmLandModel.hx:379（飞机——
+shopType 14 不在 pay.php 分支表，按错误提示「系统出错啦，请刷新以后
+重试！」落地不静默）、RedUpWindow.hx:1010（黄金土地）。偏差候选「元宝
+付款页改为游戏内确认窗」，待人登记 spec/deviations.json。
+
+**窗与文案**（全部照原版出处，判定序裁决见 InGamePayModel 类头）：确认
+窗走 `Consts.WINDOW_NAME_CONFIRM`（参数写法同 FarmApplication.upgradeLand：
+`{"text":…, "title":…, "confirmFn":…}`）——标题「购买道具」（c1.js:1072），
+正文两行：`您共需支付 N 元宝`（pay.htm:23）＋ VIP 行「您是VIP用户，已享受
+8折优惠。」/「成为VIP用户，可以享受8折优惠。」（pay.php:35-36）；元宝不够
+「您的元宝不够！」（pay.php:44，严格小于判定）；buy_fb==0 与不支持的
+shopType「系统出错啦，请刷新以后重试！」（pay.php:40，适用面扩到两处是
+issue 裁决——pay.php 自身因第二道 if 覆盖最终文案其实是「您的元宝不够！」，
+以 issue 为准）。点取消什么都不发生。
+
+**gb_buy 接线**（细节裁决全在 InGamePayRuntime 类头，此处只留要点）：
+cmd 号自取 468（issue 号，原版客户端从不发这个 mod、CommandDefs 无此
+常量）经原版自己的 `ServerServices.registerCmd`（ServerServices.as:309-328）
+挂进 m_cmdMap，翻译类零改动；请求走 `NetHelper.sendRequest`（POST，登录态
+farmKey/farmTime/uIdx 由 Protocol.encodeForHttp 附带）——mync.php 的鉴权
+因此过。成功/失败回调**同体**：gb_buy 成功回包 code:0 在 decodeResult 走
+错误 VO（m_extra＝整只回包），html5 上 JS 宽松相等把它送进成功回调、
+eval 送进失败回调，onReply 只认载荷形状、不依赖落哪个回调。成败判定：
+成功＝回包含 tId（装饰 itemId）；扣掉的元宝在 fb/FB 字段（狗/装饰大写
+FB、其余小写 fb，负数原样）；失败文字取 msg（code:50 形状）否则
+direction（code:0 只有 direction 形状——狗的成功回包也带非空 direction
+「购买成功。」，**不能拿 direction 非空判失败**）；传输层失败三形状
+（超时/断网 RequestNetError、非 JSON ReponseError、null）统一提示
+「网络异常，请重新打开商店核对元宝」。
+
+**防重复扣款**（issue 硬需求，等价物对照在 InGamePayRuntime 类头）：
+一次确认至多一次请求——per-model `_sent` 一经置位永不清（超时后服务器
+侧可能已扣款，重发即重复扣款，补救文案指向重开商店而非重试）；等待回复
+期间新交易静默忽略（c1.js:1041 `!urlParam || SwfAppLib.pay.buyDlg` 守门
+的等价物）；发送口在途位再拒一次重入。不自动重试是默认而非接线：
+HttpOperationEx 的 reload 重发规则全仓默认关闭、NetHelper.reSendRequest
+两处调用各自由触发请求自身的回包驱动，没有路径会重发 gb_buy。
+
+**成功三步**（顺序照 issue，理由见 InGamePayRuntime 类头）：先
+`Session.updateHostAccount(0, 0, fbDelta)` 第三参更新元宝显示（负数原样
+传、夹回 0 由 Session 自理，先例 ShopController.hx:120-121——商店
+__buyType 3 的成功分支自身两样都不做，所以都归出口做）→ 原成功回调以
+`{ret:"ok"}` 调（setBoughtRes 载荷形状）→ 弹「购买成功」（
+WINDOW_NAME_ALERT + ALERT_TYPE_SUCCESS）。
+
+**eval 安全**：`Session.host` 空判先于 registerOnce（eval 单测直驱
+ShopModel 回调的用例 ShopModelTest:1205 走到这里时宿主未装配，静默返回
+——但单测间单例状态持久，CardsGameModelTest/LevelUpWindowTest 设过 host
+后仍可能非空：之后链上 registerCmd/parseUrlParams/windowFor 全纯逻辑
+eval 安全，开窗经 app() → NetHelper.theApp 在 eval 恒 null → no-op，
+eval 全程无窗无网）。牧场侧另有同形直连（mc/control/MainCommand.
+onInGamePreCheckSuccess 直调 `QQOutlets.call("SwfAppLib.pay.showBuy",…)`，
+不经 getInGamePay）——同样静默无果，不在本单接线面，属后续跟进项。
+
 ## 符号与素材（无新库声明）
 
 全走 SymbolClass 垫片（根包 shim 类 + `dceAnchor` #35 段）：

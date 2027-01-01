@@ -1835,6 +1835,22 @@ class TestMain {
 		runner.addCase(new BoardAssetReconcileTest());
 		runner.addCase(new shim.LocalSwfLoaderBoardIdTest());
 		runner.addCase(new common.view.MaterialProxyBillBoardTest());
+		// issue #512（write-tests 阶段，对 not-implemented stub 失败）：[牧场入口
+		// 2/7] mcloader 配置层——①common.INITest 钉 INI 六取值方法
+		// （getModuleUrl/getMaterialUrl/getHost/getCommonUrl/loadingUrl/
+		// getMaterialTip）与 getPostUrl mode/xymode 分支在 php 生成的 mc_main
+		// 真实配置样本（test/fixtures/mc-main.xml）上的行为：五素材 farmui1/
+		// farmui2/commonui/wild_ui/title 配置序、无 size 属性空串、moduleList2
+		// 不入查询路径、null-data 降级、loading/submodule/postUrl@common 缺位
+		// 空串（mc_main 配置即如此）；②common.LocalDataTest 钉 set useflag 位串
+		// 解码（qzone/xymode=="" 支读位 7、xiaoyou 支读位 6、steal/login 恒
+		// 位 5/4、短串/非"1"字符）与四个行内初值（YD_FONT_COLOR/CSS 两串/
+		// module）；③com.qzone.corelib.js.JSProxyTest 钉 JSProxy 缺方法的宿主
+		// 不可用兜底（checkLogin=0/getSex=1/getParams=null 等逐字不对称）与
+		// getUserPortraitUrl 数字分片 %4+1/campus 尺寸档位后缀纯拼接。
+		runner.addCase(new common.INITest());
+		runner.addCase(new common.LocalDataTest());
+		runner.addCase(new com.qzone.corelib.js.JSProxyTest());
 		Report.create(runner);
 		runner.run();
 	}

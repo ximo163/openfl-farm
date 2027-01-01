@@ -45,6 +45,38 @@ class INI {
 		return param1;
 	}
 
+	// INI.as:65-80（getModuleUrl——issue #512 write-tests 签名面 stub；
+	// 返回 AS3 Object → Dynamic，键 url/statusText/size）
+	public function getModuleUrl(param1:String):Dynamic {
+		throw new Error("not implemented");
+	}
+
+	// INI.as:96-124（getMaterialUrl——issue #512 write-tests 签名面 stub；
+	// 返回 AS3 Array（元素 Object 键 url/statusText/size）→ Array<Dynamic>）
+	public function getMaterialUrl(param1:String):Array<Dynamic> {
+		throw new Error("not implemented");
+	}
+
+	// INI.as:50-58（getHost——issue #512 write-tests 签名面 stub）
+	public function getHost():String {
+		throw new Error("not implemented");
+	}
+
+	// INI.as:82-94（getCommonUrl——issue #512 write-tests 签名面 stub）
+	public function getCommonUrl():String {
+		throw new Error("not implemented");
+	}
+
+	// INI.as:141-153（loadingUrl——issue #512 write-tests 签名面 stub）
+	public function loadingUrl():String {
+		throw new Error("not implemented");
+	}
+
+	// INI.as:155-170（getMaterialTip——issue #512 write-tests 签名面 stub）
+	public function getMaterialTip(param1:String):String {
+		throw new Error("not implemented");
+	}
+
 	// INI.as:30-48（getPostUrl——issue #88 命令层（MainCommand.sendChat/
 	// TinItemCommand.buyTool 武器通道）与测试驱动需要真行为，按 mcloader
 	// 原文充身：mode=="qzone" 或 xymode=="" → postUrl.@url 否则 @url_pengyou。

@@ -122,6 +122,58 @@ class LocalData {
 	public static var limitedTimes:Int = 3;
 	public static var getFriendListDelay:Int = 3000;
 
+	// —— issue #512 write-tests 补齐的 10 个静态位签名面 stub（行号对应
+	// mcloader 反编译 LocalData.as）。**行内初值不在本阶段落**：static var
+	// 声明即实现，若在此写初值，初值测试在实现前就绿，违反 write-tests
+	// 「新测试必须先红」；implement 阶段按 LocalData.as 原文逐字补初值
+	// （YD_FONT_COLOR=3355443、CSS_A_HOVER/CSS_A_HOVER_AD 两个 CSS 串、
+	// module=""），其余无行内初值（原文如此）。
+
+	// LocalData.as:11（textGlowFilter:Array——FarmWorld ctor :79 写
+	// [new GlowFilter(16777215,1,3,3,7)]；Array → Array<Dynamic>）
+	public static var textGlowFilter:Array<Dynamic>;
+
+	// LocalData.as:17
+	public static var showCdkeyEntry:Bool;
+
+	// LocalData.as:19
+	public static var commonUrl:String;
+
+	// LocalData.as:39
+	public static var ownerHeadUrl:String;
+
+	// LocalData.as:65（farmlands:Sprite）
+	public static var farmlands:Sprite;
+
+	// LocalData.as:69（initTime:int——FarmWorld :78 写 getTimer()、:197 消耗）
+	public static var initTime:Int;
+
+	// LocalData.as:73（YD_FONT_COLOR——行内初值 3355443 待 implement 补）
+	public static var YD_FONT_COLOR:Int;
+
+	// LocalData.as:75/77（CSS_A_HOVER/CSS_A_HOVER_AD——两个 CSS 串行内
+	// 初值待 implement 按原文逐字补）
+	public static var CSS_A_HOVER:String;
+	public static var CSS_A_HOVER_AD:String;
+
+	// LocalData.as:91（module——行内初值 "" 待 implement 补）
+	public static var module:String;
+
+	// LocalData.as:35（useflag 的私有备份位）
+	private static var _useflag:String;
+
+	// LocalData.as:126-139（set useflag——AS3 write-only setter，Haxe
+	// write-only 静态属性等价（never 读 + set 写，src/mc/control/Version.hx
+	// 的 (get, never) 镜像先例）；flashvar 拷贝循环经同名键写进这里——
+	// mode=="qzone" 或 xymode=="" 时 friendListFlag 解码第 7 位（0 基）、
+	// 否则第 6 位；stealFlag 恒第 5 位、loginFlag 恒第 4 位。issue #512
+	// write-tests 签名面 stub）
+	public static var useflag(never, set):String;
+
+	private static function set_useflag(param1:String):String {
+		throw new openfl.errors.Error("not implemented");
+	}
+
 	// LocalData.as:121-127/141-143（parameters 读写——读方向在 mode==qzone
 	// 或 xymode=="" 时有加工（LocalData.as:129），stub 直通存取，加工逻辑
 	// 随 mcloader 片充真身）

@@ -1,6 +1,7 @@
 package com.qzone.corelib.js;
 
 import common.misc.QzoneJSAPI;
+import openfl.errors.Error;
 
 /**
  * com.qzone.corelib.js.JSProxy —— JSProxy.as（mcloader_v_53/scripts，
@@ -152,5 +153,113 @@ class JSProxy {
 			var fn:Dynamic = param2;
 			fn(param1, false);
 		}
+	}
+
+	// —— issue #512 write-tests 补齐的缺方法签名面 stub（行号对应 mcloader
+	// 反编译 JSProxy.as；出口统一决策沿用已在位 10 方法的 QQOutlets 族——
+	// 宿主不可用分支行为即终态行为）。私有助手 addCallBack(:138-146) 与
+	// getUserPortraitOnCampus(:284-310) 是类内部件，不进签名面 stub。
+
+	// JSProxy.as:101-108（get isQzone——静态 getter，宿主 eval
+	// "SwfAppLib.platform.isQzone"）
+	public static var isQzone(get, never):Bool;
+
+	private static function get_isQzone():Bool {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:119-125（inviteFriend——APP_ID=372、520×520、"邀请好友开通QQ餐厅"）
+	public static function inviteFriend():Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:148-154
+	public static function flashInit():Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:156-159
+	public static function getSevTime():Float {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:161-167
+	public static function switchToFarm():Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:169-184
+	public static function getSex():Int {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:186-193
+	public static function setSevTime(param1:Float):Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:203-206
+	public static function getLoginUin():String {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:208-220
+	public static function checkLogin():Int {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:222-229
+	public static function getCookie(param1:String):String {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:231-238
+	public static function getAppParams():String {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:240-247
+	public static function selectFriend(param1:Dynamic):Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:249-267
+	public static function getUserPortraitUrl(param1:String, param2:Int = 30):String {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:278-282
+	public static function isFull():Bool {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:312-315
+	public static function getSKey():String {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:317-324
+	public static function getOnLineTime():Int {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:344-350
+	public static function setCookie(param1:String, param2:String, param3:String, param4:String, param5:Int):Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:352-359
+	public static function getParameter(param1:String):String {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:366-372
+	public static function goBack():Void {
+		throw new Error("not implemented");
+	}
+
+	// JSProxy.as:374-381
+	public static function getParams():String {
+		throw new Error("not implemented");
 	}
 }

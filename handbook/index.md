@@ -13,7 +13,7 @@
 | 网络请求与返回解析（含 #463 超时逐请求有效纪律、HttpConnectionPool 复用保护、「等回复期间置真」标记普查表） | [architecture/net.md](architecture/net.md) | `decompiled main3 framework/net/`、`legacy/deploy` 的 PHP |
 | 会话与全局数据（Session、Model、FarmLandModel、实体 Player/PoolFish） | [architecture/data.md](architecture/data.md) | `decompiled main3 common/Session.as`、`module/mainScene/farmLand/`、`entities/Player.as`、`entities/PoolFish.as` |
 | 农田场景渲染（farmLand 视图/控件、背景装饰槽、NPC、qui 窗口链） | [architecture/farmscene.md](architecture/farmscene.md) | `decompiled main3 module/mainScene/` |
-| 工具区与通用视图（uitools 模块、qui 控件子集、飘字/光标） | [architecture/uitools.md](architecture/uitools.md) | `decompiled main3 module/uitools/`、`com/qzone/qui/`、`common/view/` |
+| 工具区与通用视图（uitools 模块、qui 控件子集、飘字/光标；openfl 文字平台胶水：设备字体度量/字体链接帧扫描/HTML 说明框光标归零 #467） | [architecture/uitools.md](architecture/uitools.md) | `decompiled main3 module/uitools/`、`com/qzone/qui/`、`common/view/` |
 | 升级弹窗（module/levelup、Update.* 面板符号、levelUpUI 库） | [architecture/levelup.md](architecture/levelup.md) | `decompiled main3 module/levelup/` |
 | 站内信/留言/日志/公告（main3 module/messages + Master2 mc/view/main/window/profile 两族） | [architecture/messages.md](architecture/messages.md) | `decompiled main3 module/messages/`、`decompiled Master2 mc/view/main/` |
 | 好友列表栏（module.friend：列表/状态角标/召回/过滤/跳转好友农场；#465 android 整层隐藏——shim.AndroidHiddenUi，module.friend 一行不改） | [architecture/friends.md](architecture/friends.md) | `decompiled main3 module/friend/` |

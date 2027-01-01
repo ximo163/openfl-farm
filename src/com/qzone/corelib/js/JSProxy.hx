@@ -1,12 +1,25 @@
 package com.qzone.corelib.js;
 
 import common.misc.QzoneJSAPI;
+import openfl.errors.Error;
 
 /**
  * com.qzone.corelib.js.JSProxy —— JSProxy.as（mcloader_v_53/scripts，
- * 预加载器与 Master2 同应用域共享，Master2 反编译里无此文件）的签名面
- * stub（原类 384 loc，mcloader 片真身待译——后续模块；issue #19 只保
- * ProfileHead 头像 URL 用到的 getHead）。真身是 ExternalInterface 门面。
+ * 预加载器与 Master2 同应用域共享，Master2 反编译里无此文件）逐句对应：
+ * ExternalInterface 门面，全静态。issue #88/#93 为 mc 编译链补入 10 方法
+ * 与 addCallBackProxy 字段（各带 PORT-NOTE(qq-outlet)），issue #512 按原文
+ * 补齐其余 21 方法、通道名常量块、TIME_OFFSET/_serverTime/
+ * DEFAULT_DEBUG_QQ(=NaN) 静态位与 addCallBack/getUserPortraitOnCampus 两个
+ * 私有助手（Master2 侧 22 文件 import 的取值通道由此闭环）。
+ *
+ * PORT-NOTE(qq-outlet)：宿主集成出口统一走 shim.QQOutlets（available 恒
+ * false——独立部署无宿主，spec/deviations.json no-qzone-jsapi，QzoneJSAPI
+ * 同族决策），各方法的「宿主不可用分支」即终态行为，与原版在非 QZone 页面
+ * 的兜底一致。
+ *
+ * PORT-NOTE(class-shape)：原文 `extends EventDispatcher` 是纯静态类的
+ * 遗留父级（无实例事件面、全类无 this），照 CommonData 同款处理不落
+ * extends（本仓对静态门面类的先例）。
  */
 @:keep
 class JSProxy {
@@ -152,5 +165,275 @@ class JSProxy {
 			var fn:Dynamic = param2;
 			fn(param1, false);
 		}
+	}
+
+	// —— JSProxy.as:14-60（通道名常量块 + SIZE_*/APP_ID——原私有
+	// static const 字面量 → static final；GET_SERVER_TIME/
+	// SHOW_YELLOW_PACKAGE 本类无引用点（原文如此，照译保面））。issue #512
+	// 补齐，新方法按原文引用常量名（在位 10 方法的内联字面量形态不动）
+	private static final GET_NICKNAME:String = "SwfAppLib.method.getNickName";
+	private static final SHOW_LOGIN_WINDOW:String = "SwfAppLib.method.showLoginBox";
+	private static final GET_COOKIES_METHOD:String = "SwfAppLib.method.getCookie";
+	private static final SET_COOKIES_METHOD:String = "SwfAppLib.method.setCookie";
+	private static final CHECKLOGIN_METHOD:String = "SwfAppLib.method.getLoginUin";
+	private static final GET_SERVER_TIME:String = "SwfAppLib.method.getServerTime";
+	private static final APP_INVITE:String = "SwfAppLib.method.inviteFriend";
+	private static final GET_SEX:String = "SwfAppLib.method.getSex";
+	private static final GET_PARAMETER:String = "getParameter";
+	private static final GET_HASH:String = "SwfAppLib.method.getHash";
+	private static final SWITCH_TO_FARM:String = "switchToFarm";
+	private static final GET_HEAD:String = "SwfAppLib.method.getHead";
+	private static final GET_HEADLIST:String = "SwfAppLib.method.getHeadList";
+	private static final SHOW_DNA:String = "SwfAppLib.pay.showDna";
+	private static final GET_UPURL:String = "SwfAppLib.method.getUploadUrl";
+	private static final TO_APP:String = "C.util.toApp";
+	private static final GET_APP_PARAMS:String = "C.util.getAppParams";
+	private static final IS_APP_INSTALL:String = "SwfAppLib.method.isAppInstalled";
+	private static final SELECT_FRIENDS:String = "SwfAppLib.method.selectFriend";
+	private static final SHOW_YELLOW_PACKAGE:String = "C.canvas.showYellowPackage";
+	private static final SIZE_30:Int = 30;
+	private static final SIZE_50:Int = 50;
+	private static final SIZE_100:Int = 100;
+	private static final APP_ID:Int = 372;
+
+	// JSProxy.as:62/64（TIME_OFFSET/_serverTime 静态位）
+	private static var TIME_OFFSET:Float = 0;
+	private static var _serverTime:Float = 0;
+
+	// JSProxy.as:10（DEFAULT_DEBUG_QQ:Number 声明未初始化——AS3 Number
+	// 未初始化是 NaN；Haxe Float 静态缺省 0.0，显式 Math.NaN 保 ToNumber
+	// 语义：checkLogin 的 `int(0)||int(NaN)` 兜底两路同归 0，但 NaN 是
+	// 原文的真值形态）
+	private static var DEFAULT_DEBUG_QQ:Float = Math.NaN;
+
+	// —— issue #512 按 mcloader 原文补齐的缺方法（行号锚注见各方法；
+	// 出口统一决策沿用已在位 10 方法的 QQOutlets 族——宿主不可用分支行为
+	// 即终态行为）。
+
+	// JSProxy.as:101-108（get isQzone——宿主 eval "SwfAppLib.platform.
+	// isQzone"，`as Boolean` → 非 boolean 落 false）
+	public static var isQzone(get, never):Bool;
+
+	private static function get_isQzone():Bool {
+		if (shim.QQOutlets.available) {
+			return shim.QQOutlets.call("eval", "SwfAppLib.platform.isQzone") == true;
+		}
+		return false;
+	}
+
+	// JSProxy.as:119-125（inviteFriend——APP_INVITE 通道、APP_ID=372、
+	// 520×520 窗、"邀请好友开通QQ餐厅"）
+	public static function inviteFriend():Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.call(APP_INVITE, APP_ID, 520, 520, "邀请好友开通QQ餐厅");
+		}
+	}
+
+	// JSProxy.as:138-146（addCallBack 私有助手——addCallBackProxy is
+	// Function 转发、未绑掷 "请先绑定addCallBackProxy方法。"；`is Function`
+	// → Reflect.isFunction（AddButtonWindow 同款）。selectFriend 消费；
+	// 在位 4 方法走 QQOutlets.addCallback 等价通道（#88/#93 决策族））
+	private static function addCallBack(param1:String, param2:Dynamic):Void {
+		if (Reflect.isFunction(addCallBackProxy)) {
+			var fn:Dynamic = addCallBackProxy;
+			fn(param1, param2);
+			return;
+		}
+		throw new Error("请先绑定addCallBackProxy方法。");
+	}
+
+	// JSProxy.as:148-154（flashInit——通道名原文无常量，内联字面量）
+	public static function flashInit():Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.call("SwfAppLib.method.flashInit");
+		}
+	}
+
+	// JSProxy.as:156-159（getSevTime——墙钟秒 + TIME_OFFSET；测试面
+	// 排除（JSProxyTest 类头），原文照译）
+	public static function getSevTime():Float {
+		return Math.floor(Date.now().getTime() / 1000 + TIME_OFFSET);
+	}
+
+	// JSProxy.as:161-167
+	public static function switchToFarm():Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.call(SWITCH_TO_FARM);
+		}
+	}
+
+	// JSProxy.as:169-184（getSex——宿主不可用直返 1；`as int` → 非 int
+	// 归 0。PORT-NOTE: ExternalInterface.marshallExceptions（JS 异常
+	// 透传开关）是 Flash Player 特性，QQOutlets 无宿主通道无对应物——
+	// 丢弃，且本段在 available=false 下不可达）
+	public static function getSex():Int {
+		if (!shim.QQOutlets.available) {
+			return 1;
+		}
+		try {
+			var _loc1_:Dynamic = shim.QQOutlets.call(GET_SEX);
+			return Std.isOfType(_loc1_, Int) ? cast(_loc1_, Int) : 0;
+		} catch (e:openfl.errors.Error) {
+			return 0;
+		}
+	}
+
+	// JSProxy.as:186-193（setSevTime——`!TIME_OFFSET` 的 AS3 真值：
+	// 0/NaN 皆假经 truthy；`param1 - getTime()/1000` 的除法先于减法，
+	// 运算优先级原文如此）
+	public static function setSevTime(param1:Float):Void {
+		_serverTime = param1;
+		if (!shim.As3.truthy(TIME_OFFSET)) {
+			TIME_OFFSET = Math.floor(param1 - Date.now().getTime() / 1000);
+		}
+	}
+
+	// JSProxy.as:203-206（getLoginUin——checkLogin().toString()）
+	public static function getLoginUin():String {
+		return Std.string(checkLogin());
+	}
+
+	// JSProxy.as:208-220（checkLogin——available=false 时 _loc1_ 保持
+	// 初值 0：`return int(_loc1_) || int(DEFAULT_DEBUG_QQ)`，0||NaN 的
+	// AS3 || 取右操作数 → int(NaN)==0 → 0）
+	public static function checkLogin():Int {
+		var _loc1_:Dynamic = 0;
+		if (shim.QQOutlets.available) {
+			_loc1_ = shim.As3.intOf(shim.QQOutlets.call(CHECKLOGIN_METHOD));
+			if (shim.As3.truthy(_loc1_)) {
+				return _loc1_;
+			}
+		}
+		return shim.As3.intOf(shim.As3.or(_loc1_, DEFAULT_DEBUG_QQ));
+	}
+
+	// JSProxy.as:222-229（getCookie——available=false 回 ""；宿主回值
+	// 非串归 null（AS3 `*` → String 的返回强制））
+	public static function getCookie(param1:String):String {
+		if (shim.QQOutlets.available) {
+			var _loc1_:Dynamic = shim.QQOutlets.call(GET_COOKIES_METHOD, param1);
+			return Std.isOfType(_loc1_, String) ? cast(_loc1_, String) : null;
+		}
+		return "";
+	}
+
+	// JSProxy.as:231-238（getAppParams——同 getCookie 决策族）
+	public static function getAppParams():String {
+		if (shim.QQOutlets.available) {
+			var _loc1_:Dynamic = shim.QQOutlets.call(GET_APP_PARAMS);
+			return Std.isOfType(_loc1_, String) ? cast(_loc1_, String) : null;
+		}
+		return "";
+	}
+
+	// JSProxy.as:240-247（selectFriend——注册经 addCallBack 助手（原文
+	// 形态）+ SELECT_FRIENDS 通道）
+	public static function selectFriend(param1:Dynamic):Void {
+		if (shim.QQOutlets.available) {
+			addCallBack("friendSelected", param1);
+			shim.QQOutlets.call(SELECT_FRIENDS);
+		}
+	}
+
+	// JSProxy.as:249-267（getUserPortraitUrl——数字 uin 分片支 + campus 支
+	// 纯拼接。`!isNaN(Number(param1))` → As3.isNaN 的 Number 强转语义
+	//（Number("")==0 非 NaN，空串走首支是原文行为）；`parseInt(param1,10)`
+	// → As3.parseInt（radix 未定型：唯一分歧面是 "0x.." 形串按 16 进制
+	// 而非 AS3 显式 radix 10 的 0——数字 uin 串（部署唯一形态）两者同值）。
+	// 返回串无协议头是原文死代码形态（ABC 复核，见 JSProxyTest 类头））
+	public static function getUserPortraitUrl(param1:String, param2:Int = 30):String {
+		var _loc3_:Int = 0;
+		var _loc4_:String = null;
+		if (!shim.As3.isNaN(param1) && param1 != getLoginUin() || param1 == getLoginUin() && isQzone) {
+			_loc3_ = shim.As3.intOf(shim.As3.parseInt(param1) % 4 + 1);
+			return "" + _loc3_ + ".store.qq.com/qzone/" + param1 + "/" + param1 + "/" + param2;
+		}
+		if (param1 == getLoginUin()) {
+			if (shim.QQOutlets.available) {
+				return getUserPortraitOnCampus(shim.QQOutlets.call(GET_HASH), param2);
+			}
+			return "";
+		}
+		return getUserPortraitOnCampus(param1, param2);
+	}
+
+	// JSProxy.as:278-282（isFull——无 available 守卫原文直调两遍（trace 一
+	// 遍、Boolean 一遍）；Boolean(null)==false）
+	public static function isFull():Bool {
+		trace(shim.QQOutlets.call("C.isFull"));
+		return shim.As3.truthy(shim.QQOutlets.call("C.isFull"));
+	}
+
+	// JSProxy.as:284-310（getUserPortraitOnCampus 私有助手——`if(param1)`
+	// 空串/假值回 ""；switch 档位 30/50→2、100/default→0（_loc3_ 的
+	// charCodeAt%10 计算后不用是原文死代码，照译）；`""+param1+_loc4_`）
+	private static function getUserPortraitOnCampus(param1:String, param2:Int = 30):String {
+		var _loc3_:Int = 0;
+		var _loc4_:Int = 0;
+		var _loc5_:String = null;
+		if (shim.As3.truthy(param1)) {
+			_loc3_ = shim.As3.intOf(param1.charCodeAt(0) % 10);
+			_loc4_ = 0;
+			switch (param2) {
+				case SIZE_30:
+					_loc4_ = 2;
+				case SIZE_50:
+					_loc4_ = 2;
+				case SIZE_100:
+					_loc4_ = 0;
+				default:
+					_loc4_ = 0;
+			}
+			return "" + param1 + _loc4_;
+		}
+		return "";
+	}
+
+	// JSProxy.as:312-315（getSKey——getCookie("skey") 转发）
+	public static function getSKey():String {
+		return getCookie("skey");
+	}
+
+	// JSProxy.as:317-324（getOnLineTime——宿主回值经 int 强制：null 归 0
+	//（AS3 ToInt32(null)==0）经 As3.intOf 同语义）
+	public static function getOnLineTime():Int {
+		if (shim.QQOutlets.available) {
+			return shim.As3.intOf(shim.QQOutlets.call("SwfAppLib.method.getAppDuration"));
+		}
+		return 0;
+	}
+
+	// JSProxy.as:344-350（setCookie——param3/4/5 声明不消费，原文如此）
+	public static function setCookie(param1:String, param2:String, param3:String, param4:String, param5:Int):Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.call(SET_COOKIES_METHOD, param1, param2);
+		}
+	}
+
+	// JSProxy.as:352-359（getParameter——同 getCookie 决策族）
+	public static function getParameter(param1:String):String {
+		if (shim.QQOutlets.available) {
+			var _loc1_:Dynamic = shim.QQOutlets.call(GET_PARAMETER, param1);
+			return Std.isOfType(_loc1_, String) ? cast(_loc1_, String) : null;
+		}
+		return "";
+	}
+
+	// JSProxy.as:366-372（goBack——通道名原文无常量，内联字面量）
+	public static function goBack():Void {
+		if (shim.QQOutlets.available) {
+			shim.QQOutlets.call("C.util.goBack");
+		}
+	}
+
+	// JSProxy.as:374-381（getParams——available=false 落穿返 **null**：与
+	// 其他取值型的 "" 不对称，原文如此；通道名此处内联字面量（原文非
+	// GET_APP_PARAMS 常量引用））
+	public static function getParams():String {
+		if (shim.QQOutlets.available) {
+			var _loc1_:Dynamic = shim.QQOutlets.call("C.util.getAppParams");
+			return Std.isOfType(_loc1_, String) ? cast(_loc1_, String) : null;
+		}
+		return null;
 	}
 }

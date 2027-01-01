@@ -5620,3 +5620,15 @@ source/core/module/ui/farm/diy/board/90032.swf
 source/core/module/ui/farm/diy/board/90473.swf
 source/core/module/ui/farm/diy/board/90474.swf
 source/core/module/ui/farm/diy/board/90475.swf
+#
+# 牧场启动链加载条素材库（issue #512，mcloader common/view/Loading）：
+# 预加载器 FarmWorld loadXMLComp 建加载条后由 Loading.loadBar 裸 Loader
+# 加载（Loading.as:64-71），URL 来自 flashvar loadingUrl
+#（qf_default/mc.htm:42 "module/loading2_v_3.swf"）。swf 内容审计
+# python3 tools/swf_code_audit.py：在 main_swfs 反编译在册
+#（scripts/decompile-legacy.sh:43，legacy/decompiled/loading2_v_3/）、
+# 仅 loading_fla 两平凡动态类（Symbolxx2_1/Timeline_4 各 15 loc 无行为
+# 脚本面）——不报 LEAK，按素材入库。库 id "loading2_v_3"
+#（LocalSwfLoader.libraryIdForUrl 对 module/loading2_v_3.swf 的映射）。
+# 与 libraries.xml 同 commit 增删。
+source/core/module/loading2_v_3.swf

@@ -69,6 +69,12 @@ import openfl.display.Stage;
  *   mY+20），触屏上那里正是手掌遮挡位；修订条已进 spec/interaction-map.json
  *   本体（approved:true），本条登记摆放规则对原版桌面摆位的偏离事实。
  *   判定核/纯函数 TouchTipPlacement、接线 TouchInputRuntime 头注「#462」节）。
+ * - 「没有手指按着时不显示由 ROLL_OVER 带出的说明」（#484，所有者
+ *   2026-12-29 自动测试 run 52522446062 现象——原版桌面悬停配对完备无此
+ *   形态：触屏上窗口关闭露出底下控件收到原生 ROLL_OVER 带出的说明无配对
+ *   ROLL_OUT 收编而残留；TIP_SHOW 准入闸拦「无手指、非合成」的 show 并
+ *   联动 TIP_HIDE 收编残留。判定核 shim.TouchTipGateModel、接线
+ *   TouchInputRuntime 头注「#484」节，更正登记在下「拦截设计」第 1 条）。
  *
  * 目标闸：install() 体整段 #if android——html5/桌面编译进本类但从不激活，
  * 行为逐字节不变（web-smoke 与 T1 场景不漂移是本单验收线）。处理函数本体
@@ -110,21 +116,40 @@ import openfl.display.Stage;
  *      __onMouse 的 over/out 过渡就把原生 ROLL_OVER 送到 at-target 非捕获
  *      监听——受影响面两类：(i) hover-state 视觉（LipiSkin 悬停换帧等，
  *      该条目 approved:false、issue #231 明示不在本单范围「按现状照译
- *      不动」）；(ii) 直挂 ROLL_OVER 的 showTip 系监听（ToolBar.hx:251、
+ *      不动」）；(ii) 直挂 ROLL_OVER 的 showTip 系监听（ToolBar.hx:263、
  *      ToolBoxBar.hx:165、NavigationBar 的 onToolRollOver → showTip
  *      TIP_NAME_MOUSE）——按下即出小提示，但它的 out 配对有双兜底：
  *      原地手势由本层合成 ROLL_OUT 收掉（模型抬起/移出即发 SynthOut，
  *      onToolRollOut → hideTip，ToolBar.hx:115 同款），拖动则由原生移动
  *      流收掉（按住拖动持续合成 mousemove，hit target 一变原生过渡自然
- *      补发 ROLL_OUT）——净效果「提示随按即出、随抬/随移即收」，无残留
- *      （issue 验收线「点按钮后 tooltip 不残留」达成），代价是按下期有
- *      一个瞬态提示（结构上无法避免：穿透发生在按下第一帧，而 spec
- *      「普通点击不调出 Tip」判的是整手势净效果）。hover-tip 主链
- *      （ToolTipLayer 走 stage 冒泡位 MOUSE_OVER，上条可拦截）与
- *      hover-detect 链（useCapture 监听，原生无捕获阶段本就收不到，见
- *      第 2 条）都不在这条穿透面上，三条 approved 语义不被穿透破坏。
- *      改不进：吞掉穿透要动翻译类的监听（issue 禁止）或 openfl 引擎
- *      内部（仓库外），均不可得。
+ *      补发 ROLL_OUT）——净效果「提示随按即出、随抬/随移即收」，代价
+ *      是按下期有一个瞬态提示（结构上无法避免：穿透发生在按下第一帧，
+ *      而 spec「普通点击不调出 Tip」判的是整手势净效果）。
+ *      **「无残留」的更正（// issue #484，2027-01-01）**：上面这条净效果
+ *      只对**手势期内**的穿透成立（原地/拖动都有配对 out 收编）。漏掉的
+ *      是第二种形态：**没有手指按着时**，窗口关闭露出底下控件，openfl
+ *      抬起后段的 over/out 过渡（或补的鼠标移动）给控件派原生
+ *      ROLL_OVER——手指早已抬起，永不产生配对的 ROLL_OUT，showTip 带
+ *      出的说明一直残留（issue #484 现象 1，所有者 2026-12-29 自动测试
+ *      run 52522446062：商店买完东西关窗后「幸运数字3 预计所得：340」
+ *      等说明不消失；商店/仓库/背包/工具栏/右上角图标所有挂 ROLL_OVER
+ *      出说明的监听同受其害）。处理不在本条穿透面上——ROLL_OVER 本体
+ *      依旧拦不住；#484 改在提示总线侧收：**TIP_SHOW 准入闸**（触屏层
+ *      以更高优先级监听 TipEvent.TIP_SHOW，没有手指按着、又不是触屏层
+ *      自己合成的就拦下，拦下的同时联动一发 TIP_HIDE 把窗口关闭时带出
+ *      的残留说明一并收掉；判定核 shim.TouchTipGateModel，接线与逐条
+ *      裁决在 TouchInputRuntime.hx 类头「#484」节）。按下期的穿透瞬态
+ *      提示照旧保留（手指通道放行——它的收编归配对 out，不属闸要灭
+ *      的对象）；#440 的地块轻点常显详情由合成授权通道放行（授权在
+ *      手指抬起后仍有效——FarmLandsView 的详情链是 100ms 延时的异步
+ *      链，TIP_SHOW 晚于整次手势到达闸），下一次按下的冲账 out 关闭
+ *      授权后穿透 show 落回拦下面。
+ *      hover-tip 主链（ToolTipLayer 走 stage 冒泡位 MOUSE_OVER，上条
+ *      可拦截）与 hover-detect 链（useCapture 监听，原生无捕获阶段本
+ *      就收不到，见第 2 条）都不在这条穿透面上，三条 approved 语义不
+ *      被穿透破坏。穿透本体改不进：吞掉穿透要动翻译类的监听（issue
+ *      禁止）或 openfl 引擎内部（仓库外），均不可得——#484 的准入闸
+ *      收的是穿透的**效果**（提示总线侧），不是穿透本身。
  *    MOUSE_DOWN/MOUSE_MOVE/MOUSE_UP/CLICK 一律放行（press/drag/move-track/
  *    click 语义原样，只是 down/move/up 顺路喂模型）。
  *

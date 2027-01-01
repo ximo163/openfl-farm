@@ -2,8 +2,8 @@ package shim;
 
 /**
  * shim.TouchTipGateModel —— 触屏「悬停提示准入闸」的纯判定核（// issue #484
- * 的纯逻辑面；write-tests 阶段 stub，方法体抛 not implemented，implement
- * 原地填）。
+ * 的纯逻辑面；TIP_SHOW 的监听/拦截/抑制、TIP_HIDE 联动收编、事件接线全归
+ * TouchInputRuntime（#321 以来触屏层接线的唯一实例入口），不进单测）。
  *
  * 为什么在 shim/：桌面 Flash 有真指针，悬停出 Tip 的配对（ROLL_OVER 出、
  * ROLL_OUT 收）天然完备；触屏上 openfl 的原生 ROLL_OVER 不可拦截
@@ -16,9 +16,7 @@ package shim;
  * implement 交付的 TouchInput.hx 头注，本模型只是被它消费的判定核。
  *
  * 本类只装纯逻辑：准入判定（单测受测面，契约由 test/shim/
- * TouchTipGateModelTest.hx 钉死）。TIP_SHOW 的监听/拦截/抑制、TIP_HIDE
- * 联动收编、事件接线全归 implement 的 TouchInputRuntime（#321 以来触屏层
- * 接线的唯一实例入口），不进单测。
+ * TouchTipGateModelTest.hx 钉死）。
  *
  * —— 输入（wiring 喂，模型不读事件、不读真实时间）——
  * - onFingerDown()/onFingerUp()：手指按下/抬起。wiring 在 stage 捕获优先位
@@ -59,35 +57,51 @@ package shim;
  * 两通道皆否 → 拦下：没有手指、又不是触屏层自己合成的——窗口关闭露出
  * 底下控件收到的原生 ROLL_OVER 带出的 show 正落此格（issue 现象 1 的
  * 缺陷链末端）。
+ *
+ * —— 实现形态（implement 登记）——
+ * 两个布尔即足：m_fingerDown（手指通道）与 m_synthAuthorized（合成授权）。
+ * 授权是**配对口**语义不是计数器——配对的生产/消费面在 TouchGestureModel
+ * 的合成指令队列（over 唯一产出点、out 唯一冲账点），重复喂入（杂散
+ * down/up/over/out）不改变语义，幂等防御位契约钉在测试
+ * test_idempotent_inputs_do_not_corrupt_state。
  */
 class TouchTipGateModel {
+	// 手指通道（规则 1）：onFingerDown 置真、onFingerUp 置假——按下期的原生
+	// 穿透瞬态提示放行（它的收编归配对 out，不属本闸要灭的对象）
+	private var m_fingerDown:Bool;
+
+	// 合成授权（规则 2）：onSynthOver 置真、配对的 onSynthOut 置假——授权在
+	// 手指抬起后仍然有效（#440 常显的异步详情链，TIP_SHOW 晚于整次手势到达）
+	private var m_synthAuthorized:Bool;
+
 	public function new() {
-		throw new openfl.errors.Error("not implemented");
+		m_fingerDown = false;
+		m_synthAuthorized = false;
 	}
 
 	/** 手指按下（wiring 在 stage 捕获优先位的 MOUSE_DOWN 入口喂）。 */
 	public function onFingerDown():Void {
-		throw new openfl.errors.Error("not implemented");
+		m_fingerDown = true;
 	}
 
 	/** 手指抬起（MOUSE_UP 入口喂；先于同次 pump 的合成派发——合成 out 的
 	 * buttonDown=false 与原生「抬后的 out」同形的既有纪律镜像）。 */
 	public function onFingerUp():Void {
-		throw new openfl.errors.Error("not implemented");
+		m_fingerDown = false;
 	}
 
 	/** pump 泵出合成 over（SynthOver/SynthOverPersistent 同喂），**派发前**喂。 */
 	public function onSynthOver():Void {
-		throw new openfl.errors.Error("not implemented");
+		m_synthAuthorized = true;
 	}
 
 	/** pump 泵出合成 out，**派发前**喂；离树兜底跳过的冲账 out 照样喂。 */
 	public function onSynthOut():Void {
-		throw new openfl.errors.Error("not implemented");
+		m_synthAuthorized = false;
 	}
 
 	/** TIP_SHOW 拦截点的准入判定（规则见类头）：true = 放行，false = 拦下。 */
 	public function allowTipShow():Bool {
-		throw new openfl.errors.Error("not implemented");
+		return m_fingerDown == true || m_synthAuthorized == true;
 	}
 }

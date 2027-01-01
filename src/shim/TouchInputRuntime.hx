@@ -18,6 +18,7 @@ import common.view.tip.LandInfoTip;
 import common.view.tip.MouseTip;
 import entities.BagItem;
 import events.CursorEvent;
+import events.TipEvent;
 import framework.layers.FarmLayer;
 import framework.layers.TipLayer;
 import mc.control.ViewControl;
@@ -292,6 +293,52 @@ import shim.TouchGestureModel.TouchGestureAction;
  * (5) **html5/桌面不变**：install 目标闸（TouchInput.hx）保证本类只在
  *     android 接线——帧钩子构造即挂但本类实例只存在于 android；eval 测试
  *     直接构造走同一接线（TouchInputWiringTest 先例）。
+ *
+ * —— #484 悬停提示准入闸（没有手指按着、又不是触屏层自己合成的，拦下；
+ * 判定核 shim.TouchTipGateModel，单测 test/shim/TouchTipGateModelTest.hx，
+ * 接线级契约 test/shim/TouchTipGateWiringTest.hx）——
+ * 缺陷链（issue 现象 1，所有者 2026-12-29 自动测试 run 52522446062 实机
+ * 录像与坐标推导）：商店点「确定」→ 购买窗关闭 → 手指位置底下露出商店
+ * 格子 → openfl 抬起后段的 over/out 过渡（或补的鼠标移动）给格子派**原生
+ * ROLL_OVER**（不可拦截，TouchInput.hx 类头拦截设计第 1 条——穿透登记
+ * 当时只算了「按下期穿透瞬态提示」一种形态，漏掉的就是这种**没有手指
+ * 按着**的穿透）→ onTileItemOver → showTip → 手指早已抬起、永不产生配对
+ * 的 ROLL_OUT，说明一直残留；商店/仓库/背包/工具栏/右上角图标所有挂
+ * ROLL_OVER 出说明的监听同受其害。接线裁决四条：
+ * (1) **拦截点＝m_app 的 TIP_SHOW，priority 1000**：TipControl.show 把
+ *     TIP_SHOW 派到 msgCenter（生产上即 FarmApplication 本体——
+ *     FarmApplication implements IMsgCenter 转发 m_dispatcher，
+ *     FarmApplication.hx:417-421/:510-513），TipLayer 注册在 priority 0
+ *     （TipLayer.hx:111）且本闸的 install 晚于 TipLayer 注册
+ *     （FarmApplication.startup 末尾）——同优先级按注册序派发会落在
+ *     TipLayer 后面失去拦截面，只能靠 priority > 0 抢前。stopImmediate
+ *     Propagation 终止同事件的剩余监听循环＝「TipLayer 同位的 priority-0
+ *     监听收不到」的净效果。牧场的 mc/view/main/tip 族（McAPI 通道的
+ *     静态 TipControl.show）不走农场 TIP_SHOW 总线，天然在闸外，与 #462
+ *     「牧场半边 scope 外不触碰」同款边界。
+ * (2) **拦下联动一发 TIP_HIDE**（issue 要做什么第 1 条末行「商店、仓库
+ *     等窗口关闭时，若它带出的说明还在，也要收掉」）：穿透 show 被拦下时
+ *     前一个合法提示可能仍在屏（含 TipLayer 300ms 待显窗内已暂存未建的
+ *     那一发）——收编走 FarmApplication.hideTip（FarmApplication.hx:835，
+ *     #440 离树兜底同款通道，内部判 farmView/tipCtrl 非空）；TipLayer.
+ *     onTipHide 对空表/无提示 no-op（TipLayer.hx:97-104），无提示时无害。
+ *     TIP_HIDE 与 TIP_SHOW 异型，重入派发不会回到本闸。
+ * (3) **喂入面与时机**（判定核类头「输入」节的纪律镜像）：手指态在
+ *     onTouchDown/onTouchUp 的捕获优先位入口喂（m_gestureActive 的镜像
+ *     ——捕获位先于同事件后段的 over/out 过渡跑，穿透 show 到达闸时手指
+ *     状态已就位；onTouchUp 里喂在 pump 之前，与 m_gestureActive 的结帐
+ *     序同款）；合成授权在 pump 的 SynthOver/SynthOverPersistent/
+ *     SynthOut 三支**派发前**喂（m_tipFollowWindow 置位先于派发的同款
+ *     纪律——合成派发链上的监听同步 showTip 时准入状态须已就位）；
+ *     #440 离树兜底跳过的冲账 SynthOut 照样喂——hideTip 兜底已收详情，
+ *     授权不能跟着悬案残留。
+ * (4) **html5/桌面不变**：install 目标闸保证本类实例只存在于 android
+ *     （与帧钩子同一句裁决 (5)）——闸监听构造即挂但 html5 上无人构造
+ *     本类，桌面悬停配对语义逐字节不变。
+ * 穿透面登记：闸只灭「无手指、非合成」的 show——按下期的穿透瞬态提示
+ * （结构保留面，拦截设计第 1 条）由手指通道放行，其收编仍归配对 out
+ * 不归本闸；代码主动显示的提示经接线普查（issue PR 说明的逐处归类）
+ * 全部是 hover 驱动监听或牧场半边静态通道，无误伤面。
  */
 class TouchInputRuntime {
 	// 光标层复扫周期（ENTER_FRAME 帧数）：~0.4s@24fps，推导见 TouchInput.hx
@@ -340,6 +387,11 @@ class TouchInputRuntime {
 	// TouchGestureAuditModelTest.hx 契约——四候选判据行在模型侧组装，本类
 	// 只喂观测与落盘，头注「#382 手势审计接线」节）
 	private var m_audit:TouchGestureAuditModel;
+
+	// #484 悬停提示准入闸的判定核（单测受测面，test/shim/
+	// TouchTipGateModelTest.hx 契约——两通道或允的机器化，本类只喂手指态/
+	// 合成授权与执行拦截，头注「#484」节）
+	private var m_tipGate:TouchTipGateModel;
 
 	// #324 本次手势的滚动写入面（onDown 经 findScrollBase 解析宿主后读一次；
 	// 起始位/上界/页尺寸的快照取法见头注「#324 列表内容拖动接线」节）
@@ -403,6 +455,15 @@ class TouchInputRuntime {
 		m_listScroll = new TouchListScrollModel(TouchInput.TOLERANCE_PX);
 		// #382：手势审计核（无参构造——不持第二份阈值，长按时长由 m_model 独裁）
 		m_audit = new TouchGestureAuditModel();
+		// #484：准入闸判定核（无参构造——手指态/合成授权由本类喂入）
+		m_tipGate = new TouchTipGateModel();
+		// #484：TIP_SHOW 拦截点（类头「#484」节裁决 (1)——priority 1000 抢在
+		// TipLayer 的 priority 0 之前；install 晚于 TipLayer 注册，同优先级按
+		// 注册序派发会落在它后面失去拦截面）。msgCenter 即 m_app 本体（生产上
+		// FarmApplication implements IMsgCenter 转发 m_dispatcher——
+		// FarmApplication.addEventListener 判 m_dispatcher 非空，未装配的替身
+		// rig 上是 no-op 无害）
+		m_app.addEventListener(TipEvent.TIP_SHOW, onTipShowGate, false, 1000);
 		m_scrollBar = null;
 		m_scrollStartPos = 0;
 		m_scrollMaxPos = 0;
@@ -454,6 +515,9 @@ class TouchInputRuntime {
 		if (m_synthesizing) {
 			return;
 		}
+		// #484：手指态喂准入闸（捕获优先位入口——先于同事件后段的 over/out
+		// 过渡跑，穿透 show 到达闸时手指状态已就位，类头「#484」节裁决 (3)）
+		m_tipGate.onFingerDown();
 		m_lastX = param1.stageX;
 		m_lastY = param1.stageY;
 		// #440：点击常显目标解析——命中落在非荒地 LandItemRender 子树内时，
@@ -510,6 +574,10 @@ class TouchInputRuntime {
 		// #324：拖动核在此武装吞灭配对 CLICK（onUp 无增量产出，无需取走）
 		m_listScroll.onUp();
 		m_gestureActive = false;
+		// #484：手指抬起喂准入闸（m_gestureActive 结帐序的镜像——先于下方
+		// pump 的合成派发，抬起后段的穿透 show 到达闸时手指已离屏，类头
+		// 「#484」节裁决 (3)）
+		m_tipGate.onFingerUp();
 		pump();
 		// #382：审计的 up 结账必须在 pump 之后（头注「#382 手势审计接线」节
 		// 契约 (1)——帧饿路径的 SynthOver 由 m_model.onUp 到点复检入队、pump
@@ -535,6 +603,25 @@ class TouchInputRuntime {
 		flushAuditLines();
 		if (gestureSwallow || listSwallow) {
 			param1.stopImmediatePropagation();
+		}
+	}
+
+	// —— #484 悬停提示准入闸的拦截点（头注「#484」节）——
+
+	// TIP_SHOW 拦截点（类头裁决 (1)/(2)）：准入判定核说拦即拦——
+	// stopImmediatePropagation 把本事件挡在 TipLayer 的 priority-0 监听之外
+	//（同优先级注册序派发，本闸 priority 1000 恒先跑），并联动一发 TIP_HIDE
+	// 收编前一个可能仍在屏的合法提示（商店、仓库等窗口关闭时若它带出的说明
+	// 还在也要收掉，issue 要做什么第 1 条末行；TIP_HIDE 幂等——TipLayer.
+	// onTipHide 对空表/无提示 no-op）。放行面零干预——事件原样走完剩余监听
+	// 循环，本闸不产生任何副作用
+	private function onTipShowGate(param1:TipEvent):Void {
+		if (m_tipGate.allowTipShow() == true) {
+			return;
+		}
+		param1.stopImmediatePropagation();
+		if (m_app != null) {
+			m_app.hideTip();
 		}
 	}
 
@@ -873,6 +960,10 @@ class TouchInputRuntime {
 					// 已出」是 m_model 的判定结果，审计核只记账不重算 500ms；先回报
 					// 再判派发面，替身/非显示目标派不出去不影响记账）
 					m_audit.onTipFired();
+					// #484：合成授权开，**派发前**喂——合成派发链上的监听同步
+					// showTip 时准入状态须已就位（类头「#484」节裁决 (3)，
+					// m_tipFollowWindow 置位先于派发的同款纪律）
+					m_tipGate.onSynthOver();
 					// #462：长按摆放窗口开（类头裁决 (1)——置位先于派发，派发链
 					// 内若同步出提示（非 Timer 延时的直挂监听）也已覆窗）
 					m_tipFollowWindow = true;
@@ -883,6 +974,11 @@ class TouchInputRuntime {
 					synthRoll(hit, MouseEvent.ROLL_OVER);
 					synthMouse(hit, MouseEvent.MOUSE_OVER);
 				case SynthOut(target):
+					// #484：合成授权冲账关，**派发前**喂——含下方离树兜底整发
+					// 跳过的冲账 out（hideTip 兜底已收详情，授权不能跟着悬案
+					// 残留，类头「#484」节裁决 (3)）；out 之后到达的 show 已被
+					// 配对的 ROLL_OUT→hideTip 收编，重显的是死提示
+					m_tipGate.onSynthOut();
 					// #462：长按摆放窗口收（同批复位——hideTip 的 ROLL_OUT 链与
 					// 窗口同生共死；非长按手势的配对冲账复位恒 false 幂等无害）
 					m_tipFollowWindow = false;
@@ -913,6 +1009,11 @@ class TouchInputRuntime {
 				//（tip=persist 词表见 TouchGestureAuditModel 类头）
 				case SynthOverPersistent(target):
 					m_audit.onPersistentTipFired();
+					// #484：常显支同喂合成授权开（**派发前**，准入语义不区分
+					// 长按支与常显支——#440 的异步详情链 TIP_SHOW 晚于整次手势
+					// 到达闸，授权必须在手指抬起后仍有效，类头「#484」节
+					// 裁决 (3)）
+					m_tipGate.onSynthOver();
 					var hit:InteractiveObject = asInteractive(target);
 					if (hit == null) {
 						continue;

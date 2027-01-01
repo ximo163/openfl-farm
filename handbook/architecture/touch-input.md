@@ -1,4 +1,4 @@
-# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452 / #462，port 层有意偏差）
+# 触屏输入适配层（#231 / #9 / #291 / #292 / #321 / #324 / #382 / #452 / #462 / #484，port 层有意偏差）
 
 android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out 与 click 天然
 成对；android 上 lime 把触摸合成鼠标事件（`SDL_TOUCH_MOUSE_EVENTS`）后**按下
@@ -55,6 +55,20 @@ android 真机上的悬停语义补全层。桌面 Flash 有真指针，over/out
   平移照旧），纵向位移超容差（复用 TOLERANCE_PX=12）进入内容拖动、内容
   跟手，抬起吞掉配对 CLICK（松手不误开购买窗）。判定核
   `TouchListScrollModel`、接线见下「#324 列表内容拖动」节。
+- **#484 悬停提示准入闸**（所有者 2026-12-29 自动测试 run 52522446062
+  现象 1）：#231 的穿透登记曾认为穿透瞬态提示「无残留」——那只对**手势
+  期内**成立。漏掉的形态：**窗口关闭露出底下控件时，没有手指按着也会
+  收到原生 ROLL_OVER**（商店点「确定」→ 购买窗关闭 → 手指位置底下的
+  商店格子收到 openfl 抬起后段过渡/补鼠标移动派发的原生 ROLL_OVER →
+  onTileItemOver → showTip），手指早已抬起、永不产生配对 ROLL_OUT，说明
+  一直残留；商店/仓库/背包/工具栏/右上角图标所有挂 ROLL_OVER 出说明的
+  监听同受其害。ROLL_OVER 本体依旧拦不住，收在提示总线侧：触屏层以
+  priority 1000 监听 m_app 的 TipEvent.TIP_SHOW，**没有手指按着、又不是
+  触屏层自己合成的**就拦下（stopImmediatePropagation 挡在 TipLayer 的
+  priority-0 监听之外），拦下的同时联动一发 TIP_HIDE 把窗口关闭时带出
+  的残留说明一并收掉。判定核 `TouchTipGateModel`、接线见下「#484 悬停
+  提示准入闸」节；不误伤面：按下期的穿透瞬态提示（手指通道放行）、
+  #440 地块轻点常显详情（合成授权通道——授权在手指抬起后仍有效）。
 
 全部新代码在 `src/shim/`，翻译类一行不动（照译的 ROLL_OVER/MOUSE_OVER/
 ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选「悬停→长按
@@ -72,8 +86,9 @@ ROLL_OUT 监听保持原样，被合成事件自然喂到）。deviation 候选�
 | `src/shim/TouchListScrollModel.hx` | #324 列表内容拖动纯判定核：宿主解析静态（`findScrollBase` 父链最近可见且可用的纵向滚动宿主——双通道：真 ScrollBase 公共字段 `vScrollBar` 三读 visible/enabled/scrollMode，替身走 ClipProps 令牌；**LINE 行单位宿主不算可用**（scrollMode==LINE 不介入——review-impl 2026-12-24 驳回点收口，单位是行+整表 rebuild+批准面外，机器依据在模型类头「implement 增补」节）；`isScrollbarHit` 滚动条子树不介入）+ 钳制纯公式（`clampContentPosition` 钳 [0, maxScrollPosition−pageSize]，上界为负坍缩 0）+ 三态手势机（IDLE/PENDING/DRAGGING：onset＝|v| 严格超容差且 |v|>=|h| 纵向主导含 45°；DRAGGING 粘性、每 move 产一条**全量位移取负**的增量；抬起武装一次性吞灭）。**单测受测面**，契约由 `test/shim/TouchListScrollModelTest.hx` 钉死（28 用例含对角归属表/钳制表/LINE 排除表/粘性/吞灭不泄漏） |
 | `src/shim/TouchGestureAuditModel.hx` | #382 手势审计纯判定核：拦截链观测（onDown/onUp/onClick 的坐标+命中链、onTipFired 回报——move/tick 不喂）→ 可区分四候选的日志行三元组 {level, category, message}（手势行/CLICK 行吞灭来源判词/noPairedClick 残留预警；category 恒 CAT_GESTURE，来源词表 DiagLog.SWALLOW_* 不手拼）。**#440 增量**：onPersistentTipFired 常显回报（wiring 泵出 SynthOverPersistent 时调）——手势行 tip 段三值 1/persist/0，常显**不武装配对账**（配对 CLICK 不被吞且可能不来，noPairedClick WARN 是长按候选 2 的判据面，常显冲出即假预警）。不落盘不碰显示对象不读真实时间。**单测受测面**，契约由 `test/shim/TouchGestureAuditModelTest.hx` 钉死（四候选序列表逐字格式 + 判据两两可区分 + 防御位/延迟冲账/拷贝语义/unknown 渲染/链段构造表）+ `test/shim/TouchGestureAuditPersistentTest.hx` 钉常显词表 |
 | `src/shim/TouchTipPlacement.hx` | #462 长按提示摆放纯逻辑（规格数值 非自决——spec hover-tip 条所有者 2026-12-29 修订原文「至少 45 个逻辑单位」）：`place(fingerX, fingerY, tipWidth, tipHeight, stageWidth, stageHeight)` → 左上角坐标。几何契约逐条在类头：默认左上（右缘不超过手指、下缘在手指上方 45）、左边放不下贴屏幕左边（竖直约束不变）、上方放不下放手指左侧（右缘离手指 45、上边贴屏幕顶）、任何情况不进手指右下方开象限。纯函数无副作用——接线对拍依赖同输入逐位一致。**单测受测面**，契约由 `test/shim/TouchTipPlacementTest.hx` 钉死（表驱动六用例 + 高向防御行 + 未钳位域跟随严格变化） |
+| `src/shim/TouchTipGateModel.hx` | #484 悬停提示准入闸纯判定核：两通道或允——**手指按着**（onFingerDown/onFingerUp）放行（按下期穿透瞬态提示是结构保留面，收编归配对 out 不归闸）；**合成授权开着**（onSynthOver/onSynthOut——SynthOver/SynthOverPersistent 同喂 over）放行，授权在手指抬起后仍有效（#440 异步详情链 TIP_SHOW 晚于整次手势到达）、配对合成 out 是唯一冲账口；两通道皆否拦下（窗口关闭穿透 show 的落点）。授权是配对口语义不是计数器，重复喂入幂等。不读事件不读真实时间。**单测受测面**，契约由 `test/shim/TouchTipGateModelTest.hx` 钉死（准入主表八行 + 幂等防御位） |
 | `src/shim/TouchInput.hx` | #321 起缩为**接线点 + 登记面**：`install`（目标闸 + 幂等闸，委托 TouchInputRuntime）+ 实现参数常量（TOLERANCE_PX/FLASH_TIMEOUT_MS/PASTURE_*/FARM_NO_SEGMENT_WINDOW_MS）+ 拦截设计/合成事件形态/接线选型/参数取值的历史裁决登记（类头——改接线先读它） |
-| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归）。**#462 增量**：EXIT_FRAME 帧钩子摆放改写——长按窗内（pump 的 SynthOver 置位/SynthOut 复位，常显支不开窗）把 TipLayer 子件里的跟随族提示按 TouchTipPlacement.place 输出直写 x/y（帧末、同帧渲染之前，首次可见即新位）；族白名单 isFollowTip（MouseTip/CropInfoTip/DiyMouseTip/HistoryItemTip，LandInfoTip 显式排除）+ TipLayer 类型扫描缓存发现。接线裁决五条（窗口/族判定/发现通道/改写/html5 不变）与穿透面登记在其类头「#462」节，接线级契约 `test/shim/TouchTipPlacementWiringTest.hx` |
+| `src/shim/TouchInputRuntime.hx` | **接线实现**（#321 从 TouchInput 的 `#if android` 段提取成实例类，构造即接线：`new(stage, app)`）：stage 捕获优先位拦截、喂模型、合成派发（ROLL_OUT 跳过场景层）、光标层可见性拨动、SET_CURSOR/ViewControl 监听、两工具栏高亮（农场写按钮显示态）+ 背包格子高亮对账、ENTER_FRAME 心跳与复扫；**#324 增量**：down/move/up 喂 TouchListScrollModel + 增量流钳写 `vScrollBar.scrollPosition`（fold 进按下起始位快照，见下「#324 列表内容拖动」节）+ CLICK 吞灭闸两核并联。#321 的接线裁决（排除名单/内层帧号通道/SimpleButton 态写入/背包对账）与 #324 的接线/喂养裁决登记在其类头。**接线级测试受测面**：`test/shim/TouchInputWiringTest.hx` 用真实 FarmLayer + CursorLayer + eval 替身 Stage 走「按下→抬起→CLICK」全链；`test/shim/TouchListScrollWiringTest.hx` 用空实例 TileList + 真 VScrollBar 走「按下→move→抬起→CLICK」断言 scrollPosition 网格读回与吞灭。**#382 增量**：拦截链四口喂 TouchGestureAuditModel（onDown/Up/Click 坐标+命中链、pump 泵出 SynthOver 时 onTipFired 回报）+ drainLines 逐条 DiagLog 落盘（接线契约三条见下「#382 手势审计接线」节——onUp 结账在 pump 后是硬序，接错会把 tip=1 丢成 armed-residue 误归）。**#462 增量**：EXIT_FRAME 帧钩子摆放改写——长按窗内（pump 的 SynthOver 置位/SynthOut 复位，常显支不开窗）把 TipLayer 子件里的跟随族提示按 TouchTipPlacement.place 输出直写 x/y（帧末、同帧渲染之前，首次可见即新位）；族白名单 isFollowTip（MouseTip/CropInfoTip/DiyMouseTip/HistoryItemTip，LandInfoTip 显式排除）+ TipLayer 类型扫描缓存发现。接线裁决五条（窗口/族判定/发现通道/改写/html5 不变）与穿透面登记在其类头「#462」节，接线级契约 `test/shim/TouchTipPlacementWiringTest.hx`。**#484 增量**：TIP_SHOW 准入闸接线——m_app 的 TipEvent.TIP_SHOW 挂 priority 1000 拦截点（抢在 TipLayer 的 priority-0 注册之前——同优先级按注册序派发会落在它后面失去拦截面）、手指态在 onTouchDown/onTouchUp 捕获优先位入口喂（m_gestureActive 结帐序镜像）、合成授权在 pump 的 SynthOver/SynthOverPersistent/SynthOut 三支**派发前**喂（#440 离树兜底跳过的冲账 out 照样喂）、拦下即 stopImmediatePropagation + 联动 TIP_HIDE（FarmApplication.hideTip 同款通道，幂等无害）。逐条裁决与穿透面登记在其类头「#484」节，接线级契约 `test/shim/TouchTipGateWiringTest.hx` |
 | `src/module/FarmApplication.hx:982` | 唯一接线点：`shim.TouchInput.install(this)`，startup 末尾、`RefreshButton.install`（:976）之后一行 |
 
 **目标闸**：`install()` 体整段 `#if android`——html5/桌面编译进类但永不激活，
@@ -99,7 +114,11 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
     （ToolBar/ToolBoxBar/NavigationBar 的 onToolRollOver）——后者按下即
     出提示但有双兜底：原地手势由合成 ROLL_OUT 收掉（onToolRollOut →
     hideTip）、拖动由原生移动流收掉（hit target 变 → 原生过渡自然补发
-    ROLL_OUT），净效果无残留，代价是按下期瞬态提示（结构上不可避免）。
+    ROLL_OUT），净效果是按下期瞬态提示（结构上不可避免）。
+    **「无残留」的更正（#484，2027-01-01）**：该净效果只对**手势期内**
+    的穿透成立——**没有手指按着时**窗口关闭露出底下控件也会收到原生
+    ROLL_OVER，带出的说明无配对 out 收编而残留（issue #484 现象 1）；
+    收编改在提示总线侧（TIP_SHOW 准入闸），见「#484 悬停提示准入闸」节。
     这是 openfl 事件体系的结构约束不是本层疏漏；吞掉穿透需要动翻译类
     监听（issue 禁止）或 openfl 引擎内部（仓库外）。onNativeHover 的
     四型注册保留只是对称保险，对原生 roll 实际无效。
@@ -543,6 +562,79 @@ set_mX/set_mY；DIY/HistoryItemTip 同款 +15~+20 下移），真机上那里正
   长按链全真）：首次可见位＝纯函数输出、容差内移动跟随同规则、抬起换目标
   长按重算、LandInfoTip 不变。
 
+## #484 悬停提示准入闸（窗口关闭后底下的控件收到 ROLL_OVER）
+
+自动测试 run 52522446062（2026-12-29）暴露的缺陷链：商店点购买窗
+「确定」→ 窗口关闭 → 手指位置底下露出商店格子 → openfl 给它派**原生
+ROLL_OVER**（抬起后段的 over/out 过渡或补的鼠标移动——抬起事件的过渡
+在主事件派发**之后**跑，手指状态此时已离屏）→ `ShopView.onTileItemOver`
+→ `showTip` → 手指早已抬起、永不产生配对 ROLL_OUT，说明一直残留（点别
+的东西、开关窗口都不消失，点农场空白才没有）。所有挂 ROLL_OVER 出说明
+的地方（商店、仓库、背包、工具栏、右上角图标）同受其害。为什么不能用
+#231 的穿透收编：那是「手势期内有配对 out」的机制，这种穿透**没有手指
+按着**、根本没有配对 out 可指望；ROLL_OVER 本体依旧拦不住（结构约束，
+见上「不能破坏的约定」）——所以收在**提示总线侧**：
+
+- **判定核** `TouchTipGateModel`（单测受测面，结构表新行）：两通道或允
+  ——①手指按着放行（按下期穿透瞬态提示是结构保留面，收编归配对 out 不
+  归本闸）；②合成授权开着放行（pump 的 SynthOver/SynthOverPersistent
+  同喂开、配对 SynthOut 冲账关）。授权**必须在手指抬起后仍有效**：
+  FarmLandsView 的详情链是异步的——合成 ROLL_OVER 的捕获监听只启动
+  100ms 延时器（FarmLandsView.hx:659 `new Timer(100, 1)`），onMouseOverTimer
+  才 showTip，TIP_SHOW 晚于整次手势到达闸——没有这条通道，#440 的轻点
+  常显详情会被本闸亲手掐死（issue 原文「不能误伤」）。两通道皆否拦下：
+  窗口关闭穿透 show 正落此格。
+- **拦截点**：`m_app` 的 `TipEvent.TIP_SHOW` 挂 priority **1000**——
+  TipLayer 注册在 priority 0（TipLayer.hx:111）且本闸 install 晚于
+  TipLayer（startup 末尾），同优先级按注册序派发会落在它后面失去拦截
+  面，只能靠 priority 抢前。拦下 = `stopImmediatePropagation`（TipLayer
+  同位监听收不到即拦截生效）+ 联动一发 TIP_HIDE（issue 原文「商店、
+  仓库等窗口关闭时，若它带出的说明还在，也要收掉」——穿透 show 被拦
+  时前一个合法提示可能仍在屏，含 300ms 待显窗内暂存未建的那发；
+  FarmApplication.hideTip 通道，TipLayer.onTipHide 幂等无害）。
+- **喂入时机三条纪律**（接错即判据失真，全在 TouchInputRuntime 类头
+  「#484」节）：手指态在捕获优先位入口喂（先于同事件后段的 over/out
+  过渡）；合成授权在三支派发**前**喂（派发链上的监听同步 showTip 时
+  准入状态须已就位）；#440 离树兜底跳过的冲账 SynthOut 照样喂（hideTip
+  兜底已收详情，授权不能跟着悬案残留）。
+- **不误伤面**（issue 测试节稳定性契约）：按下期穿透瞬态提示放行（手指
+  通道）；长按到点显示/抬起收编照走（合成授权 + 配对 out）；#440 地块
+  轻点常显放行到下一次按下的冲账 out；**牧场的 mc/view/main/tip 族**
+  （McAPI 通道的静态 TipControl.show，WildAnimal 等）不走农场 TIP_SHOW
+  总线，天然在闸外。
+- **html5/桌面不变**：install 目标闸保证本类实例只在 android 存在——
+  闸监听构造即挂但 html5 上无人构造，桌面悬停配对语义逐字节不变。
+
+**showTip 调用处逐处归类**（issue 要求列进 PR 说明的普查面——核实结论
+是**没有**「代码主动显示、与悬停无关」的农场总线 showTip 调用处，闸的
+两通道机器面无第三分类需要）：商店 ShopView.onTileItemOver（:611/:617/
+:623/:627/:629/:631）/仓库 WarehouseView.onTileItemOver（:512/:516/:520/
+:531）/背包 MyBagView.onTileItemOver（:520）/工具栏 ToolBar/ToolBoxBar/
+NavigationBar 的 onToolRollOver/toolRollOver/ToolBar.onToolRollOver
+（:252/:170/:361/:367）/好友栏 FriendsView.onMouseOver 与 onItemMouseOver
+（:168-:178/:719-:753）/NPCView.onNPCOver（:314）/PersonInfo.onRollOver
+（:428/:430）/LeftSideToolBar.onMouseOver（:89-:98）/UIController.
+onPlaneOver（:359）/BackgroundScreen.onMouseEvent MOUSE_OVER 支（:335/
+:338）/WelcomeView.onBtnRollOver（:105）/UnlockFishWindow.onMaterial*Over
+（:72/:168）/MessageView.onHistoryItemOver（:304）/CardsGameWindow.
+onItemOver 与 ActivityGiftRollOver（:191/:197/:199）/FarmLandsView.
+onMouseOverTimer（:917，合成 ROLL_OVER 捕获链的 100ms 延时续命——#440
+常显详情，合成授权通道放行）全部是 **hover 驱动监听**——正是准入闸要
+管的通道（两通道机器面已含它们各自的放行/拦下分流）；WildAnimal
+（:195/:197/:200/:202/:367）经 `_API.showTip` → McAPI → mc/view/main/tip
+静态 TipControl（牧场半边静态通道，不走农场 TIP_SHOW 总线）天然在闸外。
+接线级契约 `test/shim/TouchTipGateWiringTest.hx`（窗口关闭穿透不显示 +
+TIP_HIDE 联动、长按显示/抬起收编、常显授权期放行与收起后拦下、按下期
+穿透放行四用例）+ 判定核契约 `test/shim/TouchTipGateModelTest.hx`。
+
+**#484 工具栏「升级土地」「爪印」无说明**（现象 2，与闸无关的读写错位）：
+ToolBar 普通工具写 ClipProps 侧表（addToolBtn :106）而「升级土地」
+（initRedUpBtn :235）「爪印」（addWildBtn :123）只写 ToolBase 自有
+tipText 属性，onToolRollOver（:252）读的是 ClipProps 侧表——两边不是
+同一个地方读出空。修 = 两写入点补 `ClipProps.set` 与 :106 一致（PORT-
+NOTE，原属性赋值保留），端到端契约 `test/module/uitools/widgets/
+ToolBarTipTextTest.hx`。
+
 ## 单测口径
 
 `test/shim/TouchGestureModelTest.hx`、`test/shim/TouchCursorFeedbackModelTest.hx`
@@ -573,6 +665,13 @@ issue 预备的「提取静态函数」后备仍按 issue 落地为 findLandInfo
 变化——红面在 stub 期「not implemented」）；`test/shim/TouchTipPlacement
 WiringTest.hx` 以同款替身 rig 走长按出提示全链钉帧末落点＝纯函数输出
 （LandInfoTip 不变是稳定性契约——stub 期平凡绿，implement 把改写面扩出
-跟随族即红）。
+跟随族即红）。**#484 准入闸受测面两件**：`test/shim/TouchTipGateModelTest.hx`
+钉判定核（准入主表八行——初始拦下/手指通道/授权通道/冲账/常显时序
+授权独立手指态 + 幂等防御位——红面在 stub 期「not implemented」）；
+`test/shim/TouchTipGateWiringTest.hx` 以 eval 替身 rig（真实 FarmLayer
++ 商店替身叶两片 + 真实 LandItemRender，TIP 总线 = FarmApplication 本体
+的生产形态）钉接线（pre-fix 红面：窗口关闭穿透 show 被记账 + 无 TIP_HIDE
+联动、常显收起后穿透 show 被记账；pre-fix 平凡绿是稳定性契约——按下期
+穿透放行/长按显示/抬起收编/常显授权期放行，闸一旦误拦即红）。
 给模型加行为先看测试文件头注的「归 implement 不进单测的面」清单——扩
 契约走新 issue 的 write-tests，不在本单测试里追加（test/** 只增不改）。

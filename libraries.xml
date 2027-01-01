@@ -854,6 +854,55 @@
          是 diy/1 背景图）。与 assets/legacy-assets.txt 同 commit 增删 -->
     <library path="assets/legacy/source/core/module/ui/farm/diy/board/1.swf" id="board_1" />
 
+    <!-- 告示牌全族（issue #509）：nc_data.php <boards> 段（:5974-6014）35 条各条
+         asset_id 经 assets 表解出的
+         module/ui/farm/diy/board/<n>.swf 非豁免全件（board_1 在上方
+         issue #8 叙事组）——告示牌页格子（BoardRenderItem →
+         MaterialProxy.loadBillBoard，// issue #509 换 LocalSwfLoader
+         走本地库）与农场左侧木牌（BackgroundModel DECOR_BILLBOARD
+         分支）两条消费链都按 GetCropID.idToBoardUrl 取同一 URL。
+         库 id board_<n>（纯数字文件名与 diy/、flower/ 撞库——board_1
+         先例目录前缀消歧，映射侧 shim/LocalSwfLoader.libraryIdForUrl
+         的 diy/board/ 特判）。豁免 1 件：90019 部署包无文件（boards
+         90019（nc_data.php:5995）→ asset 4227（:2293），原版这一格
+         同样 404 没有图），证据见 test/BoardAssetReconcileTest.hx
+         豁免登记。不 preload：原版为运行期按需网络加载。与
+         assets/legacy-assets.txt 同 commit 增删，生成器
+         tools/gen_board_libs.py（幂等，重跑只补差集） -->
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/2.swf" id="board_2" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/3.swf" id="board_3" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/4.swf" id="board_4" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/5.swf" id="board_5" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/6.swf" id="board_6" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/7.swf" id="board_7" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/8.swf" id="board_8" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/9.swf" id="board_9" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/10.swf" id="board_10" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/11.swf" id="board_11" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/12.swf" id="board_12" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/13.swf" id="board_13" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/14.swf" id="board_14" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/15.swf" id="board_15" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/16.swf" id="board_16" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/17.swf" id="board_17" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/18.swf" id="board_18" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90020.swf" id="board_90020" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90021.swf" id="board_90021" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90022.swf" id="board_90022" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90023.swf" id="board_90023" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90024.swf" id="board_90024" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90025.swf" id="board_90025" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90026.swf" id="board_90026" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90027.swf" id="board_90027" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90028.swf" id="board_90028" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90029.swf" id="board_90029" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90030.swf" id="board_90030" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90031.swf" id="board_90031" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90032.swf" id="board_90032" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90473.swf" id="board_90473" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90474.swf" id="board_90474" />
+    <library path="assets/legacy/source/core/module/ui/farm/diy/board/90475.swf" id="board_90475" />
+
     <!-- V3c 种收交互（issue #9）：收获飘字苗图库。HarvestAnimation →
          MaterialProxy getSeedName → GetCropID.getSeedUrl（nc_data.php:6021
          asset_id.s=2255 → :3068 module/ui/allcrops/Crop_2_Seed.swf），收一次

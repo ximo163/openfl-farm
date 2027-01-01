@@ -18,6 +18,7 @@ import openfl.net.URLRequest;
 import framework.api.PluginManager;
 import shim.As3;
 import shim.DiagLog;
+import shim.LocalSwfLoader;
 import shim.SymbolClass;
 
 /**
@@ -222,18 +223,29 @@ class MaterialProxy extends Sprite {
 
 	// MaterialProxy.as:257-279（Loader 直挂（94×94 居中）；完成回调用
 	// arguments[0]/callee 的自摘监听 → Haxe 命名闭包自引）
+	// PORT-NOTE(load-swf)：`new Loader()` → shim.LocalSwfLoader（// issue #509，
+	// CLAUDE.md「Loader.load 远程 swf 统一走本地库」的漏网点——告示牌页格子
+	// 因此全空白；URL 经 libraryIdForUrl 的 diy/board/ 特判映射 board_N 取
+	// 本地库，94×94 居中、_loaded、hideLoading 的顺序逐句照原文）。
+	// 完成回调只碰自己捕获的 ld、不再读 this.childObjcet：原版闭包读字段
+	// 的形态靠网络时序掩护——COMPLETE 与格子复用相撞是小概率竞态（撞上也
+	// 多为同值无害：新旧 loader 都要拉到同一 94×94）；换 LocalSwfLoader 后
+	// COMPLETE 在下一帧才派发（#470），「load() 与完成之间隔一整帧」是语义
+	// 保证，格子被 TileList 滚动复用（换牌）或清格子落进这窗是常态路径，
+	// 读字段会改到别的牌子 / null deref，issue #509 注意事项明文要求回调
+	// 不落到别的牌子上（// issue #509）。
 	public function loadBillBoard(param1:String):Void {
 		var url:String = param1;
 		this.remove();
 		this._w = this._h = 100;
-		var ld:Loader = new Loader();
+		var ld:Loader = new LocalSwfLoader();
 		ld.mouseChildren = false;
 		ld.mouseEnabled = false;
 		var onComplete:Event->Void = null;
 		onComplete = function(e:Event):Void {
-			this.childObjcet.width = this.childObjcet.height = 94;
-			this.childObjcet.x = (this._w - this.childObjcet.width) / 2;
-			this.childObjcet.y = (this._h - this.childObjcet.height) / 2;
+			ld.width = ld.height = 94;
+			ld.x = (this._w - ld.width) / 2;
+			ld.y = (this._h - ld.height) / 2;
 			e.target.removeEventListener(Event.COMPLETE, onComplete);
 			this._loaded = true;
 			this.hideLoading();

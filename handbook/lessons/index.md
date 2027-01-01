@@ -5752,3 +5752,26 @@
   上、`UIComponent.addedFn` 自摘监听 `init()` 一生只跑一次——重开仓
   从来就不归零滚动。防：issue 的「原版行为」描述当假设不当依据，动
   滚动/可见性这类状态前先读对应基类的置位时序。
+
+## 2027-01 · #509 implement（Flash 网络时序掩护下的「闭包读字段」形态，换 LocalSwfLoader 后变成串牌/null deref）
+
+- **原版 Loader 的 COMPLETE 闭包读实例可变字段，靠的是网络时序掩护，
+  不是代码正确**：MaterialProxy.loadBillBoard 原文闭包写
+  `childObjcet.width = …`——Flash 里 COMPLETE 晚于 load() 到达，格子若
+  已换牌，childObjcet 指向**新** loader、回调改的是新 loader（值恰好
+  相同，看不出错）；格子若被清空则 childObjcet 是 null、回调当场
+  TypeError（原版概率极小：清格子与 COMPLETE 撞在同一瞬）。换
+  LocalSwfLoader 后 COMPLETE 固定推迟一帧（#470），「load() 与完成之间
+  插一整帧」是语义保证不是竞态——复用/清格子落进这帧就是常态路径，
+  照译原闭包等于把小概率竞态放大成确定性串牌/崩溃。防：译
+  LocalSwfLoader 调用方的 COMPLETE 闭包时，闭包里读的每个可变实例字段
+  问一句「推迟窗内会不会被换」；会换的捕获自己的 loader/参数
+  （loadBillBoard 先例：`ld.width` 替代 `childObjcet.width`，语句序照
+  原文——换牌时 `_loaded`/`hideLoading` 时序与原版逐点一致，issue #509
+  注意事项「回调不会改到别的牌子」即此约）。
+- **「豁免 = 整机不入打包链」要两头 hygiene、且要在写之前查**：生成器
+  把未过滤的全集喂给清单追加器，首跑就把豁免件写进了
+  assets/legacy-assets.txt——好在 hygiene 检查读的是写后的现状，重跑
+  当场红出来。防：豁免过滤放在传参处（main 过滤完再喂 update_*），
+  hygiene 检查保留当第二道闸；对账门的「豁免件不得声明/不得有清单行」
+  两不变式就是这个闸的测试面。

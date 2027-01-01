@@ -206,6 +206,16 @@ class TestMain {
 		// 首个武器下标，无武器垫尾）、reload 门位、deleteItem 首命中
 		runner.addCase(new module.warehouse.house.WarehouseModelTest());
 		runner.addCase(new module.warehouse.bag.MyBagModelTest());
+		// issue #492（write-tests 阶段，对修复前实现失败）：仓库打开卡顿——
+		// 内容没变也重画全部格子。模型层：onCropsLoaded 同内容应答逐项比较
+		// 后复用原数组原对象（refreshLock 的 data==param1 硬需求）、分仓独立
+		// （变异仓重建/不变仓复用）、_ext 非空一律视为不同、裸行序排列不影响
+		// 排序后比较、事件派发不变；页签层：同一数组对象跳过 TileList 重建
+		// 但 setData 照跑（合计跟随就地改写、神仙加成中途进退更新总价、空态
+		// 提示与按钮状态逐态正确）——PlantsPage/SeedsPage/CardsPage/
+		// FishPage/RecvFlowersPage 五页全钉
+		runner.addCase(new module.warehouse.house.WarehouseCropReuseTest());
+		runner.addCase(new module.warehouse.house.widgets.WarehousePageReuseTest());
 		// issue #37：pool 功能 swf 翻译（write-tests 阶段，对 stub 失败）——
 		// WaterModel 纯逻辑：装载门位（loadFishes pending 闸 + reset/
 		// checkWhiteList）、cgi_fish_index 应答（null 关塘/数组装载 + 逐鱼

@@ -1869,6 +1869,26 @@ class TestMain {
 		// mill/uinMode 等）不串进牧场键面。
 		runner.addCase(new FarmWorldTest());
 		runner.addCase(new shim.McFlashVarsTest());
+		// issue #514（write-tests 阶段，对实现前状态失败——217 件被引用
+		// swf 未声明）：[牧场入口 4/7] 牧场素材清单与缺口：脚本对账。
+		// PastureAssetReconcileTest 是 tools/pasture_asset_reconcile.py 的
+		// 独立 Haxe 镜像（不 import 工具、逐句重推——两份推导必须同结论），
+		// 五个不变式：①普查锚（配置 34 址 + product 293/aswf 594/z 装饰
+		// 178/限购瓦 4/hunter 13/野战 wildanimal 5+weapon 7/叫声两声道门
+		// 数——门谓词逐句复刻运行期公式：声道 1 sound="1" ∩ 在售 34 头、
+		// 声道 2 ("小贴士："+tip).indexOf("    ") 门开 292/299、7 条行内
+		// tip 门关且盘上无件、盘上 56 件全部门开）；②非豁免盘上 swf 逐件
+		// libraries.xml id == libraryIdForUrl(运行期 URL) + path 落
+		// assets/legacy/source/core/<rel> + legacy-assets.txt 精确行
+		//（同 commit 改），豁免件零声明零清单行，已打包钉 1204；③豁免
+		// 13 件逐件理由（main_swfs 5/#249 钉死 3/LEAK help.swf 1/a361
+		// 活动窗 1/声道 1 门关多余件 3）；④配置引用但盘缺的 swf 集合
+		// 钉死 8 件 + 外网 CDN 1 件 + 整目录死路 1 族 + 声道 2 门开缺位
+		// 235——原版同样 404 的不造件；⑤查询串拦路（upgrade ?v=1 与
+		// 496 个 aswf ?v= URL 映射 null——shim 不剥 query 既有缺口，
+		// 钉红提醒重跑对账）+ wild_v_37.xml/animal_v_145.xml <assets>
+		// 直引。
+		runner.addCase(new PastureAssetReconcileTest());
 		Report.create(runner);
 		runner.run();
 	}

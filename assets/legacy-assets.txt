@@ -204,13 +204,17 @@ source/core/module/mc/main/commonui_v_12.swf
 # 幼仔叫声（issue #89）：ShopSeedWindow.onSoundClick/2 按 cId 拼
 # main/sound/animal/<1|2>/s<cId>.swf 经 Loader 加载（播放链 R12 归
 # #86 结论，本片不入独立播放实现——入库为防 html5 运行期 404 与后续
-# 牧场批次接线备料）。配置 mc_data.php sound="1" 共 34 个动物；部署包
-# 实际缺 1+2/s1010、2/s1027、1+2/s1497-1499 共十件（原版同样 404
-# 缺口，deviations 候选）——按磁盘实有入库，缺件不造。单文件是
+# 牧场批次接线备料）。配置 mc_data.php sound="1" 共 34 个动物；#89 的
+# 入库口径是双声道同用该门：34×2=68 个 URL 里盘缺 9 件（1+2/s1010、
+# 2/s1027、1+2/s1497-1499，原版同样 404 缺口，deviations 候选）→ 入
+# 59 件（旧注「按磁盘实有入库…共十件」不确：磁盘实有是 1/ 33 + 2/
+# 56，缺件数按同门口径是 9——#514 对账更正）。单文件是
 # IDE stub 级 ABC（192B 零交互关键词，census 实证）+ DefineSound 纯
 # 音效资产。两声道文件名相同（1/sXXXX 与 2/sXXXX），libraries.xml 按
 # snd1_/snd2_ 声道前缀消歧登记（diy/board 先例），LocalSwfLoader 同款
-# 映射：
+# 映射。#514 按声道 2 真门（「小贴士：」+tip 文本 indexOf("    ")，门开
+# 292/299——heredoc 缩进保留在文本节点首部使绝大多数过门，6291-6294/
+# 1497-1499 这 7 条行内 tip 门关且盘上无文件）另补 27 件，见下方 #514 块：
 source/core/module/mc/main/sound/animal/1/s1001.swf
 source/core/module/mc/main/sound/animal/2/s1001.swf
 source/core/module/mc/main/sound/animal/1/s1003.swf
@@ -5632,3 +5636,247 @@ source/core/module/ui/farm/diy/board/90475.swf
 #（LocalSwfLoader.libraryIdForUrl 对 module/loading2_v_3.swf 的映射）。
 # 与 libraries.xml 同 commit 增删。
 source/core/module/loading2_v_3.swf
+
+#
+# 牧场素材对账补缺（issue #514，tools/pasture_asset_reconcile.py 缺失节）：
+# 四源（mc_main.php / mc_card.php / animal_v_145.xml / wild_v_37.xml + 代码
+# 模板族）对账出的 217 件缺失，全部部署包实有、原版可构造 URL。入库前过
+# python3 tools/swf_code_audit.py：零 LEAK（本批全为 IDE stub/无字节码素材
+# 件；牧场域唯一 LEAK 是 mc/main/outswf/help.swf，自带交互 AS3，#248 专项
+# 立项，不在本批）。四族（逐件对账出处见 reconcile 报告 provenance）：
+# - mc/farm/animal a<b_s>.swf 4 件：getShopIconUrl param4 限购瓦
+#   （CropItem.hx cType==6 limitSales 分支）。
+# - mc/farm/diy z 装饰 178 件（z1 130 + z2_102 系 24 + z3_103 系 24）：
+#   GetCropID.idToDiyUrl2 拼地址（Pasture.itemsChange → DiyScene.setDIYUrl
+#   → FileLoader 队列）；_0.._8 是等级档，9-13 另有 _ok/_ing 研发两态。
+# - mc/main/sound/animal/2 声道 2 幼仔叫声 27 件：#89 按双声道同用
+#   sound="1" 门只入 59 件；#514 对账发现声道 2 的真门是「小贴士：」+tip
+#   文本 indexOf("    ")（ShopSeedWindow.hx:470-471 真公式——heredoc 缩进
+#   保留在文本节点首部，门开 292/299；6291-6294/1497-1499 这 7 条行内
+#   tip 门关且盘上无文件）——补齐盘上门开件（含 sound="0" 动物
+#   s1002/s1503/s1522：成年叫声门关、幼仔叫声门开）。原版 404 缺口
+#   不造件（声道 1 门开缺 4：1/s1010、1/s1497-1499；声道 2 真门开
+#   291 ∩ 盘缺 235；#89 口径的 sound="1" 门缺 5：2/s1010、2/s1027、
+#   2/s1497-1499）。
+# - ui/allcards Card_2001..2008：mc_card.php card@src（Master2.loadCardXML
+#   并入 INI → idToCardSrc → MaterialLoaderProxy.loadMaterial →
+#   RSLManager），库 id 取文件名原形（该目录独占 Card_N 段无撞名）。
+# 与 libraries.xml 同 commit 增删（snd2_ 前缀消歧同 #89；b_s/z/Card 无
+# 前缀——对 3674+59 个既有库 id 查重零命中）。
+source/core/module/mc/farm/animal/a1107b_s.swf
+source/core/module/mc/farm/animal/a1108b_s.swf
+source/core/module/mc/farm/animal/a1109b_s.swf
+source/core/module/mc/farm/animal/a1110b_s.swf
+source/core/module/mc/farm/diy/z1_105_1.swf
+source/core/module/mc/farm/diy/z1_106_1.swf
+source/core/module/mc/farm/diy/z1_107_1.swf
+source/core/module/mc/farm/diy/z1_108_1.swf
+source/core/module/mc/farm/diy/z1_109_1.swf
+source/core/module/mc/farm/diy/z1_110_1.swf
+source/core/module/mc/farm/diy/z1_111_1.swf
+source/core/module/mc/farm/diy/z1_112_1.swf
+source/core/module/mc/farm/diy/z1_113_1.swf
+source/core/module/mc/farm/diy/z1_114_1.swf
+source/core/module/mc/farm/diy/z1_115_1.swf
+source/core/module/mc/farm/diy/z1_116_1.swf
+source/core/module/mc/farm/diy/z1_118_1.swf
+source/core/module/mc/farm/diy/z1_119_1.swf
+source/core/module/mc/farm/diy/z1_120_1.swf
+source/core/module/mc/farm/diy/z1_121_1.swf
+source/core/module/mc/farm/diy/z1_122_1.swf
+source/core/module/mc/farm/diy/z1_123_1.swf
+source/core/module/mc/farm/diy/z1_124_1.swf
+source/core/module/mc/farm/diy/z1_125_1.swf
+source/core/module/mc/farm/diy/z1_126_1.swf
+source/core/module/mc/farm/diy/z1_127_1.swf
+source/core/module/mc/farm/diy/z1_128_1.swf
+source/core/module/mc/farm/diy/z1_129_1.swf
+source/core/module/mc/farm/diy/z1_130_1.swf
+source/core/module/mc/farm/diy/z1_131_1.swf
+source/core/module/mc/farm/diy/z1_132_1.swf
+source/core/module/mc/farm/diy/z1_133_1.swf
+source/core/module/mc/farm/diy/z1_134_1.swf
+source/core/module/mc/farm/diy/z1_135_1.swf
+source/core/module/mc/farm/diy/z1_136_1.swf
+source/core/module/mc/farm/diy/z1_137_1.swf
+source/core/module/mc/farm/diy/z1_138_1.swf
+source/core/module/mc/farm/diy/z1_139_1.swf
+source/core/module/mc/farm/diy/z1_140_1.swf
+source/core/module/mc/farm/diy/z1_141_1.swf
+source/core/module/mc/farm/diy/z1_142_1.swf
+source/core/module/mc/farm/diy/z1_143_1.swf
+source/core/module/mc/farm/diy/z1_144_1.swf
+source/core/module/mc/farm/diy/z1_145_1.swf
+source/core/module/mc/farm/diy/z1_146_1.swf
+source/core/module/mc/farm/diy/z1_147_1.swf
+source/core/module/mc/farm/diy/z1_148_1.swf
+source/core/module/mc/farm/diy/z1_149_1.swf
+source/core/module/mc/farm/diy/z1_150_1.swf
+source/core/module/mc/farm/diy/z1_151_1.swf
+source/core/module/mc/farm/diy/z1_152_1.swf
+source/core/module/mc/farm/diy/z1_153_1.swf
+source/core/module/mc/farm/diy/z1_154_1.swf
+source/core/module/mc/farm/diy/z1_155_1.swf
+source/core/module/mc/farm/diy/z1_156_1.swf
+source/core/module/mc/farm/diy/z1_157_1.swf
+source/core/module/mc/farm/diy/z1_158_1.swf
+source/core/module/mc/farm/diy/z1_159_1.swf
+source/core/module/mc/farm/diy/z1_160_1.swf
+source/core/module/mc/farm/diy/z1_161_1.swf
+source/core/module/mc/farm/diy/z1_162_1.swf
+source/core/module/mc/farm/diy/z1_163_1.swf
+source/core/module/mc/farm/diy/z1_164_1.swf
+source/core/module/mc/farm/diy/z1_165_1.swf
+source/core/module/mc/farm/diy/z1_166_1.swf
+source/core/module/mc/farm/diy/z1_167_1.swf
+source/core/module/mc/farm/diy/z1_168_1.swf
+source/core/module/mc/farm/diy/z1_169_1.swf
+source/core/module/mc/farm/diy/z1_170_1.swf
+source/core/module/mc/farm/diy/z1_171_1.swf
+source/core/module/mc/farm/diy/z1_172_1.swf
+source/core/module/mc/farm/diy/z1_173_1.swf
+source/core/module/mc/farm/diy/z1_174_1.swf
+source/core/module/mc/farm/diy/z1_175_1.swf
+source/core/module/mc/farm/diy/z1_176_1.swf
+source/core/module/mc/farm/diy/z1_177_1.swf
+source/core/module/mc/farm/diy/z1_178_1.swf
+source/core/module/mc/farm/diy/z1_179_1.swf
+source/core/module/mc/farm/diy/z1_180_1.swf
+source/core/module/mc/farm/diy/z1_181_1.swf
+source/core/module/mc/farm/diy/z1_182_1.swf
+source/core/module/mc/farm/diy/z1_183_1.swf
+source/core/module/mc/farm/diy/z1_184_1.swf
+source/core/module/mc/farm/diy/z1_185_1.swf
+source/core/module/mc/farm/diy/z1_186_1.swf
+source/core/module/mc/farm/diy/z1_187_1.swf
+source/core/module/mc/farm/diy/z1_188_1.swf
+source/core/module/mc/farm/diy/z1_189_1.swf
+source/core/module/mc/farm/diy/z1_190_1.swf
+source/core/module/mc/farm/diy/z1_191_1.swf
+source/core/module/mc/farm/diy/z1_192_1.swf
+source/core/module/mc/farm/diy/z1_193_1.swf
+source/core/module/mc/farm/diy/z1_194_1.swf
+source/core/module/mc/farm/diy/z1_195_1.swf
+source/core/module/mc/farm/diy/z1_196_1.swf
+source/core/module/mc/farm/diy/z1_197_1.swf
+source/core/module/mc/farm/diy/z1_198_1.swf
+source/core/module/mc/farm/diy/z1_199_1.swf
+source/core/module/mc/farm/diy/z1_200_1.swf
+source/core/module/mc/farm/diy/z1_201_1.swf
+source/core/module/mc/farm/diy/z1_202_1.swf
+source/core/module/mc/farm/diy/z1_203_1.swf
+source/core/module/mc/farm/diy/z1_204_1.swf
+source/core/module/mc/farm/diy/z1_207_1.swf
+source/core/module/mc/farm/diy/z1_208_1.swf
+source/core/module/mc/farm/diy/z1_209_1.swf
+source/core/module/mc/farm/diy/z1_210_1.swf
+source/core/module/mc/farm/diy/z1_211_1.swf
+source/core/module/mc/farm/diy/z1_212_1.swf
+source/core/module/mc/farm/diy/z1_213_1.swf
+source/core/module/mc/farm/diy/z1_214_1.swf
+source/core/module/mc/farm/diy/z1_215_1.swf
+source/core/module/mc/farm/diy/z1_216_1.swf
+source/core/module/mc/farm/diy/z1_217_1.swf
+source/core/module/mc/farm/diy/z1_218_1.swf
+source/core/module/mc/farm/diy/z1_219_1.swf
+source/core/module/mc/farm/diy/z1_220_1.swf
+source/core/module/mc/farm/diy/z1_221_1.swf
+source/core/module/mc/farm/diy/z1_222_1.swf
+source/core/module/mc/farm/diy/z1_223_1.swf
+source/core/module/mc/farm/diy/z1_224_1.swf
+source/core/module/mc/farm/diy/z1_225_1.swf
+source/core/module/mc/farm/diy/z1_227_1.swf
+source/core/module/mc/farm/diy/z1_228_1.swf
+source/core/module/mc/farm/diy/z1_229_1.swf
+source/core/module/mc/farm/diy/z1_230_1.swf
+source/core/module/mc/farm/diy/z1_231_1.swf
+source/core/module/mc/farm/diy/z1_232_1.swf
+source/core/module/mc/farm/diy/z1_234_1.swf
+source/core/module/mc/farm/diy/z1_235_1.swf
+source/core/module/mc/farm/diy/z1_236_1.swf
+source/core/module/mc/farm/diy/z1_238_1.swf
+source/core/module/mc/farm/diy/z1_239_1.swf
+source/core/module/mc/farm/diy/z1_240_1.swf
+source/core/module/mc/farm/diy/z2_102_0.swf
+source/core/module/mc/farm/diy/z2_102_1.swf
+source/core/module/mc/farm/diy/z2_102_10.swf
+source/core/module/mc/farm/diy/z2_102_10_ing.swf
+source/core/module/mc/farm/diy/z2_102_10_ok.swf
+source/core/module/mc/farm/diy/z2_102_11.swf
+source/core/module/mc/farm/diy/z2_102_11_ing.swf
+source/core/module/mc/farm/diy/z2_102_11_ok.swf
+source/core/module/mc/farm/diy/z2_102_12.swf
+source/core/module/mc/farm/diy/z2_102_12_ing.swf
+source/core/module/mc/farm/diy/z2_102_12_ok.swf
+source/core/module/mc/farm/diy/z2_102_13.swf
+source/core/module/mc/farm/diy/z2_102_13_ing.swf
+source/core/module/mc/farm/diy/z2_102_13_ok.swf
+source/core/module/mc/farm/diy/z2_102_2.swf
+source/core/module/mc/farm/diy/z2_102_3.swf
+source/core/module/mc/farm/diy/z2_102_4.swf
+source/core/module/mc/farm/diy/z2_102_5.swf
+source/core/module/mc/farm/diy/z2_102_6.swf
+source/core/module/mc/farm/diy/z2_102_7.swf
+source/core/module/mc/farm/diy/z2_102_8.swf
+source/core/module/mc/farm/diy/z2_102_9.swf
+source/core/module/mc/farm/diy/z2_102_9_ing.swf
+source/core/module/mc/farm/diy/z2_102_9_ok.swf
+source/core/module/mc/farm/diy/z3_103_0.swf
+source/core/module/mc/farm/diy/z3_103_1.swf
+source/core/module/mc/farm/diy/z3_103_10.swf
+source/core/module/mc/farm/diy/z3_103_10_ing.swf
+source/core/module/mc/farm/diy/z3_103_10_ok.swf
+source/core/module/mc/farm/diy/z3_103_11.swf
+source/core/module/mc/farm/diy/z3_103_11_ing.swf
+source/core/module/mc/farm/diy/z3_103_11_ok.swf
+source/core/module/mc/farm/diy/z3_103_12.swf
+source/core/module/mc/farm/diy/z3_103_12_ing.swf
+source/core/module/mc/farm/diy/z3_103_12_ok.swf
+source/core/module/mc/farm/diy/z3_103_13.swf
+source/core/module/mc/farm/diy/z3_103_13_ing.swf
+source/core/module/mc/farm/diy/z3_103_13_ok.swf
+source/core/module/mc/farm/diy/z3_103_2.swf
+source/core/module/mc/farm/diy/z3_103_3.swf
+source/core/module/mc/farm/diy/z3_103_4.swf
+source/core/module/mc/farm/diy/z3_103_5.swf
+source/core/module/mc/farm/diy/z3_103_6.swf
+source/core/module/mc/farm/diy/z3_103_7.swf
+source/core/module/mc/farm/diy/z3_103_8.swf
+source/core/module/mc/farm/diy/z3_103_9.swf
+source/core/module/mc/farm/diy/z3_103_9_ing.swf
+source/core/module/mc/farm/diy/z3_103_9_ok.swf
+source/core/module/mc/main/sound/animal/2/s1002.swf
+source/core/module/mc/main/sound/animal/2/s1007.swf
+source/core/module/mc/main/sound/animal/2/s1015.swf
+source/core/module/mc/main/sound/animal/2/s1016.swf
+source/core/module/mc/main/sound/animal/2/s1018.swf
+source/core/module/mc/main/sound/animal/2/s1020.swf
+source/core/module/mc/main/sound/animal/2/s1021.swf
+source/core/module/mc/main/sound/animal/2/s1022.swf
+source/core/module/mc/main/sound/animal/2/s1024.swf
+source/core/module/mc/main/sound/animal/2/s1030.swf
+source/core/module/mc/main/sound/animal/2/s1031.swf
+source/core/module/mc/main/sound/animal/2/s1036.swf
+source/core/module/mc/main/sound/animal/2/s1038.swf
+source/core/module/mc/main/sound/animal/2/s1042.swf
+source/core/module/mc/main/sound/animal/2/s1046.swf
+source/core/module/mc/main/sound/animal/2/s1503.swf
+source/core/module/mc/main/sound/animal/2/s1510.swf
+source/core/module/mc/main/sound/animal/2/s1512.swf
+source/core/module/mc/main/sound/animal/2/s1518.swf
+source/core/module/mc/main/sound/animal/2/s1519.swf
+source/core/module/mc/main/sound/animal/2/s1522.swf
+source/core/module/mc/main/sound/animal/2/s1524.swf
+source/core/module/mc/main/sound/animal/2/s1526.swf
+source/core/module/mc/main/sound/animal/2/s1527.swf
+source/core/module/mc/main/sound/animal/2/s1533.swf
+source/core/module/mc/main/sound/animal/2/s1543.swf
+source/core/module/mc/main/sound/animal/2/s1548.swf
+source/core/module/ui/allcards/Card_2001.swf
+source/core/module/ui/allcards/Card_2002.swf
+source/core/module/ui/allcards/Card_2003.swf
+source/core/module/ui/allcards/Card_2004.swf
+source/core/module/ui/allcards/Card_2005.swf
+source/core/module/ui/allcards/Card_2006.swf
+source/core/module/ui/allcards/Card_2007.swf
+source/core/module/ui/allcards/Card_2008.swf

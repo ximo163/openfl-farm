@@ -224,8 +224,64 @@ src/common/GetCropID.hx 是农场 main3 进程的 crop 解析器，其族不属�
   （CI swf-audit 同款）；#514 复跑结论 OK，牧场域 LEAK 只剩 help.swf
   （已立项 #248）。
 
+## 同名素材分流（#515，tools/pasture_skin_census.py + test/shim/SkinRouteTest.hx）
+
+农场（main3 链）与牧场（mcloader 链）是两套独立 swf，78 个符号名两边都有
+导出、内容 12 同 66 异。原版两个进程各装各的 SymbolClass；移植版符号类
+编译期单份、全绑了农场库，牧场侧就会拿农场皮肤（例：WindowBg 绑
+farmui_full_v_40，牧场原版取 farmui1_v_42 的另一份 200×128）。
+
+- **机制**：分流收敛在 `shim.SymbolClass` 的 bind 漏斗——`bindAny`（bind/
+  bindButton 共道）与 `bindBitmap` 的**第一条语句**调 `SkinRoute.route
+  (libraryId, symbolName)`，牧场侧按表（`src/shim/SkinRoute.hx` ROUTE
+  66 行：farmui1_v_42 37 + farmui2_v_44 3 + commonui_v_12 26）换成该名字
+  的牧场持有库（moduleList first-wins，mc_main.php:21-25），农场侧与表外
+  名字恒等。类文件不动；`bindRoot` 不分流（根时间轴无符号名）。切换单元
+  （#516/#517）在牧场入口 `SkinRoute.setSide(SIDE_PASTURE)`，进程默认
+  SIDE_FARM、农场零变化。
+- **门禁双闸（改动 ROUTE/SkinRoute 前必跑）**：`tools/pasture_skin_census.py`
+  从原始 swf + render-baseline.json + FFDec 产物活体重推判决（通道序
+  T2 61 → BTN 2 → PNG 13 → KIND 1 → PINNED 1）并对 ROUTE 逐条核——多出/
+  缺少/错库都 exit 1；`test/shim/SkinRouteTest.hx` 是同推导的独立 Haxe
+  镜像，钉行为四不变式（默认农场 78 恒等、切牧场 DIFF 全翻 + 切回复原、
+  SAME 不动、Master2.setDefaultSkin 九名字全落 farmui1_v_42）。**ROUTE 行
+  格式 `["名字", "库"]` 是普查脚本的解析面**，别改成别的写法。
+- **PackClose 钉案**：farm 侧宿主 farmui2_v_58 不在 FFDec 反编译批次、按钮
+  又不进 T2，两侧无共同产物可对拍——SAME 靠原始 swf 结构对拍机械复推
+  （census 的 pinned_packclose_chain）：btn#179→#213 四态差位 [6,16,31,41]
+  → sprite#178→#212 差位 [9] → shape#177→#211 差位 [21] → bitmap#176→#210
+  935B 零差，整条链只差 char id 重编号。
+- **同名的子件名/帧数差**（issue 第 3 项「不成立的单独处理」）：66 个 DIFF
+  的消费类两侧各是独立的类（农场 src/module/uitools 片 vs 牧场 src/mc 片），
+  不共享代码；跨侧共享的平台胶水都是**按库 id 键控**（FrameScriptCompensation/
+  PastureFrameScriptRegistry/TimelineFilters——farmui1/farmui2_44/commonui/
+  title 零 DoABC，牧场侧本就无需帧脚本补偿，与原版一致）或按名字串（无库
+  假设）。唯一例外：**PopUpShadowPad** 的皮肤事实（boardFill 0xF8FDFF@
+  234/255、padFill 0x666666@1、skinInset 4px，取自 farmui_full_v_40 的
+  WindowBg char#551/#552）按类类型 `Std.isOfType(child, WindowBg)` 探测——
+  牧场侧 WindowBg 翻到 farmui1_v_42 份后该垫底描边事实对牧场窗不成立
+  （牧场 WindowBg 200×128 另一副笔墨），归 #516/#517 接线单裁决
+  （followup：按侧取皮肤事实）。
+- **#515 补的缺口**：`src/ErrorFloatWindow.hx`——mc 树 MainCommand.hx:3250
+  （= Master2_v_142 MainCommand.as:3515）经 getFloatTip 参数直传间接取材，
+  #305 字面量门（只认 getMaterial/getClass 直接字面量）盲区；守卫
+  test/shim/ErrorFloatWindowShimTest（shim 形态 + dceAnchor 主表锚行两红面，
+  DceAnchorPasture 块勿手改所以锚主表）。
+- **域外裁决账（改 census 前 先对质）**：newIconTip——错绑域第 79 名（类
+  文件 src/NewIconTip.hx 是 @:native 大写变体，原普查按 src/<精确名>.hx
+  匹配漏数），78 域外 followup（两侧消费类：农场 uitools/UIController、
+  牧场 mc/view/newicontip/NewIconTipLayer.hx:62，跨侧行为归 #516/#517）；
+  CursorWild——wild 树第 6 个宿主桥留白名（`_API.setCursor` 通道，#247
+  BeastAPI stub 空体；coverage 门只扫 getMaterial 字面量故未入白名单），
+  followup 归 #247 续单；issue 的「~67 无类名」= 普查时点真无类 47 + 20 个
+  类文件在非 src/<名>.hx 路径被漏数（census 末节逐个列名对账）。
+
 ## 不能破坏的约定
 
+- **分流表键域 = 普查 DIFF 66**（SkinRoute.ROUTE）：加名字必须先过
+  `tools/pasture_skin_census.py`（SAME/域外名进表 = 门红），两侧 swf 变了
+  先重跑普查改 frozen 钉表再动表；农场侧恒等是硬需求——route 的农场分支
+  不许有任何换库逻辑。
 - **Master2 的 11 层入树序**是 z-order 契约：WindowLayer 在
   FloatingLayer 之上、TipLayer 在 WindowLayer 之上、CursorLayer 最顶
   ——换序弹窗/飘字/光标遮挡关系全错。

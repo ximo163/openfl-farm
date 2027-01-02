@@ -1904,6 +1904,13 @@ class TestMain {
 		// setDefaultSkin 九名字（Master2.as:161-172）牧场侧全落 farmui1_v_42
 		// + 农场侧零变化。
 		runner.addCase(new shim.SkinRouteTest());
+		// issue #515（implement 阶段补的第 4 项交付件守卫，对 pre-fix 失败）：
+		// ErrorFloatWindow——mc 树 MainCommand.hx:3250 经 getFloatTip 参数直传
+		// 间接取材（Master2_v_142 MainCommand.as:3515 同调用；#305 字面量门
+		// 盲区），farmui2_v_44#239 无 shim 即素材空白。红面两枚：shim 文件
+		// 形态（bind 恰一条 → farmui2_v_44 + @:keep）与 dceAnchor 主表锚行
+		//（DceAnchorPasture 勿手改块外）；取材链恒绿钉一枚。
+		runner.addCase(new shim.ErrorFloatWindowShimTest());
 		Report.create(runner);
 		runner.run();
 	}

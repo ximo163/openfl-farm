@@ -5872,3 +5872,28 @@
   `ui/farm/diy/1.swf`/`59.swf`（#304 病态耗时件）在 `-j 6` 争 CPU 下顶穿
   缺省 300s 转换超时、4 轮不收敛响亮红不进构建——补转 `--timeout 900
   -j 2`（实测 391.9s 收敛），别反复重跑同参数。
+
+## 2027-01 · #515 implement（#305 字面量门的盲区是参数直传取材；结构对拍先剥自身 char id；issue 名单数字与活体推导的差集要机械对账）
+
+- **按名取材的字面量门只认直接形态，参数直传是盲区**：#305 普查扫
+  `getMaterial("X")`/`getClass("X")` 字面量，而 mc 树 MainCommand.hx:3250
+  `getFloatTip(param1, "ErrorFloatWindow")` 把名字穿进 helper（:541 才
+  getMaterial(param2)）——符号取用事实存在、门看不见，shim 漏了 4 个 issue
+  才由「去注释后按带引号名字扫描消费树」的活取用差集门抓到（census 的
+  「mc 树活取用缺口」，ErrorFloatWindow 一件在册）。防：给 mc/wild 树加
+  按名取材代码时跑 `python3 tools/pasture_skin_census.py`；新的符号普查
+  门别再只对直接字面量正则，至少把带引号名字扫描留作兜底差集。
+- **两侧内容对拍，先想清楚「可比产物」再选通道**：按钮/位图不进 T2 渲染
+  基线（叶子）；库不在 FFDec 反编译批次（farmui2_v_58）时连 button/
+  images/ 产物都没有——只能回原始 swf 做结构对拍，而**每条 Define 体首
+  u16 是它自己的 char id，不剥掉就比，连 935B 逐字节相同的位图也会在
+  偏移 0 「有差」**（#515 实跑第一枪就 FATAL 在这）。正确姿势：
+  body[2:] 对比、差位读 u16 对照「farm id → 牧场 id」映射链（
+  pinned_packclose_chain），叶子要求零差。
+- **issue 写的名单数字和活体推导对不上时，先机械重推找差集再对质**：
+  #515 名单「78 错绑」「~67 无类」，活体是 79（newIconTip——@:native
+  大写变体类文件 src/NewIconTip.hx，按 src/<精确名>.hx 匹配的普查漏数）
+  与 47 真 + 20 个类文件在非 src/<名>.hx 路径被漏数。两边都不是错，
+  是口径差——照抄会把 newIconTip 静默吞进分流表（跨侧消费类，
+  #516/#517 才有权裁决），自行「修正」则丢掉对账线索。防：差集逐个给
+  去向（域外裁决表/口径差清单），让门禁把口径钉死。

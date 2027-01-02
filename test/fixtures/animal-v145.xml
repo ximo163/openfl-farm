@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	牧场动物配置 fixture（issue #513 write-tests）：从
+	legacy/deploy/QFarmFlash/source/core/module/mc/xml/animal_v_145.xml
+	（273309 字节 / 300 只 animal）逐字摘录的最小忠实样本。
+
+	结构事实（原文如此，供测试引用）：
+	- 根 <main> 的顶层元素恰为 <animals>、<warehouse> 两个（原文
+	  :5710-5711 收尾；<warehouse> 为空元素）。
+	- <animals> 内首只 id="1673"（name="10后圣代  "，含两空格尾）、
+	  末只 id="1497"（name="北极熊"，子件为制表缩进——原文排版如此）。
+	- 本文件摘录首末两只（含原文的空行/制表/行尾空格，逐字未改），
+	  中间 298 只不进样本：FarmWorld.completeHandler 的合并
+	  （legacy/decompiled/mcloader_v_53/scripts/FarmWorld.as:224-229）
+	  是结构性的——appendChild(elements()) 只把顶层元素并入 INI.data、
+	  :228 的 trace 只数 <animals> 元素个数（合并后 = 1，mc_main 无
+	  animals——test/fixtures/mc-main.xml 头注事实），不点数 animal。
+-->
+<main>
+    <animals>
+<animal childNum="30" cost="39000" desc="" elapse="86400" house="棚" houseLv="11" id="1673" iscoinexp="0" isvip="0" name="10后圣代  " price="20000" product="圣代  " qdprice="0" researchable="1" sf="0" sound="0" u="个" v="0">
+            <nextText value="幼仔,成长期,生产期,生产期,待产期,收获期"/>
+            <nextTime value="43200,43200,324000,15,43185,410400"/>
+            <tip>
+                10后圣代  
+
+            </tip>
+            <info>
+                <l>
+                    10后圣代超难忘
+                </l>
+            </info>
+        </animal>
+<animal childNum="24" house="窝" id="1497" name="北极熊" price="5000" product="北极熊崽" sf="0" sound="1" u="根">
+			<nextText value="幼仔,成长期,生产期,生产期,待产期,收获期" /> 
+			<nextTime value="37800,37800,237600,15,43185,313200" /> 
+			<tip>北极熊</tip> 
+			<info>
+				<l>一分钱一分货，稀饭吃了不经饿。</l> 
+				<l>如果天堂太拥挤，我们就一起去地狱猖獗。</l> 
+			</info>
+		</animal>
+    </animals>
+    <warehouse>
+    </warehouse>
+</main>

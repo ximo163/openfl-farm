@@ -497,7 +497,14 @@ class SymbolClass {
 				// 引用，必须锚进来；三符号的机器门
 				// test/PlaneMaterialLibrariesTest.hx（#289 曾按「库未入库」
 				// 白名单登记，随本入库摘除）
-				PlaneWindow, PlaneAnimation, LandCropEffect
+				PlaneWindow, PlaneAnimation, LandCropEffect,
+				// #513 牧场启动链文档类：FarmWorld.addMain（src/FarmWorld.hx
+				// 的 getClassInstance("module.Master2")）反射实例化。本单不接
+				// 入口——无人 new FarmWorld，类是死码，其对 module.Master2 的
+				// import 拉不动编译图（module.Main 走 FarmLite 直引的先例在
+				// 此不成立），反射要可解只能锚进本表；mc 主树（mc/view 等已译
+				// 件）经 Master2 字段/方法体传递可达，不入表
+				module.Master2
 			];
 			// #215 生长档族锚分块（原单数组并进全族后达 3918 条类引用，本文件
 			// 的 cpp 成为巨型 TU，NDK clang-17 编 ~60s 后确定性段错误、android

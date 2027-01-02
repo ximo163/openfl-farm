@@ -5803,3 +5803,27 @@
   时间轴 100 帧零标签——`gotoAndStop(_percent)` 驱动的是根帧序。
   防：问「gotoAndStop 帧序语义」时先 `php tools/dump_swf.php` 分清
   根/嵌套时间轴（FrameLabel 行标 sprite# 号），别把标签帧号记到根上。
+
+## 2027-01 · #513 implement（牧场启动链：spec/summary 的「待译」标注会滞后于 src 实际，写类注前先 rg src；非文档类的 stage 语句迁移是一次性 ADDED_TO_STAGE）
+
+- **spec/summary 的「待译」括注滞后于仓库实际，写「类未翻译」的
+  PORT-NOTE 前先 `rg "class <名>" src/`**：#513 按规划注记把
+  `module.Master2` 当「后续模块未翻译」（spec classes 的 subsystem 括注
+  就是「待译」），译成「getClassInstance 现返 null」的类注——实际
+  Master2 早由 #93 全量落地（`src/module/Master2.hx`，@:keep+init 齐全）。
+  反射覆盖门（SymbolShimCoverageTest）当场红并点名，但它的可见面只有
+  **反射字面量**：同样把「已译类」写成「未译」进 BLOCKED、或给已译类
+  再落一个重复 stub，没有任何机器门会拦。防：翻译前对每个「范围外
+  依赖」先 rg src（与 lessons「Master2 缺类先 rg 整个
+  legacy/decompiled/」正好是同一坑的 src/ 镜像——decompiled 树管
+  「原文在哪」，src 树管「译文是否已在」），spec 括注只是规格提取时点
+  的快照，不是仓库现状。
+- **openfl 非文档类的 ctor stage 语句，迁移模式是一次性 ADDED_TO_STAGE
+  （首行摘监听再干活）**：原版文档类 ctor 里 stage 恒在（FarmWorld.as
+  :105-110/:345-346/:357/:292-293 四处直用），openfl 里 `new FarmWorld()`
+  时 stage==null（FarmWorld 不是应用入口、由后续入口 issue 接线）。
+  迁移件全部落方法 `addedToStage`（`removeEventListener` 首行）、
+  myLoaderIoError 的定位在 offstage 时挂一次性闭包——别用「判 null 后
+  直接跳过」：跳过会让 stage 属性永不设置，入口接线后行为静默漂移。
+  测试经 Type.createEmptyInstance 绕过 ctor，此迁移对测试零影响，
+  但别因此把 stage 语句删了（入口接上它们就得在）。

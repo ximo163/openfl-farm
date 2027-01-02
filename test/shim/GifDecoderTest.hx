@@ -21,6 +21,13 @@ import utest.Assert;
  * - 手造 fixture：最小 GIF89a 按位推导（码流在每行注释里逐码写明），
  *   双通道解码复核一致；覆盖 20 件样品覆盖不到的局部调色板（LCT）面与
  *   LZW 码表语义（KwKwK、流中 CLEAR）的显式钉。
+ * - 行主序钉位（attempt 2 补）：GifImage.pixels 契约是行主序，但方画布
+ *   的对角线位 (x,x) 上行/列两种下标式同值（y*w+x == x*h+y），高 1 的
+ *   fixture 两种布局也不分——旧抽检全落这两类位上，pixels 被写成列主
+ *   序（下标式 x*height+y，android 端画面沿对角线翻折）能全绿。现每件
+ *   采样加一组非对角线镜像对 (x,y)/(y,x)（x≠y，双通道解码两位置值不
+ *   同），透明用例各加一组 alpha 相异的非对角线镜像对：行主序才同时
+ *   成立，写反时两侧断言同红。
  *
  * 【「图大小/位置与原算法一致」的落点】（issue #521 测试要求 (d)）：
  * 三个加载点完成回调的缩放/居中常量不动——FlowerRenderItem.hx:91-93
@@ -29,9 +36,10 @@ import utest.Assert;
  * w=h=_imgWH-4=92、x=_imgBorder.x+2=22、y=_imgBorder.y+2=47、
  * SendFlowerWindow.hx:206-208 w=h=_imgWH-4=116、x=22、y=47。解码契约保证
  * GifImage.width/height == html5 浏览器解码同一 GIF 的 content 尺寸
- * （120×120，画布==帧矩形，20 件逐件核实）——同一输入进同一常量数学，
- * android/html5 两侧画面落位一致。显示面本身归 CI web-smoke/场景对拍，
- * 不在单测。
+ * （120×120，画布==帧矩形，20 件逐件核实），且非对角线镜像对钉住
+ * 14400 像素按行主序铺进这两维（尺寸对而排布翻折，画面照样错）——
+ * 同一输入进同一常量数学，android/html5 两侧画面落位一致。显示面本身
+ * 归 CI web-smoke/场景对拍，不在单测。
  */
 class GifDecoderTest {
 	static inline var DEPLOY:String = "legacy/deploy/QFarmFlash/source/core/module/ui/flower/";
@@ -71,7 +79,14 @@ class GifDecoderTest {
 					{x: 60, y: 60, argb: 0xFFDCE5AF, why: "palette[109] (220,229,175) @340"},
 					// palette[254] @13+3*254=775 = FF FF FF（与透明项 255 同
 					// RGB——抗陷阱位，见透明用例）；(30,30) 索引 254 不透明
-					{x: 30, y: 30, argb: 0xFFFFFFFF, why: "palette[254] (255,255,255) @775"}
+					{x: 30, y: 30, argb: 0xFFFFFFFF, why: "palette[254] (255,255,255) @775"},
+					// 行主序钉位（非对角线镜像对，attempt 2）：palette[179]
+					// @13+3*179=550 = EB D9 47；(10,20) 索引 179、(20,10) 索引
+					// 41（palette[41] @13+3*41=136 = D3 E7 8D），两值不同、
+					// 双通道解码一致——pixels 写成列主序（x*height+y）时这
+					// 两条同时对不上
+					{x: 10, y: 20, argb: 0xFFEBD947, why: "palette[179] (235,217,71) @550 非对角线"},
+					{x: 20, y: 10, argb: 0xFFD3E78D, why: "palette[41] (211,231,141) @136 镜像对另一侧"}
 				]
 			},
 			{
@@ -81,7 +96,13 @@ class GifDecoderTest {
 					// = A8 BB 6D；(5,5) 索引 34 双通道解码一致
 					{x: 5, y: 5, argb: 0xFFA8BB6D, why: "palette[34] (168,187,109) @115"},
 					// palette[99] @13+3*99=310 = D2 E9 EB；(60,60) 索引 99
-					{x: 60, y: 60, argb: 0xFFD2E9EB, why: "palette[99] (210,233,235) @310"}
+					{x: 60, y: 60, argb: 0xFFD2E9EB, why: "palette[99] (210,233,235) @310"},
+					// 行主序钉位（非对角线镜像对，attempt 2）：palette[134]
+					// @13+3*134=415 = C6 E6 C8；(30,60) 索引 134、(60,30) 索引
+					// 20（palette[20] @13+3*20=73 = E2 EE E7），两值不同、
+					// 双通道解码一致
+					{x: 30, y: 60, argb: 0xFFC6E6C8, why: "palette[134] (198,230,200) @415 非对角线"},
+					{x: 60, y: 30, argb: 0xFFE2EEE7, why: "palette[20] (226,238,231) @73 镜像对另一侧"}
 				]
 			},
 			{
@@ -97,7 +118,12 @@ class GifDecoderTest {
 					// palette[31] @13+3*31=106 = FC FE EA；(60,60) 索引 31
 					{x: 60, y: 60, argb: 0xFFFCFEEA, why: "palette[31] (252,254,234) @106"},
 					// palette[2] @13+3*2=19 = A3 E0 D3；(119,119) 索引 2
-					{x: 119, y: 119, argb: 0xFFA3E0D3, why: "palette[2] (163,224,211) @19"}
+					{x: 119, y: 119, argb: 0xFFA3E0D3, why: "palette[2] (163,224,211) @19"},
+					// 行主序钉位（非对角线镜像对，attempt 2）：(0,119) 索引 2
+					// （palette[2] @19）、(119,0) 索引 59（palette[59]
+					// @13+3*59=190 = F2 FC D1），两值不同、双通道解码一致
+					{x: 0, y: 119, argb: 0xFFA3E0D3, why: "palette[2] (163,224,211) @19 非对角线"},
+					{x: 119, y: 0, argb: 0xFFF2FCD1, why: "palette[59] (242,252,209) @190 镜像对另一侧"}
 				]
 			}
 		];
@@ -124,6 +150,8 @@ class GifDecoderTest {
 	// 与透明索引 255 同是纯白 FF FF FF（@775/@778 字节级核实）——按 RGB 判
 	// 透明的解码器会把这个不透明像素抠成透明，画面出洞。alpha 0 之下的 RGB
 	// 通道值不约束（画面不可见，见 GifImage.pixels 契约注）。
+	// 两件各带一组 alpha 相异的非对角线镜像对（attempt 2 行主序钉位）：
+	// (x,y) 透明、(y,x) 不透明——透明掩码本身写成转置的解码器两侧同红。
 	public function test_transparent_index_pixels_have_alpha_zero() {
 		// legacy/deploy/.../flower/1.gif：GCE tindex=255；(0,0)/(119,119)
 		// 索引 255（双通道解码一致，角位即透明）
@@ -136,6 +164,11 @@ class GifDecoderTest {
 			Assert.equals(0xFF, alphaAt(f1, 30, 30),
 				"1.gif (30,30) 索引 254 与透明索引同 RGB（均 FF FF FF）但不透明，alpha 必须 0xFF");
 			Assert.equals(0xFFFFFFFF, argbAt(f1, 30, 30), "1.gif (30,30) 全值必须 0xFFFFFFFF");
+			// 非对角线镜像对：(20,0) 索引 255 == tindex 透明；(0,20) 索引
+			// 123 不透明（palette[123] @13+3*123=382 = FD FA EA，字节级
+			// 读数）——两索引双通道解码一致且互不相同
+			Assert.equals(0, alphaAt(f1, 20, 0), "1.gif (20,0) 索引 255 == tindex，alpha 必须 0（非对角线）");
+			Assert.equals(0xFFFDFAEA, argbAt(f1, 0, 20), "1.gif (0,20) 索引 123 不透明，全值必须 0xFFFDFAEA（镜像对另一侧）");
 		}
 		// legacy/deploy/.../flower/2.gif：GCE tindex=53（非 255 的中间号位，
 		// 调色板 @13+3*53=172 = CC EB E2）；(0,0) 索引 53
@@ -143,6 +176,10 @@ class GifDecoderTest {
 		Assert.isTrue(f2 != null, "2.gif 必须解出图");
 		if (f2 != null) {
 			Assert.equals(0, alphaAt(f2, 0, 0), "2.gif (0,0) 索引 53 == tindex，alpha 必须 0");
+			// 非对角线镜像对：(24,3) 索引 53 == tindex 透明；(3,24) 索引
+			// 16 不透明（palette[16] @13+3*16=61 = FF FF FA，字节级读数）
+			Assert.equals(0, alphaAt(f2, 24, 3), "2.gif (24,3) 索引 53 == tindex，alpha 必须 0（非对角线）");
+			Assert.equals(0xFFFFFFFA, argbAt(f2, 3, 24), "2.gif (3,24) 索引 16 不透明，全值必须 0xFFFFFFFA（镜像对另一侧）");
 		}
 	}
 

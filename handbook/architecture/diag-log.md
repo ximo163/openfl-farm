@@ -95,6 +95,7 @@ ownerId/cId 四键的值**（issue 点名的白名单，匹配不区分大小写
 | 收获提醒审计（#383） | `module/mainScene/farmLand/FarmLandsView.hx` onDataInitialized 两静默早退口+三门闸快照、showPickIcon 入口+扫描放置两口；`FarmLandModel.hx` reGetOutput 每发/onReGetOutput 成功口——喂 `shim/LandPickAuditModel`（判定核，单测钉死；shared 单例+wire* 静态包装收在判定核类内，翻译类不加字段、每汇聚点一行打点）→ drainLines 逐条 DiagLog（DEBUG 过 debugEnabled 开关、WARN 直落） |
 | 弹窗动画审计（#442） | `shim/PopUpRealMoveRuntime.hx` ENTER_FRAME 监听每拍 `PopUpRealMove.advance(As3.getTimer())` 后 drainLines 逐条 DiagLog（全 DEBUG、过 debugEnabled 开关；机制与判读见下「弹窗动画行」节、替换条件见 popup-realmove.md） |
 | 键盘与全屏诊断（#461/#483） | `shim/KeyboardRestoreRuntime.hx` stage 级 FOCUS_IN/FOCUS_OUT（输入型 TextField 过滤）+ lime window.onFocusIn/onResize → 尺寸现场行 DEBUG（focusIn/focusOut/winResize）、恢复触发行 INFO——行文本渲染单源 `shim/KeyboardRestoreLog`（期望值钉死 `test/shim/KeyboardRestoreLogTest.hx`）；#483 的 install/remap 状态变迁行 INFO 由 `shim/ViewportRemapLog` 渲染（期望值钉死 `test/shim/ViewportRemapLogTest.hx`，落点见「键盘与全屏行」节）；恢复/重算执行与判读见下「键盘与全屏行」节、[assets.md](assets.md)「画面适配与视口重算」节 |
+| 农牧切换（#516/#517） | `shim/PastureSwitch.hx` 全链——install 装配行、enter start（自家/好友 + 三形态决策）、enter ignored、配置步完/素材步完（起机钩子 ADDED/REMOVED 分流）、enter success、enter fail（原因 load/timeout/data + 卡步 config/materials/data）、return 决策行（自家/好友；回程同步转移、无失败路径，RETURN_IGNORED 防御分支静默是已登记盲区）；词表在 `shim/PastureSwitchModel.hx`（FAIL_*/STEP_* 常量），逐条对账与范围外账见 [pasture-mainframe.md](pasture-mainframe.md)「#458 对账表」节 |
 
 计时键=发起请求的 loader 实例（Map<Dynamic,…>，翻译类不加字段），
 `As3.getTimer()` 差值；首收口生效（httpStatus FAULT 后又来 ioError 只记一次）。

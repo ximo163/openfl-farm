@@ -17,8 +17,11 @@ qui ScrollBar 真身充填）。legacy 出处
 
 ## 启动链（Master2 + Pasture + McAPI）
 
-- **加载链**：mcloader_v_53（预加载器，未翻译归后续）→ Master2 是牧场
-  主程序 Sprite。`init()` 在模块壳装载后由 McAPI 触发：speedInfo 测速
+- **加载链**：mcloader_v_53（预加载器，已翻译——#512 配置四件 INI/
+  LocalData/JSProxy/Loading + #513 FarmWorld/McFlashVars；同域共享件、
+  EventRecorder 空壳与变体 7 件的待译批账见
+  [pasture-boot.md](pasture-boot.md)，#458 逐条对账见本页末节）→ Master2
+  是牧场主程序 Sprite。`init()` 在模块壳装载后由 McAPI 触发：speedInfo 测速
   参数（flag1=7721/flag2=2/flag3=1 + "1"/"3"/"5" 数值键位 getTimer
   时戳）、CatchError 全局未捕错误挂钩、EMBED_FONT_A 字体注册
   （Master2_EMBED_FONT_A 是真 Font 子类）、RSLManager 应用域链、
@@ -344,8 +347,10 @@ farmui_full_v_40，牧场原版取 farmui1_v_42 的另一份 200×128）。
   234/255、padFill 0x666666@1、skinInset 4px，取自 farmui_full_v_40 的
   WindowBg char#551/#552）按类类型 `Std.isOfType(child, WindowBg)` 探测——
   牧场侧 WindowBg 翻到 farmui1_v_42 份后该垫底描边事实对牧场窗不成立
-  （牧场 WindowBg 200×128 另一副笔墨），归 #516/#517 接线单裁决
-  （followup：按侧取皮肤事实）。
+  （牧场 WindowBg 200×128 另一副笔墨）——#517 对账定为范围外第 6 条
+  （按侧取皮肤事实）；现状不触达：垫层甄别只认 PopUpLayer 父级的 qui
+  弹窗（PopUpShadowPadRuntime「挂点选型」节），牧场窗直挂 WindowLayer、
+  进场 closeWindows 全关——牧场侧没有它的载体。
 - **#515 补的缺口**：`src/ErrorFloatWindow.hx`——mc 树 MainCommand.hx:3250
   （= Master2_v_142 MainCommand.as:3515）经 getFloatTip 参数直传间接取材，
   #305 字面量门（只认 getMaterial/getClass 直接字面量）盲区；守卫
@@ -354,11 +359,223 @@ farmui_full_v_40，牧场原版取 farmui1_v_42 的另一份 200×128）。
 - **域外裁决账（改 census 前 先对质）**：newIconTip——错绑域第 79 名（类
   文件 src/NewIconTip.hx 是 @:native 大写变体，原普查按 src/<精确名>.hx
   匹配漏数），78 域外 followup（两侧消费类：农场 uitools/UIController、
-  牧场 mc/view/newicontip/NewIconTipLayer.hx:62，跨侧行为归 #516/#517）；
+  牧场 mc/view/newicontip/NewIconTipLayer.hx:62——#517 对账定为范围外
+  第 5 条，牧场侧 getMaterial("newIconTip") 仍未按侧分流）；
   CursorWild——wild 树第 6 个宿主桥留白名（`_API.setCursor` 通道，#247
   BeastAPI stub 空体；coverage 门只扫 getMaterial 字面量故未入白名单），
   followup 归 #247 续单；issue 的「~67 无类名」= 普查时点真无类 47 + 20 个
   类文件在非 src/<名>.hx 路径被漏数（census 末节逐个列名对账）。
+
+## #458 对账表（#517 收尾单——逐条「在哪里实现」或「没有，原因」）
+
+#458 是牧场入口系列的总需求单，#507 起各分单落地后本节逐条对账。**只核对
+不实现**：发现的缺口按 issue 裁决记成范围外事项（带文件行号给人立项，
+不在 #517 修）。
+
+| #458 条目 | 判定 | 详见 |
+|---|---|---|
+| 目标 1（点木牌进牧场、正常显示操作、回农场） | 通道全接；「正常显示」有缺口 1-3 | 下文目标 1 |
+| 目标 2（好友数据传给牧场） | ✓ | 下文目标 2 |
+| 拆分问题 1（切换机制 + 单例共用/覆盖） | ✓ | 下文问题 1 |
+| 拆分问题 2（mcloader 翻译面与原因） | ✓（待译批有账） | 下文问题 2 |
+| 拆分问题 3（启动参数来源与手机给法） | ✓ | 下文问题 3 |
+| 拆分问题 4（android 后端请求可达性） | CGI ✓；动物配置没有 | 下文问题 4 |
+| 拆分问题 5（素材入库与撞名） | ✓（域外 2 名开放） | 下文问题 5 |
+| 拆分问题 6（stage/PlayerBox/CacheHiRes/TouchInput 重装？） | ✓ 不用；android 有反例 | 下文问题 6 |
+| 拆分问题 7（顶栏「农场」钮接线） | ✓ | 下文问题 7 |
+| 要求 1（每次切换有诊断日志） | 进向 ✓；回向 1 条 + 1 盲区 | 下文要求 1 |
+| 要求 2（不改玩法数值、偏差类头点名） | ✓；deviations 代登没有 | 下文要求 2 |
+
+### 目标 1：点木牌进牧场、牧场正常显示操作、能回农场
+
+- **点木牌 ✓**：BackgroundScreen.hx:245-257（onNavBtnClicked：自家→
+  MSG_ENTER_MC(1)、host 是好友→setExpressUser(exportObject,1)）→
+  FarmApplication.hx:221-227（onEnterPasture）→ :198-205（setExpressUser）→
+  QzoneJSAPI.hx:136-139（toApp 358 分流）→ PastureSwitch.hx:296
+  enterPasture。
+- **进场三形态 ✓**：判定核 PastureSwitchModel.hx:235-279（19 例决策表
+  钉死 test/shim/PastureSwitchModelTest.hx）——START_BOOT 全新起机
+  （PastureSwitch.hx:485 startBootChain new FarmWorld）/ RESUME_BOOT
+  断点续跑（:321 重发 Command.getInstance().mainCommand.run()）/
+  SWITCH_INSTANT 直接复用（:617 showPastureTerminal）。
+- **回农场 ✓**：HeadBar.hx:104-105（farm 钮）→ :163-166 navigateClick →
+  MainCommand.hx:3533-3538 setExpressUser(空串) → JSProxy.hx:114-117
+  （toApp 353 分流）→ PastureSwitch.hx:331 returnToFarm →
+  RETURN_OWN_FARM（:343-347 MSG_SWITCH_USER+null；金币同步走
+  RefreshButton 同通道白拿，见上「农牧切换」节回程条）。
+- **「正常显示」没有（三条，均范围外）**：切换机制五面（显示/输入/
+  共享位/隐藏侧暂停/SkinRoute）全着落（上「农牧切换」节），但起机链
+  有一条生产缺口、android 叠加两条——**html5 进场也会断在缺口 1**：
+  1. **动物配置 tXML 判别落空**：FarmWorld.hx:318 判 `item.type ==
+     "tXML"`，但 src 的 ResourceType 是 happyfarm3 变体——getType 对
+     .xml 返 "tText"（ResourceType.hx:21-35），永不命中 → 走 :339-342
+     else 支：:340 MaterialLib.push(applicationDomain)（文本项恒 null）、
+     :341 `item.loaderInfo.url`——文本分支从不灌 loaderInfo
+     （LoadManager.hx:192 只在 swf 分支设），空引用崩溃（eval 实测
+     "field access on null"）；不崩的话 `<animals>/<warehouse>` 也并不
+     进 INI.data。变体差异本身已在类头 PORT-NOTE 点名
+     （FarmWorld.hx:77-80）并归 spec/modules/pasture-boot.json
+     open_decisions 撞名 7 件（approved:false），但**崩溃后果**无任何
+     页面/issue 记录；单测 FarmWorldTest.hx:349 手造 type="tXML" 绕过
+     了它——测试绿 ≠ 生产绿。→ 范围外第 1 条（最重）。
+  2. **android 动物配置取不到**：URL `module/mc/xml/animal_v_145.xml`
+     页面根相对，McFlashVars 的 android 分支只 rebase 四个 *.php 键
+     （McFlashVars.hx:105-111；静态资产不 rebase 是 AndroidBackend 契
+     约）→ android 无页面基址 → LoadManager ERROR →
+     FarmWorld.hx:380-385 loadIOError → LOAD_ERROR → 失败回农场（失败
+     面设计内、要求 1 的失败日志就落这里，但 android 进场恒走这条失败
+     面）。html5 无此问题（`<assets>` 直引+rename 入库到页面根相对路
+     径，libraries.xml:831，SwfUrlBase XHR 边界服侍——FarmWorld.hx:99-102
+     类头注同款）。→ 范围外第 2 条。
+  3. **android scaleMode 覆写**：FarmWorld.hx:497-507 addedToStage 把
+     stage.scaleMode 写回 NO_SCALE（mcloader 原文照译）——打掉
+     PlayerBox.install 的 SHOW_ALL 重映射（PlayerBox.hx:77；openfl
+     set_scaleMode → __resize 按 NO_SCALE 重置 stage 逻辑尺寸），
+     android 进牧场后画面适配失效。html5/桌面 860 固定盒两值同效、
+     无视觉差；PastureSwitch.hx:182-184 类头普查注「两侧写同值」对
+     android 不成立。→ 范围外第 3 条。
+
+### 目标 2：好友栏牧场按钮进好友牧场（本期只核对好友数据会传给牧场）
+
+- **✓**：农场好友栏 mc_btn（FriendsView.hx:402-406，host 是好友→
+  setExpressUser(fiendData.exportObject(),2)）→ FarmApplication.hx:198-205
+  → toApp(358, JSON) → PastureSwitchModel.hx:409-416 applyEnterPayload
+  （JSON.decode 进 LocalData.expressUser + useExpressUser=true）→
+  消费端 MainCommand.hx:1838-1841 runFn（setUser(LocalData.expressUser)
+  + 清标志 + runComp）。顶部导航 mc 钮同通道
+  （NavigationBar.hx:310-311 → MSG_ENTER_MC(0)）。
+- android 好友栏整层隐藏（#465，deviations android 好友栏项）——无入口
+  无数据可验，与 issue「本期不做 android 验证」一致，不算缺口。
+- 牧场侧回好友农场 ✓：Friend.hx:481 nc_btn → setExpressUser(JSON) →
+  toApp(353) → RETURN_FRIEND_FARM（PastureSwitch.hx:349-352 new Friend
+  载荷派发）。
+
+### 拆分问题 1：怎么切换；Session/Settings/MainData/LocalData 哪些共用哪些覆盖
+
+- **切换**：同进程双实例常驻 + visible 翻转不摘树（上「农牧切换」节；
+  显示纪律 = PastureSwitch.hx:40-54 类头）。
+- **分账 ✓**：Session/Settings（农场）与 MData/MainData/INI（牧场）是
+  两套不相交类族——mc 树不 import 农场 Session/Settings、农场树不碰
+  mc.model（module.Master2/Pasture 本在 module 包，不属任一侧专属）；
+  LocalData 43 位牧场链独占（FarmWorld.hx:530-618 localDataPut 写入面，
+  农场链零读写）。真正双侧共写的是 CommonData 合并单类 + PopUpManager
+  单例 + stage 属性：七键台账（PastureSwitchModel.hx:173-184）+ 七键外
+  普查五分类（PastureSwitch.hx:164-196）——没有「共用却当覆盖」的错账。
+
+### 拆分问题 2：mcloader 哪些翻了、哪些没翻、为什么
+
+- **翻了 ✓**：#512 配置四件（INI/LocalData/JSProxy/Loading）+ #513
+  FarmWorld/McFlashVars；权威清单 spec/modules/pasture-boot.json，
+  对账面 [pasture-boot.md](pasture-boot.md)（含同域共享件全清单）。
+  本页「启动链」节旧注「未翻译归后续」已随 #517 改掉。
+- **没翻 + 原因 ✓**：EventRecorder 真身（no-qq-telemetry 偏差——空壳
+  保编译面+启动链四件，其余 27 静态位随消费立项）；JSON helper 六件
+  （haxe.Json 门面等价，src/com/adobe/serialization/json/JSON.hx，
+  deviations 候选）；变体 7 件（LoadManager/ResourceManager/RSLManager/
+  RSLLoader/LoaderEvent/Resource/ResourceType——src 持 happyfarm3 编译
+  副本喂农场链，mcloader 变体差异归 open_decisions 裁决；生产后果一处
+  已现 = 目标 1 缺口 1）。
+
+### 拆分问题 3：启动参数从哪来、手机上怎么给
+
+- **✓**：FarmWorld.hx:164 读 `McFlashVars.create()`——McFlashVars.hx
+  :37-113 渲染 mc.htm 宿主页的 FLASH_VARS 37 键 + mode/pageDomain，
+  每次全新对象、不碰农场参数表（农场走 shim.FlashVars.inject）。
+  android：四个 xml.php?mod= 配置键 rebase 局域网绝对地址
+  （McFlashVars.hx:105-111，AndroidBackend.resolveBase/rebase）；html5
+  相对地址走 SwfUrlBase 的 XHR.open 边界补基。
+
+### 拆分问题 4：牧场后端请求在 android 上是否都能到达
+
+- **配置四键 ✓**（android rebase / html5 SwfUrlBase）。
+- **CGI（mymc.php?mod=）✓ 全到达**：postUrl 是后端按请求 Host 渲染的
+  绝对地址（PHP common.php:15-17 拼 $url → mc_main.php:7
+  `<postUrl url="$url/mymc.php?mod=">`），Master2.setRequestUrl
+  （Master2.hx:527-528）灌进 FRequest.httpUrl，HTTPRequest.hx:255-262
+  拼绝对 URL 发送——不经也不需农场的 AndroidHttpRequest（那是农场
+  qfa 族相对拼址的改写；牧场请求生来就是绝对地址）。
+- **jpg/png ✓**：getSwfUrl()（INI folder.url 前缀）拼绝对 URL，系统
+  网络栈可达（#514 节「jpg/png」）。
+- **没全到的**：目标 1 缺口 2（动物配置相对 .xml）+ 查询串拦路 2
+  （upgrade_v_1.swf?v=1 与 496 个 aswf `?v=`——既有缺口，#514 节已
+  登记随消费批次另立项，不重复开单）。
+
+### 拆分问题 5：素材是否都在 libraries.xml、有没有撞名
+
+- **✓**：#514 节全量对账——已打包 1206（swf 1204 + 两个 `<assets>`
+  xml 直引）/ 缺失 0 / **库 id 撞名 0** / 豁免 14 / 部署包本无 11；
+  #515 节符号名撞名——78 名 = SAME 12 + DIFF 66 → SkinRoute ROUTE
+  表按侧换库。门禁双闸 tools/pasture_asset_reconcile.py +
+  tools/pasture_skin_census.py（各带独立测试镜像）。域外 2 名开放：
+  范围外第 5/6 条。
+
+### 拆分问题 6：舞台尺寸/PlayerBox/CacheHiRes/TouchInput 切换后是否需要重装
+
+- **✓ 都不用**：三件全在 stage/进程级——PlayerBox.install 改 stage
+  逻辑尺寸+scaleMode（Main.hx:64、PlayerBox.hx:58-78）；
+  CacheHiResRuntime.install(stage) 全树扫（Main.hx:97）；
+  TouchInputRuntime 的牧场支按全树扫描取牧场光标层
+  （TouchInputRuntime.hx:421 起 findPastureLayer 纪律），其 stage 输入
+  回调在切换单的幸存豁免册里（STAGE_INPUT_CALLBACKS，:373 声明、
+  :519-525 登记）——牧场根与农场根同挂一个 stage，自动覆盖两侧。
+- **android 反例 = 目标 1 缺口 3**：不是「没重装」而是「被覆写」——
+  牧场链自己把 scaleMode 写回 NO_SCALE，PlayerBox 重映射被打掉。
+- **舞台尺寸切换不动 ✓**：两侧共用 860 逻辑宽（mcloader 与农场同
+  PublishSettings [SWF 860×500]）；Pasture 的 1024×768/1024×900 是
+  场景内滚动件、非舞台尺寸。
+
+### 拆分问题 7：牧场顶栏「农场」按钮是否接上
+
+- **✓ 接上**：HeadBar.hx:104-105（farm 钮 CHILD_CLICK）→ :163-166
+  navigateClick → MainCommand.hx:3533-3538 → JSProxy.hx:114-117 →
+  PastureSwitch.hx:331 returnToFarm。同栏 MC 钮回自己牧场
+  （setUser+showFarmStage，HeadBar 类内，见上「顶栏」节）、好友条
+  nc_btn 回好友农场（Friend.hx:481）同页。
+
+### 要求 1：每次切换都有诊断日志（开始/完成/失败原因）
+
+- **进向 ✓ 全链**：installed（PastureSwitch.hx:290）、enter start
+  决策行 自家/好友+三形态（:306-308）、enter ignored（:302）、配置步
+  完（:544）、素材步完（:549）、enter success（:598）、enter fail
+  原因+卡步（:608-610；原因词表 load/timeout/data =
+  PastureSwitchModel.hx:163-165，卡步词表 STEP_* :168-171）。失败三
+  渠道布线：LOAD_ERROR（:564-570）/ RUN_ERROR（:573-582）/ 45 秒看门
+  狗（:585-591；PastureSwitchModel.hx:186 ENTER_TIMEOUT_MS=45000）。
+- **回向 1 条**：return 决策行 自家/好友（PastureSwitch.hx:340-341）
+  ——回程是同步转移（无失败路径、无异步步骤），开始与完成同帧。
+  RETURN_IGNORED 防御分支无日志（:336-338 静默）→ 范围外第 7 条
+  （次要诊断盲区）。
+- 汇聚点登记已随本单补进 diag-log.md「已挂汇聚点」表（#516 落地时
+  漏的行）。
+
+### 要求 2：不改玩法数值；偏差在类头点名
+
+- **类头点名 ✓**：同进程切换本体（PastureSwitch.hx:26-38 类头）；
+  toApp 358/353 各一行 PORT-NOTE（QzoneJSAPI.hx:133-135、
+  JSProxy.hx:110-113）；FarmWorld LOAD_ERROR 登记型偏差
+  （FarmWorld.hx:81-84 + 三派发点 :302/:384/:418）；帧率保持
+  FrameRateGlue 的 24（PastureSwitchModel.hx:124 冲突条款——牧场链
+  原版 22fps 是未获批的属主裁决）。
+- **玩法数值零改动 ✓**：切换机制全在 shim.PastureSwitch/Model 两件 +
+  toApp 两行分流，翻译类数值面不碰。
+- **没有（半条）**：spec/deviations.json 正式登记——上述候选三条
+  （toApp 同进程切换、FarmWorld LOAD_ERROR、帧率 24）仍只在类头/PR
+  说明里。spec/ 属主维护、#517 stage 禁改 → 范围外第 4 条（登记型
+  候选 2026-12-04 起授权代登，见 CLAUDE.md）。
+
+### 范围外事项汇总（#517 只登记不实现，逐条给人立项）
+
+1. **动物配置 tXML 判别落空**（目标 1 缺口 1，最重——html5 进场也
+   断在动物配置项 COMPLETE 的空引用上；修法归撞名 7 件 open_decisions
+   裁决，崩溃后果此前无记录）。
+2. **android 动物配置相对 .xml 无基址**（目标 1 缺口 2）。
+3. **android FarmWorld.addedToStage scaleMode 覆写打掉 PlayerBox 重
+   映射**（目标 1 缺口 3）。
+4. **deviations.json 代登三条候选**（要求 2 尾条）。
+5. **newIconTip 域外错绑**（#515 遗留，见上 #515 节域外裁决账）。
+6. **PopUpShadowPad 按侧取皮肤事实**（#515 遗留；现状不触达，见上
+   #515 节改注）。
+7. **回向 RETURN_IGNORED 无日志行**（次要诊断盲区）。
 
 ## 不能破坏的约定
 

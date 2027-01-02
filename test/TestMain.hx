@@ -1929,6 +1929,28 @@ class TestMain {
 		// 迟到回调）一律不作用（#474 教训）。本类注册在 SkinRouteTest 之后
 		//（其首用例断言进程默认侧=农场须先跑），setup/tearDown 钉回进程默认。
 		runner.addCase(new shim.PastureSwitchModelTest());
+		// issue #521（write-tests 阶段，对实现前状态/throw stub 失败）：仓库→
+		// 鲜花→「送给好友花束」缩略图 20 格不显示 + 预览动画只黑幕一闪——
+		// 缩略图是 module/ui/flower/<n>.gif（android lime 8.3.2 只有 PNG/JPEG
+		// 解码器，裸 Loader 全失败；html5 浏览器解码不受影响），预览 swf 未入
+		// 库（FlowerPlayer.hx:74 裸 Loader）。三个受测面：①FlowerAssetReconcile
+		// Test 钉对账门（对实现前状态失败——20 件全未声明）：allflower.php
+		// 20 个花束 id 的 swf ↔ libraries.xml 裸数字 id 声明（#459 装饰让号
+		// 后 flower 独占号段）+ legacy-assets.txt 同步行、部署缺失集 == 豁免
+		// 集 == 空（write-tests 普查：audit 零 LEAK、zlib 20/20、帧脚本零
+		// tag、neko 转换 20/20——无一件可豁免）；②shim.LocalSwfLoaderFlower
+		// IdTest 钉映射（恒绿）：module/ui/flower/5.swf → "5"（绝对/相对两形
+		// 态），与 diy_5/board_5 互异；③shim.GifDecoderTest 钉 GIF 解码契约
+		// （对 src/shim/GifDecoder throw stub 失败）：三样品抽检像素（1 号
+		// 透明 idx255 含同 RGB 抗陷阱位、2 号透明 idx53、15 号全不透明 mcs7）
+		// 120×120、透明位 alpha 0（按索引判不按 RGB 判）、LCT+GCE 手造件、
+		// LZW KwKwK/流中 CLEAR 语义件、截断 10 切点与坏码/欠铺/过铺/空输入
+		// 归一 null 不抛不挂（// issue #521「截断的 GIF → 空」）。GIF→
+		// BitmapData 三加载点接线与 FlowerPlayer 换 LocalSwfLoader 归
+		// implement + CI web-smoke/画面对拍
+		runner.addCase(new FlowerAssetReconcileTest());
+		runner.addCase(new shim.LocalSwfLoaderFlowerIdTest());
+		runner.addCase(new shim.GifDecoderTest());
 		Report.create(runner);
 		runner.run();
 	}

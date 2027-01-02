@@ -1911,6 +1911,24 @@ class TestMain {
 		// 形态（bind 恰一条 → farmui2_v_44 + @:keep）与 dceAnchor 主表锚行
 		//（DceAnchorPasture 勿手改块外）；取材链恒绿钉一枚。
 		runner.addCase(new shim.ErrorFloatWindowShimTest());
+		// issue #516（write-tests 阶段，对实现前状态失败——src/shim/
+		// PastureSwitchModel 是本单 stub，全部方法 throw）：[牧场入口 6/7]
+		// 点木牌进牧场、点「农场」回来。PastureSwitchModelTest 钉状态机与
+		// 台账：①正常进全链 config→materials→data→场景显示、正常回（决策表
+		// + 端口调用形态，源头 toApp(358/353) 分流）；②装载中反复点只起一次、
+		// 牧场里收 358（openVipToMcFn）忽略不重复建；③三种失败（配置/素材
+		// LOAD_ERROR、45 秒看门狗恰值、玩家数据）都回农场弹「牧场没有加载
+		// 成功，请稍后再试」带步+原因；④失败后再进：装载失败重起机、数据
+		// 失败断点续跑（含带好友载荷续跑）；⑤显示过的实例常驻复用
+		//（SWITCH_INSTANT，bootCount 不增）+ expressUserChange 恰一次（恢复
+		// 写之后）；⑥七键共享位台账往返各侧自值（首次进不写、回还农场、
+		// 复用进还牧场）；⑦inputEnabled 总门（隐藏侧无动作、装载中两侧都
+		// 不吃输入）；⑧10 往返端口调用形态恒定零增长；⑨串门载荷空=自己
+		//（标志 false）/JSON=好友（解码入 LocalData）、好友载荷回程
+		// RETURN_FRIEND_FARM、好友牧场回再进自己清标志；⑩过代通知（上一轮
+		// 迟到回调）一律不作用（#474 教训）。本类注册在 SkinRouteTest 之后
+		//（其首用例断言进程默认侧=农场须先跑），setup/tearDown 钉回进程默认。
+		runner.addCase(new shim.PastureSwitchModelTest());
 		Report.create(runner);
 		runner.run();
 	}

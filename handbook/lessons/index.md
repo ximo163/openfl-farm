@@ -5897,3 +5897,37 @@
   是口径差——照抄会把 newIconTip 静默吞进分流表（跨侧消费类，
   #516/#517 才有权裁决），自行「修正」则丢掉对账线索。防：差集逐个给
   去向（域外裁决表/口径差清单），让门禁把口径钉死。
+
+## 2027-01 · #516 implement（openfl 监听/广播三件事都要实测：闭包身份、捕获段 ADDED/REMOVED、广播注册表手术）
+
+- **Haxe 方法闭包的身份跨目标不同形，都要实测再设计**：eval 上
+  `obj.method == obj.method` 是 false（每次新闭包）、js 上是 true，但
+  `Reflect.compareMethods` 两目标都判等（eval 按对象+方法分解比对）——
+  openfl 的 add/removeEventListener 去重靠它，所以「存下回调引用、事后
+  按身份比对/摘除」的机械件（#516 的 stage 输入监听剥离/幸存豁免）用
+  compareMethods 就两个目标都对。防：写这类机制前先在 eval 与
+  `tools/run-openfl-node.js` 双跑探针（闭包身份/
+  剥离回架/广播手术三件探针都是二十行内的一次性脚本），别按单目标直觉。
+- **openfl 的 ADDED/REMOVED 捕获观察要 useCapture=true，且离树也派发**：
+  ADDED/REMOVED 的派发只走捕获下行 + AT_TARGET（无冒泡回程）——祖先想
+  看深子件的挂/摘必须注册捕获段；且它们**不要求在 stage 上**（offstage
+  的 addChild 同步派发）。探测「装配完成」类时序钩子（#516 牧场起机链
+  的 Loading/Master2 入树、InitLoading 出树）这是唯一通道，因为
+  ADDED_TO_STAGE 只在挂到 stage 链时发。防：时序探测钩子一律 capture
+  注册 + 类型分流（同事件名会带一堆无关子件）。
+- **visible=false/摘树都拦不住 openfl 的帧广播，想暂停只能动注册表**：
+  `Stage.__broadcastEvent` 派给 `stage == this || stage == null` 的一切
+  注册对象——ENTER_FRAME/EXIT_FRAME 等六型不走显示树。隐藏侧「帧循环
+  停」的唯一通道是对 `DisplayObject.__broadcastEvents` 做原位手术
+  （splice 请出 + 恢复时按快照精确重建）。**数组要原位改**（splice/push
+  保持身份）不要整组替换——openfl 分发循环按引用迭代现行数组。恢复用
+  「暂停时快照 ∪ 暂停期新注册」重建才能保住同型多监听间的原始相对次
+  序（注册表数组是有序的，次序即派发序）。
+- **openfl 没有计时器注册表，「停掉隐藏侧 Timer」天然只能尽力而为**：
+  openfl.utils.Timer 在 html5 上是原生 setInterval、haxe.Timer/
+  As3.setTimeout 一无注册——全覆盖必须 patch openfl 或翻译代码（不许）。
+  能做的两件：全树反射扫显示对象自持的 Timer 字段（Type.getInstanceFields
+  + Reflect.field，存取器读不到自然跳过——误伤面为零）+ 显式策展非显示
+  心跳（m_mainLoop）；stop() 保 currentCount、start() 续跑正是暂停语义。
+  扫不到的要写进类头「不在册」清单并逐条给无害理由，别让后来者以为全
+  暂停了。

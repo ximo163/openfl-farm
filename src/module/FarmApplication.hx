@@ -986,6 +986,12 @@ class FarmApplication extends Application implements IMsgCenter {
 		// shim.TouchInput，本行是唯一接线点；仅 android 生效（TouchInput 内
 		// #if android 闸，html5/桌面行为不变）
 		shim.TouchInput.install(this);
+		// PORT-UI: issue #516 —— 农牧切换接线（点木牌经 QzoneJSAPI.toApp(358)
+		// 进牧场、点牧场顶栏「农场」经 JSProxy.toApp(353) 回来；原版是 QQ 空间
+		// 页面跳转，移植版同进程共存由 shim.PastureSwitch 做显示/输入/共享位
+		// 切换）。排在 TouchInput.install 之后：输入清扫的幸存豁免册
+		//（TouchInputRuntime.STAGE_INPUT_CALLBACKS）由构造尾登记，先装先满
+		shim.PastureSwitch.install(this);
 		As3.setTimeout(function():Void {
 			dispatchEvent(new CommonEvent(Consts.MSG_LOAD_WATER, null));
 		}, 500);

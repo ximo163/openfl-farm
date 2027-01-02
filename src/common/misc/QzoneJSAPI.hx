@@ -130,6 +130,13 @@ class QzoneJSAPI {
 
 	// QzoneJSAPI.as:106-115
 	public static function toApp(param1:Int, param2:String):Void {
+		// PORT-NOTE: issue #516——358（牧场）分流进同进程切换（原版是 QQ 空间
+		// 页面跳转，available 恒 false 下原版通道必死；其余编号照旧走原通道）。
+		// 分流必须在 available 闸之前——闸恒 false，放闸后等于没接
+		if (param1 == shim.PastureSwitch.APP_ID_PASTURE) {
+			shim.PastureSwitch.enterPasture(param2);
+			return;
+		}
 		if (QQOutlets.available) {
 			// 原版 /\\/g 全局替换为 "\\\\"，等价于 StringTools 全局替换
 			param2 = StringTools.replace(param2, "\\", "\\\\");

@@ -150,8 +150,10 @@ mcloader 文档类逐句翻译（362 行）。启动序列：ctor 读启动参�
 →setup（样式表/allowDomain/addCallback 定时）→entry→loadIniXML→
 loadXMLComp（建 Loading、装配素材表、LoadManager 装载）→completeHandler
 （动物配置 tXML 合并进 INI.data）→addMain（反射实例化 module.Master2）。
-逐段原文与数字在 spec 第 3 条。**本 issue 不接入口**：无人 new FarmWorld，
-入口接线归牧场入口系列后续 issue。
+逐段原文与数字在 spec 第 3 条。**入口接线已落**（#516）：切换布线
+（shim.PastureSwitch）在点木牌（QzoneJSAPI.toApp(358) 分流）时 new
+FarmWorld 挂进程根——机制全貌见 [pasture-mainframe.md](pasture-mainframe.md)
+的「农牧切换」节。
 
 - **参数源是 `shim.McFlashVars.create()` 不是 stage.loaderInfo.parameters**
   （原 :77，PORT-NOTE(param-source)）：openfl 不解析宿主页 flashvar，原版
@@ -215,7 +217,8 @@ shim.FlashVars 的分工：那边 inject 写 loaderInfo.parameters（农场链�
 
 ## 待译批（牧场入口系列后续 issue，别顺手）
 
-入口接线（谁 new FarmWorld、22fps 帧率裁决见 spec open_decisions）、
+入口接线已归 #516 落地（见上）；22fps 帧率裁决（spec open_decisions，
+#516 按冲突条款保持 24 并登记偏差候选）、
 LoadManager 等 7 个 happyfarm3 变体裁决（spec 第 9 条 + open_decisions：
 tXML 判别在生产路径的观察归其裁决）、EventRecorder 其余 27 静态位、
 牧场 android CGI 改写接线。本页随后续批次增补；

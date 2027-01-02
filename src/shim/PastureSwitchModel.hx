@@ -1,6 +1,7 @@
 package shim;
 
-import openfl.errors.Error;
+import com.adobe.serialization.json.JSON;
+import common.LocalData;
 
 // PastureSwitchModel —— issue #516「[牧场入口 6/7] 点木牌进牧场、点「农场」回来」
 // 的纯状态机半边（write-tests 阶段交付 stub + 测试；本类当前全部方法 throw，
@@ -129,6 +130,18 @@ import openfl.errors.Error;
 // · 实现阶段还须脚本普查七键之外其余双边写过的静态量/单例，逐个分类
 //   （共用无害/切换时恢复/已处理）写进布线类头（issue 第 5 项）；完成机制
 //   说明补进 handbook/architecture/pasture-mainframe.md。
+//
+// 实现面补充（真身落成的裁决，测试面已钉）：
+//   · 串门位写在本类（镜像原版 FarmWorld.addCallback 通道——移植版没有第二个
+//     进程的装载回调可挂，onEnterRequested 内联置位/清位，空串只清标志不动
+//     expressUser：原版 非空才写（legacy/decompiled/mcloader_v_53/scripts/
+//     FarmWorld.as:184-189），消费端只看标志（MainCommand.runFn :1838-1841），
+//     残值无害）。
+//   · 失败不重置内部步（_step 跨失败保留）：断点续跑「步不倒退」由 RESUME 不
+//     改步、START_BOOT 重置到 CONFIG 实现；currentStep() 在 entering 态外
+//     恒报 STEP_NONE（对外不暴露跨失败残步）。
+//   · 失败记录 failureInfo 跨成功不清（「最近一次失败」语义，DiagLog/提示窗
+//     读了就用，不回写）。
 class PastureSwitchModel {
 	// —— 进决策（onEnterRequested 返回值）——
 	public static inline var ENTER_START_BOOT:String = "start_boot";
@@ -175,6 +188,33 @@ class PastureSwitchModel {
 	// issue #516 原文文案：失败回农场时布线用农场现有提示窗弹的提示
 	public static inline var FAILURE_NOTICE_TEXT:String = "牧场没有加载成功，请稍后再试";
 
+	// —— 注入的副作用口（构造时绑定，见类头「端口调用时刻」节）——
+	private var readSharedPort:String->Dynamic;
+	private var writeSharedPort:String->Dynamic->Void;
+	private var closeWindowsPort:Void->Void;
+	private var dispatchExpressUserChangePort:Void->Void;
+	private var showFailureNoticePort:Void->Void;
+
+	// —— 状态机位 ——
+	private var _state:String = STATE_FARM;
+	// 起机链内部步：START_BOOT 重置到 CONFIG、链通知推进、跨失败保留（断点续
+	// 跑不倒退）；对外经 currentStep() 只在 entering 态暴露
+	private var _step:String = STEP_NONE;
+	private var _attempt:Int = 0;
+	private var _bootCount:Int = 0;
+	// Master2 是否已挂树过（FarmWorld.addMain 跑过）：true 时再进走断点续跑
+	private var _mainEverAdded:Bool = false;
+	// 主场景是否显示过（gameStart 双门齐过）：true 时再进直接复用
+	private var _sceneEverShown:Bool = false;
+	// 看门狗锚（起机型进入时的点击时刻；仅 entering 态计时）
+	private var _anchorMs:Int = 0;
+	private var _failure:{reason:String, step:String} = null;
+	private var _returnFriendUser:Dynamic = null;
+
+	// —— 台账（捕获值按侧存；牧场侧仅正常回程捕获，见类头台账规则）——
+	private var farmLedger:Map<String, Dynamic> = new Map<String, Dynamic>();
+	private var pastureLedger:Map<String, Dynamic> = new Map<String, Dynamic>();
+
 	/**
 	 * 副作用注入口（构造时绑定，见类头「端口调用时刻」节）：
 	 * readShared(键) 读一侧共享位现值；writeShared(键, 值) 写回；
@@ -184,86 +224,208 @@ class PastureSwitchModel {
 	public function new(readShared:String->Dynamic, writeShared:String->Dynamic->Void,
 			closeWindows:Void->Void, dispatchExpressUserChange:Void->Void,
 			showFailureNotice:Void->Void) {
-		throw new Error("not implemented");
+		this.readSharedPort = readShared;
+		this.writeSharedPort = writeShared;
+		this.closeWindowsPort = closeWindows;
+		this.dispatchExpressUserChangePort = dispatchExpressUserChange;
+		this.showFailureNoticePort = showFailureNotice;
 	}
 
 	/** 点木牌进牧场（载荷 "" = 自己，好友 JSON = 串门）。返回进决策常量。 */
 	public function onEnterRequested(payload:String, nowMs:Int):String {
-		throw new Error("not implemented");
+		// 牧场里再收 358 / 装载中反复点：忽略，零端口调用、不写串门位
+		//（在飞的第一次点击决定串门位）
+		if (_state != STATE_FARM) {
+			return ENTER_IGNORED;
+		}
+		var decision:String;
+		if (_sceneEverShown) {
+			decision = ENTER_SWITCH_INSTANT;
+		} else if (_mainEverAdded) {
+			decision = ENTER_RESUME_BOOT;
+		} else {
+			decision = ENTER_START_BOOT;
+		}
+		// 真实切换前置：关离开侧（农场）开着的窗 → 捕获农场 7 键入台账
+		//（捕获先于 FarmWorld 构造器写共享位，由「返回后才起机」保障）
+		closeWindowsPort();
+		for (key in SHARED_KEYS) {
+			farmLedger.set(key, readSharedPort(key));
+		}
+		applyEnterPayload(payload);
+		// 侧翻在转移内部即完成（不等场景显示：mc 树皮肤绑定在类初始化期）
+		SkinRoute.setSide(SkinRoute.SIDE_PASTURE);
+		if (decision == ENTER_START_BOOT) {
+			_bootCount++;
+			_attempt++;
+			_step = STEP_CONFIG;
+			_anchorMs = nowMs;
+			_state = STATE_ENTERING;
+		} else if (decision == ENTER_RESUME_BOOT) {
+			_attempt++;
+			// 断点步不倒退：_step 保留（实例已在树上，续跑从 data 步收尾）
+			_anchorMs = nowMs;
+			_state = STATE_ENTERING;
+		} else {
+			// SWITCH_INSTANT：恢复牧场自己的共享位（恢复写在派发前——
+			// expressUserChange 里的牧场代码取到的是自己的位）
+			for (key in SHARED_KEYS) {
+				writeSharedPort(key, pastureLedger.get(key));
+			}
+			dispatchExpressUserChangePort();
+			_state = STATE_PASTURE;
+		}
+		return decision;
 	}
 
 	/** 点顶栏「农场」（载荷 "" = 回自家，好友 JSON = 去好友农场）。返回回决策常量。 */
 	public function onReturnRequested(payload:String):String {
-		throw new Error("not implemented");
+		// 牧场态外收不到回程（原版牧场 app 没起来就不会发 353）：防御性忽略
+		if (_state != STATE_PASTURE) {
+			return RETURN_IGNORED;
+		}
+		// 关牧场开着的窗 → 捕获牧场 7 键（先捕获后恢复，否则捕到的是刚写回的
+		// 农场值）→ 恢复农场 7 键
+		closeWindowsPort();
+		for (key in SHARED_KEYS) {
+			pastureLedger.set(key, readSharedPort(key));
+		}
+		for (key in SHARED_KEYS) {
+			writeSharedPort(key, farmLedger.get(key));
+		}
+		SkinRoute.setSide(SkinRoute.SIDE_FARM);
+		_state = STATE_FARM;
+		if (payload == null || payload == "") {
+			_returnFriendUser = null;
+			return RETURN_OWN_FARM;
+		}
+		_returnFriendUser = JSON.decode(payload);
+		return RETURN_FRIEND_FARM;
 	}
 
 	/** 起机链配置步完成（FarmWorld 配置 XML 装载完，代数须匹配且在 entering 态）。 */
 	public function onConfigLoaded(attempt:Int):Void {
-		throw new Error("not implemented");
+		if (!isLiveAttempt(attempt)) {
+			return;
+		}
+		_step = STEP_MATERIALS;
 	}
 
 	/** 主程序已挂树（FarmWorld addMain 后：materials 步完，停到 data 步）。 */
 	public function onMainAdded(attempt:Int):Void {
-		throw new Error("not implemented");
+		if (!isLiveAttempt(attempt)) {
+			return;
+		}
+		_step = STEP_DATA;
+		_mainEverAdded = true;
 	}
 
 	/** 主场景显示（Master2 gameStart 双门齐）。复用进没有此步。 */
 	public function onSceneShown(attempt:Int):Void {
-		throw new Error("not implemented");
+		if (!isLiveAttempt(attempt)) {
+			return;
+		}
+		_sceneEverShown = true;
+		_state = STATE_PASTURE;
 	}
 
 	/** 配置/素材装载错（FarmWorld LOAD_ERROR，issue #513 登记型偏差）。 */
 	public function onLoadFailed(attempt:Int):Void {
-		throw new Error("not implemented");
+		if (!isLiveAttempt(attempt)) {
+			return;
+		}
+		failTransition(FAIL_LOAD);
 	}
 
 	/** 玩家数据请求失败（RUN_ERROR / 数据回包错）。 */
 	public function onDataFailed(attempt:Int):Void {
-		throw new Error("not implemented");
+		if (!isLiveAttempt(attempt)) {
+			return;
+		}
+		failTransition(FAIL_DATA);
 	}
 
 	/** 布线帧回调喂时（As3.getTimer() 值；entering 态超 45 秒判超时失败）。 */
 	public function onTick(nowMs:Int):Void {
-		throw new Error("not implemented");
+		if (_state != STATE_ENTERING) {
+			return;
+		}
+		if (nowMs - _anchorMs >= ENTER_TIMEOUT_MS) {
+			failTransition(FAIL_TIMEOUT);
+		}
 	}
 
 	/** 当前状态（STATE_*）。 */
 	public function state():String {
-		throw new Error("not implemented");
+		return _state;
 	}
 
 	/** 当前画面侧（SkinRoute.SIDE_*：farm 态与 entering 态都是农场背景）。 */
 	public function activeSide():String {
-		throw new Error("not implemented");
+		return _state == STATE_PASTURE ? SkinRoute.SIDE_PASTURE : SkinRoute.SIDE_FARM;
 	}
 
 	/** 侧的输入总门（issue 第 4 项；entering 态两侧都关——见类头裁决）。 */
 	public function inputEnabled(side:String):Bool {
-		throw new Error("not implemented");
+		if (_state == STATE_ENTERING) {
+			return false;
+		}
+		return side == activeSide();
 	}
 
 	/** 当前尝试代（起机型进入 +1，复用/忽略不变）。 */
 	public function currentAttempt():Int {
-		throw new Error("not implemented");
+		return _attempt;
 	}
 
 	/** 起机链当前步（STEP_*；entering 态外为 STEP_NONE）。 */
 	public function currentStep():String {
-		throw new Error("not implemented");
+		return _state == STATE_ENTERING ? _step : STEP_NONE;
 	}
 
 	/** 最近一次失败记录（reason + step，供 DiagLog/提示窗）；无失败为 null。 */
 	public function failureInfo():{reason:String, step:String} {
-		throw new Error("not implemented");
+		return _failure;
 	}
 
 	/** 实际起机次数（ENTER_START_BOOT 计数——复用/续跑不增，10 往返钉不变）。 */
 	public function bootCount():Int {
-		throw new Error("not implemented");
+		return _bootCount;
 	}
 
 	/** 好友载荷回程的解码结果（RETURN_FRIEND_FARM 时非空，布线 new Friend(...) 用）。 */
 	public function returnFriendUser():Dynamic {
-		throw new Error("not implemented");
+		return _returnFriendUser;
+	}
+
+	// 过代/过态通知一律不作用（#474 教训：上一轮迟到的失败/完成打不掉新一轮）
+	private function isLiveAttempt(attempt:Int):Bool {
+		return attempt == _attempt && _state == STATE_ENTERING;
+	}
+
+	// 串门位置位/清位（原版通道：FarmWorld.addCallback 非空才写 expressUser，
+	// legacy/decompiled/mcloader_v_53/scripts/FarmWorld.as:184-189；空串清标志
+	// 是 issue 原文要求——原版 fresh 进程默认 false，移植版显式清到同一结果）
+	private function applyEnterPayload(payload:String):Void {
+		if (payload == null || payload == "") {
+			LocalData.useExpressUser = false;
+			return;
+		}
+		LocalData.expressUser = JSON.decode(payload);
+		LocalData.useExpressUser = true;
+	}
+
+	// 失败回农场：关牧场半途开的窗 → 恢复农场 7 键（失败路径不捕获牧场——
+	// 半途写进去的是启动残值）→ 侧翻回农场 → 弹失败提示（提示窗开在恢复完的
+	// 农场共享位上）
+	private function failTransition(reason:String):Void {
+		_failure = {reason: reason, step: _step};
+		closeWindowsPort();
+		for (key in SHARED_KEYS) {
+			writeSharedPort(key, farmLedger.get(key));
+		}
+		SkinRoute.setSide(SkinRoute.SIDE_FARM);
+		_state = STATE_FARM;
+		showFailureNoticePort();
 	}
 }

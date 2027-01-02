@@ -107,6 +107,14 @@ class JSProxy {
 	// QQOutlets.available 恒 false（独立部署无宿主），调用原样落空，与
 	// 原版在非 QZone 页面的兜底一致。
 	public static function toApp(param1:Int, param2:String = ""):Void {
+		// PORT-NOTE: issue #516——353（农场）分流进同进程回程切换（原版是 QQ
+		// 空间页面跳转，available 恒 false 下原版通道必死；358 在牧场内是
+		// openVipToMcFn 的重复进牧场，模型按已在牧场忽略、不分流；其余编号
+		// 照旧走原通道）。分流必须在 available 闸之前——闸恒 false
+		if (param1 == shim.PastureSwitch.APP_ID_FARM) {
+			shim.PastureSwitch.returnToFarm(param2);
+			return;
+		}
 		if (shim.QQOutlets.available) {
 			shim.QQOutlets.call("SwfAppLib.method.toApp", param1, param2);
 		}

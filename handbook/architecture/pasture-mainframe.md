@@ -57,6 +57,90 @@ qui ScrollBar 真身充填）。legacy 出处
   Master2 的接线 API（347 行，commurl 三 CGI 地址从 INI postUrl 属性
   读）；VersionUtil 右键菜单版本信息 + versionXml 内嵌 ByteArray。
 
+## 农牧切换（#516，shim.PastureSwitchModel 判定核 + shim.PastureSwitch 布线）
+
+原版农场/牧场是两个独立 swf 进程、进出走 QQ 空间 toApp 页面跳转（木牌
+→ QzoneJSAPI.toApp(358)，顶栏「农场」→ JSProxy.toApp(353)）；移植版同
+进程共存、QQOutlets.available 恒 false。本机制把页面跳转落成同进程内
+切换：两个 toApp 各一行 PORT-NOTE 分流（358/353，其余编号照旧）进布线，
+模型按 BootProgressModel 先例拆纯状态机半边（19 例钉死决策表，test/
+shim/PastureSwitchModelTest.hx）。
+
+- **两侧实例常驻不销毁**：农场根 = module.Main（FarmApplication.view 的
+  父），牧场根 = FarmWorld 实例（与 module.Main 同层挂进程根下）。离开侧
+  visible=false——**不摘树**（翻译代码有 REMOVED_FROM_STAGE 处理器）；
+  visible=false 在 openfl 整子树关命中测试，对象级输入自然全灭。
+  mouseChildren 随 inputEnabled 翻转是第二道门（原值捕获、不硬写 true）。
+- **装载期农场留作背景**（issue 裁决）：START_BOOT 起 FarmWorld 链挂在
+  module.Main 之上，Loading/InitLoading 盖在农场画面上；两侧输入此时
+  都关（原版此刻页面已跳转）。
+- **共享位台账七键**（popupLayer/root/rslLoader/rslManager/
+  applicationDomain/getKey/serverTime——CommonData 是 happyfarm3 与
+  mcloader 两份反编译的合并单类，原版两进程各自的静态位在移植版是同
+  一批）：进/回/失败转移由模型在端口调用时刻驱动捕获/恢复（先捕获离
+  开侧、写回到达侧；失败不捕获牧场半途残值）。popupLayer 捕的是三元组
+  （PopUpManager._stage/单例层/父容器+子位）——弹窗层是唯一随侧迁移
+  的共享宿主（Master2.addWindowLayer 把它 addChild 进牧场树），农场
+  弹窗不带进牧场、牧场也不用它之外的东西。
+- **隐藏侧暂停两件**：① 帧广播注册表手术（openfl 的 ENTER_FRAME 等六
+  型派给 stage==this||null 的一切注册对象，visible/摘树都拦不住——按
+  隐藏根做子树归属判定 splice 请出，恢复按快照精确重建，数组原位改保
+  身份）；② 计时器尽力而为（全树反射扫显示对象自持 Timer + 显式策展
+  FarmApplication.m_mainLoop；setTimeout 一过性与 FarmLandModel 生长循
+  环等扫不到的逐条登记在 PastureSwitch 类头「不在册」清单，都有无害理
+  由——生长走服务器时间不赔时）。
+- **stage 输入监听剥离/恢复**：visible 杀不掉挂 stage 的监听（农场
+  CursorLayer/FarmLayer/TipLayer/ToolBar/PopUpLayer 与牧场
+  CursorLayer/FloatingLayer/TipLayer/WindowLayer 全是）。鼠标/键盘族
+  13 型在离开侧从 stage.__eventMap 扫出下架（弱引用经 weakRefCallback
+  .deref() 解析），回侧原样注册回（五元组 compareMethods 判重）。机制
+  不变式：**扫的时候台上只有离开侧的在册**——牧场输入监听全生在
+  gameStart 装配里，装配与「主场景显示」检测同在 RUN_COMP 一次派发内
+  同步完成。幸存豁免两件：TouchInputRuntime 的鼠标族回调名册
+  （STAGE_INPUT_CALLBACKS——输入适配层两侧共用）与共用弹窗单例的
+  PopUpLayer.stageKeyUp（弹窗全关即空转，剥离则 Esc/Enter 永久残废）。
+- **起机链钩子**：捕获段 Event.ADDED/REMOVED（openfl 只走捕获下行 +
+  AT_TARGET，祖先观察必须 capture；且离树也派发）分流——Loading 入树
+  = 配置步完、Master2 入树 = 素材步完、InitLoading 出树（gameStart 装
+  配内 removeChild）= 主场景显示。失败三渠道：FarmWorld.LOAD_ERROR
+  （#513 登记型偏差）、mainData RUN_ERROR、45 秒看门狗（根容器常挂
+  ENTER_FRAME 喂 onTick——根是两侧公共祖先，广播手术摸不到它）。代数
+  闸：通知带代数、过代不作用（#474 教训）；钩子读 hookAttempt 字段不
+  靠闭包捕获（START 失败后再点是新一轮 START）。
+- **三形态进入**：START_BOOT 全新起机；RESUME_BOOT 断点续跑（主程序
+  已在树、数据步失败过——重发 mainCommand.run()，RUN_COMP/RUN_ERROR
+  监听 Master2 从不摘、双闸未复位，装配会正确跑完）；SWITCH_INSTANT
+  直接复用（主场景显示过的实例——恢复牧场七键后派 stage "expressUser"
+  让串门载荷走 Master2.expressUserChange 消费；START/RESUME 不派，
+  runFn 内联消费，再派反而 setUser 双跑）。
+- **回程**：空载荷 → theApp 派 MSG_SWITCH_USER+null（RefreshButton 在
+  家点击同一通道——switchUser(null) → reloadGameData("0")，且
+  RefreshButton 的优先级 1 监听武装金币回填、重载落地差值同步，issue
+  要的「金币同步」白拿）；好友 JSON → new Friend(解码) 作载荷派发
+  （module/Main.as:346-351 串门直达支同款）。回自家恒回自家——牧场
+  是从好友农场进的也不带回好友态，与原版页面跳转语义一致。
+- **失败回程**：模型内恢复农场七键后弹「牧场没有加载成功，请稍后再
+  试」（农场现有 AlertWindow，type=error）；布线做反向装配（scrap 隐
+  藏暂停、农场恢复）+ DiagLog 失败行。重试可行：再点木牌按
+  START/RESUME 再进；前一轮 START 的 scrap 在新 START 起机前摘钩离
+  树丢弃（暂停册/输入架一并丢——scrap 物件永不复活）。
+- **SkinRoute.setSide 归模型管**（布线不翻）：进转移内部即翻牧场侧
+  （mc 树皮肤绑定发生在类初始化/Master2 构造期，起机期间就得按牧场
+  侧取库）；回/失败翻回。帧率不归本机制：牧场链原版 22fps 对农场
+  24fps 是 spec/modules/pasture-boot.json 未获批的属主裁决，按 issue
+  冲突条款保持 FrameRateGlue 的 24 并登记偏差候选。
+- **已知边界（登记在 PastureSwitch 类头，别当 bug 修）**：恢复注册损
+  失同优先级监听的原始相对次序（输入族内无已知的同帧写依赖）；隐藏
+  侧在隐藏期间**新注册**的 stage 输入监听会直接活到台上（现状普查无
+  实例——两侧的注册全部在装配期同步完成）；反射扫描摸不到的计时器
+  继续跑（类头「不在册」清单）。
+- **issue 第 5 项普查**（七键外双侧写静态量/单件，方法与逐条分类在
+  PastureSwitch 类头）：台账七键与本类机制之外全是「共用无害」（
+  APP_DOMAIN 同对象、MaterialLib 域栈只 push 无消费、两套
+  addCallBackProxy 各管各、stage 三属性同值、字体/Security/CatchError
+  进程级无害、LocalData.mode/xymode 牧场独占农场无消费面）或「不该
+  停/扫不到」清单——没有第四类需要切换时专门恢复的位。
+
 ## 窗口层（WindowLayer，478 行——本翻译片最大件）
 
 - **开窗分派**：windowName 五专名（warehouse/shop/profile/diy/flopGift）

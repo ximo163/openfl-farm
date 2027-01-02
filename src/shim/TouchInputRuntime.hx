@@ -364,6 +364,14 @@ class TouchInputRuntime {
 	// 写入），参数同形即本层所施不误伤
 	private static final BAG_GLOW:BitmapFilter = new GlowFilter(0xFF6600, 1, 8, 8, 6, 1, true);
 
+	// PORT-NOTE: issue #516——农牧切换（shim.PastureSwitch）剥离开侧 stage
+	// 输入监听时，本类的 9 条鼠标族 stage 监听必须**存活**（两侧共用的输
+	// 入适配层，牧场侧走牧场分支，剥掉它整个触屏适配随第一次进牧场永久
+	// 死亡）。存活面以「本类注册的鼠标族回调集合」对外提供：构造尾一次性
+	// 登记，切换布线按 Reflect.compareMethods 逐个比对豁免。ENTER_FRAME/
+	// EXIT_FRAME 不在输入族清扫面（帧广播走另一条暂停通道），不入此册。
+	public static final STAGE_INPUT_CALLBACKS:Array<Dynamic->Void> = [];
+
 	private var m_app:FarmApplication;
 
 	private var m_stage:Stage;
@@ -505,6 +513,17 @@ class TouchInputRuntime {
 		m_tipFollowWindow = false;
 		m_tipLayer = null;
 		applyCursorLayers();
+		// PORT-NOTE: issue #516——切换布线的存活豁免册登记（字段注）。生产单
+		// 实例一次性装满；测试 rig 多实例时同方法名回调经 compareMethods 归
+		// 并（同一对象+同一方法判等），无害
+		if (STAGE_INPUT_CALLBACKS.length == 0) {
+			STAGE_INPUT_CALLBACKS.push(onTouchDown);
+			STAGE_INPUT_CALLBACKS.push(onTouchMove);
+			STAGE_INPUT_CALLBACKS.push(onTouchUp);
+			STAGE_INPUT_CALLBACKS.push(onTouchClick);
+			STAGE_INPUT_CALLBACKS.push(onTouchClickFlash);
+			STAGE_INPUT_CALLBACKS.push(onNativeHover);
+		}
 	}
 
 	// —— 原生事件入口（stage 捕获优先位）——

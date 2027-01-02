@@ -6,8 +6,10 @@ import utest.Assert;
 
 /**
  * 同名素材分流行为门（issue #515 write-tests 阶段：被测 SkinRoute 是本单
- * 加的 stub，前三个用例对实现前状态红——getSide/setSide/route 全是
- * `throw new Error("not implemented")`）。
+ * 加的 stub，getSide/setSide/route 全是 `throw new Error("not
+ * implemented")`——default_side / pasture_side / setDefaultSkin 三个行为
+ * 用例实现前红；census_anchors 是纯普查锚（推导不碰被测代码），实现前绿
+ * 是它的正常形态。
  *
  * 【为什么需要分流】农场与牧场是两套独立 swf（main3 加载链 vs mcloader→
  * Master2 加载链），各自带一份同名符号。78 个名字两边都有导出，移植后
@@ -58,7 +60,7 @@ import utest.Assert;
  * wild_ui_v_10 → title_v_7（牧场的 78 个名字全部落在前三个：44/7/27，
  * wild_ui/title 零——见下方钉表）。
  *
- * 【eval 正则教训（#56）】render-baseline.json 在 12.7MB 处起有中文符号
+ * 【eval 正则教训（#514）】render-baseline.json 在 12.7MB 处起有中文符号
  * 名（diy z2_102 系），EReg.matchSub 的 pos 坐标必然错层；本文件一律用
  * 切片版 each() 迭代（余串切片成新 String 再整体 match），块切片 ≤210KB
  * 切片成本毫秒级。
@@ -74,7 +76,7 @@ class SkinRouteTest {
 		// 窗口 13
 		"WindowBg", "CloseButton", "TabBg", "TabDefault", "TabSelected", "TipBg", "HeadBg",
 		"ToolBarBg", "PackBarBg", "PackClose", "PackageTab", "ItemBg", "ItemBorder",
-		// 按钮 17
+		// 按钮 16
 		"ButtonBlue", "ButtonDecorate", "ButtonFarm", "ButtonGreen", "ButtonMC", "ButtonOrange",
 		"ButtonRestaurant", "ButtonShop", "ButtonWarehouse", "CameraButton", "Renewal",
 		"Sort0", "Sort1", "Sort2", "Sort3", "SortMe",
@@ -400,16 +402,23 @@ class SkinRouteTest {
 
 	// src/<名字>.hx 现行绑定（生成器产物：bind 形态唯一）。「现在取到的库」
 	// 从盘上活取，src 改绑本测试自动跟随；钉死的是名字域、判决与持有库。
+	// 文件名按 @:native 约定解析（src/CanPickIcon.hx:10-14,25）：小写开头符
+	// 号名 Haxe 跨模块引用不了，类名取首字母大写变体、@:native 键改回原符
+	// 号名——文件名跟类名走（canPickIcon 的类文件是 src/CanPickIcon.hx），
+	// 而 bind 调用里始终是原符号名，故两份用同一条正则取绑定库。
 	static function srcBinding(name:String):String {
 		var path:String = "src/" + name + ".hx";
 		if (!FileSystem.exists(path)) {
-			throw name + " 无 " + path + " 符号类——#289/#305 同族：shim 缺席即 getClass 恒 null 素材空白";
+			path = "src/" + name.substr(0, 1).toUpperCase() + name.substr(1) + ".hx";
+			if (!FileSystem.exists(path)) {
+				throw name + " 无符号类（src/" + name + ".hx 与其大写变体均缺）——#289/#305 同族：shim 缺席即 getClass 恒 null 素材空白";
+			}
 		}
 		var libs:Array<String> = [];
 		each(new EReg("SymbolClass\\.(bind|bindButton|bindBitmap)\\(this, \"([^\"]+)\", \"" + name + "\"\\)", ""),
 			File.getContent(path), function(r) libs.push(r.matched(2)));
 		if (libs.length != 1) {
-			throw name + " 的 bind 调用数 " + libs.length + " ≠ 1——形态漂移，先改本测试";
+			throw name + "（" + path + "）的 bind 调用数 " + libs.length + " ≠ 1——形态漂移，先改本测试";
 		}
 		return libs[0];
 	}
@@ -486,7 +495,7 @@ class SkinRouteTest {
 	}
 
 	// eval 的 EReg.matchSub 把 pos 当 UTF-8 字节位、matchedPos() 回字符位
-	// （#56 教训；本基线 12.7MB 起有中文符号名，坐标必然错层）——安全迭代 =
+	// （#514 教训；本基线 12.7MB 起有中文符号名，坐标必然错层）——安全迭代 =
 	// 每轮把余串切片成新 String 再整体 match()。块 ≤210KB、命中 ≤ 数十，
 	// 切片成本毫秒级（PastureAssetReconcileTest.each 同款）。
 	static function each(re:EReg, s:String, fn:EReg->Void):Void {

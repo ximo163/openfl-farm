@@ -115,6 +115,13 @@ class SymbolClass {
 	}
 
 	private static function bindAny(target:DisplayObject, libraryId:String, symbolName:String):Void {
+		// #515 同名素材分流：bind/bindButton 的唯一漏斗入口，牧场侧把 78 个
+		// 两边同名导出的符号换到牧场自己的持有库（农场侧恒等——同名 78 零变
+		// 化、表外恒等）。必须放在一切下游使用（eval 留痕、dce 锚、attach、
+		// pending 队列）之前，下游全按换后的 libraryId 走；原版两进程「装载
+		// 谁就注册谁」的按侧解析，等价收敛在这一个点。bindRoot 不动：根时
+		// 间轴无符号名、两侧是各自独立的文档类，不存在同名分流。
+		libraryId = SkinRoute.route(libraryId, symbolName);
 	#if !eval
 		if (dceAnchor == null) {
 			dceAnchor = [
@@ -504,7 +511,14 @@ class SymbolClass {
 				// import 拉不动编译图（module.Main 走 FarmLite 直引的先例在
 				// 此不成立），反射要可解只能锚进本表；mc 主树（mc/view 等已译
 				// 件）经 Master2 字段/方法体传递可达，不入表
-				module.Master2
+				module.Master2,
+				// #515 牧场同名素材缺口补漏：ErrorFloatWindow——mc 树
+				// MainCommand.hx:3250 经 getFloatTip(param1, "ErrorFloatWindow")
+				// 间接取材（真正取材点 :541 的 getMaterial(param2)；#305 字面量
+				// 门只认 getMaterial/getClass 直接字面量，参数直传漏网），反射
+				// 零编译期引用必须锚；DceAnchorPasture 块是 gen_pasture_symbol_
+				// shims.py 整体重写物（勿手改），本条锚进主表
+				ErrorFloatWindow
 			];
 			// #215 生长档族锚分块（原单数组并进全族后达 3918 条类引用，本文件
 			// 的 cpp 成为巨型 TU，NDK clang-17 编 ~60s 后确定性段错误、android
@@ -725,6 +739,9 @@ class SymbolClass {
 	 * 时走 pendingBitmaps 按需拉起（ensureLibraryLoaded），完成后原实例补像素。
 	 */
 	public static function bindBitmap(target:BitmapData, libraryId:String, symbolName:String):Void {
+		// #515 同款分流（bindAny 头注）：位图符号（Sort0-3/SortMe、VipL1-7）
+		// 牧场侧持有库不同，换库后再走取像素/待拷队列。
+		libraryId = SkinRoute.route(libraryId, symbolName);
 #if eval
 		// eval 单测（bind 同款留痕）：无库可查，保持全透明空位图，不抛
 		trace("SymbolClass: eval 目标无库 " + libraryId + ":" + symbolName);

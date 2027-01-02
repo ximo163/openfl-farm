@@ -148,8 +148,8 @@ android 专属面由 `tools/scan_cpp_typer.sh` 收口（lessons #18/#29）。
   visible = TouchPastureFeedbackModel 状态、开/收两路立即拨动——层实例走
   缓存通道（findPastureLayer **只读缓存＋`stage==null` 离队即时作废，不扫
   树**：帧迹观察读 `Cursor.currentCursor` 静态位、不消费层缓存，每帧走
-  缓存的只有可见性拨动，未命中必须零成本 no-op——牧场层在当前构建里
-  不存在（mcloader 未翻译、进牧场走 `QzoneJSAPI.toApp` 外跳），未命中若
+  缓存的只有可见性拨动，未命中必须零成本 no-op——牧场层只在进场后存在
+  （#516 同进程切换；农场默认态未命中仍是常态），未命中若
   带扫树就是每帧全树遍历，10 倍超出 #231/#291 登记的复扫扫描频次上限
   （~每 0.4s 一次）；扫树唯一时机＝`applyCursorLayers` 复扫周期，并进
   `sweepScene` 同一次全树遍历、每周期先见先得——#231 `sweepCursorLayers`

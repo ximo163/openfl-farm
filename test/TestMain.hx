@@ -1889,6 +1889,21 @@ class TestMain {
 		// 钉红提醒重跑对账）+ wild_v_37.xml/animal_v_145.xml <assets>
 		// 直引。
 		runner.addCase(new PastureAssetReconcileTest());
+		// issue #515（write-tests 阶段，对实现前状态失败——src/shim/SkinRoute
+		// 是本单 stub，getSide/setSide/route 全 throw）：[牧场入口 5/7] 同名
+		// 素材分流：牧场用牧场自己的皮肤。SkinRouteTest 四不变式：①默认侧
+		// =农场、78 名字 route 恒等现行绑定（农场零变化，src/<名>.hx 活取）
+		//——该用例须保持整类第一个执行（断言的是进程未切换的默认侧）；
+		// ②普查锚（PastureAssetReconcileTest #514 同款独立 Haxe 镜像：T2
+		// 渲染基线 f 帧哈希 61 覆盖 9同/52异、FFDec 按钮四态 PNG 1同
+		// Renewal/1异 CameraButton、位图 PNG 1同 VipIcon/12异 Sort0-3+
+		// SortMe+VipL1-7、定义类型 1异 ButtonDecorate、钉案 1同 PackClose
+		// ——SAME 12/DIFF 66、持有库钉表 44/7/27 first-wins 活体校验、
+		// TipBg/WindowBg 哈希锚）；③切牧场后 DIFF 66 各翻持有库、SAME 12
+		// 与表外名字不动（多出或缺少都红）、切回全复原；④Master2.
+		// setDefaultSkin 九名字（Master2.as:161-172）牧场侧全落 farmui1_v_42
+		// + 农场侧零变化。
+		runner.addCase(new shim.SkinRouteTest());
 		Report.create(runner);
 		runner.run();
 	}

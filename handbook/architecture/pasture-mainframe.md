@@ -162,6 +162,66 @@ qui ScrollBar 真身充填）。legacy 出处
   help.swf 两文件库 id 碰撞的 lessons 条），welcome 监听里 Master2
   开它 + 500ms 后复位光标。
 
+## 牧场素材清单与缺口对账（#514，tools/pasture_asset_reconcile.py + test/PastureAssetReconcileTest）
+
+牧场运行期会加载的**全部地址**（mc_main.php/mc_card.php 配置 + src/mc、
+src/wild、src/mc/view/farm/GetCropID.hx 的拼址模板族——牧场进程消费的
+是这份（ShopSeedWindow.hx:21 import mc.view.farm.GetCropID）；
+src/common/GetCropID.hx 是农场 main3 进程的 crop 解析器，其族不属牧场域）
+与 libraries.xml / LocalSwfLoader.libraryIdForUrl 的对账结论。工具逐地址
+报四态，测试（工具的独立 Haxe 镜像，两份推导必须同结论）钉五个不变式；
+改动 libraries.xml / legacy-assets.txt 里牧场条目前先跑这两个。
+
+- **对账结论（2027-01-02）**：已打包 1206（= swf 1204 + wild_v_37.xml、
+  animal_v_145.xml 两个 `<assets>` 直引）；缺失 0；撞名 0；豁免 14
+  （见下）；部署包里没有 11（原版同样 404，不造件）；查询串拦路 2。
+  #514 本身补进 217 件（z 装饰 178 + 幼仔叫声 27 + 卡牌 8 + 限购瓦 4）
+  ——测试对实现前状态红面即这 217 件。
+- **叫声两道门（#514 更正 #89 旧注）**：两声道都归 ShopSeedWindow
+  消费、门互独立。声道 1（s<cId>.swf）门 = mc_data `sound="1"` ∩
+  animaltype 在售（ShopSeedWindow.hx:432 idToSound==1）→ 34 个 URL、
+  盘上 30 件；声道 2（幼仔）门 = `("小贴士：" + getTipInfo(cId))
+  .indexOf("    ") != -1`（ShopSeedWindow.hx:470-471 真公式）——
+  heredoc 缩进保留在文本节点首部（GetCropID.hx:866 textOf 拼原样
+  文本），292/299 过门，**6291-6294/1497-1499 这 7 条行内 tip 无缩进
+  也无内部 4 连空格、门不开**（这 7 头盘上也无文件）。#89 把两声道
+  都记成 idToSound 门、口径「59 件」是双门并集；盘上真相 = 声道 1 33 +
+  声道 2 56 = 89 件，#89 入 29、#514 补 27。注意：292/299 是**移植版**
+  口径（haxe Xml 不做 ignoreWhitespace，heredoc 缩进原样进文本节点，
+  GetCropID.hx:540 PORT-NOTE）——若原版 Flash 的 ignoreWhitespace 连非空
+  文本节点的首尾空白一起剥，原版门开集会缩到「正文自带 4 连空格」的
+  56 头（2027-01-02 对拍：剥首尾空白后门开 ∩ 在售 56 == 盘上 56，仅
+  1522（双声道已知盘上多余件）/1010（已知盘缺件）一对出入）——即原版
+  可能只显 ~56 个幼仔叫声钮、移植版显 291 个。对账按移植版运行期真行为
+  收地址域（291 构造域、盘 56、缺 235 不造件），原版口径之争是
+  GetCropID/ShopSeedWindow 的行为问题、不在素材对账域内。
+- **豁免账（在盘不入库，翻案先改豁免账=PastureAssetReconcileTest 的
+  EXEMPTIONS）**：main_swfs 五件（Master2_v_142 本体、WildShell_v_33
+  双源、WildScene_v_25、ToolScene_v_24、WildAdvMain_v_9——随 #248
+  牧场 wild 批次入库）；#249 负断言钉死三件（mouse、flopGift ×2）；
+  help.swf（LEAK，自带交互 AS3，#248 专项立项，#65 教训不许当素材）；
+  ui/361.swf（a361 活动窗 2012 已永久关闭）；声道 1 门关盘上多余件 3
+  （s1002/s1503/s1522，sound="0"，URL 永不构造——它们的防线是
+  「不得声明/不得入清单」的负钉，不是地址域成员）。
+- **部署包里没有（原版同样 404，不造件）**：levelup@url 指
+  module/levelup/levelUpUI_v_1.swf 而实文件在 module/mc/levelup/（原版
+  路径即 404）；hpActivityRes、kfc_mc、plan.swf；声道 1 门开缺 4
+  （s1010/s1497-1499）；magicalBaby 走 appimg CDN（2012 已过期）；
+  MainCommand.getCropsMaterial 的 module/mc/main/animal/ 整目录；
+  声道 2 门开 291 ∩ 盘上 56 的 235 个 URL 聚合。
+- **查询串拦路（既有缺口，随消费批次另立项）**：libraryIdForUrl 的
+  `\.swf$` 判不剥 query——upgrade_v_1.swf?v=1（moduleList2 upgrade
+  指件）和 496 个 aswf `?v=` URL（248/299 动物带 v 属性，两档各拼）
+  映射落空走网络路径，而底层文件都已打包（库 id 各自存在）。
+- **jpg/png**：全部是 getSwfUrl()（INI folder.url 前缀）拼出的绝对
+  URL 网络加载，与 CGI 同一可达性类别——android 走系统网络栈可取，
+  无 swf 运行时解析问题，不入 swf 库。八族模板 + 部署缺件清单见工具
+  输出的【jpg/png】节（normalUser.png、VipSeedBuyBg.jpg、四张
+  levelUp 分享图、prop_<cId>jpg 目录等，越界项不补）。
+- 素材审计门：新增/确认素材 swf 前跑 `python3 tools/swf_code_audit.py`
+  （CI swf-audit 同款）；#514 复跑结论 OK，牧场域 LEAK 只剩 help.swf
+  （已立项 #248）。
+
 ## 不能破坏的约定
 
 - **Master2 的 11 层入树序**是 z-order 契约：WindowLayer 在

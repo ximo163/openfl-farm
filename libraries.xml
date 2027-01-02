@@ -1071,16 +1071,24 @@
     <library path="assets/legacy/source/core/module/mc/main/farmui2_v_44.swf" id="farmui2_v_44" />
     <library path="assets/legacy/source/core/module/mc/main/commonui_v_12.swf" id="commonui_v_12" />
     <!-- 幼仔叫声库（issue #89）：ShopSeedWindow.onSoundClick/2 按 cId 拼
-         main/sound/animal/<1|2>/s<cId>.swf 加载（1=成年/2=幼仔叫声，GetCropID
-         .idToSound==1 门控图标显隐）。两声道文件名相同（1/s1001.swf 与
-         2/s1001.swf），与 diy/board 同款撞名——库 id 加声道前缀
-         snd1_/snd2_ 消歧，LocalSwfLoader.libraryIdForUrl 按 URL 的
-         sound/animal/<1|2>/ 段同款映射（attempt 1 曾按文件名原形登记、
-         跨声道后声明覆盖先声明，且 2/ 声道整列缺 <library> 行，CI
-         render-gate 红在 30 件未注册资产）。配置 sound="1" 34 动物、
-         部署包实有 59 件（缺 1+2/s1010、2/s1027、1+2/s1497-1499 十件，
-         原版同样 404 缺口）。单文件 IDE stub 级 ABC + DefineSound 纯音效
-         资产。不 preload：原版为运行期网络加载。与
+         main/sound/animal/<1|2>/s<cId>.swf 加载（1=成年/2=幼仔叫声）。
+         两道门不同：SoundIcon 看 GetCropID.idToSound==1（mc_data
+         sound="1"，34 动物），SoundIcon2 看「小贴士：」文本
+         indexOf("    ")——门开 292/299（heredoc 缩进保留在文本节点首部
+         使绝大多数过门；6291-6294/1497-1499 这 7 条行内 tip 无缩进也无
+         内部 4 连空格、门不开——#514 对账更正：#89 旧注把两声道都记成
+         idToSound 门，#514 首版又误记「299 全过」）。两声道文件名相同
+         （1/s1001.swf 与 2/s1001.swf），
+         与 diy/board 同款撞名——库 id 加声道前缀 snd1_/snd2_ 消歧，
+         LocalSwfLoader.libraryIdForUrl 按 URL 的 sound/animal/<1|2>/ 段
+         同款映射（attempt 1 曾按文件名原形登记、跨声道后声明覆盖先
+         声明，且 2/ 声道整列缺 <library> 行，CI render-gate 红在
+         30 件未注册资产）。#89 的入库口径是双声道同用 sound="1" 门：
+         34×2=68 个 URL − 盘缺 9 件（1+2/s1010、2/s1027、1+2/s1497-1499，
+         原版同样 404 缺口，deviations 候选）= 59 件（「部署包实有 59
+         件」旧注系此口径；磁盘实有是 1/ 33 + 2/ 56）——#514 按声道 2
+         真门补 27 件，见下方 #514 块。单文件 IDE stub 级 ABC +
+         DefineSound 纯音效资产。不 preload：原版为运行期网络加载。与
          assets/legacy-assets.txt 同 commit 增删 -->
     <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1001.swf" id="snd1_s1001" />
     <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1001.swf" id="snd2_s1001" />
@@ -1141,6 +1149,39 @@
     <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1523.swf" id="snd2_s1523" />
     <library path="assets/legacy/source/core/module/mc/main/sound/animal/1/s1525.swf" id="snd1_s1525" />
     <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1525.swf" id="snd2_s1525" />
+    <!-- 幼仔叫声库 #514 补缺（27 件）：声道 2 的门是「小贴士：」+tip 文本
+         indexOf("    ")（ShopSeedWindow.hx:470-471 真公式逐句），门开 292/299
+         （7 条行内 tip 门关、盘上也无文件）∩ 在售 291——不是 idToSound：
+         #89 同门口径漏掉的盘上门开件，含 sound="0" 动物（成年叫声无、
+         幼仔叫声有）。原版 404 缺口（2/ 内 235 个门开 URL 无文件）不造件。
+         与 assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1002.swf" id="snd2_s1002" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1007.swf" id="snd2_s1007" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1015.swf" id="snd2_s1015" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1016.swf" id="snd2_s1016" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1018.swf" id="snd2_s1018" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1020.swf" id="snd2_s1020" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1021.swf" id="snd2_s1021" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1022.swf" id="snd2_s1022" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1024.swf" id="snd2_s1024" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1030.swf" id="snd2_s1030" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1031.swf" id="snd2_s1031" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1036.swf" id="snd2_s1036" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1038.swf" id="snd2_s1038" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1042.swf" id="snd2_s1042" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1046.swf" id="snd2_s1046" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1503.swf" id="snd2_s1503" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1510.swf" id="snd2_s1510" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1512.swf" id="snd2_s1512" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1518.swf" id="snd2_s1518" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1519.swf" id="snd2_s1519" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1522.swf" id="snd2_s1522" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1524.swf" id="snd2_s1524" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1526.swf" id="snd2_s1526" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1527.swf" id="snd2_s1527" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1533.swf" id="snd2_s1533" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1543.swf" id="snd2_s1543" />
+    <library path="assets/legacy/source/core/module/mc/main/sound/animal/2/s1548.swf" id="snd2_s1548" />
 
     <!-- 种子物料链全族（issue #139）：allcrops 目录 Crop_<id>_Seed.swf 全族
          762 个（repertory_getuserseed.php:11 背包种子 $key<2000 过滤的完整
@@ -5639,6 +5680,212 @@
     <library path="assets/legacy/source/core/module/mc/farm/wild/wildanimal_2.swf" id="wildanimal_2" />
     <library path="assets/legacy/source/core/module/mc/farm/wild/wildanimal_3.swf" id="wildanimal_3" />
     <library path="assets/legacy/source/core/module/mc/farm/wild/wildanimal_4.swf" id="wildanimal_4" />
+
+    <!-- ==== issue #514 牧场素材对账补缺（190 件 + 声道 2 27 件见叫声块，
+         对账脚本 tools/pasture_asset_reconcile.py）====：
+         - mc/farm/animal a1107b_s..a1110b_s 限购瓦 4 件：GetCropID.hx:380
+           getShopIconUrl param4（CropItem.hx cType==6 limitSales）。
+         - mc/farm/diy z 装饰 178 件（z1 130 + z2_102 系 24 + z3_103 系 24）：
+           GetCropID.hx:118-178 idToDiyUrl2（Pasture.itemsChange →
+           DiyScene.setDIYUrl → FileLoader 队列）；_0.._8 等级档，9-13 另有
+           _ok/_ing 研发态。库 id 取文件名原形（z1_<id> 段 mc/farm/diy 目录
+           独占，与 ui/farm/diy 的纯数字族不撞）。
+         - ui/allcards Card_2001..2008 8 件：mc_card.php card@src →
+           Master2.loadCardXML 并入 INI → GetCropID.idToCardSrc →
+           MaterialLoaderProxy.loadMaterial（requestClass "Card_<id>"）→
+           RSLManager → LocalSwfLoader，库 id=Card_<N> 文件名原形。
+         均不 preload（原版运行期网络加载）；入库前过 swf_code_audit 零
+         LEAK。与 assets/legacy-assets.txt 同 commit 增删 -->
+    <library path="assets/legacy/source/core/module/mc/farm/animal/a1107b_s.swf" id="a1107b_s" />
+    <library path="assets/legacy/source/core/module/mc/farm/animal/a1108b_s.swf" id="a1108b_s" />
+    <library path="assets/legacy/source/core/module/mc/farm/animal/a1109b_s.swf" id="a1109b_s" />
+    <library path="assets/legacy/source/core/module/mc/farm/animal/a1110b_s.swf" id="a1110b_s" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_105_1.swf" id="z1_105_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_106_1.swf" id="z1_106_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_107_1.swf" id="z1_107_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_108_1.swf" id="z1_108_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_109_1.swf" id="z1_109_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_110_1.swf" id="z1_110_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_111_1.swf" id="z1_111_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_112_1.swf" id="z1_112_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_113_1.swf" id="z1_113_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_114_1.swf" id="z1_114_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_115_1.swf" id="z1_115_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_116_1.swf" id="z1_116_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_118_1.swf" id="z1_118_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_119_1.swf" id="z1_119_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_120_1.swf" id="z1_120_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_121_1.swf" id="z1_121_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_122_1.swf" id="z1_122_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_123_1.swf" id="z1_123_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_124_1.swf" id="z1_124_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_125_1.swf" id="z1_125_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_126_1.swf" id="z1_126_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_127_1.swf" id="z1_127_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_128_1.swf" id="z1_128_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_129_1.swf" id="z1_129_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_130_1.swf" id="z1_130_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_131_1.swf" id="z1_131_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_132_1.swf" id="z1_132_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_133_1.swf" id="z1_133_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_134_1.swf" id="z1_134_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_135_1.swf" id="z1_135_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_136_1.swf" id="z1_136_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_137_1.swf" id="z1_137_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_138_1.swf" id="z1_138_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_139_1.swf" id="z1_139_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_140_1.swf" id="z1_140_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_141_1.swf" id="z1_141_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_142_1.swf" id="z1_142_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_143_1.swf" id="z1_143_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_144_1.swf" id="z1_144_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_145_1.swf" id="z1_145_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_146_1.swf" id="z1_146_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_147_1.swf" id="z1_147_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_148_1.swf" id="z1_148_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_149_1.swf" id="z1_149_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_150_1.swf" id="z1_150_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_151_1.swf" id="z1_151_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_152_1.swf" id="z1_152_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_153_1.swf" id="z1_153_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_154_1.swf" id="z1_154_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_155_1.swf" id="z1_155_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_156_1.swf" id="z1_156_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_157_1.swf" id="z1_157_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_158_1.swf" id="z1_158_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_159_1.swf" id="z1_159_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_160_1.swf" id="z1_160_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_161_1.swf" id="z1_161_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_162_1.swf" id="z1_162_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_163_1.swf" id="z1_163_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_164_1.swf" id="z1_164_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_165_1.swf" id="z1_165_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_166_1.swf" id="z1_166_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_167_1.swf" id="z1_167_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_168_1.swf" id="z1_168_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_169_1.swf" id="z1_169_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_170_1.swf" id="z1_170_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_171_1.swf" id="z1_171_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_172_1.swf" id="z1_172_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_173_1.swf" id="z1_173_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_174_1.swf" id="z1_174_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_175_1.swf" id="z1_175_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_176_1.swf" id="z1_176_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_177_1.swf" id="z1_177_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_178_1.swf" id="z1_178_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_179_1.swf" id="z1_179_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_180_1.swf" id="z1_180_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_181_1.swf" id="z1_181_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_182_1.swf" id="z1_182_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_183_1.swf" id="z1_183_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_184_1.swf" id="z1_184_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_185_1.swf" id="z1_185_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_186_1.swf" id="z1_186_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_187_1.swf" id="z1_187_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_188_1.swf" id="z1_188_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_189_1.swf" id="z1_189_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_190_1.swf" id="z1_190_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_191_1.swf" id="z1_191_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_192_1.swf" id="z1_192_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_193_1.swf" id="z1_193_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_194_1.swf" id="z1_194_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_195_1.swf" id="z1_195_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_196_1.swf" id="z1_196_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_197_1.swf" id="z1_197_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_198_1.swf" id="z1_198_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_199_1.swf" id="z1_199_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_200_1.swf" id="z1_200_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_201_1.swf" id="z1_201_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_202_1.swf" id="z1_202_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_203_1.swf" id="z1_203_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_204_1.swf" id="z1_204_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_207_1.swf" id="z1_207_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_208_1.swf" id="z1_208_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_209_1.swf" id="z1_209_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_210_1.swf" id="z1_210_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_211_1.swf" id="z1_211_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_212_1.swf" id="z1_212_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_213_1.swf" id="z1_213_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_214_1.swf" id="z1_214_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_215_1.swf" id="z1_215_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_216_1.swf" id="z1_216_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_217_1.swf" id="z1_217_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_218_1.swf" id="z1_218_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_219_1.swf" id="z1_219_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_220_1.swf" id="z1_220_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_221_1.swf" id="z1_221_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_222_1.swf" id="z1_222_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_223_1.swf" id="z1_223_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_224_1.swf" id="z1_224_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_225_1.swf" id="z1_225_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_227_1.swf" id="z1_227_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_228_1.swf" id="z1_228_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_229_1.swf" id="z1_229_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_230_1.swf" id="z1_230_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_231_1.swf" id="z1_231_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_232_1.swf" id="z1_232_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_234_1.swf" id="z1_234_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_235_1.swf" id="z1_235_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_236_1.swf" id="z1_236_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_238_1.swf" id="z1_238_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_239_1.swf" id="z1_239_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z1_240_1.swf" id="z1_240_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_0.swf" id="z2_102_0" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_1.swf" id="z2_102_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_10.swf" id="z2_102_10" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_10_ing.swf" id="z2_102_10_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_10_ok.swf" id="z2_102_10_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_11.swf" id="z2_102_11" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_11_ing.swf" id="z2_102_11_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_11_ok.swf" id="z2_102_11_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_12.swf" id="z2_102_12" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_12_ing.swf" id="z2_102_12_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_12_ok.swf" id="z2_102_12_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_13.swf" id="z2_102_13" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_13_ing.swf" id="z2_102_13_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_13_ok.swf" id="z2_102_13_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_2.swf" id="z2_102_2" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_3.swf" id="z2_102_3" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_4.swf" id="z2_102_4" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_5.swf" id="z2_102_5" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_6.swf" id="z2_102_6" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_7.swf" id="z2_102_7" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_8.swf" id="z2_102_8" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_9.swf" id="z2_102_9" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_9_ing.swf" id="z2_102_9_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z2_102_9_ok.swf" id="z2_102_9_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_0.swf" id="z3_103_0" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_1.swf" id="z3_103_1" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_10.swf" id="z3_103_10" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_10_ing.swf" id="z3_103_10_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_10_ok.swf" id="z3_103_10_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_11.swf" id="z3_103_11" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_11_ing.swf" id="z3_103_11_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_11_ok.swf" id="z3_103_11_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_12.swf" id="z3_103_12" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_12_ing.swf" id="z3_103_12_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_12_ok.swf" id="z3_103_12_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_13.swf" id="z3_103_13" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_13_ing.swf" id="z3_103_13_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_13_ok.swf" id="z3_103_13_ok" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_2.swf" id="z3_103_2" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_3.swf" id="z3_103_3" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_4.swf" id="z3_103_4" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_5.swf" id="z3_103_5" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_6.swf" id="z3_103_6" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_7.swf" id="z3_103_7" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_8.swf" id="z3_103_8" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_9.swf" id="z3_103_9" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_9_ing.swf" id="z3_103_9_ing" />
+    <library path="assets/legacy/source/core/module/mc/farm/diy/z3_103_9_ok.swf" id="z3_103_9_ok" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2001.swf" id="Card_2001" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2002.swf" id="Card_2002" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2003.swf" id="Card_2003" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2004.swf" id="Card_2004" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2005.swf" id="Card_2005" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2006.swf" id="Card_2006" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2007.swf" id="Card_2007" />
+    <library path="assets/legacy/source/core/module/ui/allcards/Card_2008.swf" id="Card_2008" />
 
     <!-- 看门狗矢量符号双族（issue #301）：dog_info 29 条的 b/s 双档 58 件 swf
          （nc_data.php:7525-7559 × asset 表；FDog100_v_1 上行已在，去 preload

@@ -36,6 +36,11 @@ class EventRecorder {
 	public static var DENSHED_SUCCESS_BUYBYGOLD:String = "160527";
 	public static final FAULT_ERROR:Int = 14;
 
+	// EventRecorder.as:134（issue #513 FarmWorld 启动链的四处 record 消费：
+	// FarmWorld.as:171/:223/:246/:256——LOAD_INIT_THINGS 是 const，static
+	// final 原文如此；spec/modules/pasture-boot.json notes 1 指定的补位件）
+	public static final LOAD_INIT_THINGS:String = "160712";
+
 	// EventRecorder.as:24/26/28/32/46/74/76/88/108/110/112/114/142/150
 	// （issue #88 命令层 MainCommand 应答上报点需要常量签名；static var /
 	// const 原样——原文如此）

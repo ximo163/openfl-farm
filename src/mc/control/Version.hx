@@ -9,8 +9,17 @@ import common.INI;
  */
 @:keep
 class Version {
-	// Version.as:8-14（AS3 里还有一个无名 `public static const :String = ""`，
-	// FFDec 丢了常量名，Haxe 无法声明无名常量，略——无引用点，不影响行为）
+	// Version.as:12（spec/modules/pasture-boot.json notes 5 指定的补名件——issue
+	// #513 implement）
+	// PORT-NOTE(unnamed-const)：原版是 FFDec 丢名的无名常量 `public static
+	// const :String = ""`（ABC trait 名即空串，字节码 OGetLex(Version)+
+	// OGetProp() 空名取值 ""——FarmWorld.as:313 的 `LocalData.mode = Version.;`
+	// 消费点）。Haxe 无法声明无名常量，定名 XIAOYOU：与 QQ/QZONE 同族命名，
+	// 语义即 note 5 判定的「xiaoyou 链 LocalData.mode 的取值 ""」（qzone 链走
+	// FarmWorld.as:305 的 Version.QZONE="qzone"，两支对偶；FarmLite.get_
+	// startCGIUrl 的 mode=="" → xymode 前缀分支同源）。值逐字 ""，改名不改行为。
+	public static final XIAOYOU:String = "";
+
 	public static var _sns:String;
 
 	public static final QQ:String = "qq";

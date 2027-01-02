@@ -1,13 +1,15 @@
-# 牧场入口预加载器配置层（mcloader_v_53：INI/LocalData/JSProxy/Loading + 同域共享件）
+# 牧场入口预加载器配置层（mcloader_v_53：FarmWorld/INI/LocalData/JSProxy/Loading + 同域共享件）
 
 mcloader_v_53（mc.htm → `module/mcloader_v_53.swf` → Master2_v_142）是牧场链
 入口预加载器：纯代码 swf（860×500、22fps、无显示资产），自带配置层并在加载
 主程序期间显示加载条。本页覆盖 issue #512 翻译的四件（common.INI/
 common.LocalData/com.qzone.corelib.js.JSProxy/common.view.Loading）与
-#512 前已落库的同域共享件的对账面；权威清单与启动序列语义在
-`spec/modules/pasture-boot.json`（#511 规格提取，13 条 notes——FarmWorld
-逐段启动序、FlashVars 拷贝循环、appimg 前缀改写、Master2 侧 import 计数
-都在那）。legacy 出处 `legacy/decompiled/mcloader_v_53/scripts/`。
+#513 翻译的启动编排两件（根 `src/FarmWorld.hx` 文档类 + `src/shim/
+McFlashVars.hx` 宿主页参数渲染），以及 #512 前已落库的同域共享件的对账面；
+权威清单与启动序列语义在 `spec/modules/pasture-boot.json`（#511 规格提取，
+13 条 notes——FarmWorld 逐段启动序、FlashVars 拷贝循环、appimg 前缀改写、
+Master2 侧 import 计数都在那）。legacy 出处
+`legacy/decompiled/mcloader_v_53/scripts/`。
 
 下游页面：Master2 主程序与场景装配见
 [pasture-mainframe.md](pasture-mainframe.md)；窗口框架/数据模型见
@@ -27,14 +29,16 @@ ResourceType}）。Master2 缺类先 `rg` 整个 `legacy/decompiled/` 五棵树�
 
 - **已译齐全**（#512 前落库）：MaterialLib（#19）、CatchError（#91）、
   CommonData（mcloader 版 8+2 静态，`src/common/CommonData.hx`）、
-  Version（#19——`mc.control.Version` 无名常量缺名是 FarmWorld 翻译批的
-  followup，spec note 5）、JSON 门面（decode/encode，helper 六件与
-  happyfarm3 副本字节级同、src 落 haxe.Json 等价——PORT-NOTE 与 deviations
-  登记候选见 `src/com/adobe/serialization/json/JSON.hx`）。
-- **不译**：`mc.FBridge.EventRecorder` 真身（QQ 埋点，
-  no-qq-telemetry 偏差）——`src/mc/fBridge/EventRecorder.hx` 空壳只保
-  Master2 编译消费面，FarmWorld 翻译批要补 LOAD_INIT_THINGS="160712" 等
-  常量位才够（spec note 1）。
+  Version（#19；无名常量已由 #513 定名 `Version.XIAOYOU`（值逐字 ""，spec
+  第 5 条）——`src/mc/control/Version.hx` 的 PORT-NOTE(unnamed-const)）、
+  JSON 门面（decode/encode，helper 六件与 happyfarm3 副本字节级同、src 落
+  haxe.Json 等价——PORT-NOTE 与 deviations 登记候选见
+  `src/com/adobe/serialization/json/JSON.hx`）。
+- **不译真身、按需补位**：`mc.FBridge.EventRecorder`（QQ 埋点，
+  no-qq-telemetry 偏差）——`src/mc/fBridge/EventRecorder.hx` 空壳保 Master2
+  编译消费面，#513 又补了启动链消费的四件（LOAD_INIT_THINGS="160712"、
+  FAULT_ERROR=14 与 recordErrorEvent/recordSueecssEvent 签名，spec 第 1 条）；
+  其余 27 静态位仍缺，Master2 侧消费立项时逐个补。
 - **变体批**（src 持的是 happyfarm3_v_149 编译副本、mcloader 版有差异）：
   LoadManager/ResourceManager/RSLManager/RSLLoader/LoaderEvent/Resource/
   ResourceType——mcloader 版差异与裁决见 spec/modules/pasture-boot.json
@@ -140,9 +144,76 @@ loading_fla.* 平凡绑定类、无行为脚本面——swf-audit 无 LEAK、按
 - **appimg 改写**：ctor 的 `String.replace("appimg.",…)` 是首处替换，
   `As3.replaceFirst`（StringTools.replace 是全局替换不能用）。
 
+## FarmWorld（根 `src/FarmWorld.hx`，#513）——启动编排文档类
+
+mcloader 文档类逐句翻译（362 行）。启动序列：ctor 读启动参数→拷贝循环分流
+→setup（样式表/allowDomain/addCallback 定时）→entry→loadIniXML→
+loadXMLComp（建 Loading、装配素材表、LoadManager 装载）→completeHandler
+（动物配置 tXML 合并进 INI.data）→addMain（反射实例化 module.Master2）。
+逐段原文与数字在 spec 第 3 条。**本 issue 不接入口**：无人 new FarmWorld，
+入口接线归牧场入口系列后续 issue。
+
+- **参数源是 `shim.McFlashVars.create()` 不是 stage.loaderInfo.parameters**
+  （原 :77，PORT-NOTE(param-source)）：openfl 不解析宿主页 flashvar，原版
+  读到的 mc.htm FLASH_VARS 由 create() 渲染；**每次调用全新对象**，牧场启动
+  的拷贝循环/changeParamters 去尾缀复制只写自己的对象，一个键也不碰农场的
+  参数对象（shim.FlashVars.inject 的产物）——农牧两链同进程共存的硬约束。
+- **`key in LocalData` → localDataHas/localDataPut 43 名 switch**（原 :91/:93，
+  Haxe 无类对象动态静态访问）：41 个 public static var + parameters 存取器 +
+  useflag write-only setter。mc.htm 键面里只有 mode/useflag 命中，其余 37 键
+  落 _flashVars Dictionary——改 LocalData 位面而不动这两名单会静默改分流。
+- **stage 时序迁移**（PORT-NOTE(stage-timing)，spec 无对应物、#513 指定）：
+  原版是文档类、ctor 里 stage 就在；openfl 里 FarmWorld 不是文档类，:105-110
+  的 swfurl/appImgPrefix 块、setup :345-346/:357 的 stage 三句、
+  myLoaderIoError :292-293 的定位全部移**一次性 ADDED_TO_STAGE**
+  （`addedToStage`，首行摘监听再干活——Loading 同款；myLoaderIoError
+  offstage 时挂一次性定位闭包）。测试经 Type.createEmptyInstance 绕过 ctor，
+  零影响。
+- **tXML 合并**（completeHandler :224-229）：`INI.data.appendChild(XML(item.
+  data).elements())` 把动物配置顶层元素并进 mc_main 根。INI.data 持 Document
+  形（loadXMLComp 注入 `Xml.parse(...)`），合并经 `@:access(common.INI)` 的
+  `iniNormalize` 穿透后 addChild——haxe Xml.addChild 自旧父摘除后追加、
+  elements() 是快照迭代器，边移边并安全（勿把元素 append 到 Document 节点：
+  animals/warehouse 会成 `<main>` 的兄弟，取值方法全瞎）。
+- **getKey 闭包 this 差异**（setup :339-342，spec 第 4 条）：AS3 函数表达式
+  this 在调用点解析（FRequest 以 CommonData 类对象接收、读缺名属性
+  undefined），Haxe 闭包捕获 FarmWorld 实例（this.name 变显示对象名）。
+  后端不校验 farmKey，取值差异不可观察；PORT-NOTE(getkey-this) 在类头。
+- **module.Master2 反射点 = import+@:keep**（addMain :200-201）：FarmLite 对
+  module.Main 的同款组合——纯字符串引用不进编译图，`import module.Master2`
+  拉进编译、Master2 的 @:keep（#93 已译）保产物。反射覆盖门
+  （test/shim/SymbolShimCoverageTest.hx）按 module.Main 同款登记白名单
+  「直引类不入锚表」；Master2 侧改动别把它挪进 dceAnchor 表。
+- **三个出错路径各派发一次 `FarmWorld.LOAD_ERROR`**（原版无派发，#513 为
+  切换单接住加的登记型偏差，deviations 候选）：loadIOError/showTimeoutError/
+  myLoaderIoError；文案逐字保留（含 `<a href=…>` 串与 `Load "ini.xml"`
+  ERROR 的 Verdana 30）。
+- `param1.item.bytesTotal`（:229）：Resource 无此字段（原版 dynamic 类上
+  从未写入、读 undefined）——`Reflect.field` 取（得 null），差异在原版
+  也无人消费。
+
+## shim.McFlashVars（`src/shim/McFlashVars.hx`，#513）
+
+mc.htm:31-73 FLASH_VARS 字面量的渲染件：37 键 + mode/pageDomain 两行注入，
+模板变量已对 PHP 核实（{:$xml}="xml.php?mod="、mc_version="1"、FARM_DAY=
+20120905、$animalConfig=145——`common.php:69/:8-9/:93`）。与农场侧
+shim.FlashVars 的分工：那边 inject 写 loaderInfo.parameters（农场链照原版
+从 stage 读）；这边 create() 只返回全新对象，不写任何全局位。
+
+- **android 只 rebase 四个 xml.php 键**（config_url/cardConfig_url 的 _qz/
+  _xy）：与 FlashVars 的 android 分支不同——create() 不写参数对象、无
+  BACKEND_VAR 可写；loadingUrl 与 animalConfig_url_*（静态资产路径）不改写。
+- **动物配置是静态 xml 不是 swf**：`module/mc/xml/animal_v_145.xml` 经
+  libraries.xml `<assets>` 直引 legacy/deploy 原文 + rename 到页面根相对
+  路径（wild_v_37.xml 同款先例；不进 legacy-assets.txt——非 swf 行会让
+  RenderGate/TimelineGate 红）。URL 相对页根、xml 非 php SwfUrlBase 不
+  改写，产物树同名路径即服侍面。
+
 ## 待译批（牧场入口系列后续 issue，别顺手）
 
-FarmWorld（文档类 362 行——启动序列逐段在 spec note 3）、LoadManager 等
-7 个 happyfarm3 变体裁决、EventRecorder 常量补位、mc.htm FLASH_VARS 对接。
-本页随后续批次增补；spec/modules/pasture-boot.json classes/notes 是唯一
-权威清单，页面与 spec 不一致以代码+spec 为准。
+入口接线（谁 new FarmWorld、22fps 帧率裁决见 spec open_decisions）、
+LoadManager 等 7 个 happyfarm3 变体裁决（spec 第 9 条 + open_decisions：
+tXML 判别在生产路径的观察归其裁决）、EventRecorder 其余 27 静态位、
+牧场 android CGI 改写接线。本页随后续批次增补；
+spec/modules/pasture-boot.json classes/notes 是唯一权威清单，页面与
+spec 不一致以代码+spec 为准。

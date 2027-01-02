@@ -814,6 +814,22 @@
          rename 路径与后端 URL 逐字对齐，构建拷贝即服侍面。 -->
     <assets path="legacy/deploy/QFarmFlash/source/core/module/mc/farm/wild/wild_v_37.xml" rename="home/qqfarm/core/module/mc/farm/wild/wild_v_37.xml" />
 
+    <!-- mc 牧场动物配置（issue #513 FarmWorld 启动链）：mcloader 启动参数里
+         animalConfig_url_qz/xy 下发的静态 xml（mc.htm FLASH_VARS :64-65 的
+         {:$animalConfig}=145，common.php:93），changeParamters 选链后存进
+         LocalData.animalConfig，loadXMLComp 把它 splice 进素材表首位、
+         completeHandler 的 tXML 分支把 <animals>/<warehouse> 并入 INI.data。
+         同 wild_v_37.xml 是**数据文件不是 swf 素材**——不进 legacy-assets.txt
+         （RenderGate/TimelineGate 全量迭代清单行、非 swf 行即红），<assets>
+         直引 legacy/deploy 原文（只读消费，零副本）。与 wild_v_37 的差别：
+         那边 common.php:15-17 拼的是 http://<host>/home/qqfarm/core/… 绝对
+         URL，这边 FLASH_VARS 下发的是页面根相对路径（xml 非 php，
+         SwfUrlBase 不改写），产物树同名相对路径即服侍面，冒烟服务器按
+         路径名服侍产物树根，此文件缺席即加载 404——加载链在 web-smoke 是
+         浏览器级 console.error 判死，且与原版「配置文件存在」的部署语义
+         相悖（部署包里它与 php 同树静态服侍）。 -->
+    <assets path="legacy/deploy/QFarmFlash/source/core/module/mc/xml/animal_v_145.xml" rename="module/mc/xml/animal_v_145.xml" />
+
     <!-- V3b 农场场景（issue #8）：作物分档素材库。原版 Crop.setState 经
          requestClass 按需网络加载；移植版类编译期注册（Crop_&lt;cId&gt;_&lt;档&gt;
          同名 Haxe 类），素材库由 SymbolClass.bind 按需拉起（见该 shim 头）。

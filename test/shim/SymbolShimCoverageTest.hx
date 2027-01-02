@@ -249,17 +249,6 @@ class SymbolShimCoverageTest {
 				+ "getClassInstance(\"module.Main\") 反射可解与锚无关；锚表语义是「零编译期引用"
 				+ "的 shim 专用」，直引类不入表"
 		},
-		{
-			// issue #513：牧场启动链 addMain 的反射点，module.Main 的同款直引
-			// 形态——module.Master2 已翻译（// issue #93，@:keep 类），FarmWorld
-			// 的 import 拉进编译图，锚表是「零编译期引用的 shim 专用」不入表
-			name: "module.Master2",
-			reason: "编译期直引可达，不靠 dceAnchor（module.Main 同款）：FarmWorld.hx 的 "
-				+ "import module.Master2 把类拉进编译图（该处 PORT-NOTE(keep) 说明，@:keep "
-				+ "保裁剪——module.Master2 是 // issue #93 已译的 Master2 文档类），addMain 的 "
-				+ "getClassInstance(\"module.Master2\") 反射可解与锚无关；锚表语义是「零编译期"
-				+ "引用的 shim 专用」，直引类不入表"
-		},
 		// changed for #305: 摘除 ScrollBarIcon/ScrollBarSkin/ScrollUpSkin/
 		// ScrollDownSkin/StepperBg/RightButton/LeftButton 七笔——原理由「牧场
 		// 注册表路径出 scope」在门扩面后失效（issue #305 分流 4：出 scope 类

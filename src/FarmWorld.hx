@@ -14,8 +14,11 @@ import common.MaterialLib;
 import common.view.Loading;
 import mc.control.Version;
 import mc.fBridge.EventRecorder;
-// PORT-NOTE(keep)：见 addMain——反射实例化 module.Master2，import 一次
-// 拉进编译图（FarmLite.hx:20 对 module.Main 的同款先例）
+// PORT-NOTE(keep)：见 addMain——反射实例化 module.Master2。本单不接入口
+//（无人 new FarmWorld，类是死码），拉它进编译图的是 SymbolClass.dceAnchor
+// 的 module.Master2 锚（SymbolShimCoverageTest 主门）；import 照 CLAUDE.md
+// getDefinitionByName 映射保留，切换单接线后即成直引通道（FarmLite.hx:20
+// 对 module.Main 的同款先例）
 import module.Master2;
 import openfl.Lib.getTimer;
 import openfl.display.Sprite;
@@ -144,8 +147,8 @@ class FarmWorld extends Sprite {
 	// FarmWorld.as:65
 	private var mainMaterials:Array<Dynamic>;
 
-	// FarmWorld.as:67
-	private var loading:Dynamic;
+	// FarmWorld.as:67（public 照写）
+	public var loading:Dynamic;
 
 	// FarmWorld.as:69-115
 	public function new() {
@@ -281,9 +284,10 @@ class FarmWorld extends Sprite {
 		// PORT-NOTE(keep)：addMain 反射实例化 Master2 文档类
 		//（ResourceManager.getClassInstance → Type.resolveClass
 		// ("module.Master2")）。纯字符串引用不进编译图，@:keep 只保裁剪
-		// 不保加载——这里 import 一次把 module.Master2 拉进编译，@:keep
-		// 再让它留在产物里（CLAUDE.md 的 getDefinitionByName 映射就是这对
-		// 组合；FarmLite.hx:20 对 module.Main 的同款先例）
+		// 不保加载——本单不接入口，本类的 import 拉不动编译图，进产物的
+		// 保票是 SymbolClass.dceAnchor 的 module.Master2 锚（CLAUDE.md 的
+		// getDefinitionByName 映射在此落成锚+@:keep 组合；切换单接线后
+		// import 转直引，module.Main 走 FarmLite.hx:20 直引的同款形态）
 		var _loc2_:Dynamic = ResourceManager.gi().getClassInstance("module.Master2");
 		Reflect.callMethod(_loc2_, Reflect.field(_loc2_, "init"), []);
 		addChild(_loc2_);

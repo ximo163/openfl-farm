@@ -179,11 +179,15 @@ loadXMLComp（建 Loading、装配素材表、LoadManager 装载）→completeHa
   this 在调用点解析（FRequest 以 CommonData 类对象接收、读缺名属性
   undefined），Haxe 闭包捕获 FarmWorld 实例（this.name 变显示对象名）。
   后端不校验 farmKey，取值差异不可观察；PORT-NOTE(getkey-this) 在类头。
-- **module.Master2 反射点 = import+@:keep**（addMain :200-201）：FarmLite 对
-  module.Main 的同款组合——纯字符串引用不进编译图，`import module.Master2`
-  拉进编译、Master2 的 @:keep（#93 已译）保产物。反射覆盖门
-  （test/shim/SymbolShimCoverageTest.hx）按 module.Main 同款登记白名单
-  「直引类不入锚表」；Master2 侧改动别把它挪进 dceAnchor 表。
+- **module.Master2 反射点 = SymbolClass.dceAnchor 锚**（addMain :200-201）：
+  纯字符串引用不进编译图。与 FarmLite→module.Main 的直引组合**不同**：
+  本单不接入口，无人 new FarmWorld，类是死码——`import module.Master2`
+  拉不动编译图（import 只在宿主类可达时才有效），Master2 进产物的保票是
+  `src/shim/SymbolClass.hx` dceAnchor 表尾的 `module.Master2` 锚
+  （SymbolShimCoverageTest 主门的指定修法；mc 主树经 Master2 传递可达，
+  不逐类入表）。import 照 CLAUDE.md getDefinitionByName 映射保留，切换单
+  接线后 FarmWorld 可达、import 转直引（彼时 module.Main 白名单的「直引
+  类不入锚表」形态才成立——锚不拆，双保险）。
 - **三个出错路径各派发一次 `FarmWorld.LOAD_ERROR`**（原版无派发，#513 为
   切换单接住加的登记型偏差，deviations 候选）：loadIOError/showTimeoutError/
   myLoaderIoError；文案逐字保留（含 `<a href=…>` 串与 `Load "ini.xml"`

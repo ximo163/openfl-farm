@@ -572,6 +572,22 @@ T2 基线**（上文 #89/#124 教训）：五族 `--only` 子串九个跑
 `mc/farm/wild`、`mc/main/upgrade_v_1`、`mc/main/task_v_1`、`mc/main/title_v_7`、
 `mc/main/updateDen`——子串即清单路径段，无大小写坑）。
 
+### 牧场 #514 对账补缺（217 件：z 装饰/幼仔叫声/卡牌/限购瓦）
+
+#249 五族之后按 #514 的对账工具（`tools/pasture_asset_reconcile.py`，
+结论账在 [pasture-mainframe.md](pasture-mainframe.md) #514 节）补进 217
+件：`mc/farm/diy/z` 装饰 178（库 id 文件名原形，`diy_` 前缀归农场
+`ui/farm/diy` 族不冲突）、声道 2 幼仔叫声 27（`snd2_` 前缀）、
+`ui/allcards/Card_2001..2008` 卡牌 8、`farm/animal/a<b>_s` 限购瓦 4。
+**入库当轮已补采 T2 基线**（同上文 #249 纪律）：四族 `--only` 子串
+`mc/farm/diy/z`、`sound/animal/2/`（子串含 #89 旧件 29，重采逐字节
+同值）、`allcards/Card_200`、`b_s.swf`，共 1153 拍点、旧键零变更零
+删除（对账脚本核过）。批内 217 件 `DumpFrameScriptEvidence` 全扫无
+帧脚本——T3 全量对拍零新增红、零新增豁免。本地全量转换的坑：
+`ui/farm/diy/1.swf`/`59.swf` 是 #304 实证过的病态耗时件（单转 73s+
+级），`microbuild -j 6` 争 CPU 下顶穿缺省 300s、4 轮不收敛响亮红——
+补转用 `--timeout 900 -j 2`（实测 391.9s 收敛）。
+
 ### mc/wild 反射符号普查收口（#305：176 件符号 shim + mcSym 撞名包 + DceAnchorPasture 分块锚）
 
 门 `test/shim/SymbolShimCoverageTest.hx` 扩面到 src/mc + src/wild 树后全量

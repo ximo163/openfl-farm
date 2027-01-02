@@ -5855,3 +5855,20 @@
   重推更正。防：对账任务先重推历史注释里的每个数字的口径再引用；
   更正要写进被更正注释的同一位置（libraries.xml / legacy-assets.txt
   的 #89 注释块），别只在新注释里说旧注错了。
+
+## 2027-01 · #514 implement attempt-2（入库批次漏采 T2 基线：CI 红在「缺基线·新冒出的渲染面」，红行资产清一色本批新增就是签名）
+
+- **清单加资产的改动，收尾固定加一步「按新增族跑
+  `node tools/RenderGate.mjs --update-baseline --only <族子串>`」**——这条
+  规则早写在 assets.md「牧场素材五族」#249 节（「入库当轮必须补采 T2
+  基线」）和 render-gate.md「#94 接线复核」节，#514 attempt-1 还是漏了：
+  217 件入库、audit/单测/openfl build 全绿即交付，CI web-build 红在 217
+  资产每笔拍点「缺基线（本次实拍有、基线没有；新冒出的渲染面）」、
+  web-smoke 因 required 被连带跳过。**诊断签名**：T2 红行里的资产全部
+  是本次新增的清单行＝缺基线（跑子集重建即消）；新旧混杂＝真回归先查
+  渲染面。**预判 T3**：素材批入库前先用 `tools/DumpFrameScriptEvidence.hx`
+  全扫一遍（#514 批 217 件零帧脚本→零新增豁免），有 gotoAndPlay 族的
+  按裁决流进 GateExemptions。**配套坑**：全量转换用 microbuild 时，
+  `ui/farm/diy/1.swf`/`59.swf`（#304 病态耗时件）在 `-j 6` 争 CPU 下顶穿
+  缺省 300s 转换超时、4 轮不收敛响亮红不进构建——补转 `--timeout 900
+  -j 2`（实测 391.9s 收敛），别反复重跑同参数。
